@@ -222,7 +222,7 @@ func runLaneIntegration(args []string) int {
 		}
 		return code
 	}
-	run, json, ids := "", false, []string{}
+	run, json, finish, ids := "", false, false, []string{}
 	for i := 1; i < len(args); i++ {
 		switch args[i] {
 		case "--help", "-h":
@@ -234,6 +234,11 @@ func runLaneIntegration(args []string) int {
 			}
 			i++
 			run = args[i]
+		case "--finish":
+			if sub != "combine" || finish {
+				return fail(fmt.Errorf("--finish is supported once by lane combine only"), 2)
+			}
+			finish = true
 		case "--json":
 			if sub != "ready" || json {
 				return fail(fmt.Errorf("--json is supported once by lane ready only"), 2)
@@ -246,7 +251,7 @@ func runLaneIntegration(args []string) int {
 			ids = append(ids, args[i])
 		}
 	}
-	if run == "" || sub == "combine" && len(ids) == 0 {
+	if run == "" || sub == "combine" && !finish && len(ids) == 0 || finish && len(ids) > 0 {
 		return fail(fmt.Errorf("needs --run <id> and lane combine also needs lane runs"), 2)
 	}
 	home, err := os.UserHomeDir()
@@ -254,7 +259,13 @@ func runLaneIntegration(args []string) int {
 		return fail(err, 1)
 	}
 	if sub == "combine" {
-		if err := laneCombine(home, run, ids); err != nil {
+		var err error
+		if finish {
+			err = laneFinish(home, run)
+		} else {
+			err = laneCombine(home, run, ids)
+		}
+		if err != nil {
 			return fail(err, 1)
 		}
 		return 0

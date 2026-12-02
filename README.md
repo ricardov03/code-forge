@@ -19,8 +19,11 @@ starts a brief run in a clean lane branch at the tip you supply. A lane holds at
 two blocks, runs Go gates by test name, and closes blocks locally for the wave
 integrator. `code-forge lane ready --run <id>` verifies the committed evidence;
 `code-forge lane combine --run <integration-run> <lane-run>...` merges ready local
-lanes with named tests and one regeneration. The integrator reviews the combined
-tip, runs one CI and promotes it to main. See [fast lanes](docs/native-engine.md#fast-lanes).
+lanes with named tests and one regeneration. Then
+`code-forge lane combine --finish --run <integration-run>` reviews the generated
+tip in isolation, requires green CI for that SHA and fast-forwards local main.
+It may push a combined CI branch and open a draft PR; it never pushes main.
+See [fast lanes](docs/native-engine.md#fast-lanes).
 
 ## Install
 

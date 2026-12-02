@@ -600,8 +600,8 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "lane ready --help"), helpRefEx("none", "lane ready --run missing-lane --json")},
 	},
 	"lane combine": {
-		when:     "In a separate integration branch and active run: merge local ready lane runs without rebasing, run named tests after each merge and regenerate once. Review, CI and main promotion remain integrator steps.",
-		flags:    map[string]string{"--run": "The active integration run; positional arguments name lane runs in merge order."},
+		when:     "In a separate integration branch and active run: merge local ready lane runs without rebasing, run named tests after each merge and regenerate once. Then --finish reviews the signed combined tip in isolation, requires green CI for that SHA, and fast-forwards main.",
+		flags:    map[string]string{"--run": "The active integration run; positional arguments name lane runs in merge order.", "--finish": "Finish an already combined run without positional lane ids: review the signed generated tip, run or reuse its CI and fast-forward main. May push a CI branch and open a draft PR using land CI settings; does not push main."},
 		related:  []string{"lane ready", "run start"},
 		examples: []helpRefExample{helpRefEx("none", "lane combine --help")},
 	},
