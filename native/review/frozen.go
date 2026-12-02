@@ -3,6 +3,7 @@ package review
 import (
 	"os"
 
+	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"strings"
@@ -16,6 +17,10 @@ type FrozenBatch struct {
 	packet        *Packet
 	hashes        map[string]string
 }
+
+// PacketHash binds cache reuse to the complete packet, including file checks.
+// Callers use stable placeholder citations when computing cache identity.
+func (b *FrozenBatch) PacketHash() string { return config.Hash(b.packet.Text) }
 
 func PrepareFrozen(in LightInput, tree, session string) (*FrozenBatch, bool, error) {
 	b, err := PrepareLight(in)

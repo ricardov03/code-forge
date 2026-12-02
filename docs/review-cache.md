@@ -1,8 +1,8 @@
 # Approved review cache
 
 Approvals are stored under `.code-forge/review-cache/`, outside version control.
-Only a signed passing review can seed an entry. Failed, unavailable, answer and
-batch reviews do not seed it. Entries authenticate the original approval with
+Only a signed passing review can seed an entry. Failed, unavailable and answer
+reviews do not seed it. Entries authenticate the original approval with
 a private repository key; they share the signer's same-user trust boundary.
 
 The identity covers the file content hash, exact diff hash, lens texts, reviewer
@@ -29,3 +29,16 @@ The same worker path serves reopened blocks, later attempts, lane reruns and
 re-reviews queued by `block rebase --accept-landed`. Every request recomputes
 its identity after content and acceptance checks. Different hunks or acceptance
 clauses always miss; a corrupt cache entry falls back to ordinary review.
+
+Frozen block-diff reviews use a separate batch identity. Every changed file,
+unchanged owned file, exact diff, full lens, complete packet (including file
+checks), configuration, context and acceptance revision must match. Only a
+clean batch whose file checks and sampled audit passed seeds one batch entry;
+it never seeds ordinary per-file entries. A hit signs current-run approvals
+for all members with the original approval as provenance. Sampled B1047 audits
+still run fresh full per-file sessions on a hit and can block its approvals.
+Cache hits consume no batch review round. The same-run frozen peer result also
+requires the current complete identity before reuse.
+
+`TestC30FrozenCacheReuseAndGuards` exercises cross-run reuse, every identity
+dimension, opt-out, tampering, ordinary per-file isolation and fresh audits.

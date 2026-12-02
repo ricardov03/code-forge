@@ -38,6 +38,8 @@ Frozen batches retain the signed `review.light_batch` reservation (round and
 content signature) and its two-session cap across worker restarts. A separate
 `review.frozen` event records the commit, session and files. Cached peer
 outcomes reuse that session without reserving another batch.
+Cross-run frozen reuse requires the full batch cache identity described in
+[review-cache.md](review-cache.md); a hit still performs any sampled audit.
 
 ### File checks and audits (B1047)
 

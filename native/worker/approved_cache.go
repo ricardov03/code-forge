@@ -11,7 +11,7 @@ import (
 // Cache the complete successful review, including every lens and peer context.
 // Refusals, answer tickets and batch reviews cannot seed this cache.
 func (w *TicketRunner) approvalCacheFields(p *enginePlan) (reviewcache.Fields, bool) {
-	if p == nil || p.answers != nil || p.light != nil || !p.ordinary || reviewOf(p.input.Cfg)["cache"] == false {
+	if p == nil || p.answers != nil || p.light != nil || p.frozen != nil || !p.ordinary || reviewOf(p.input.Cfg)["cache"] == false {
 		return reviewcache.Fields{}, false
 	}
 	in := p.input

@@ -527,6 +527,11 @@ func (w *TicketRunner) engineResult(o ledger.Object, base func(string, string) l
 		out.Set("source", review.SubstituteSource)
 		out.Set("substitute", o.Get("substitute"))
 	}
+	if o.Get("source") == "cache" {
+		for _, k := range []string{"source", "from", "cache_key"} {
+			out.Set(k, o.Get(k))
+		}
+	}
 	return out
 }
 

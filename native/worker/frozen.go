@@ -10,6 +10,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/owned"
 	"github.com/ricardov03/code-forge/native/review"
+	"github.com/ricardov03/code-forge/native/reviewcache"
 	"github.com/ricardov03/code-forge/native/session"
 )
 
@@ -181,13 +182,15 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	if err != nil {
 		return nil, true, nil
 	}
+	fields, identified := w.frozenCacheFields(p, snapshot, files, hashes, ownedHashes)
+	cacheable := identified && reviewOf(p.cfg)["cache"] != false
 	rows, err := w.readObjects()
 	if err != nil {
 		return nil, false, err
 	}
 	for i := len(rows) - 1; i >= 0; i-- {
 		r := rows[i]
-		if r.Get("run") == w.RunID && r.Get("block") == block && r.Get("event") == "review.frozen_result" && r.Get("tree_sha") == snapshot.sha && verified(r, w.Key) {
+		if r.Get("run") == w.RunID && r.Get("block") == block && r.Get("event") == "review.frozen_result" && r.Get("tree_sha") == snapshot.sha && identified && r.Get("cache_key") == fields.Key() && verified(r, w.Key) {
 			results, _ := r.Get("outcomes").(ledger.Object)
 			if cached, ok := results.Get(file).(ledger.Object); ok {
 				if cached.Get("per_file") == true {
@@ -197,38 +200,50 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			}
 		}
 	}
-	// Preserve B545's reservation and crash/restart cap for frozen batches.
-	// Frozen citations add evidence to the batch; they do not replace it.
-	light := &lightPlan{t: p.t, block: block, file: file, hash: p.t.Get("content_hash").(string), id: id, e: p.e, cfg: p.cfg, contentRoot: p.root}
-	st, err := w.lightDecide(light)
-	if err != nil {
-		return nil, false, err
-	}
-	if st.outcome != nil {
-		return st.outcome, false, nil
-	}
-	if st.ordinary {
-		return nil, true, nil
-	}
-	// The first ticket id is also the session citation, shared by every file.
-	batch, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, snapshot.sha, id)
-	if err != nil {
-		return nil, false, err
-	}
-	if !fits {
-		return nil, true, nil
-	}
+	// The first ticket id cites the session shared by every file. A cache
+	// hit still passes the independent audit and live-content guards below.
 	write := func(row ledger.Object) error { return w.writeBlockRow(block, row) }
-	if err := write(ledger.Object{{Key: "event", Value: "review.light_batch"}, {Key: "round", Value: float64(st.round)}, {Key: "signature", Value: st.signature}}); err != nil {
-		return nil, false, err
+	var from map[string]any
+	hit := false
+	if cacheable {
+		from, hit = (reviewcache.Store{Root: w.RepoRoot}).Get(fields)
 	}
-	if err := write(ledger.Object{{Key: "event", Value: "review.frozen"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "files", Value: files}}); err != nil {
-		return nil, false, err
-	}
-	deps := review.Deps{Spawn: w.pooled(id, p.cfg, w.reviewSpawn(w.sessionOpts(p.cfg, block, p.timeout), w.sessionDeps())), WriteRow: write, Warn: w.Warn, ReadRows: w.readRows, Found: w.foundFor(block)}
-	res, err := batch.Run(deps)
-	if err != nil {
-		return nil, false, err
+	round := 0
+	var res ledger.Object
+	if hit {
+		res = ledger.Object{{Key: "status", Value: "reviewed"}, {Key: "approved", Value: true}, {Key: "review_scope", Value: "block_diff"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "source", Value: "cache"}, {Key: "from", Value: from}, {Key: "cache_key", Value: fields.Key()}, {Key: "sessions", Value: []any{}}, {Key: "findings", Value: []any{}}}
+	} else {
+		// Preserve B545's reservation and crash/restart cap for model calls.
+		light := &lightPlan{t: p.t, block: block, file: file, hash: p.t.Get("content_hash").(string), id: id, e: p.e, cfg: p.cfg, contentRoot: p.root}
+		st, err := w.lightDecide(light)
+		if err != nil {
+			return nil, false, err
+		}
+		if st.outcome != nil {
+			return st.outcome, false, nil
+		}
+		if st.ordinary {
+			return nil, true, nil
+		}
+		round = st.round
+		batch, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, snapshot.sha, id)
+		if err != nil {
+			return nil, false, err
+		}
+		if !fits {
+			return nil, true, nil
+		}
+		if err := write(ledger.Object{{Key: "event", Value: "review.light_batch"}, {Key: "round", Value: float64(round)}, {Key: "signature", Value: st.signature}}); err != nil {
+			return nil, false, err
+		}
+		if err := write(ledger.Object{{Key: "event", Value: "review.frozen"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "files", Value: files}}); err != nil {
+			return nil, false, err
+		}
+		deps := review.Deps{Spawn: w.pooled(id, p.cfg, w.reviewSpawn(w.sessionOpts(p.cfg, block, p.timeout), w.sessionDeps())), WriteRow: write, Warn: w.Warn, ReadRows: w.readRows, Found: w.foundFor(block)}
+		res, err = batch.Run(deps)
+		if err != nil {
+			return nil, false, err
+		}
 	}
 
 	auditFindings := []any{}
@@ -289,7 +304,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		outcome := res.Clone()
 		outcome.Set("findings", own)
 		outcome.Set("approved", !blocking)
-		outcome.Set("round", float64(st.round))
+		outcome.Set("round", float64(round))
 		if blocking {
 			outcome.Set("reason", "findings-open")
 			outcome.Set("next", ledger.Object{{Key: "action", Value: "fix"}, {Key: "level", Value: p.e.level}})
@@ -305,11 +320,19 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			continue
 		}
 		outcomes.Set(h.file, outcome)
-		if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: float64(st.round)}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
-			return nil, false, err
+		if !hit {
+			if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: float64(round)}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
+				return nil, false, err
+			}
 		}
 		if !blocking {
-			if err := write(ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
+			approval := ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}
+			if hit {
+				approval.Set("source", "cache")
+				approval.Set("from", from)
+				approval.Set("cache_key", fields.Key())
+			}
+			if err := write(approval); err != nil {
 				return nil, false, err
 			}
 		}
@@ -343,8 +366,12 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			return nil, false, err
 		}
 	}
-	if err := write(ledger.Object{{Key: "event", Value: "review.frozen_result"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "outcomes", Value: outcomes}}); err != nil {
+	if err := write(ledger.Object{{Key: "event", Value: "review.frozen_result"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "outcomes", Value: outcomes}, {Key: "cache_key", Value: fields.Key()}}); err != nil {
 		return nil, false, err
+	}
+	if cacheable && !hit && len(findings) == 0 && res.Get("approved") == true {
+		// Store only after every file check, audit and content guard succeeded.
+		w.storeFrozenApproval(fields, block, hashes[0].file, snapshot.sha, id)
 	}
 	outcome, _ := outcomes.Get(file).(ledger.Object)
 	if outcome.Get("per_file") == true {
