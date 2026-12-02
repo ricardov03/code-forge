@@ -230,6 +230,8 @@ func contextPack(args []string, stderr io.Writer) int {
 		}
 		packVersion = info.Version
 	}
+	// Assemble resolves context.skills against this lane root and its owned files;
+	// context errors propagate before the pack or ledger is published.
 	result, err := contextpack.Assemble(root, run, id, entry, live, "", bin, packVersion)
 	if err != nil {
 		return failure(err)

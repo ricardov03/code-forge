@@ -31,6 +31,7 @@ import (
 	"github.com/ricardov03/code-forge/native/queue"
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/runstatus"
+	"github.com/ricardov03/code-forge/native/sensitivepaths"
 	"github.com/ricardov03/code-forge/native/state"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
@@ -425,7 +426,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		// B466: Node's readFile error ends the close (exit 1, no state written).
 		return fail(errors.New(closeTranscriptReadMessage(err)))
 	}
-	hits, supported := gatecheck.Transcript(transcript)
+	hits, supported := gatecheck.TranscriptWithReadDeny(transcript, sensitivepaths.Extra(cfg))
 	if !supported {
 		return fallback(hCloseTranscriptFormat)
 	}

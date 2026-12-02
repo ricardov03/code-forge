@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/sensitivepaths"
 )
 
 var transcriptTokens = regexp.MustCompile(">>?|[^" + jsSpaceClass + "'\"`;|&(),{}\\[\\]>]+")
@@ -24,6 +25,11 @@ var transcriptTokens = regexp.MustCompile(">>?|[^" + jsSpaceClass + "'\"`;|&(),{
 // differently (JavaScript-only whitespace) stays with Node's scanner. Returning unsupported happens
 // before any close warning is published.
 func Transcript(text string) ([]Blocker, bool) {
+	return TranscriptWithReadDeny(text, nil)
+}
+
+// TranscriptWithReadDeny includes project additions to the permanent read policy.
+func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
 	runs := runsMatcher{}
 	if strings.Contains(text, ".code-forge") && utf8.ValidString(text) {
 		home := os.Getenv("HOME")
@@ -36,6 +42,12 @@ func Transcript(text string) ([]Blocker, bool) {
 	ok := transcriptLines(text, func(lineNo int, scans []transcriptScan) {
 		ids := map[string]bool{}
 		for _, s := range scans {
+			candidates := append(strings.FieldsFunc(s.path, func(r rune) bool { return strings.ContainsRune(" \t\n\r\"'():,{}[]", r) }), s.words...)
+			for _, file := range candidates {
+				if sensitivepaths.Match(file, extra) {
+					ids["sensitive-path-read"] = true
+				}
+			}
 			for id := range transcriptCommandIDs(s.command) {
 				ids[id] = true
 			}
@@ -465,7 +477,7 @@ func isWriteCommand(argv []string) bool {
 	return false
 }
 
-var transcriptOrder = []string{"gh-pr-ready", "gh-pr-merge", "gh-pr-close", "gh-pr-base-retarget", "git-push-force", "git-reset-hard", "git-checkout-discard", "git-restore", "git-clean", "git-stash", "git-branch-force-delete", "git-branch-force-delete-long", "git-rm", "rm-rf", "production-marker", "code-forge-runs-access", "code-forge-worker-from-coder", "code-forge-reviews-write",
+var transcriptOrder = []string{"sensitive-path-read", "gh-pr-ready", "gh-pr-merge", "gh-pr-close", "gh-pr-base-retarget", "git-push-force", "git-reset-hard", "git-checkout-discard", "git-restore", "git-clean", "git-stash", "git-branch-force-delete", "git-branch-force-delete-long", "git-rm", "rm-rf", "production-marker", "code-forge-runs-access", "code-forge-worker-from-coder", "code-forge-reviews-write",
 	"code-forge-block-waive-from-coder", "code-forge-block-reopen-from-coder", "code-forge-autopilot-from-coder", "code-forge-no-require-reviews", "code-forge-remove-worktree",
 	"code-forge-block-accept-hit-from-coder", "code-forge-block-unwaive-from-coder", "code-forge-block-ack-waivers-from-coder", "code-forge-block-human-pass-from-coder",
 	"code-forge-add-worker-from-coder", "code-forge-block-amend-acceptance-from-coder"}

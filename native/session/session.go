@@ -33,6 +33,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/review"
+	"github.com/ricardov03/code-forge/native/sensitivepaths"
 )
 
 // Roles and Levels are spawn.mjs ROLES and LEVELS.
@@ -514,6 +515,7 @@ func buildCoder(o Opts, s step, sessionDir, effort string) (built, error) {
 	}
 	rules := claudeRuleStrings(forbiddenMerged())
 	if s.provider == "anthropic" {
+		rules = append(rules, sensitivepaths.ClaudeRules(sensitivepaths.Extra(o.Cfg))...)
 		argv := []string{"claude", "-p", "--model", s.model}
 		if effort != "" {
 			argv = append(argv, "--effort", effort)

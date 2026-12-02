@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 - Report ledger waste from repeated reviews, unknown-price sessions and same-model timeout retries with measured minutes/USD and explicit unknown values (B1039).
 
 - Report found work by run and fingerprint with cumulative seen counts, labels and open/queued/fixed state in text, JSON and export (B1038).
+- List exact `context.skills` paths in coder packs, select glob candidates by owned-file stack rules, and keep skill metadata within the existing line budget (B1033).
+- Deny sensitive-path reads for Claude coders by default, preserve `.env.example`, and flag read attempts at close; projects can extend `coder.read_deny` (B1032).
 
 ## [0.28.0] — 2026-11-20
 

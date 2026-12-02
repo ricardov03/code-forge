@@ -661,6 +661,7 @@
       "additionalProperties": false,
       "description": "The coder context pack. `code-forge context pack --run <id> --block <id>` builds one pack per block from it (header, commands, rules, lessons; cut to max_lines), and every review packet carries the rules and lessons in its project-rules digest. The whole key is read from the live config, not the run-start snapshot: it is not authority, and `run reload` accepts a change to it — except require_coder_tests, which is authority, read from the snapshot only and fixed for the run. Without this key packets are unchanged.",
       "properties": {
+        "skills": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "default": [], "description": "Repository-relative SKILL.md paths or globs (*, **, ?, character classes). Packs list sorted exact paths only, never skill text. Explicit paths always apply; recognized stack names from globs match owned-file rules. Missing, escaping or invalid paths are context errors. Paths count against max_lines; lessons still cut first." },
         "rules": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "default": [], "description": "Rules files (paths relative to the repository root), in order. Read from the main tree; a missing file or a path outside the repository is refused." },
         "lessons": { "type": "string", "minLength": 1, "description": "One lessons-learned file (path relative to the repository root). Cut first when the pack is over max_lines." },
         "commands": {
@@ -721,6 +722,7 @@
       "additionalProperties": false,
       "description": "B93: what the coder session may write beyond the project tree (sandbox); B342 adds an optional cloud coder (cloud, read only by `code-forge cloud-coder`). sandbox is read by the Codex (openai) coder only; it has no effect on the Claude (anthropic) and Grok (xai) coders, whose argv does not change. No key means profile workspace and today's coder argv. Authority: fixed at run start; `run reload` refuses a change; `forge spawn --role coder --run <id>` refuses a live value that differs from the run-start snapshot (sandbox-changed). Without --run, spawn reads the live config.",
       "properties": {
+        "read_deny": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^[^!\\r\\n()]+$" }, "uniqueItems": true, "default": [], "description": "Additional sensitive path globs denied to Claude coder Read tools and checked by close. Defaults are permanent; this list only adds paths. Supports *, ** and ?. .env.example is allowed by defaults." },
         "sandbox": {
           "type": "object",
           "additionalProperties": false,
