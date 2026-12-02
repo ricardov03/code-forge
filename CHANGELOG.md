@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Fixed
+
+- The maintainer lane ledger checker uses the latest file verdict, reads ledger rotations in numeric order, and accepts answer-only reviews after native-compatible cap supersession (B1028).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed
