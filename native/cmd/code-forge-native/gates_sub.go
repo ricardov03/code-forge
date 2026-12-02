@@ -35,7 +35,7 @@ import (
 
 const gatesEnvRule = "code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters."
 
-const gatesUsage = "usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n" +
+const gatesUsage = "usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n" +
 	"  gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n" +
 	"  gates run: a gate may be {argv, env}. " + gatesEnvRule + "\n" +
 	"  gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n" +
@@ -45,6 +45,7 @@ const gatesUsage = "usage: code-forge gates detect|run|secret-scan|safe-edit|sco
 	"  gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.\n"
 
 var gatesSubUsage = map[string]string{
+	"precommit":       "usage: code-forge gates precommit [--json]\n",
 	"detect":          "usage: code-forge gates detect [--cwd <dir>]\n",
 	"run":             "usage: code-forge gates run [--cwd <dir>] [--timeout-ms <n>] [--slug <slug>] [--run <id>] [--block <id>] [--changed [--packages] | --full] [--auto-rebase | --allow-stale-base] [--preflight | --no-preflight]\n",
 	"secret-scan":     "usage: code-forge gates secret-scan [--cwd <dir>] --file <path> [--file <path>...]\n",

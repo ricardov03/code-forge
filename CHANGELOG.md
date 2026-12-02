@@ -13,6 +13,13 @@ waits on a second real consumer (plan §10.4, Q17).
 - Copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
 
 - Check plan decision citations and pinned forbid patterns; facts verify accepted decision ids against the project architecture source (B836).
+- Register stack documentation MCPs, require a live answering foundations gate and direct coders to current library APIs (B1056).
+
+- Carry accepted decisions and soft architecture rules into coder/reviewer context, validate finding decision ids and list rule promotion status (B837).
+
+- Enforce architecture machine checks at close, land and before review, with `gates precommit` and non-waivable protected categories (B835).
+
+- Apply accepted architecture decisions as ordered install commands, rules, hard checks and one foundations pipeline block (B834).
 
 - Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
 

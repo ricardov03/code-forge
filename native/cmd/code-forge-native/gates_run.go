@@ -431,6 +431,9 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 	if e := gates.ResolveCustomErr(&p, configured); e != nil {
 		return gatesError(e)
 	}
+	for _, warning := range gates.HardWarnings(configured) {
+		fmt.Fprintln(stderr, warning)
+	}
 	if o.noTest {
 		p.Commands = landBatchNoTest(p.Commands)
 	}
@@ -506,7 +509,7 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		}
 	}
 	for _, c := range p.Custom {
-		if (!p.Restricted || gates.Has(p.Names, c.Name)) && gates.NeedsShell(cwd, c.Command) {
+		if (!p.Restricted || gates.Has(p.Names, c.Name) || c.Hard) && gates.NeedsShell(cwd, c.Command) {
 			return 0, false
 		}
 	}

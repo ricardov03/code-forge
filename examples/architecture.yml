@@ -1,4 +1,15 @@
-# Opt into architecture validation for plan check. Brief runs skip it.
+# Merge these entries into your project config. `architecture.file` opts into
+# architecture validation for plan check (brief runs skip it); `architect apply`
+# fills rules/checks.
 version: 1
 architecture:
   file: docs/architecture.md
+  pack: laravel
+context:
+  rules: [docs/rules/laravel/money.md]
+gates:
+  custom:
+    - name: money-arithmetic
+      argv: [vendor/bin/pest, tests/Arch/MoneyTest.php, --group=arch]
+      category: money
+      hard: true

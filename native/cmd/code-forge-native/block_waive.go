@@ -193,6 +193,14 @@ func runBlockWaive(args []string) int {
 	if p == nil {
 		return code
 	}
+	cfg, ok := blockSnapshot(p.record)
+	if !ok {
+		return p.refusal("config-unreadable", "cannot read hard gate configuration; nothing was recorded")
+	}
+	if reason := hardGateRefusal(cfg, p.pos[1]); reason != "" {
+		return p.refusal("hard-gate", reason)
+	}
+
 	if p.flags["yes"] != true {
 		return p.human()
 	}

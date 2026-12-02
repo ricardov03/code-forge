@@ -141,7 +141,18 @@ func insideHunks(f ledger.Object, hunks []Hunk) bool {
 // the packet budget (else its one-line cut, else nothing) and the open
 // findings.
 func buildRecheckPacket(diff *FileDiff, open []any, deps LoopDeps, paired, moved, mode string, extra extraEvidence) (*Packet, error) {
-	p, err := assemblePacketMode(diff, "recheck", deps.Input.RulesDigest, deps.Input.FactsExcerpt, deps.Cfg, paired, moved, mode)
+	in := deps.Input
+	if in.RepoRoot == "" {
+		in.RepoRoot = deps.RepoRoot
+	}
+	if in.Cfg == nil {
+		in.Cfg = deps.Cfg
+	}
+	in, err := architectureReviewContext(in)
+	if err != nil {
+		return nil, err
+	}
+	p, err := assemblePacketMode(diff, "recheck", in.RulesDigest, in.FactsExcerpt, deps.Cfg, paired, moved, mode)
 	if err != nil || p.Status != "ok" {
 		return p, err
 	}

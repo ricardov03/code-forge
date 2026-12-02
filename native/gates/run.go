@@ -513,7 +513,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 			break
 		}
 		c := custom.Command
-		if p.Restricted && !Has(p.Names, custom.Name) {
+		if p.Restricted && !Has(p.Names, custom.Name) && !custom.Hard {
 			results = append(results, ledger.Object{{Key: "gate", Value: custom.Name}, {Key: "duration_ms", Value: 0}, {Key: "custom", Value: true}, {Key: "argv", Value: nil}, {Key: "skipped", Value: true}, {Key: "ok", Value: true}, {Key: "code", Value: nil}, {Key: "stdout", Value: ""}, {Key: "stderr", Value: ""}, {Key: "reason", Value: "not in gates.kinds." + p.Kind}, {Key: "evidence", Value: []any{}}})
 			continue
 		}

@@ -10,8 +10,11 @@
   "properties": {
     "architecture": {
       "type": "object",
-      "description": "Architecture decisions used by plan check; brief runs skip this check.",
-      "properties": {"file": {"type": "string", "default": "docs/architecture.md", "description": "Project-relative decision file; empty disables the plan check."}},
+      "description": "Architecture decisions used by plan check and architect apply; brief runs skip the plan check.",
+      "properties": {
+        "file": {"type": "string", "default": "docs/architecture.md", "description": "Project-relative decision file; empty disables the plan check."},
+        "pack": {"type": "string", "description": "Stack pack for architect apply; detected from accepted backend decisions when absent."}
+      },
       "additionalProperties": false
     },
     "version": { "type": "integer", "const": 1 },
@@ -404,6 +407,8 @@
             "additionalProperties": false,
             "required": ["name", "argv"],
             "properties": {
+              "hard": { "type": "boolean", "default": false },
+              "category": { "type": "string", "enum": ["auth", "money", "tenant", "migrations", "types", "style", "arch", "other"], "default": "other" },
               "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "not": { "enum": ["test", "lint", "types", "format"] }, "description": "Matches ^[a-z][a-z0-9_-]{0,31}$, unique in the list, and not test, lint, types or format." },
               "argv": {
                 "type": "array", "minItems": 1,

@@ -137,6 +137,7 @@ var findingSchema = func() *schemaNode {
 			{"line_end", &schemaNode{typ: "integer", maxLength: -1, minimum: &zero}},
 			{"severity", &schemaNode{typ: "string", maxLength: -1, enum: []string{"critical", "warning", "nit"}}},
 			{"category", str(64)},
+			{"decision", str(64)},
 			{"claim", str(300)},
 			{"evidence", str(300)},
 			{"fix", str(300)},

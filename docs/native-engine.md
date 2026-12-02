@@ -1036,3 +1036,15 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 ## Local memory (F012)
 
 `memory list`, `memory capture` and `memory audit` run in Go. The optional `native/memory` module captures confirmed signed events, ranks lessons per block inside the existing context cap, journals successful pack usage and ages only generated lessons. It uses local JSONL without a database, provider call or network. See [memory configuration and aging](memory.md).
+
+- `architect apply [--dry-run] [--json]` runs in Go: ordered pack commands,
+  rules/config/check templates and one idempotent foundations pipeline step (B834).
+
+- `gates precommit [--json]`, hard custom gate enforcement at close/land,
+  waiver refusal and passing-check review context run in Go (B835).
+
+- `architect rules [--json]`, accepted/soft architecture context and architecture
+  finding decision-id validation run in Go (B837).
+
+- Docs-MCP registration during `architect apply` and the live stdio handshake,
+  tool discovery and response gate in `architect docs-check` run in Go (B1056).

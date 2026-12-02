@@ -1019,7 +1019,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"context", []key{{[]string{"skills"}, []any{}}}},
 		{"coder", []key{{[]string{"read_deny"}, []any{}}}},
 		{"rebase", []key{{[]string{"approved_binary_sources"}, []any{}}}},
-		{"architecture", []key{{[]string{"file"}, "docs/architecture.md"}}},
+		{"architecture", []key{{[]string{"file"}, initArchitectureDefaults().Get("file")}}},
 		{"memory", []key{{[]string{"enabled"}, true}, {[]string{"budget_lines"}, float64(40)}, {[]string{"age_after_runs"}, float64(20)}}},
 	}
 	out := ledger.Object{}
