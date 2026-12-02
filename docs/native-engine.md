@@ -994,3 +994,5 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+`architect check` validates architecture decision tables entirely in Go.
