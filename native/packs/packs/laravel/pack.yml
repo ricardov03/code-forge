@@ -1,0 +1,130 @@
+stack: laravel
+packages:
+  - name: laravel/boost
+    manager: composer
+    dev: true
+    when: always
+    install: composer require laravel/boost --dev
+    enable: [php artisan boost:install]
+    post_update: [php artisan boost:update]
+    checks:
+      - {id: boost-mcp, command: 'php scripts/code-forge/boost-mcp.php', category: other, machine: true}
+    templates: [scripts/code-forge/boost-mcp.php]
+    facts: 'Laravel Boost MCP and guidelines: https://laravel.com/docs/12.x/boost'
+  - name: spatie/laravel-data
+    manager: composer
+    when: always
+    install: composer require spatie/laravel-data
+    rules: [rules/dto-validation.md, rules/dates.md]
+    checks:
+      - {id: dto-architecture, command: 'vendor/bin/pest tests/Arch/DomainArchitectureTest.php --group=arch', category: arch, machine: true}
+      - {id: dates-review, command: 'Review DTO date formats and timezone contract', category: other, machine: false}
+    templates: [tests/Arch/DomainArchitectureTest.php]
+    facts: 'Laravel Data DTO installation: https://spatie.be/docs/laravel-data/v4/installation-setup'
+  - name: spatie/laravel-typescript-transformer
+    manager: composer
+    when: always
+    install: composer require spatie/laravel-typescript-transformer
+    enable: [php artisan typescript:install]
+    checks:
+      - {id: types-drift, command: 'php scripts/code-forge/types-drift.php', category: types, machine: true}
+    templates: [scripts/code-forge/types-drift.php]
+    facts: 'Laravel TypeScript Transformer v3: https://spatie.be/docs/typescript-transformer/v3/laravel/installation-and-setup'
+  - name: pestphp/pest
+    manager: composer
+    dev: true
+    when: always
+    install: composer require pestphp/pest --dev --with-all-dependencies
+    enable: [vendor/bin/pest --init]
+    facts: 'Pest installation; resolve a version compatible with project PHP: https://pestphp.com/docs/installation'
+  - name: laravel/pint
+    manager: composer
+    dev: true
+    when: always
+    install: composer require laravel/pint --dev
+    checks:
+      - {id: pint, command: 'vendor/bin/pint --test', category: style, machine: true}
+    facts: 'Laravel Pint installation and test mode: https://laravel.com/docs/12.x/pint'
+  - name: larastan/larastan
+    manager: composer
+    dev: true
+    when: always
+    install: 'composer require --dev "larastan/larastan:^3.0"'
+    checks:
+      - {id: phpstan, command: 'php scripts/code-forge/phpstan.php', category: arch, machine: true}
+    templates: [scripts/code-forge/phpstan.php, phpstan.neon]
+    facts: 'Larastan v3 installation: https://github.com/larastan/larastan'
+  - name: lorisleiva/laravel-actions
+    manager: composer
+    when: always
+    install: composer require lorisleiva/laravel-actions
+    rules: [rules/actions.md]
+    facts: 'Laravel Actions installation: https://www.laravelactions.com/2.x/installation.html'
+  - name: laravel/wayfinder
+    manager: composer
+    when: inertia
+    install: composer require laravel/wayfinder
+    enable: [php artisan wayfinder:generate]
+    rules: [rules/wayfinder.md]
+    facts: 'Wayfinder Composer install; optional Vite integration is separate: https://github.com/laravel/wayfinder'
+  - name: brick/money
+    manager: composer
+    when: money
+    install: composer require brick/money
+    rules: [rules/money.md]
+    checks:
+      - {id: money-arithmetic, command: 'vendor/bin/pest tests/Arch/MoneyTest.php --group=arch', category: money, machine: true}
+      - {id: money-migrations, command: 'vendor/bin/pest tests/Arch/MoneyMigrationsTest.php --group=arch', category: migrations, machine: true}
+    templates: [tests/Arch/MoneyTest.php, tests/Arch/MoneyMigrationsTest.php, scripts/code-forge/money-migrations.php]
+    facts: 'Brick Money exact arithmetic: https://github.com/brick/money'
+  - name: tenant-context
+    manager: none
+    when: multi_tenant
+    install: printf '%s\n' 'Foundations must implement one TenantContext and cross-tenant tests per model'
+    rules: [rules/tenant.md]
+    checks:
+      - {id: tenant-seam, command: 'vendor/bin/pest tests/Arch/TenantBoundaryTest.php --group=arch', category: tenant, machine: true}
+    templates: [tests/Arch/TenantBoundaryTest.php]
+    facts: 'Project-owned tenancy seam; no external tenancy package selected (F014 owner decision).'
+  - name: production-test-db
+    manager: none
+    when: money || locks
+    install: printf '%s\n' 'Foundations must set CODE_FORGE_PRODUCTION_DB_ENGINE and provision the same test DB engine'
+    rules: [rules/test-database.md]
+    checks:
+      - {id: production-db, command: 'vendor/bin/pest tests/Arch/ProductionDatabaseTest.php --group=arch', category: migrations, machine: true}
+    templates: [tests/Arch/ProductionDatabaseTest.php]
+    facts: 'Project-owned test database contract for money and lock paths (F014 owner decision).'
+  - name: laravel/sanctum
+    manager: composer
+    when: mobile || api
+    install: php artisan install:api
+    rules: [rules/api-tokens.md]
+    checks:
+      - {id: token-expiry, command: 'php scripts/code-forge/sanctum-expiry.php', category: auth, machine: true}
+    templates: [scripts/code-forge/sanctum-expiry.php]
+    facts: 'Sanctum API installation and expiration: https://laravel.com/docs/12.x/sanctum'
+  - name: spatie/laravel-activitylog
+    manager: composer
+    when: audit
+    install: composer require spatie/laravel-activitylog
+    facts: 'Activity Log installation: https://spatie.be/docs/laravel-activitylog/v4/installation-and-setup'
+  - name: laravel/scout
+    manager: composer
+    when: search
+    install: composer require laravel/scout
+    facts: 'Scout installation; choose search driver in foundations: https://laravel.com/docs/12.x/scout'
+  - name: primevue
+    manager: npm
+    when: vue
+    install: npm install primevue
+    rules: [rules/ui.md]
+    checks:
+      - {id: ui-review, command: 'Review one component per job, one theme preset and tokens file', category: other, machine: false}
+    facts: 'PrimeVue installation: https://v4.primevue.org/vite/'
+  - name: '@primeuix/themes'
+    manager: npm
+    when: vue
+    install: npm install @primeuix/themes
+    rules: [rules/ui.md]
+    facts: 'PrimeVue theme presets: https://v4.primevue.org/vite/'

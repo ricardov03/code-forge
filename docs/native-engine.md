@@ -998,3 +998,8 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 ## Stack pack library (B832)
 
 `native/packs` embeds stack data, validates package entries and asset paths, and selects packages, rules, templates and checks from a plain flag set. It never executes the commands. See [pack format](architecture-packs.md). The architect CLI integration belongs to the architecture lane.
+
+The shipped Laravel pack (B833) supplies dependency facts, short rules and copyable
+PHP/Pest check templates. PHPStan refuses baselines before running level 6, and the
+types check compares the canonical generated contract without leaving it changed.
+Tenant boundaries require a real foundations implementation; the supplied stub fails.
