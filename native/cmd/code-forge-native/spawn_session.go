@@ -81,7 +81,10 @@ func spawnSessionPlan(cwd string, parsed cliParsed, makeRoot func() (string, boo
 	role := parsed.values["role"]
 	opts := session.Opts{Cfg: cfg, Level: parsed.values["level"], Role: role, PromptPath: brief,
 		Slug: session.SlugFor(cfg, config.ProjectRootFor(cwd)), Background: parsed.booleans["background"]}
-	// A trivial dispatch always starts a separate L0 coder session.
+	// A trivial dispatch always starts a separate L0 coder session. blockopen's
+	// trivialCheck enforces risk zero and the two-file/40-line forecast;
+	// block_light.go remeasures those limits and rejects escalation signals.
+	// blockopen.Open permits a higher level only on a code attempt at n+1.
 	if role == "coder" && parsed.values["run"] != "" && parsed.values["block"] != "" {
 		record, err := state.ReadRun(os.Getenv("HOME"), parsed.values["run"])
 		if err != nil {

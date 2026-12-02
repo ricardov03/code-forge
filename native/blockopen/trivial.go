@@ -31,7 +31,7 @@ func trivialCheck(o Options, record ledger.Object, clauses []any) error {
 	// Unit callers without a snapshot get the safe
 	// rules baseline, never an implicit S1 override.
 	for _, file := range o.Owned {
-		if regexp.MustCompile(`[*?\[\]]`).MatchString(file) || file[len(file)-1:] == "/" {
+		if file == "" || regexp.MustCompile(`[*?\[\]]`).MatchString(file) || strings.HasSuffix(file, "/") {
 			return refuse("trivial requires exact files")
 		}
 		if info, err := os.Stat(filepath.Join(text(record.Get("workspace")), file)); err == nil && info.IsDir() {

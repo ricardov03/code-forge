@@ -77,7 +77,7 @@ func lightLimits(top, base, prefix string, entry ledger.Object, changed []string
 	}
 	if float64(count) > maxFiles || float64(lines) > maxLines {
 		if trivial {
-			return []gatecheck.Blocker{{Code: "trivial_limits", Detail: fmt.Sprintf("%d files, %d lines exceed trivial block limits; reopen as code at attempt n+1", count, lines)}}, true
+			return []gatecheck.Blocker{{Code: "trivial_limits", Detail: fmt.Sprintf("%d files, %d lines exceed trivial block limits (2 files, 40 lines); reopen as code at attempt n+1", count, lines)}}, true
 		}
 		return []gatecheck.Blocker{{Code: "light_limits", Detail: fmt.Sprintf("%d files, %d lines exceed light block limits", count, lines)}}, true
 	}
