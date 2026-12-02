@@ -169,8 +169,8 @@ func TestB791ConfigFixBrokenYAML(t *testing.T) {
 	b791Unchanged(t, file, "gates: [\n")
 }
 
-// Every audit config from B781 (49 shapes teams use): one with no old shape
-// is never touched; none makes the fixer fail or write an unloadable file.
+// Every B781 audit config stays byte-equal except explicitly listed old shapes.
+// B835/B834 require explicit defaults for legacy gates.custom entries.
 func TestB791ConfigFixAuditConfigs(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join("..", "..", "gatecheck", "testdata", "b781", "*.yml"))
 	if err != nil || len(files) < 40 {
@@ -181,6 +181,10 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 		abs, _ := filepath.Abs(f)
 		texts[filepath.Base(f)] = readText(t, abs)
 	}
+	oldCustom := map[string]bool{"17-gates-custom.yml": true, "99-real-team.yml": true}
+	const oldEntry = "    - name: docs\n      argv: [\"sh\", \"-c\", \"exit 0\"]\n"
+	const newEntry = "    - argv:\n        - sh\n        - -c\n        - exit 0\n      category: other\n      hard: false\n      name: docs\n"
+
 	_, repo := smallProject(t, "")
 	file := filepath.Join(repo, ".code-forge.yml")
 	for name, text := range texts {
@@ -189,11 +193,29 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 		if code != 0 && code != 1 {
 			t.Fatalf("%s: code=%d stdout=%q stderr=%q", name, code, out, errText)
 		}
-		if got := readText(t, file); got != text {
-			t.Errorf("%s: no old shape, but the file changed:\n%s", name, got)
+		want, wantOut := text, file+": config ok\n"
+		if oldCustom[name] {
+			if strings.Count(text, oldEntry) != 1 {
+				t.Fatalf("%s: expected one legacy custom entry", name)
+			}
+			want = strings.Replace(text, oldEntry, newEntry, 1)
+			wantOut = "fixed custom-hard (add explicit architecture gate default)\n  architecture checks use gates.custom[].hard\nfixed custom-category (add explicit architecture gate default)\n  architecture checks use gates.custom[].category\n" + file + ": fixed (2 rules); run code-forge validate to check it\n"
+			if code != 0 || errText != "" {
+				t.Errorf("%s: legacy fix code=%d stderr=%q", name, code, errText)
+			}
 		}
-		if code == 0 && out != file+": config ok\n" {
-			t.Errorf("%s: code 0 stdout=%q", name, out)
+		if got := readText(t, file); got != want {
+			t.Errorf("%s: unexpected rewrite:\n%s\nwant:\n%s", name, got, want)
+		}
+		if code == 0 && out != wantOut {
+			t.Errorf("%s: code 0 stdout=%q; want %q", name, out, wantOut)
+		}
+		if oldCustom[name] {
+			again, stdout, stderr := runCaptured(t, "config", "fix")
+			if again != 0 || stdout != file+": config ok\n" || stderr != "" {
+				t.Errorf("%s: second fix = %d %q %q", name, again, stdout, stderr)
+			}
+			b791Unchanged(t, file, want)
 		}
 	}
 }
