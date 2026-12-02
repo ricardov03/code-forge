@@ -444,6 +444,7 @@ func recheckSession(packet *Packet, deps LoopDeps, open []any) (recheckResult, e
 			}
 		}
 	}
+	publishFound(verdict, sd)
 	return recheckResult{verdict: verdict, tokensIn: tokensIn, tokensOut: tokensOut}, nil
 }
 

@@ -2,7 +2,9 @@ package review
 
 import (
 	"math"
+	"regexp"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/canon"
@@ -28,6 +30,7 @@ type Verdict struct {
 	Review        ledger.Object
 	TokensOut     float64
 	PassedCoerced bool
+	Warnings      []string
 	Reason        string
 	Detail        string
 }
@@ -239,7 +242,48 @@ func (s *schemaNode) prop(name string) *schemaNode {
 }
 
 // ValidAnswer reports whether v validates against finding.schema.json.
-func ValidAnswer(v any) bool { return findingSchema.valid(v) }
+func ValidAnswer(v any) bool {
+	// Optional intake must never invalidate a core review verdict. The guard
+	// below drops malformed found entries and reports them separately.
+	if o, ok := v.(ledger.Object); ok {
+		core := o.Clone()
+		core.Delete("found")
+		return findingSchema.valid(core)
+	}
+	return false
+}
+
+var foundLabel = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// reviewFound normalizes the optional, best-effort found-work channel.
+func reviewFound(answer ledger.Object) (ledger.Object, []string) {
+	raw, has := lookup(answer, "found")
+	if !has {
+		return answer, nil
+	}
+	out := answer.Clone()
+	entries, ok := raw.([]any)
+	if !ok {
+		out.Delete("found")
+		return out, []string{"found: expected an array; dropped"}
+	}
+	clean := []any{}
+	warnings := []string{}
+	for i, raw := range entries {
+		entry, obj := raw.(ledger.Object)
+		title, t := entry.Get("title").(string)
+		evidence, e := entry.Get("evidence").(string)
+		label, l := entry.Get("label").(string)
+		title, evidence, label = strings.TrimSpace(title), strings.TrimSpace(evidence), strings.TrimSpace(label)
+		if !obj || !t || !e || !l || title == "" || evidence == "" || codePoints(title) > 200 || codePoints(evidence) > 4000 || !foundLabel.MatchString(label) || len(entry) != 3 {
+			warnings = append(warnings, "found["+strconv.Itoa(i)+"] malformed; dropped")
+			continue
+		}
+		clean = append(clean, ledger.Object{{Key: "title", Value: title}, {Key: "evidence", Value: evidence}, {Key: "label", Value: label}})
+	}
+	out.Set("found", clean)
+	return out, warnings
+}
 
 // CoerceReviewPassed recovers a null verdict as failure only when an otherwise
 // valid review has findings; the second result tells whether it did.
@@ -302,6 +346,7 @@ func ValidateReview(session ledger.Object, hunkHeaders []string, min int) Verdic
 	if status != "ok" || !isObj || answer == nil || !ValidAnswer(answer) {
 		return Verdict{Reason: "schema", Detail: "the answer does not validate against the finding schema"}
 	}
+	answer, warnings := reviewFound(answer)
 	got, _ := answer.Get("reviewed_hunks").([]any)
 	mismatch := len(got) != len(hunkHeaders)
 	for i := 0; !mismatch && i < len(got); i++ {
@@ -321,7 +366,7 @@ func ValidateReview(session ledger.Object, hunkHeaders []string, min int) Verdic
 	if !(tokensOut >= float64(floor)) {
 		return Verdict{Reason: "too_short", Detail: "tokens_out " + jsNumber(tokensOut) + " < " + strconv.Itoa(floor)}
 	}
-	return Verdict{OK: true, Review: answer, TokensOut: tokensOut, PassedCoerced: coerced || session.Get("passed_coerced") == true}
+	return Verdict{OK: true, Review: answer, TokensOut: tokensOut, Warnings: warnings, PassedCoerced: coerced || session.Get("passed_coerced") == true}
 }
 
 // tokensOutValue is session.usage?.tokens_out ?? session.row?.tokens_out ?? 0.

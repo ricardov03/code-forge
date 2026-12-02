@@ -338,7 +338,7 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 			defer w.writeRouteOutcomes(id, watch, write)
 			// B630: the providers this review spawned on, for a substitute
 			track := &substTracker{}
-			deps := review.Deps{Spawn: track.spawn(cfg, watch.spawn(cfg, w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)))), WriteRow: write, Warn: w.Warn,
+			deps := review.Deps{Spawn: track.spawn(cfg, watch.spawn(cfg, w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)))), WriteRow: write, Warn: w.Warn, Found: w.foundFor(block),
 				ReadRows: w.readRows, SchemaHistory: schemaHistory(w.readRows, w.Key, w.RunID, file, hash),
 				NeedsFileCarry: needsFileCarry(w.readRows, w.Key, w.RunID, block, file),
 				// B629: the review.on_unavailable walk's wait, and its check
@@ -371,7 +371,7 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 	// B517: a recheck or patch_check round spawns one L2 reviewer session
 	// through the same pool, with no timeout fallback (fixloop.mjs recheckSession)
 	req.Input = in
-	req.Session = review.Deps{Spawn: w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)), Warn: w.Warn,
+	req.Session = review.Deps{Found: w.foundFor(block), Spawn: w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)), Warn: w.Warn,
 		SchemaHistory: schemaHistory(w.readRows, w.Key, w.RunID, file, hash)}
 	req.Jev = w.jevAsk()
 	spawns, kind, err := FixLoopCheck(tk, req)

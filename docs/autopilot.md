@@ -315,6 +315,16 @@ A papercut seen at least twice proposes one lesson in the binnacle's Found work 
 docs block writes that lesson once; intake does not edit lessons automatically.
 A FOUND line without ` :: <evidence>` is skipped with a WARN.
 
+Review answers may also include an optional `found` array for work outside the block:
+`{"found":[{"title":"unclear help","evidence":"help.go:12 omits the default","label":"papercut"}]}`.
+The quick, full, A and B lenses request it. Missing `found` remains valid. Intake drops malformed
+entries with a `review_found` warning and keeps the review verdict and valid entries. Titles and
+evidence must be nonblank (at most 200 and 4000 characters); `label` is one lowercase label word.
+Under an active grant, each valid entry uses the normal `review` source intake, including
+fingerprint dedup, `seen`, owner-scope guards and the next-release backlog. It never changes
+`passed` or adds a finding against the current file; without a grant it records no found work.
+
+
 For each finding the autopilot:
 
 - gives it an id (`F1`, `F2`, …) and a fingerprint from the title and the evidence, with numbers,

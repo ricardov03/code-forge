@@ -387,7 +387,16 @@ func codexFindingValid(value any, schema ledger.Object) bool {
 	if _, ok := value.(ledger.Object); !ok {
 		return false
 	}
-	return codexAllKeys(value, schema) && review.ValidAnswer(codexDropNulls(value, schema))
+	// The optional found channel is best effort even when malformed. Keep
+	// strict presence checks on every core property, as before this channel.
+	core := value.(ledger.Object).Clone()
+	core.Delete("found")
+	coreSchema := schema.Clone()
+	props, _ := schema.Get("properties").(ledger.Object)
+	props = props.Clone()
+	props.Delete("found")
+	coreSchema.Set("properties", props)
+	return codexAllKeys(core, coreSchema) && review.ValidAnswer(codexDropNulls(value, schema))
 }
 
 // codexClosedBook is buildStep + buildClosedBookArgv for an openai step: the

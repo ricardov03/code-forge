@@ -130,6 +130,8 @@ plus a margin), or from fixed minutes in `autopilot.step_budgets`. A step over i
 and is recorded as found work too. Reports can mark recurring friction as
 `FOUND [review] [papercut] title :: evidence :: suggested fix` (fix optional).
 Papercuts seen twice propose one lesson in the binnacle for the next docs block.
+Reviewers can return optional `found[]` entries (`title`, `evidence`, `label`); the worker
+records them under an active grant with source `review` and fingerprint dedup.
 Tests and red→green proof establish that a change meets its acceptance clauses before closing.
 You control the final merge and publish permissions; coders cannot push or open draft PRs by
 default. See [the workflow](docs/how-it-works.md) and [concepts](docs/concepts.md).

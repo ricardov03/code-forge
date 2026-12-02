@@ -47,6 +47,8 @@ func IsUnsupported(err error) bool { return errors.Is(err, ErrUnsupported) }
 
 // TicketRunner holds what createWorker fixes at boot for every ticket.
 type TicketRunner struct {
+	// Found is the host's best-effort autopilot intake, scoped to this run.
+	Found    func(block string, entries []ledger.Object)
 	Home     string // the run record and key live under Home/.code-forge/runs
 	RepoRoot string // realpath'd repository root
 	RunID    string
@@ -729,4 +731,15 @@ func openFindingsMarked(r ledger.Object) bool {
 		return len(list) > 0
 	}
 	return false
+}
+
+// ticket_engine.go passes this closure to both full and recheck review.Deps;
+// light.go passes it to the batch engine. worker_serve.go supplies the host
+// callback that calls the review-source intake with this run's home and id.
+func (w *TicketRunner) foundFor(block string) func([]ledger.Object) {
+	return func(entries []ledger.Object) {
+		if w.Found != nil {
+			w.Found(block, entries)
+		}
+	}
 }

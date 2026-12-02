@@ -29,6 +29,19 @@
         }
       }
     },
+    "found": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "evidence", "label"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "evidence": { "type": "string", "minLength": 1, "maxLength": 4000 },
+          "label": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" }
+        }
+      }
+    },
     "resolved": {
       "type": "array",
       "items": {
