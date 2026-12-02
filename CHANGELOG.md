@@ -44,6 +44,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Recognize architect and memory commands and architecture precommit checks in command telemetry (B1057, B830).
+
 - Keep review decision annotations optional and nullable across providers while rejecting malformed and unknown ids (B837).
 
 - A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).
