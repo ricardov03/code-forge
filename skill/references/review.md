@@ -188,6 +188,30 @@ The worker runs `review.parallel_tickets` (1–16, default 3) tickets at once, o
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
 
+## Repository approval store (B1048)
+
+Passing ticket reviews seed `.code-forge/review-cache/` with authenticated evidence.
+Content, diff, lens, config, rules/peer context and acceptance all form its identity.
+Never copy cache files into a commit. `report` counts repeat ticket reviews under
+`review_cache.re_reviews`; unavailable and failing reviews never seed the store.
+
+With `review.cache` (default true), a matching ticket reuses that pass with a new
+signed `review.approved {source: cache, from: <original row>}` and no model
+session. `report` shows hits. Reopens, later attempts, accepted-landed re-reviews
+and lane reruns use the same identity checks. Disable the cache before requesting
+a new model review when an unchanged approval must be challenged (B1049).
+
+## Passive prose tier (B1050)
+
+`review.passive: [notes/**, plans/**, CHANGELOG.md]` is frozen before run start.
+Qualifying prose-only blocks get structural text/diff and link checks without a
+model session; ordinary acceptance tests and green gates still apply at close.
+Generated prose requires a `generated-doc-diff` custom gate. High-tier, risk 2+,
+security and money paths retain model review. Instruction files,
+skill prose, prompts, command references, code fences and mixed blocks retain
+normal review. Removed hunks count too. Passive approvals say `source: passive`
+and never seed the model cache. See [the structural contract](../../docs/passive-review.md).
+
 ### Low-risk round cap (B1045)
 
 Light/trivial blocks with all file risks below 1 use `review.max_rounds_low_risk`

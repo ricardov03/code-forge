@@ -643,10 +643,11 @@ func rrValueAtDotted(value any, dotted string) (any, bool) {
 var rrImmutableKeyOrder = []string{
 	"version", "project.slug", "engine", "tmp.root", "keys", "system1.key", "review.external",
 	"review.agent_waivers.require_ack", "proof.isolation", "proof.worktree", "context.require_coder_tests",
-	"hooks.on_block_end", "proof.runners", "coder.sandbox",
+	"hooks.on_block_end", "proof.runners", "coder.sandbox", "review.passive",
 }
 
 var rrImmutableReasons = map[string]string{
+	"review.passive":                   "passive review paths are fixed by the owner before the run starts",
 	"version":                          "the config format is fixed for the run",
 	"project.slug":                     "the ledger file of the run is chosen at run start",
 	"engine":                           "the run engine is fixed at run start",

@@ -32,6 +32,10 @@ import (
 // reported for human repair, never replaced with the enabled default.
 // B1045: review.max_rounds_low_risk is current: preserve explicit values;
 // schema reports values below 1 for owner repair, and omission defaults to 2.
+// B1049: review.cache is a current boolean opt-out: preserve it unchanged;
+// its schema reports invalid types for owner repair, without adding a migration.
+// B1050: review.passive is a current snapshot-frozen path list: preserve it;
+// invalid list shapes are schema issues, never silently converted or removed.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //

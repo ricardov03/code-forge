@@ -20,6 +20,11 @@ waits on a second real consumer (plan §10.4, Q17).
 - Refute major/critical findings against cited code before fixing; require two fresh votes for criticals and list signed advisory refutations at close (B1044).
 
 - Cap low-risk light/trivial review at two rounds before the one L3 patch; retain full review for sensitive paths (B1045).
+- Add a frozen opt-in passive prose tier with signed structural checks, local link validation and protected instruction/high-risk paths; mixed blocks retain model review (B1050).
+
+- Reuse matching approved review content across runs and attempts with current-run signed cache provenance, hit counts and a `review.cache` opt-out (B1049).
+
+- Store authenticated passing review evidence by content, diff, lens, config, context and acceptance; report repeated ticket reviews (B1048).
 
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
