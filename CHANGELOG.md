@@ -19,6 +19,11 @@ waits on a second real consumer (plan §10.4, Q17).
 - Reviewer answers accept optional found-work entries; valid entries feed autopilot review-source intake with fingerprint dedup and seen, while malformed entries warn without discarding the verdict (B1036).
 
 - FOUND reports accept bracketed sources, papercut labels and optional fixes without changing fingerprint dedup; repeated papercuts propose one lesson for the next docs block in the binnacle (B1037).
+- Feed successful block-close waste into source-speed found work once per fingerprint per run under an active grant, preserving backlog policy and previewing without a grant (B1040).
+
+- Report ledger waste from repeated reviews, unknown-price sessions and same-model timeout retries with measured minutes/USD and explicit unknown values (B1039).
+
+- Report found work by run and fingerprint with cumulative seen counts, labels and open/queued/fixed state in text, JSON and export (B1038).
 
 ## [0.28.0] — 2026-11-20
 

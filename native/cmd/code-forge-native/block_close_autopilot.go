@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,9 +14,11 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/blockstate"
+	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/state"
 )
 
 // B390: under an active autopilot grant a non-TTY `block close --decide`
@@ -159,4 +162,97 @@ func autopilotDecisions(run, id, reason, transcript string, grant ledger.Object,
 		preview = append(preview, r)
 	}
 	return decisions, preview, "", true
+}
+
+// closeFoundWaste reuses report's observations and autopilot found's recording
+// path. It runs after a successful close, outside the run lock. The extra lock
+// serializes the dedup check across concurrent closers; apfRecord takes the run
+// lock itself. No active grant means preview only, and errors never fail close.
+func closeFoundWaste(w io.Writer, home, run, block string, rows []gatecheck.Row) {
+	selected := []ledger.Object{}
+	for _, r := range rows {
+		if r["run"] != run || r["block"] != block {
+			continue
+		}
+		row := ledger.Object{}
+		for k, v := range r {
+			row.Set(k, v)
+		}
+		selected = append(selected, row)
+	}
+	waste := rpWaste(selected)
+	if len(waste) == 0 {
+		return
+	}
+	preview := func() {
+		for _, v := range waste {
+			row := v.(ledger.Object)
+			fmt.Fprintf(w, "waste %s in block %s: %s (no active autopilot grant; nothing recorded)\n", row.Get("kind"), block, rpPretty(row))
+		}
+	}
+	record, err := state.ReadRun(home, run)
+	if err != nil {
+		fmt.Fprintf(w, "WARN block close waste: %s\n", blockIOMessage(err))
+		return
+	}
+	if !stepGrantActive(record, autopilotNow()) {
+		preview()
+		return
+	}
+	err = filelock.WithLock("block-close-waste:"+home+":"+run, func() error {
+		record, err := state.ReadRun(home, run)
+		if err != nil {
+			return err
+		}
+		if !stepGrantActive(record, autopilotNow()) {
+			preview()
+			return nil
+		}
+		seen := map[string]bool{}
+		found, _ := record.Get("found").([]any)
+		for _, v := range found {
+			if e, ok := v.(ledger.Object); ok {
+				fp, _ := e.Get("fingerprint").(string)
+				seen[fp] = true
+			}
+		}
+		// Also respect a durable row if a previous write reached the ledger but
+		// failed before the run record was saved.
+		for _, r := range rows {
+			if r["run"] == run && r["event"] == "autopilot.found" {
+				fp, _ := r["fingerprint"].(string)
+				seen[fp] = true
+			}
+		}
+		inputs := []apfInput{}
+		for _, v := range waste {
+			row := v.(ledger.Object)
+			in := apfInput{source: "speed", from: block, title: "reduce " + autopilotText(row.Get("kind")) + " waste in block " + block,
+				evidence: rpPretty(row), fingerprint: autopilotText(row.Get("fingerprint")), labels: []string{}, severity: apfSevNormal}
+			fp := apfFingerprint(in, in.title, in.evidence)
+			if seen[fp] {
+				continue
+			}
+			seen[fp] = true
+			inputs = append(inputs, in)
+		}
+		if len(inputs) == 0 {
+			return nil
+		}
+		now := autopilotNow().Truncate(time.Millisecond)
+		results, err := apfRecord(home, run, inputs, now)
+		if err != nil {
+			return err
+		}
+		if warn := apfNextRelease(home, run, results, now); warn != "" {
+			fmt.Fprintln(w, "WARN block close waste:", warn)
+		}
+		for _, r := range results {
+			fmt.Fprint(w, "autopilot "+apfText(run, r))
+		}
+		return nil
+	}, filelock.Options{})
+	if err != nil {
+		fmt.Fprintf(w, "WARN block close waste: %s\n", blockIOMessage(err))
+	}
 }

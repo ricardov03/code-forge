@@ -994,3 +994,15 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+### Found work in reports (B1038)
+
+`report --slug <slug>` includes a ledger-only `found` section in text, JSON and export. See [the found report](report-found.md) for grouping and state semantics.
+
+### Waste in reports (B1039)
+
+`report` includes ledger-only `waste` rows for files reaching three review rounds, unknown-price sessions and same-model retries after timeouts, with measured minutes or USD where available. See [waste report semantics and missing signals](report-waste.md).
+
+### Waste found at block close (B1040)
+
+After a successful close, its block’s waste observations become `autopilot found` work with source `speed` under an active grant, once per fingerprint per run. Normal findings persist in the next-release backlog (B921); without an active grant close prints observations only. Errors warn without changing the close result. See [the waste hook](report-waste.md#automatic-found-work-at-close).

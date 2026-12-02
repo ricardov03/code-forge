@@ -152,7 +152,7 @@ default. See [the workflow](docs/how-it-works.md) and [concepts](docs/concepts.m
 | `code-forge proof tier\|red-green` | Choose proof strength and prove a test fails before the fix |
 | `code-forge gates detect\|run` | Discover and run project checks; CLI flag changes also select B801 help-reference checks in this repository |
 | `code-forge keys list\|set\|test\|remove` | Manage key references without printing secrets |
-| `code-forge report` | Inspect recorded outcomes and costs |
+| `code-forge report` | Inspect recorded outcomes, costs [found work](docs/report-found.md) and [waste](docs/report-waste.md); autopilot records waste found at block close |
 | `code-forge outcome seal\|check` | Seal a specialist result and check its files before a caller uses it |
 | `code-forge pipeline status\|next` | See specialist step states and the next ready step |
 | `code-forge logs` | Inspect local errors; `logs report` previews a public issue |

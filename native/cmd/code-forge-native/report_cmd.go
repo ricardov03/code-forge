@@ -36,7 +36,7 @@ var reportSectionNames = []string{
 	"cost_per_block", "lane_distribution", "escalations", "s1_calls_per_block", "s2_rate",
 	"review_budget", "review_depth_and_findings", "fix_rounds", "review_unavailable", "proof_time",
 	"forecast_vs_actual_lines", "blocks_stopped_at_l3", "run_stop_counts", "outside_review",
-	"agent_waivers", "pace", "run_time", "specialist_outcomes",
+	"agent_waivers", "pace", "run_time", "specialist_outcomes", "found", "waste",
 }
 
 // reportPaceColumns is PACE_COLUMNS, in column order.
@@ -1453,6 +1453,8 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 			order = append(order, key)
 		}
 	}
+	s.Set("found", rpFound(acted))
+	s.Set("waste", rpWaste(acted))
 	built := reportBuilt{sections: s, costs: costs}
 	for _, key := range order {
 		f := recovered[key]

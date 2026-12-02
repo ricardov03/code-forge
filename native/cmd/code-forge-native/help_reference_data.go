@@ -802,7 +802,8 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "remove --help")},
 	},
 	"report": {
-		when:     "Read a project's spend, reviews and outcomes from its ledger.",
+		when:     "Read a project's spend, reviews, outcomes found work and waste from its ledger.",
+		flags:    map[string]string{"--json": "Print report sections as JSON; found groups ledger findings by run and fingerprint with seen, source, labels and state (open, queued or fixed); waste lists review_rounds, usd_unknown and same_model_timeout_retry with block, fingerprint, minutesLost and usdLost (null when unknown)."},
 		related:  []string{"ledger tail", "status"},
 		examples: []helpRefExample{helpRefEx("run", "report --slug demo --json")},
 	},
