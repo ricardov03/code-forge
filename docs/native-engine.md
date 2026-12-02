@@ -1000,3 +1000,5 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 `architect [--answers <yaml>] [--update] [--json]` runs the stack interview in Go, reusing init’s terminal prompts and stack profile detection.
 
 `plan check` enforces configured architecture ids and pinned forbid patterns in Go; `facts` verifies decision claims from the sealed snapshot.
+
+`facts` emits verbatim S# source paragraphs with the brief pointer and sha256, directly from the original byte buffer in Go.

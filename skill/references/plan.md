@@ -81,3 +81,7 @@ In a brief-mode run `forge block open <id> --run <r> --owned <paths…> --accept
 `block open` writes one signed `decision {question: lane, answer: <lane>, source: rules}` row naming the block, then the `dispatch` row, and prints `(rules lane)` after the level. An explicit `--level` still wins and writes no decision row. Give `--lines` whenever you can: without it the size rule sees only the number of owned entries. Outside brief mode a missing `--level` with no autopilot level stays a usage error, and `--lines` stays the forecast it always was.
 
 The facts snapshot includes the architecture file automatically. `decision A3` is verified directly from accepted rows; superseded or missing ids are NOT-FOUND. The model cannot override this check.
+
+## Specs by reference
+
+Facts copies the brief bytes into numbered `S#` source paragraphs under `## Specs`, with the brief pointer and sha256. Copy that section unchanged into the plan once. Each acceptance clause cites S# ids and test ids; every spec is used. The coder brief gives the plan/facts pointer, S# ids and source sha, so exact strings, errors and examples stay verbatim. Do not summarize the source. See [format](../../docs/spec-by-reference.md).
