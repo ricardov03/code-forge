@@ -1002,3 +1002,5 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 `plan check` enforces configured architecture ids and pinned forbid patterns in Go; `facts` verifies decision claims from the sealed snapshot.
 
 `facts` emits verbatim S# source paragraphs with the brief pointer and sha256, directly from the original byte buffer in Go.
+
+`plan check` validates S# citations and verbatim source quotes in Go. Fenced source content cannot introduce executable plan tables.

@@ -28,3 +28,15 @@ placeholder. Every acceptance clause cites S# ids and its tests; every S# is
 used. The coder brief points to `<plan-or-facts-path>#S1` and records the source
 brief SHA-256. Coders read the exact quote through that pointer. Errors,
 strings and examples must never be paraphrased in the handoff.
+
+## Plan check
+
+`code-forge plan check plan.md` resolves the original brief through the facts
+sheet and verifies its SHA-256 as before. For plans using Specs, it exits 1
+when any spec is uncited, any acceptance clause has no S# citation, a citation
+names a missing S#, or the quoted bytes do not occur in the brief. Diagnostics
+name the S# or block. An empty or unterminated quote is refused too.
+
+Fenced source tables and headings are quoted data: they never introduce plan
+blocks or sections. Existing plans without Specs or S# citations retain their
+previous validation rules. New plans use the generated Specs section.

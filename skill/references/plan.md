@@ -85,3 +85,5 @@ The facts snapshot includes the architecture file automatically. `decision A3` i
 ## Specs by reference
 
 Facts copies the brief bytes into numbered `S#` source paragraphs under `## Specs`, with the brief pointer and sha256. Copy that section unchanged into the plan once. Each acceptance clause cites S# ids and test ids; every spec is used. The coder brief gives the plan/facts pointer, S# ids and source sha, so exact strings, errors and examples stay verbatim. Do not summarize the source. See [format](../../docs/spec-by-reference.md).
+
+`plan check` refuses an unused S# clause, an acceptance clause without an S# citation, a citation to an undefined S#, and a quote whose bytes are absent from the facts sheet’s original brief. The brief SHA is checked as before. Fenced quotes never become plan block tables. Existing plans with neither a Specs section nor S# citations retain their previous checks.
