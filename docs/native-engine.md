@@ -963,3 +963,7 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 ### Found work in reports (B1038)
 
 `report --slug <slug>` includes a ledger-only `found` section in text, JSON and export. See [the found report](report-found.md) for grouping and state semantics.
+
+### Waste in reports (B1039)
+
+`report` includes ledger-only `waste` rows for files reaching three review rounds, unknown-price sessions and same-model retries after timeouts, with measured minutes or USD where available. See [waste report semantics and missing signals](report-waste.md).
