@@ -12,6 +12,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Limit clean-room HOME/Git/toolchain isolation to Go test commands; combine runs the full test set of touched Go packages, including examples and fuzz seeds (B1087).
+
 - Isolate test runners from host Git identity, HOME and toolchain downloads; combine checks named tests across touched packages and CLI vocabulary (B1029).
 - The maintainer lane ledger checker uses the latest file verdict, reads ledger rotations in numeric order, and accepts answer-only reviews after native-compatible cap supersession (B1028).
 

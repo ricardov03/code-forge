@@ -14,8 +14,8 @@ commits: it verifies ownership, open timing, signed close and current committed
 review hashes, clean history and the fixed 5 MB blob limit. In a separate clean
 integration branch and ordinary active run, `forge lane combine --run <integration>
 <lane-run>...` merges local ready lanes without rebasing, tests each merged prefix
-by name across every touched Go package, includes CLI vocabulary tests for command
-changes, and regenerates once using `land.regenerate`. Red tests reuse land's
+with the full test set of every touched Go package, including examples and fuzz
+seeds, adds the CLI package for command vocabulary checks, and regenerates once using `land.regenerate`. Red tests reuse land's
 single fix finding. Configure repo-local `user.name` and `user.email` first;
 combine checks author and committer identity before creating a trial checkout,
 using git children that exclude inherited `GIT_*` overrides and global config.
@@ -28,10 +28,12 @@ a CI timeout: an approved tip review is reused. Known-red CI allowances, dirty
 checkouts, moved tips and main advances beyond the combine base refuse promotion.
 Review and CI hold no block lock. Report any preserved dirty review checkout.
 
-Test gates and the repository's `cf-gotest`/`cf-redgreen` tools use a temporary
+Go test gates (`go test` and `cf-gotest`/`cf-redgreen` Go runs) and the repository's
+`cf-gotest`/`cf-redgreen` tools use a temporary
 HOME, disable global/system Git configuration and force `GOTOOLCHAIN=local`.
 Fixtures configure repository-local Git identity and use the module minimum Go
-version. Go build/module caches are retained across worktrees.
+version. Go build/module caches are retained across worktrees. Other test gates
+(such as sh, npm, Gradle and xcodebuild) keep their inherited HOME and explicit Env.
 
 Small changes may use `block open <id> --kind light`. Close allows at most `light.max_files` owned changed files (default 5) and `light.max_lines` added plus removed lines (default 300), including new files. Auto ticket lines are unchanged. `gates run --block` runs the block's tests through `{test_files}`, ignoring the full-suite threshold; supply block tests and a test command containing that item. A close refusal `light-limits <files> files, <lines> lines` means the block outgrew this kind: the orchestrator stops the open attempt, then opens the same id with `block open <id> --kind code --attempt <n+1>` and the original base, ownership and acceptance.
 

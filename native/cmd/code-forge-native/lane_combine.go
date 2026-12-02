@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/config"
@@ -17,7 +18,7 @@ import (
 )
 
 // Combine is the local integration stage. Existing land helpers perform the
-// merge, named gates, regeneration and red-tip reporting. Lane refs never move.
+// merge, package gates, regeneration and red-tip reporting. Lane refs never move.
 // The explicit --finish stage binds review/CI/promotion to this signed tip.
 func laneCombine(home, run string, ids []string) error {
 	// Serialize combines of this run, without holding any lane's lock or
@@ -207,64 +208,78 @@ func laneCombinedTests(cwd, run string, b *laneVerifiedBlock) (landResult, error
 	if err != nil {
 		return result, err
 	}
-	// Combine checks existing tests in every directly touched Go package,
-	// not only names introduced by this block. Reuse the named selector by
-	// expanding its changed-test inputs, retaining explicit acceptance tests.
-	expanded := append([]string{}, b.files...)
-	local := func(file string) string {
-		rel, err := filepath.Rel(module, filepath.Join(cwd, file))
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return ""
-		}
-		return filepath.ToSlash(rel)
-	}
+	// Full package runs let Go discover all runnable tests, examples and fuzz
+	// seeds, including names absent from the block's acceptance or AST selector.
 	changed := []string{}
 	cliChanged := false
 	for _, file := range b.files {
-		if rel := local(file); rel != "" {
-			changed = append(changed, rel)
+		rel, err := filepath.Rel(module, filepath.Join(cwd, file))
+		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			changed = append(changed, filepath.ToSlash(rel))
 		}
 		if strings.HasPrefix(filepath.ToSlash(file), "native/cmd/code-forge-native/") || strings.HasPrefix(filepath.ToSlash(file), "cmd/code-forge-native/") {
 			cliChanged = true
 		}
 	}
-	// The package mapper also assigns testdata assets to their parent package
-	// and treats module changes as affecting every package.
 	packages, all := gpkPackages(module, changed)
 	touched := map[string]bool{}
 	for _, pkg := range packages {
 		touched[pkg] = true
 	}
-	for _, file := range listed {
-		rel := local(file)
-		dir := filepath.ToSlash(filepath.Dir(rel))
-		pkg := "./" + dir
-		if dir == "." {
-			pkg = "."
-		}
-		if rel != "" && strings.HasSuffix(file, "_test.go") && (all || touched[pkg]) {
-			expanded = append(expanded, file)
-		}
-	}
+	// Preserve packages named by explicit acceptance tests, plus CLI vocabulary
+	// coverage for command changes, without restricting their test names.
 	entry := append(ledger.Object{}, b.entry...)
 	if cliChanged {
-		existing, _ := entry.Get("test_files").([]any)
-		tests := append([]any{}, existing...)
-		tests = append(tests, "TestHandoverCommandVocabulary")
-		entry.Set("test_files", tests)
+		existing := gates.Strings(entry.Get("test_files"))
+		entry.Set("test_files", append(existing, "TestHandoverCommandVocabulary"))
 	}
-	selection, err := gatesNamesSelect(cwd, module, b.id, entry, listed, expanded)
+	selected, err := gatesNamesSelect(cwd, module, b.id, entry, listed, b.files)
 	if err != nil {
 		return result, err
 	}
-	if selection == nil {
-		return result, fmt.Errorf("combine cannot select named tests for touched packages")
+	if selected != nil {
+		for _, pkg := range selected.Packages {
+			touched[pkg.Package] = true
+		}
+	}
+	if cliChanged && gpkTested(module, "cmd/code-forge-native") {
+		touched["./cmd/code-forge-native"] = true
+	}
+	packages = nil
+	for pkg := range touched {
+		packages = append(packages, pkg)
+	}
+	sort.Strings(packages)
+	if all {
+		packages = []string{"./..."}
+	}
+	selection := &gatesNamedSelection{Module: module}
+	for _, pkg := range packages {
+		selection.Packages = append(selection.Packages, gatesNamedPackage{Package: pkg})
+	}
+	plan := gatesNamesPlan(p, selection, nil)
+	if c := p.Commands["test"]; c != nil && len(packages) > 0 {
+		copy := *c
+		argv := c.Argv
+		i, verb := gatesNamesGoVerb(argv)
+		if verb == "run" {
+			// cf-gotest infers name filters from file operands. Invoke its Go
+			// command directly so package coverage cannot become a named selection.
+			argv = append(append([]string{}, argv[:i]...), "test", "-p", "2")
+		}
+		copy.Argv = gatesNamesGoArgv(argv, packages, ".")
+		copy.Env = map[string]string{}
+		for k, v := range c.Env {
+			copy.Env[k] = v
+		}
+		copy.Env["CODE_FORGE_TEST_RUN"] = ""
+		plan.Commands["test"] = &copy
 	}
 	timeout := 300000.0
 	if n, ok := blockMap(cfg["gates"])["timeout_s"].(float64); ok {
 		timeout = n * 1000
 	}
-	results, ok, err := gatesNamesRun(context.Background(), p, selection, cwd, run, timeout, gates.Scope{Kind: "related", Files: b.files, Reason: gatesNamesReason})
+	results, ok, err := gates.Run(context.Background(), plan, cwd, run, timeout, gates.Scope{Kind: "related", Files: b.files, Reason: gpkReasonPackages})
 	result.data = ledger.Object{{Key: "results", Value: results}}
 	for _, value := range results {
 		row := blockObject(value)
@@ -274,11 +289,11 @@ func laneCombinedTests(cwd, run string, b *laneVerifiedBlock) (landResult, error
 		return result, err
 	}
 	if !ok {
-		return result, fmt.Errorf("block %s named tests failed:\n%s", b.id, result.output)
+		return result, fmt.Errorf("block %s full package tests failed:\n%s", b.id, result.output)
 	}
-	fmt.Fprintf(safeStdout, "block %s: %s\n", b.id, strings.Join(selection.Names, ", "))
+	fmt.Fprintf(safeStdout, "block %s: %s\n", b.id, "full Go packages: "+strings.Join(packages, ", "))
 	if dirty, err := gitx.Run(filepath.Clean(cwd), "status", "--porcelain"); err != nil || strings.TrimSpace(dirty) != "" {
-		return result, fmt.Errorf("named gates changed the trial checkout")
+		return result, fmt.Errorf("package gates changed the trial checkout")
 	}
 	return result, nil
 }

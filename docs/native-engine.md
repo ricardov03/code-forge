@@ -44,8 +44,8 @@ identity before creating a trial checkout; inherited `GIT_*` overrides and globa
 git configuration are excluded from its git children.
 Lane bases must already be ancestors of the integration tip. It validates every
 lane before merging, rechecks each tip, uses the existing land merge precheck
-and conflict resolution, runs every named test in each touched Go package (plus
-CLI vocabulary tests for command changes) in the combined trial
+and conflict resolution, runs the full test set of every touched Go package (including examples and
+fuzz seeds, plus the CLI package for command vocabulary checks) in the combined trial
 tree after each merge, then runs `land.regenerate` once and commits its output.
 It fast-forwards only the integration branch after all local checks pass and
 signs `lane.combine`; lane branches are never rebased or moved. Conflicts and red
@@ -72,11 +72,13 @@ the combine base refuse promotion. Repeating a completed finish is idempotent.
 Review and CI hold no block lock; a dirty failed review checkout is preserved
 and printed for inspection.
 
-Go test children launched by `cf-gotest`, `cf-redgreen` and test gates receive a
+Go test children launched by `cf-gotest`, `cf-redgreen` and Go test gates receive a
 disposable HOME, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and
 `GOTOOLCHAIN=local`. Inherited Git overrides are removed; fixtures must configure
 their own repository identity and use the repository's minimum Go version.
 Build and module caches remain shared; the temporary HOME is removed after testing.
+Other test gates (such as sh, npm, Gradle and xcodebuild) retain their inherited
+HOME and configured environment overrides.
 
 ## What it is
 

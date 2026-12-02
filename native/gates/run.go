@@ -348,7 +348,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 			continue
 		}
 		commandEnv := p.CommandEnv(c.Env)
-		if item.name == "test" {
+		if item.name == "test" && goTestCommand(item.argv) {
 			vars := map[string]string{}
 			for _, kv := range os.Environ() {
 				k, v, _ := strings.Cut(kv, "=")

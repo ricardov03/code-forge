@@ -188,7 +188,7 @@ func b1010bCombine(t *testing.T, f startFixture, base string) string {
 	if code != 0 {
 		t.Fatalf("combine start %d %s %s", code, out, errs)
 	}
-	// A recorded generator proves that regeneration happens once, after named tests.
+	// A recorded generator proves that regeneration happens once, after package tests.
 	b1010EditRecord(t, f.home, "r-combine", func(r map[string]any) { r["workspace"] = dir })
 	b1010bChdir(t, dir)
 	// Product git children discard inherited GIT_* variables. Pin identity
@@ -240,8 +240,8 @@ func TestB1010bCombineMergesAndTests(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "combined") {
 		t.Fatalf("combine %d %s %s", code, out, errs)
 	}
-	if strings.Count(out, "block B1: TestLaneFeature") != 2 || strings.Count(out, "block B1: TestLaneFeature, TestSecond") != 1 || strings.Count(out, "block B2: TestLaneFeature, TestSecond") != 1 {
-		t.Fatalf("per-merge named checks: %s", out)
+	if strings.Count(out, "block B1: full Go packages: .") != 2 || strings.Count(out, "block B2: full Go packages: .") != 1 {
+		t.Fatalf("per-merge package checks: %s", out)
 	}
 	b1010Git(t, dir, "merge-base", "--is-ancestor", head, "HEAD")
 	if b1010Git(t, f.repo, "rev-parse", "HEAD") != head {
