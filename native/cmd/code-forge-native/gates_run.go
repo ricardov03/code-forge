@@ -537,7 +537,11 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 	namesModule := gatesNamesModule(cwd, p)
 	namedMode := selected && (step == nil || record.Get("lane") != nil || trivial) && !o.packages && namesModule != ""
 	if (record.Get("lane") != nil || trivial) && gatesSelectable(p) && (!namedMode || !laneNamedRunner(p)) {
-		return gatesError(fmt.Errorf("lane gates require changed tests by name; configure a Go test command in a Go module"))
+		kind := "lane"
+		if trivial {
+			kind = "trivial"
+		}
+		return gatesError(fmt.Errorf("%s gates require changed tests by name; configure a Go test command in a Go module", kind))
 	}
 	if step != nil && step.preflight {
 		return 0, true
@@ -820,6 +824,16 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 				gatesErrf("gates run: full suite in a shared tree (%d other open blocks); for this block's tests use --changed, or proof.isolation: worktree\n", n)
 			}
 		}
+		// Refuse incomplete selections or failed review publication before
+		// acquiring a test slot or creating a RAM temp directory.
+		if trivial {
+			if namedSelection == nil {
+				return fmt.Errorf("trivial requires a complete named-test selection")
+			}
+			if err := trivialQueueReviews(cwd, main, o.run, o.block, b); err != nil {
+				return err
+			}
+		}
 		// B352: the machine-wide FIFO test queue; full scope waits for the
 		// whole machine, changed scope shares slots that fit cores and memory.
 		releaseSlot, err := gatesQueueSlot(ctx, runPlan, scope, cwd, o.run, o.block, stderr)
@@ -834,14 +848,6 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		// B924: TMPDIR on the RAM disk (gates.ram_tmp), a fresh dir per run.
 		ramEnv, ramDone := gatesRamTmpEnv(configured, o.run, o.block, stderr)
 		runPlan.BaseEnv = ramEnv
-		if trivial {
-			if namedSelection == nil {
-				return fmt.Errorf("trivial requires a complete named-test selection")
-			}
-			if err := trivialQueueReviews(cwd, main, o.run, o.block, b); err != nil {
-				return err
-			}
-		}
 		if namedSelection != nil {
 			fmt.Fprintf(stderr, "gates run: %s: %s\n", namedSelection.fields().Get("tests_only"), strings.Join(namedSelection.Names, ", "))
 			results, all, err = gatesNamesRun(ctx, runPlan, namedSelection, cwd, o.run, timeout, scope)
