@@ -1032,3 +1032,7 @@ The shipped Laravel pack (B833) supplies dependency facts, short rules and copya
 PHP/Pest check templates. PHPStan refuses baselines before running level 6, and the
 types check compares the canonical generated contract without leaving it changed.
 Tenant boundaries require a real foundations implementation; the supplied stub fails.
+
+## Local memory (F012)
+
+`memory list`, `memory capture` and `memory audit` run in Go. The optional `native/memory` module captures confirmed signed events, ranks lessons per block inside the existing context cap, journals successful pack usage and ages only generated lessons. It uses local JSONL without a database, provider call or network. See [memory configuration and aging](memory.md).

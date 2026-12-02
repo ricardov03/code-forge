@@ -20,6 +20,13 @@ waits on a second real consumer (plan §10.4, Q17).
 - Ship the Laravel stack pack with verified dependency facts, short rules, PHPStan baseline refusal and foundations check templates (B833).
 
 - Add embedded stack pack validation, ordered flag selection and deterministic JSON APIs for architecture foundations (B832).
+- Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
+
+- Rank per-block memory lessons with BM25 and glob matches under a 40-line budget, preserving hand-written priority and the context-pack cap (B1059).
+
+- Capture confirmed review, gate, waiver, flaky-test and repeated papercut lessons from signed local events, deduplicating replays (B1058).
+
+- Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).
 
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 

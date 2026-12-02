@@ -363,6 +363,9 @@ type section struct {
 	dropped int
 }
 type Result struct {
+	memoryRoot         string
+	memoryLessons      []string
+	memoryAge          int
 	Text, Path, SHA256 string
 	Tokens, Lines, Cut int
 }
@@ -560,6 +563,10 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 	if s != nil {
 		max = s.max
 	}
+	sections, err = memorySections(root, run, id, entry, cfg, sections, len(header), max, &r)
+	if err != nil {
+		return r, err
+	}
 	total := func() int {
 		n := len(header)
 		for _, s := range sections {
@@ -685,7 +692,7 @@ func Publish(home, run, id string, r Result, last map[string]any) (string, error
 		}
 		return "context: cannot write " + file + " (" + errno(err) + "); " + after + "\n", nil
 	}
-	return "", nil
+	return "", recordMemoryPack(run, id, r)
 }
 
 // NodeError is Node's fs error message ("EACCES: permission denied, mkdir '<p>'").

@@ -261,3 +261,11 @@ with named red→green acceptance tests and committed report JSON (B1031).
 Use `code-forge architect` for the stack interview (`--answers answers.yml` without a terminal), then `code-forge architect check` to validate a project’s [architecture decisions](docs/architecture-step.md).
 
 Plans and coder briefs use [specs by reference](docs/spec-by-reference.md) to retain the brief’s exact strings and examples.
+
+Project-local [lesson memory](docs/memory.md) is optional (`memory.enabled`, default on); inspect it with `code-forge memory list --json`.
+
+`code-forge memory capture --run <id>` learns only from confirmed signed events; replay does not duplicate lessons.
+
+Context packs rank relevant lessons by BM25 plus file globs under `memory.budget_lines` (default 40), with hand-written lessons first.
+
+`code-forge memory audit --json` reports tokens and selected lessons for published packs. Generated lessons age after `memory.age_after_runs` (default 20); hand-written lessons stay protected.

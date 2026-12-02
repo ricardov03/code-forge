@@ -133,3 +133,5 @@ when none remain. Never substitute the human verb. See
 [proof format](references/proof.md) and [autopilot](references/autopilot.md).
 
 Evidence passes are listed separately as `auto_passed` by `run status` and `run human-checks list`. Use `run human-checks audit --run <r> [--json]` to re-hash proof and evidence. Only the owner may run `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"`: terminal confirmation, active run, no active grant, no `--yes`. Reopened checks hold `run end`, including for landed blocks.
+
+Optional [local memory](references/memory.md) learns only from confirmed run events and selects lessons in the context pack. `memory audit --json` shows published-pack tokens and lesson use. Hand-written lessons go first and are protected from aging; `memory.enabled: false` preserves the original pack.

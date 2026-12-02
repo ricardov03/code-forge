@@ -662,6 +662,16 @@
         }
       }
     },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional project-local Go lesson memory; no model, database or network.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Enable automatic capture and lesson selection. False preserves the original context pack." },
+        "budget_lines": { "type": "integer", "minimum": 0, "default": 40, "description": "Lesson line budget; handwritten context.lessons gets priority. Generated lessons also fit the remaining context.max_lines cap." },
+        "age_after_runs": { "type": "integer", "minimum": 1, "default": 20, "description": "Age generated lessons after this many distinct subsequent published runs without use; handwritten lessons are protected." }
+      }
+    },
     "context": {
       "type": "object",
       "additionalProperties": false,
