@@ -142,7 +142,7 @@ func TestB456ReportJSONHasAllSectionsAndFlaky(t *testing.T) {
 	}
 	var compact bytes.Buffer
 	_ = json.Compact(&compact, parsed["cost_per_block"])
-	wantCost := `[{"run":"r1","block":"B1","level":"L2","lane":"codex","completed":true,"reviewUsd":0.25,"coderUsd":0.15,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":4530000,"humanWaitMs":null,"totalUsd":0.4,"unknownUsdSessions":1,"gateTimeMs":65000}]`
+	wantCost := `[{"run":"r1","block":"B1","level":"L2","lane":"codex","completed":true,"reviewUsd":0.25,"coderUsd":0.15,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":4530000,"humanWaitMs":null,"totalUsd":0.4,"unknownUsdSessions":1,"gateTimeMs":65000,"reReviewCount":0}]`
 	if compact.String() != wantCost {
 		t.Fatalf("cost_per_block %s\nwant %s", compact.String(), wantCost)
 	}

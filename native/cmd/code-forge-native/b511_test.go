@@ -141,7 +141,7 @@ func TestB511RunStartLaunchesTheGoWorker(t *testing.T) {
 	})
 
 	code, out, errs := runVerbCall(t, "start", "--cwd", f.repo, "--run", runID)
-	m := regexp.MustCompile(`^run ` + runID + ` started · engine auto · worker pid (\d+)\n$`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`^run ` + runID + ` started · engine auto · mode plan \(auto: classification failed: no task brief\) · worker pid (\d+)\n$`).FindStringSubmatch(out)
 	if code != 0 || errs != "" || m == nil {
 		t.Fatalf("start = %d %q %q", code, out, errs)
 	}
@@ -164,7 +164,7 @@ func TestB511RunStartLaunchesTheGoWorker(t *testing.T) {
 		t.Fatalf("record: %#v", record)
 	}
 	rows := f.startRows(t, runID)
-	if len(rows) != 2 || rows[0]["event"] != "run.start" || rows[0]["worker_pinned"] != false || rows[1]["event"] != "worker.reattach" || rows[1]["pid"] != float64(pid) {
+	if len(rows) != 3 || rows[0]["event"] != "run.start" || rows[0]["worker_pinned"] != false || rows[1]["event"] != "run.mode_auto" || rows[2]["event"] != "worker.reattach" || rows[2]["pid"] != float64(pid) {
 		t.Fatalf("rows: %#v", rows)
 	}
 
@@ -184,7 +184,7 @@ func TestB511RunStartLaunchesTheGoWorker(t *testing.T) {
 	if workers := record["workers"].([]any); len(workers) != 2 || workers[1].(map[string]any)["pid"] != float64(added) {
 		t.Fatalf("record after add: %#v", record)
 	}
-	if rows := f.startRows(t, runID); len(rows) != 3 || rows[2]["event"] != "worker.add" || rows[2]["pid"] != float64(added) {
+	if rows := f.startRows(t, runID); len(rows) != 4 || rows[3]["event"] != "worker.add" || rows[3]["pid"] != float64(added) {
 		t.Fatalf("rows after add: %#v", rows)
 	}
 	code, out, errs = runVerbCall(t, "start", "--add-worker", "--run", runID)
@@ -251,7 +251,7 @@ func TestB511RunStartNeedsNoNode(t *testing.T) {
 	t.Setenv("CODE_FORGE_NATIVE", "1")
 	t.Setenv("CODE_FORGE_HANDOVER_LOG", "1")
 	code, out, errs := runVerbCall(t, "start", "--cwd", f.repo, "--run", "r-red")
-	if code != 0 || !regexp.MustCompile(`^run r-red started · engine auto · worker pid \d+\n$`).MatchString(out) || errs != "" {
+	if code != 0 || !regexp.MustCompile(`^run r-red started · engine auto · mode plan \(auto: classification failed: no task brief\) · worker pid \d+\n$`).MatchString(out) || errs != "" {
 		t.Fatalf("start = %d %q %q", code, out, errs)
 	}
 	f.rewriteSnapshot(t, "r-red", "project:\n  slug: unit\nreview:\n  workers: 2\n")
