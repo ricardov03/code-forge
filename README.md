@@ -25,6 +25,8 @@ tip in isolation, requires green CI for that SHA and fast-forwards local main.
 It may push a combined CI branch and open a draft PR; it never pushes main.
 See [fast lanes](docs/native-engine.md#fast-lanes).
 
+Embedded [stack packs](docs/architecture-packs.md) describe architecture packages, rules and checks as data; the Go loader validates and selects recommendations without running installs. The shipped Laravel pack selects DTOs, Boost, Pest, Pint, Larastan and domain-specific money, tenancy and API defaults.
+
 ## Install
 
 Requires git, and npm to install (any Node that runs npm; code-forge itself never runs Node). Install the CLI with `npm install -g @codedology/code-forge`.
