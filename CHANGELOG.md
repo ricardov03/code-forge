@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- Required macOS stable Go CI shares Ubuntu’s six shards, runs race on one shard and all other packages, with a local matrix guard and no skip list (B1030).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed
