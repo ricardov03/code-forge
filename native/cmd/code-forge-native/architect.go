@@ -10,7 +10,7 @@ import (
 )
 
 const architectCheckUsage = "usage: code-forge architect check [--file <path>] [--json]\n"
-const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json] | apply [--dry-run] [--json] | rules [--json] | docs-check [--server <id>] [--timeout-ms <n>] [--json]\n"
+const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs\n"
 
 func init() {
 	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check", "apply", "rules", "docs-check"}, subUsage: map[string]string{"check": architectCheckUsage, "apply": "usage: code-forge architect apply [--dry-run] [--json]\n", "rules": "usage: code-forge architect rules [--json]\n", "docs-check": "usage: code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]\n"}, prepare: prepareArchitect}.run

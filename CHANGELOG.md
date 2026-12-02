@@ -44,6 +44,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Keep architecture docs-check flags and memory aging flags on their own commands in help and the command reference (B1060, B1056).
+
 - Recognize architect and memory commands and architecture precommit checks in command telemetry (B1057, B830).
 
 - Keep review decision annotations optional and nullable across providers while rejecting malformed and unknown ids (B837).

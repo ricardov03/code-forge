@@ -29,6 +29,30 @@ func TestB801EveryCommandHasAReference(t *testing.T) {
 	if problems := helpRefProblems(); len(problems) > 0 {
 		t.Fatalf("the command reference is incomplete:\n%s", strings.Join(problems, "\n"))
 	}
+	// B1056/B1060: each command documents only flags its parser accepts.
+	for _, tc := range []struct {
+		name  string
+		flags []string
+	}{
+		{"architect", []string{"--answers", "--update", "--json"}},
+		{"architect docs-check", []string{"--server", "--timeout-ms", "--json"}},
+		{"memory list", []string{"--json"}},
+		{"memory capture", []string{"--run", "--json"}},
+		{"memory audit", []string{"--json", "--age"}},
+	} {
+		usage := helpCommandUsage(tc.name)
+		flags := helpRefFlags(tc.name, usage)
+		if len(flags) != len(tc.flags) {
+			t.Errorf("%s: flags %v, want %v", tc.name, flags, tc.flags)
+			continue
+		}
+		for i, flag := range flags {
+			if flag.Name != tc.flags[i] || flag.Meaning == "" {
+				t.Errorf("%s: flag %+v, want %s with a meaning", tc.name, flag, tc.flags[i])
+			}
+		}
+	}
+
 	saved := helpRefs["version"]
 	t.Cleanup(func() { helpRefs["version"] = saved })
 	stripped := saved

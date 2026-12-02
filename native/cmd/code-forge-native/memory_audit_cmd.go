@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	helpCommands = append(helpCommands, helpEntry{name: "memory audit", summary: "Audit pack tokens and lesson usage or apply aging"})
+	helpCommands = append(helpCommands, helpEntry{name: "memory audit", summary: "Audit pack tokens and lesson usage or apply aging", options: []helpOption{helpJSONOption, {"--age", "Apply aging to generated idle lessons"}}})
 	helpRefs["memory audit"] = helpRef{when: "Inspect published pack tokens, lesson use and idle runs; --age prunes generated idle lessons.", flags: map[string]string{"--age": "Apply aging using memory.age_after_runs; handwritten lessons are protected."}, examples: []helpRefExample{helpRefEx("none", "memory audit --json")}, related: []string{"memory list", "context pack"}}
 }
 func memoryAuditCommand(args []string) int {
@@ -23,7 +23,7 @@ func memoryAuditCommand(args []string) int {
 		case a == "--age" && !apply:
 			apply = true
 		default:
-			fmt.Fprint(safeStderr, memoryUsage)
+			fmt.Fprint(safeStderr, memoryAuditUsage)
 			return 2
 		}
 	}
