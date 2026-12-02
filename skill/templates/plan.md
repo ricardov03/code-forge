@@ -10,7 +10,7 @@
 
 ## §0 Facts sheet (verbatim)
 
-<!-- the whole facts sheet, unchanged; `forge plan check` looks for its sha here -->
+<!-- paste the generated facts sheet unchanged, placing its single Specs section at the placeholder below; forge plan check looks for its sha here -->
 
 ### §0.x Acceptance clauses the facts sheet cannot back
 
@@ -18,15 +18,19 @@
 
 - B3 `--flag` (F4, UNVERIFIABLE) — tolerance: <how the block's acceptance survives it>
 
+## Specs
+
+<!-- Replace this placeholder with the facts sheet’s complete generated Specs section, unchanged. Keep one Specs section. It carries the brief pointer + full sha256, then numbered S# clauses in ~~~spec fences. Never retype, summarize or paraphrase an error, exact string or example. -->
+
 ## §1 Architecture decision
 
-Chosen approach and why · rejected alternatives (one line each) · the project conventions that apply · risk class of this tranche (`harden.md` §3).
+Cite accepted ids from `docs/architecture.md` (for example `A3 money`); revise a decision through `architect --update` before superseding its constraints. Chosen approach and why · rejected alternatives (one line each) · the project conventions that apply · risk class of this tranche (`harden.md` §3).
 
 ## §2 Blocks
 
-| id | title | level | depends_on | owned_files | cases | lines | acceptance (clauses, each naming its test ids and fact ids) | test_command | commit_message |
+| id | title | level | depends_on | owned_files | cases | lines | acceptance (clauses, each citing S# ids, test ids and fact ids) | test_command | commit_message |
 |---|---|---|---|---|---|---|---|---|---|
-| B1 | … | L1 | — | `cmd/status.go`, `cmd/status_test.go` | 4 | 500 | (1) … (F3) · (2) regression: --json preserves prior output (TestStatusLegacy, F3) | `go test ./cmd -run '^(TestNewField\|TestStatusLegacy)$'` | … |
+| B1 | … | L1 | — | `cmd/status.go`, `cmd/status_test.go` | 4 | 500 | (1) S1 (TestNewField, F3) · (2) regression: --json preserves prior output (S2, TestStatusLegacy, F3) | `go test ./cmd -run '^(TestNewField\|TestStatusLegacy)$'` | … |
 
 For each touched existing command, flag or endpoint backed by a VERIFIED fact,
 include `regression: <interface> preserves <prior behaviour> (TestName, F#)`.
@@ -35,6 +39,8 @@ Facts should cite owned source paths in their evidence commands; a fact token
 mentioned in acceptance also links it to an existing owned file or directory.
 New files without an existing owned prefix are greenfield. The normal block
 gate runs these tests; `plan check` validates their declaration (B1034).
+
+Every acceptance clause cites at least one S#; every S# is cited. Use pointers to the exact source text above.
 
 Acceptance clauses are numbered `(1) … · (2) …` (or separated by `;`); `forge plan check` splits the cell on both and checks each clause on its own.
 

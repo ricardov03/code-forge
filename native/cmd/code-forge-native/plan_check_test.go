@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,4 +188,93 @@ func TestB475PlanCheckHandsOverOddCases(t *testing.T) {
 	expectHandover(t, "plan-check-limits", "plan", "check", "plans/x.plan.md", "--slug", "lanes")
 	planCheckProject(t, "", `{"fact_id":"F1"`, `null,{"fact_id":"F1"`)
 	expectHandover(t, "plan-check-node-throws", "plan", "check", "plans/x.plan.md", "--slug", "lanes")
+}
+
+func TestB836PlanDecisions(t *testing.T) {
+	home, repo := planCheckProject(t, "architecture:\n  file: docs/architecture.md\n")
+	writeHomeFile(t, filepath.Join(home, ".code-forge/ledger"), "lanes.jsonl", `{"event":"decision","question":"lane","block":"B1","answer":"L1","source":"jev"}`+"\n"+`{"event":"decision","question":"lane","block":"B2","answer":"L2","source":"rules"}`+"\n"+`{"event":"decision","question":"lane","block":"B3","answer":"L1","source":"jev"}`+"\n")
+	path := filepath.Join(repo, "plans/x.plan.md")
+	base, _ := os.ReadFile(path)
+	check := func(want int, needle string) {
+		t.Helper()
+		code, out, e := runCaptured(t, "plan", "check", "plans/x.plan.md", "--slug", "lanes")
+		if code != want || !strings.Contains(out+e, needle) {
+			t.Fatalf("want %d %s got %d %s %s", want, needle, code, out, e)
+		}
+	}
+	check(1, "code-forge architect")
+	doc := "## Money\n| id | decision | choice | date | status | why | revisit | forbid |\n|---|---|---|---|---|---|---|---|\n| A3 | money | minor units | 2026-12-02 | accepted | precision | no | float.*money |\n## Commands\n- test\n"
+	writeHomeFile(t, repo, "docs/architecture.md", doc)
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA3\n")
+	check(0, "plan check: ok")
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA9\n")
+	check(1, "A9")
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA3\nAdd a float money column.\n")
+	check(1, "A3")
+	writeHomeFile(t, repo, "docs/architecture.md", strings.Replace(doc, "float.*money", "[", 1))
+	check(1, "invalid forbid pattern")
+	doc = strings.Replace(doc, "| accepted |", "| superseded by A4 |", 1) + "\n## Money\n| id | decision | choice | date | status | why | revisit |\n|---|---|---|---|---|---|---|\n| A4 | money | reviewed exception | 2026-12-02 | accepted | approved revision | no |\n"
+	writeHomeFile(t, repo, "docs/architecture.md", doc)
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA4\nAdd a float money column.\n")
+	check(0, "plan check: ok")
+}
+
+func TestB1055SpecReferences(t *testing.T) {
+	for _, tc := range []struct{ name, change, want string }{
+		{"valid", "", ""}, {"uncited", "uncited", "uncited S2"}, {"missing", "missing", "missing S9"}, {"altered", "altered", "S1 quote is not in brief"}, {"uncited clause", "clause", "acceptance clause must cite S#"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, repo := planCheckProject(t, "")
+			writeHomeFile(t, filepath.Join(home, ".code-forge/ledger"), "lanes.jsonl", `{"event":"decision","question":"lane","block":"B1","answer":"L1","source":"jev"}`+"\n"+`{"event":"decision","question":"lane","block":"B2","answer":"L2","source":"rules"}`+"\n"+`{"event":"decision","question":"lane","block":"B3","answer":"L1","source":"jev"}`+"\n")
+			file := filepath.Join(repo, "plans/x.plan.md")
+			data, _ := os.ReadFile(file)
+			text := string(data)
+			// Every real acceptance clause in the fixture now cites the exact brief.
+			text = strings.ReplaceAll(text, "(1)", "(S1, 1)")
+			brief, _ := os.ReadFile(filepath.Join(repo, "briefs/tool-brief.md"))
+			quote := string(brief)
+			if tc.change == "altered" {
+				quote = "Paraphrased error that the owner did not write."
+			}
+			specs := "\n## Specs\n\n### S1\n\n~~~~spec\n" + quote + "\n~~~~\n"
+			if tc.change == "uncited" {
+				specs += "\n### S2\n\n~~~~spec\n" + string(brief) + "\n~~~~\n"
+			}
+			if tc.change == "missing" {
+				text = strings.Replace(text, "(S1, 1)", "(S9, 1)", 1)
+			}
+			if tc.change == "clause" {
+				text = strings.Replace(text, "(S1, 1)", "(1)", 1)
+			}
+			writeHomeFile(t, repo, "plans/x.plan.md", text+specs)
+			code, out, e := runCaptured(t, "plan", "check", "plans/x.plan.md", "--slug", "lanes")
+			if tc.want == "" {
+				if code != 0 {
+					t.Fatalf("valid plan: %d %s %s", code, out, e)
+				}
+			} else if code != 1 || !strings.Contains(e, tc.want) {
+				t.Fatalf("want %s got %d %s %s", tc.want, code, out, e)
+			}
+		})
+	}
+}
+
+func TestB1055QuotedPlanStructure(t *testing.T) {
+	home, repo := planCheckProject(t, "")
+	writeHomeFile(t, filepath.Join(home, ".code-forge/ledger"), "lanes.jsonl", `{"event":"decision","question":"lane","block":"B1","answer":"L1","source":"jev"}`+"\n"+`{"event":"decision","question":"lane","block":"B2","answer":"L2","source":"rules"}`+"\n"+`{"event":"decision","question":"lane","block":"B3","answer":"L1","source":"jev"}`+"\n")
+	file := filepath.Join(repo, "plans/x.plan.md")
+	data, _ := os.ReadFile(file)
+	briefPath := filepath.Join(repo, "briefs/tool-brief.md")
+	brief, _ := os.ReadFile(briefPath)
+	originalHash := fmt.Sprintf("%x", sha256.Sum256(brief))
+	brief = append(brief, []byte("\n| id | owned_files | acceptance |\n|---|---|---|\n| B99 | quoted.txt | example only |\n")...)
+	writeHomeFile(t, repo, "briefs/tool-brief.md", string(brief))
+	text := strings.ReplaceAll(string(data), "(1)", "(S1, 1)")
+	text = strings.Replace(text, originalHash, fmt.Sprintf("%x", sha256.Sum256(brief)), 1)
+	text += "\n## Specs\n\n### S1\n\n~~~~spec\n" + string(brief) + "\n~~~~\n"
+	writeHomeFile(t, repo, "plans/x.plan.md", text)
+	code, out, e := runCaptured(t, "plan", "check", "plans/x.plan.md", "--slug", "lanes")
+	if code != 0 || !strings.Contains(out, "ok (3 blocks)") {
+		t.Fatalf("quoted table became plan structure: %d %s %s", code, out, e)
+	}
 }

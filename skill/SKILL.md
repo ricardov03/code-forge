@@ -38,6 +38,8 @@ State lives in the plan file's header — `facts → planned → hardened → co
 
 ## §3 The loop
 
+0. For a new project, run `code-forge architect` before facts when `docs/architecture.md` is missing; see [architect](references/architect.md).
+
 1. `forge facts --brief <brief> --out <plans_dir>/<slug>.facts.md` — an L0 delegate checks every claim with one read-only command (a flag only with `grep -rn -- <flag> <source folder>`, never `--help`). You read the sheet; you never read the sources yourself (`references/plan.md` §0).
 2. `forge author --job plan --brief <brief> --facts <sheet> --out <plan>` — refuses without `--facts` (exit 2) and refuses a sheet older than the brief. The draft's §0 is the sheet, verbatim.
 3. Harden: `forge author --job harden --brief <brief> --facts <sheet> --draft <plan> --answers <file>` until `questions[]` is empty. The human answers; you relay, never answer for them (`references/harden.md`). Before the exit gate, record each block's lane: `forge jev ask lane --block <id> --plan <plan> --state <file>` (`--rules` without Jev); the plan's level must equal it. Exit gate: `forge plan check <plan>` green, with a lane for every block on its `lanes:` line (`references/plan.md`).
@@ -131,3 +133,5 @@ when none remain. Never substitute the human verb. See
 [proof format](references/proof.md) and [autopilot](references/autopilot.md).
 
 Evidence passes are listed separately as `auto_passed` by `run status` and `run human-checks list`. Use `run human-checks audit --run <r> [--json]` to re-hash proof and evidence. Only the owner may run `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"`: terminal confirmation, active run, no active grant, no `--yes`. Reopened checks hold `run end`, including for landed blocks.
+
+Optional [local memory](references/memory.md) learns only from confirmed run events and selects lessons in the context pack. `memory audit --json` shows published-pack tokens and lesson use. Hand-written lessons go first and are protected from aging; `memory.enabled: false` preserves the original pack.

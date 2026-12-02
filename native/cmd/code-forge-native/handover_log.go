@@ -55,6 +55,7 @@ func handoverLogPath() string {
 // subcommands, may be recorded. Other tokens can be private argument values;
 // store "unknown" for them, or an empty field when the argument is absent.
 var handoverCommands = map[string]string{
+	"architect":     "check apply rules docs-check",
 	"author":        "",
 	"audit":         "commands",
 	"autopilot":     "start status stop ask waive round level approve binnacle log",
@@ -67,7 +68,7 @@ var handoverCommands = map[string]string{
 	"docs":          "sync path",
 	"doctor":        "",
 	"facts":         "",
-	"gates":         "detect run secret-scan safe-edit scope acceptance transcript-grep",
+	"gates":         "detect run precommit secret-scan safe-edit scope acceptance transcript-grep",
 	"heal":          "list show run",
 	"help":          "",
 	"init":          "",
@@ -78,6 +79,7 @@ var handoverCommands = map[string]string{
 	"ledger":        "calibration outcome tail add outside-review",
 	"list":          "",
 	"logs":          "summary clear path report handovers",
+	"memory":        "list capture audit",
 	"models":        "",
 	"native-status": "",
 	"outcome":       "seal check record",

@@ -2,6 +2,8 @@
 
 ## §0 Facts before design (step 0 of every plan)
 
+When the configured architecture file is missing, run `code-forge architect` first (non-TTY: provide `--answers`). Plans cite its ids in §1. `plan check` checks `architecture.file` when set, rejects unknown ids and pinned `forbid` patterns unless §1 cites a newer superseding row. Brief-mode runs skip planning.
+
 Run `forge facts --brief <brief> [--sources <path>...] --out <plans_dir>/<slug>.facts.md` before anything else.
 
 Claims come from the brief only. `--sources <path>` chooses where checks run. Source text adds no claims.
@@ -94,3 +96,11 @@ plan decision with `previous_mode: plan`. Missing evidence or a classifier failu
 means plan mode. Keep the reason alongside the decision for the owner.
 `--rules` takes explicit `risk`, `understood`, `contained` and
 `resumable_from_diff` facts; never invent positive facts to obtain brief mode.
+
+The facts snapshot includes the architecture file automatically. `decision A3` is verified directly from accepted rows; superseded or missing ids are NOT-FOUND. The model cannot override this check.
+
+## Specs by reference
+
+Facts copies the brief bytes into numbered `S#` source paragraphs under `## Specs`, with the brief pointer and sha256. Copy that section unchanged into the plan once. Each acceptance clause cites S# ids and test ids; every spec is used. The coder brief gives the plan/facts pointer, S# ids and source sha, so exact strings, errors and examples stay verbatim. Do not summarize the source. See [format](../../docs/spec-by-reference.md).
+
+`plan check` refuses an unused S# clause, an acceptance clause without an S# citation, a citation to an undefined S#, and a quote whose bytes are absent from the facts sheet’s original brief. The brief SHA is checked as before. Fenced quotes never become plan block tables. Existing plans with neither a Specs section nor S# citations retain their previous checks.

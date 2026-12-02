@@ -36,6 +36,8 @@ import (
 // its schema reports invalid types for owner repair, without adding a migration.
 // B1050: review.passive is a current snapshot-frozen path list: preserve it;
 // invalid list shapes are schema issues, never silently converted or removed.
+// B836: architecture.file is current; preserve its path and comments on upgrade.
+// No migration applies to an absent optional architecture section.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //
@@ -65,7 +67,7 @@ const cfxInvariantsReason = "gates.extra.invariants is refused since 0.22.0 and 
 
 const cfxInvariantsByHand = "remove gates.extra.invariants from .code-forge.yml; to run its script as a gate, add it to gates.custom as {name, argv}"
 
-var cfxRules = []cfxRule{
+var cfxRules = append([]cfxRule{
 	{
 		name:   "gates-extra-invariants",
 		reason: cfxInvariantsReason,
@@ -99,7 +101,7 @@ var cfxRules = []cfxRule{
 			return "to run " + strconv.Quote(config.MaskSecrets(script)) + " as a gate, add it to gates.custom as {name, argv}"
 		},
 	},
-}
+}, cfxArchitectureRules()...)
 
 // cfxResult is one fixer pass over a config text.
 type cfxResult struct {

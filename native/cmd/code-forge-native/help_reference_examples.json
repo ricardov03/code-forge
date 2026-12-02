@@ -1,6 +1,141 @@
 {
   "version": 1,
   "commands": {
+    "architect": {
+      "examples": [
+        {
+          "args": "architect --answers missing.yml --json",
+          "exit": 2,
+          "out": "{\"ok\":false,\"error\":\"open <repo>/missing.yml: no such file or directory\",\"next\":null}\nopen <repo>/missing.yml: no such file or directory"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "architect apply": {
+      "examples": [
+        {
+          "args": "architect apply --dry-run --json",
+          "exit": 1,
+          "out": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "architect check": {
+      "examples": [
+        {
+          "args": "architect check --json",
+          "exit": 1,
+          "out": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "architect docs-check": {
+      "examples": [
+        {
+          "args": "architect docs-check --json",
+          "exit": 1,
+          "out": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "architect rules": {
+      "examples": [
+        {
+          "args": "architect rules --json",
+          "exit": 1,
+          "out": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      }
+    },
     "audit": {
       "examples": [
         {
@@ -15,7 +150,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":133,\"checks\":266,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"audit\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"audit\",\"check\":\"bad-flag\",\"result\":\"ok\",\"severity\":\"…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":143,\"checks\":286,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -1379,7 +1514,7 @@
         {
           "args": "gates --help",
           "exit": 0,
-          "out": "Description:\n  Run the project gates and the safety checks\n\nUsage:\n  usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n    gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n    gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n    gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n    gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n    gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n    gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n    gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.\n\nAvailable commands:\n  gates acceptance       Check each acceptance clause has a passing test\n…"
+          "out": "Description:\n  Run the project gates and the safety checks\n\nUsage:\n  usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n    gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n    gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n    gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n    gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n    gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n    gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n    gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.\n\nAvailable commands:\n  gates acceptance       Check each acceptance clause has a passing test\n…"
         }
       ]
     },
@@ -1400,6 +1535,29 @@
           "out": "{\"stack\":\"unknown\",\"test\":[\"sh\",\"test/a.test.sh\"],\"lint\":null,\"types\":null,\"format\":null,\"rerun_failed\":1}"
         }
       ]
+    },
+    "gates precommit": {
+      "examples": [
+        {
+          "args": "gates precommit --json",
+          "exit": 0,
+          "out": "{\"ok\":true,\"results\":[{\"gate\":\"test\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true,\"code\":null,\"stdout\":\"\",\"stderr\":\"\"},{\"gate\":\"lint\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true,\"code\":null,\"stdout\":\"\",\"stderr\":\"\"},{\"gate\":\"types\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true…"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "results",
+            "type": "array"
+          }
+        ]
+      }
     },
     "gates run": {
       "examples": [
@@ -1533,7 +1691,7 @@
         {
           "args": "help --json",
           "exit": 0,
-          "out": "[{\"name\":\"audit\",\"summary\":\"Audit every command before a major release\",\"owner\":false,\"group\":\"audit\"},{\"name\":\"audit commands\",\"summary\":\"Run every command in a throwaway HOME and write the audit report\",\"owner\":false,\"group\":\"audit\"},{\"name\":\"author\",\"summary\":\"Write or harden a plan draft from a …"
+          "out": "[{\"name\":\"architect\",\"summary\":\"Record architecture decisions\",\"owner\":false,\"group\":\"architect\"},{\"name\":\"architect apply\",\"summary\":\"Prepare architecture foundations\",\"owner\":false,\"group\":\"architect\"},{\"name\":\"architect check\",\"summary\":\"Validate architecture decisions\",\"owner\":false,\"group\":\"arc…"
         }
       ],
       "json": {
@@ -1833,6 +1991,75 @@
             "type": "array (empty in the example)"
           }
         ]
+      }
+    },
+    "memory": {
+      "examples": [
+        {
+          "args": "memory --help",
+          "exit": 0,
+          "out": "Description:\n  Inspect local lesson memory\n\nUsage:\n  usage: code-forge memory list [--json]\n         code-forge memory capture --run <id> [--json]\n         code-forge memory audit [--json] [--age]\n\nAvailable commands:\n  memory audit    Audit pack tokens and lesson usage or apply aging\n  memory capture  Capture lessons from confirmed signed events\n  memory list     List project lessons in deterministic order\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "memory audit": {
+      "examples": [
+        {
+          "args": "memory audit --json",
+          "exit": 0,
+          "out": "{\"lessons\":[],\"packs\":[],\"aged\":[]}"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "lessons",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "packs",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "aged",
+            "type": "array (empty in the example)"
+          }
+        ]
+      }
+    },
+    "memory capture": {
+      "examples": [
+        {
+          "args": "memory capture --run {run} --json",
+          "exit": 0,
+          "out": "{\"captured\":0}"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "captured",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "memory list": {
+      "examples": [
+        {
+          "args": "memory list --json",
+          "exit": 0,
+          "out": "[]"
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "lines": "one",
+        "keys": []
       }
     },
     "models": {

@@ -313,6 +313,11 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		}
 		top, base, inTree = real, sha, true
 	}
+	if step == nil || step.dry == nil {
+		if err := hardChecks(filepath.Join(top, gatecheck.Prefix(mainTop, workspace)), cfg, stderr); err != nil {
+			return fail(err)
+		}
+	}
 	if !deciding && requireHuman && flags["no-require-reviews"] != true {
 		grant, _ := autopilot.ReadNode(record, time.Now())
 		active := false
@@ -352,6 +357,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 	ledgerDir := filepath.Join(home, ".code-forge/ledger")
 	var rows []gatecheck.Row
 	var all []ledger.Row
+
 	// B717: Node restarts changed stopped findings before closeBlock's run
 	// lock (requeueStoppedFiles, then a --wait-block join), then reads the
 	// rows again.

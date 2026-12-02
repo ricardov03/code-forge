@@ -457,3 +457,9 @@ The CHANGELOG union driver keeps additions from lanes based before a release in 
 the command and config references; one write pass is sufficient before `--check` (B1022).
 
 **Skill paths (B1033).** `context.skills` lists exact repository-relative `SKILL.md` paths or globs. Exact paths always apply; glob candidates use owned-file stack rules ([details](../../docs/coder-inputs.md#skill-paths-b1033)). Missing paths and escaping symlinks are context errors. Packs sort and deduplicate paths without reading skill contents. Paths count toward the existing `max_lines`; lessons still cut first. If the fixed header plus skill paths cannot fit, the pack refuses instead of increasing its cap.
+
+For architecture machine rules, run `code-forge gates precommit` before review
+and commit. The context pack lists the exact command and hard check ids. Fix
+failures: auth, money, tenant and migration checks cannot be waived by agents.
+Close checks current content again; the ordinary gates also enforce these rules
+through any block-kind selection.

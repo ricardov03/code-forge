@@ -176,7 +176,7 @@ func TestB582FactsCodexStepMatchesNode(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := b582Mask(fcReport(base, code, stdout, stderr))
-			if got != b582Mask(fcMask(string(want))) {
+			if got != b582Mask(fcMask(fcWaveDWant(t, want, base))) {
 				t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, want)
 			}
 			// served in Go: no hand-over row

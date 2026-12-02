@@ -827,8 +827,19 @@ See [Releasing](releasing.md).
 
 ## Red→green proof for Go tests (B957)
 
-`code-forge proof red-green` has no Go runner, so a lane proves its new Go tests with the
-maintainer tool `native/cmd/cf-redgreen` (not shipped):
+B995 adds a built-in Go runner to `code-forge proof red-green <block> --run <r> --test
+<file_test.go[::TestName]>`. It runs only the file's top-level tests (or one exact function),
+using the nearest in-worktree module and `go test -count=1 -trimpath -p 2 -json` with an anchored
+name filter. Assertion failures are RED; build failures, panics, skipped/missing tests and
+process failures are RED_INVALID; GREEN requires every selected test to pass. Other `_test.go`
+files stay at tip during source reversion. Each step has a disposable HOME inside the proof
+worktree, clean Git config and `GOTOOLCHAIN=local`; test children do not inherit
+`CODE_FORGE_RUN_ID`. The CLI retains its normal HOME. B827's signed proof row now supports
+`runner: go`, `failed_tests` and environment key names without values. See
+[proof runners](../skill/references/proof.md) for selection.
+
+A lane can also prove all new Go functions against a commit with the maintainer tool
+`native/cmd/cf-redgreen` (not shipped):
 
 ```
 go -C native run ./cmd/cf-redgreen --base <sha> [--out <file>] <test files...>
@@ -1013,3 +1024,38 @@ The Go session budget gate records `budget.warn` at 50%, 80% and 100% of
 actual run or autopilot-category spend, once per threshold and scope (per
 grant for categories), and includes it in the binnacle timeline/full log.
 Existing category `stop_at` and run budget refusals are unchanged.
+
+`architect check` validates architecture decision tables entirely in Go.
+
+`architect [--answers <yaml>] [--update] [--json]` runs the stack interview in Go, reusing init’s terminal prompts and stack profile detection.
+
+`plan check` enforces configured architecture ids and pinned forbid patterns in Go; `facts` verifies decision claims from the sealed snapshot.
+
+`facts` emits verbatim S# source paragraphs with the brief pointer and sha256, directly from the original byte buffer in Go.
+
+`plan check` validates S# citations and verbatim source quotes in Go. Fenced source content cannot introduce executable plan tables.
+
+## Stack pack library (B832)
+
+`native/packs` embeds stack data, validates package entries and asset paths, and selects packages, rules, templates and checks from a plain flag set. It never executes the commands. See [pack format](architecture-packs.md). The architect CLI integration belongs to the architecture lane.
+
+The shipped Laravel pack (B833) supplies dependency facts, short rules and copyable
+PHP/Pest check templates. PHPStan refuses baselines before running level 6, and the
+types check compares the canonical generated contract without leaving it changed.
+Tenant boundaries require a real foundations implementation; the supplied stub fails.
+
+## Local memory (F012)
+
+`memory list`, `memory capture` and `memory audit` run in Go. The optional `native/memory` module captures confirmed signed events, ranks lessons per block inside the existing context cap, journals successful pack usage and ages only generated lessons. It uses local JSONL without a database, provider call or network. See [memory configuration and aging](memory.md).
+
+- `architect apply [--dry-run] [--json]` runs in Go: ordered pack commands,
+  rules/config/check templates and one idempotent foundations pipeline step (B834).
+
+- `gates precommit [--json]`, hard custom gate enforcement at close/land,
+  waiver refusal and passing-check review context run in Go (B835).
+
+- `architect rules [--json]`, accepted/soft architecture context and architecture
+  finding decision-id validation run in Go (B837).
+
+- Docs-MCP registration during `architect apply` and the live stdio handshake,
+  tool discovery and response gate in `architect docs-check` run in Go (B1056).

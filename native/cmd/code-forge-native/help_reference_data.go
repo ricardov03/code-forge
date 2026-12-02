@@ -176,6 +176,18 @@ func helpRefEx(state, args string) helpRefExample { return helpRefExample{state:
 
 // helpRefs is the reference part of every command, keyed by its name.
 var helpRefs = map[string]helpRef{
+	"architect": {
+		when:     "Before facts for a new project: record the stack and domain interview; use --answers without a terminal and --update to retain history.",
+		related:  []string{"architect check", "plan check"},
+		examples: []helpRefExample{helpRefEx("none", "architect --answers missing.yml --json")},
+		flags:    map[string]string{"--answers": "YAML interview answers; required without a terminal.", "--update": "Append revised decisions and mark old rows superseded."},
+	},
+	"architect check": {
+		when:     "Validate the short decision file before using its ids in a plan.",
+		related:  []string{"architect", "plan check"},
+		examples: []helpRefExample{helpRefEx("none", "architect check --json")},
+		flags:    map[string]string{"--file": "Decision file; defaults to docs/architecture.md."},
+	},
 	"author": {
 		when:     "Turn a brief and a facts sheet into a plan draft (--job plan), or check and improve a draft (--job harden).",
 		related:  []string{"facts", "plan check", "s2"},

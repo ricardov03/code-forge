@@ -27,6 +27,8 @@ tip in isolation, requires green CI for that SHA and fast-forwards local main.
 It may push a combined CI branch and open a draft PR; it never pushes main.
 See [fast lanes](docs/native-engine.md#fast-lanes).
 
+Embedded [stack packs](docs/architecture-packs.md) describe architecture packages, rules and checks as data; the Go loader validates and selects recommendations without running installs. The shipped Laravel pack selects DTOs, Boost, Pest, Pint, Larastan and domain-specific money, tenancy and API defaults.
+
 ## Install
 
 Requires git, and npm to install (any Node that runs npm; code-forge itself never runs Node). Install the CLI with `npm install -g @codedology/code-forge`.
@@ -267,3 +269,18 @@ and git diff. Missing evidence selects plan mode. See [brief mode](docs/brief-mo
 Start from a task with `code-forge run start --task plans/cart.brief.md` to choose
 brief or plan mode automatically and record the reason. Use `--brief`, `--plan`
 or `--mode brief|plan` for an explicit owner choice; these bypass classification.
+
+Use `code-forge architect` for the stack interview (`--answers answers.yml` without a terminal), then `code-forge architect check` to validate a project’s [architecture decisions](docs/architecture-step.md).
+
+Plans and coder briefs use [specs by reference](docs/spec-by-reference.md) to retain the brief’s exact strings and examples.
+
+Project-local [lesson memory](docs/memory.md) is optional (`memory.enabled`, default on); inspect it with `code-forge memory list --json`.
+
+`code-forge memory capture --run <id>` learns only from confirmed signed events; replay does not duplicate lessons.
+
+Context packs rank relevant lessons by BM25 plus file globs under `memory.budget_lines` (default 40), with hand-written lessons first.
+
+`code-forge memory audit --json` reports tokens and selected lessons for published packs. Generated lessons age after `memory.age_after_runs` (default 20); hand-written lessons stay protected.
+
+Preview stack foundations with `code-forge architect apply --dry-run`, then apply
+the rules and open the generated foundations block. See [architecture apply](docs/architecture-step.md#apply-and-foundations).

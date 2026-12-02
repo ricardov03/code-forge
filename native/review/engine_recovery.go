@@ -398,7 +398,13 @@ func (r *oneRun) spawn(cfg map[string]any) (ledger.Object, bool) {
 }
 
 func (r *oneRun) validate(res ledger.Object) Verdict {
-	return ValidateReview(res, r.packet.HunkHeaders, MinTokensOut(r.in.Cfg))
+	v := ValidateReview(res, r.packet.HunkHeaders, MinTokensOut(r.in.Cfg))
+	if v.OK {
+		if err := architectureFindingVerdict(r.in, v.Review); err != nil {
+			return Verdict{Reason: "schema", Detail: err.Error()}
+		}
+	}
+	return v
 }
 
 // baseCfg is `spec.cfg ?? cfg`.

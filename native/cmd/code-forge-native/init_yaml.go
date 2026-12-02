@@ -347,3 +347,8 @@ func (w *initYAMLWriter) pair(key string, value any, indent string) (string, err
 	}
 	return key + ":" + props + " " + body, nil
 }
+
+// initArchitectureDefaults is the decision-file entry of the init template.
+func initArchitectureDefaults() ledger.Object {
+	return ledger.Object{{Key: "file", Value: "docs/architecture.md"}}
+}

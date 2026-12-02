@@ -221,7 +221,7 @@ func TestB577FactsGlobServedLikeNode(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(base, "home", ".code-forge", "native", "handovers.jsonl")); len(data) != 0 {
 		t.Fatalf("handed over: %s", data)
 	}
-	if got, node := fcB568Mask(fcReport(base, code, stdout, stderr)), fcB568Mask(string(want)); got != node {
+	if got, node := fcB568Mask(fcReport(base, code, stdout, stderr)), fcB568Mask(fcWaveDWant(t, want, base)); got != node {
 		t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, node)
 	}
 }

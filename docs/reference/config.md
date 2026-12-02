@@ -10,6 +10,9 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 
 | Key | Type | Required | Default | Notes |
 |---|---|---|---|---|
+| `architecture` | object |  | — | Architecture decisions used by plan check and architect apply; brief runs skip the plan check. |
+| `architecture.file` | string |  | `"docs/architecture.md"` | Project-relative decision file; empty disables the plan check. |
+| `architecture.pack` | string |  | — | Stack pack for architect apply; detected from accepted backend decisions when absent. |
 | `version` | const `1` | yes | — |  |
 | `worker` | object |  | — |  |
 | `worker.idle_exit_hours` | number |  | `24` | min 0; Stop a worker after this many hours without run ledger activity, queued/running tickets or changed open worktrees. Checked at most once a minute. 0 disables idle exit and idle-run sweep classification. |
@@ -209,6 +212,8 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `gates.kinds.docs` | array<string> |  | — |  |
 | `gates.kinds.contract` | array<string> |  | — |  |
 | `gates.custom` | array<object> |  | — | Named gates run after test, lint, types and format in list order, independently even after a failure, with the same timeout and env rules. At most 20; names are unique and cannot be fixed gate names (gates-not-argv-array error rule). Custom argv refuses {test_files} and {changed_files}; --changed and light-block narrowing do not apply. Evidence uses safe relative paths or simple globs: * within a segment, ** across segments; absolute paths, backslashes, empty strings and .. segments are refused. After pass or fail, regular files under cwd are hashed (no symlinks followed), sorted by path, deduplicated and capped at 200 per gate as {path, bytes, sha256}; unmatched patterns appear in missing and do not fail the gate. Files are never copied or stored as content. gate.red includes gate and custom: true; gate.done includes custom summaries {name, ok, evidence_count, missing?}, and with --run/--block an evidence map by name. Website example: gates: {custom: [{name: build, argv: [npm, run, build]}, {name: lighthouse, argv: [npm, run, lighthouse], evidence: ['reports/**/*.json']}, {name: links, argv: [npm, run, links]}]}. |
+| `gates.custom[].hard` | boolean |  | `false` |  |
+| `gates.custom[].category` | enum: `auth`, `money`, `tenant`, `migrations`, `types`, `style`, `arch`, `other` |  | `"other"` |  |
 | `gates.custom[].name` | string | yes | — | Matches ^[a-z][a-z0-9_-]{0,31}$, unique in the list, and not test, lint, types or format. |
 | `gates.custom[].argv` | array<string> | yes | — | minItems 1 |
 | `gates.custom[].env` | object |  | — |  |
@@ -282,6 +287,10 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `keys.<key>` | string |  | — | user-defined key |
 | `tmp` | object |  | — |  |
 | `tmp.root` | string \| null |  | `null` |  |
+| `memory` | object |  | — | Optional project-local Go lesson memory; no model, database or network. |
+| `memory.enabled` | boolean |  | `true` | Enable automatic capture and lesson selection. False preserves the original context pack. |
+| `memory.budget_lines` | integer |  | `40` | min 0; Lesson line budget; handwritten context.lessons gets priority. Generated lessons also fit the remaining context.max_lines cap. |
+| `memory.age_after_runs` | integer |  | `20` | min 1; Age generated lessons after this many distinct subsequent published runs without use; handwritten lessons are protected. |
 | `context` | object |  | — | The coder context pack. `code-forge context pack --run <id> --block <id>` builds one pack per block from it (header, commands, rules, lessons; cut to max_lines), and every review packet carries the rules and lessons in its project-rules digest. The whole key is read from the live config, not the run-start snapshot: it is not authority, and `run reload` accepts a change to it — except require_coder_tests, which is authority, read from the snapshot only and fixed for the run. Without this key packets are unchanged. |
 | `context.skills` | array<string> |  | `[]` | Repository-relative SKILL.md paths or globs (*, **, ?, character classes). Packs list sorted exact paths only, never skill text. Explicit paths always apply; recognized stack names from globs match owned-file rules. Missing, escaping or invalid paths are context errors. Paths count against max_lines; lessons still cut first. |
 | `context.rules` | array<string> |  | `[]` | Rules files (paths relative to the repository root), in order. Read from the main tree; a missing file or a path outside the repository is refused. |

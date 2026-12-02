@@ -41,7 +41,7 @@ func ResolveCustomErr(p *Plan, configured map[string]any) error {
 		if a, ok := m["evidence"].([]any); ok {
 			patterns = Strings(a)
 		}
-		p.Custom = append(p.Custom, Custom{name, c, patterns})
+		p.Custom = append(p.Custom, Custom{Name: name, Command: c, Evidence: patterns, Hard: IsHard(m), Category: fmt.Sprint(m["category"])})
 	}
 	return nil
 }

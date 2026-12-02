@@ -108,6 +108,8 @@ func jsToNumber(v any) float64 {
 // Node walks it.
 type schemaNode struct {
 	typ       string
+	nullable  bool
+	pattern   *regexp.Regexp
 	maxLength int // -1 = none
 	minLength int
 	minimum   *float64
@@ -137,6 +139,7 @@ var findingSchema = func() *schemaNode {
 			{"line_end", &schemaNode{typ: "integer", maxLength: -1, minimum: &zero}},
 			{"severity", &schemaNode{typ: "string", maxLength: -1, enum: []string{"critical", "warning", "nit"}}},
 			{"category", str(64)},
+			{"decision", &schemaNode{typ: "string", maxLength: 64, nullable: true, pattern: regexp.MustCompile(`^A[1-9][0-9]*$`)}},
 			{"claim", str(300)},
 			{"evidence", str(300)},
 			{"fix", str(300)},
@@ -166,6 +169,9 @@ var findingSchema = func() *schemaNode {
 func codePoints(s string) int { return utf8.RuneCountInString(s) }
 
 func (s *schemaNode) valid(v any) bool {
+	if v == nil && s.nullable {
+		return true
+	}
 	switch s.typ {
 	case "boolean":
 		_, ok := v.(bool)
@@ -179,6 +185,9 @@ func (s *schemaNode) valid(v any) bool {
 	case "string":
 		x, ok := v.(string)
 		if !ok {
+			return false
+		}
+		if s.pattern != nil && !s.pattern.MatchString(x) {
 			return false
 		}
 		n := codePoints(x)
