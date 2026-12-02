@@ -1013,3 +1013,13 @@ The Go session budget gate records `budget.warn` at 50%, 80% and 100% of
 actual run or autopilot-category spend, once per threshold and scope (per
 grant for categories), and includes it in the binnacle timeline/full log.
 Existing category `stop_at` and run budget refusals are unchanged.
+
+`architect check` validates architecture decision tables entirely in Go.
+
+`architect [--answers <yaml>] [--update] [--json]` runs the stack interview in Go, reusing init’s terminal prompts and stack profile detection.
+
+`plan check` enforces configured architecture ids and pinned forbid patterns in Go; `facts` verifies decision claims from the sealed snapshot.
+
+`facts` emits verbatim S# source paragraphs with the brief pointer and sha256, directly from the original byte buffer in Go.
+
+`plan check` validates S# citations and verbatim source quotes in Go. Fenced source content cannot introduce executable plan tables.

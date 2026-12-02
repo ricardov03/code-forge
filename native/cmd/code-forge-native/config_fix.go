@@ -27,6 +27,8 @@ import (
 // no migration rewrites or removes its project paths.
 // B1033: context.skills is a current additive input; preserve its paths and
 // globs unchanged while migrating unrelated legacy keys.
+// B836: architecture.file is current; preserve its path and comments on upgrade.
+// No migration applies to an absent optional architecture section.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //

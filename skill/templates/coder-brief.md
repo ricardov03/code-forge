@@ -4,8 +4,11 @@
 |---|---|
 | level | `L<n>` (the lane recorded by `forge jev ask lane --block <id>`) |
 | owned_files | `<paths…>` — edit ONLY these |
-| acceptance | `<clause (test ids)>` · … |
+| specs | `<plan-or-facts-path>#S1`, `#S2` · source brief sha256 `<sha256>` |
+| acceptance | `<S# pointers (test ids)>` · … |
 | test_command | `<quoted glob or explicit file list>` |
+
+Acceptance refers to S# ids in the sha-locked plan/facts Specs section. Read those exact quotes through the pointer; never substitute a paraphrase of strings, errors or examples. Retain the block brief pointer + sha handshake.
 
 ## Reply contract
 

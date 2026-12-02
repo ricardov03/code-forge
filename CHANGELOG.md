@@ -8,6 +8,16 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Refuse uncited, missing and altered S# specs in plan check; keep quoted brief tables and headings out of plan structure (B1055).
+
+- Copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
+
+- Check plan decision citations and pinned forbid patterns; facts verify accepted decision ids against the project architecture source (B836).
+
+- Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
+
+- Validate short architecture decision files with `architect check`, including stable ids and supersession links (B830).
+
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
 ### Fixed

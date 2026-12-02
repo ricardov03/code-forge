@@ -1,4 +1,6 @@
 [
+  {"name":"architect","summary":"Record architecture decisions","owner":false,"group":"architect"},
+  {"name":"architect check","summary":"Validate architecture decisions","owner":false,"group":"architect"},
   {"name":"audit","summary":"Audit every command before a major release","owner":false,"group":"audit"},
   {"name":"audit commands","summary":"Run every command in a throwaway HOME and write the audit report","owner":false,"group":"audit"},
   {"name":"author","summary":"Write or harden a plan draft from a brief","owner":false,"group":""},

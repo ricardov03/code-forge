@@ -508,6 +508,8 @@ func fcExtractClaims(text string, projectBins []string, topLevel map[string]bool
 	}
 	snap := func() []rune { return append([]rune{}, masked...) }
 	s := snap()
+	scan("decision", fcScanDecision(s), s)
+	s = snap()
 	scan("endpoint", fcScanEndpoint(s), s)
 	s = snap()
 	scan("package", fcScanPackage(s), s)
@@ -1473,7 +1475,7 @@ func fcRuleBroken(row fcFact, claim fcClaim, ctx fcCtx) string {
 	return ""
 }
 
-var fcKinds = []string{"flag", "command", "path", "version", "endpoint", "package", "env", "symbol"}
+var fcKinds = []string{"flag", "command", "path", "version", "endpoint", "package", "env", "symbol", "decision"}
 var fcTags = []string{"VERIFIED", "NOT-FOUND", "UNVERIFIABLE"}
 var fcFieldOrder = []string{"fact_id", "claim", "kind", "command", "output_excerpt", "tag", "why"}
 
@@ -1652,6 +1654,10 @@ func fcValidateFacts(answer any, claims []fcClaim, ctx fcCtx) ([]fcFact, []fcDow
 	downgraded := []fcDowngrade{}
 	for i, claim := range claims {
 		base := fcFact{factID: "F" + factsItoa(i+1), claim: claim.token, kind: claim.kind, source: claim.source, hasSource: claim.hasSource}
+		if claim.kind == "decision" {
+			facts = append(facts, fcArchitectureFact(base, ctx.cwd))
+			continue
+		}
 		if claim.unavailable != "" || chosen[i] < 0 {
 			why := claim.unavailable
 			if why == "" {

@@ -1,0 +1,57 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"path/filepath"
+
+	"github.com/ricardov03/code-forge/native/archdoc"
+)
+
+const architectCheckUsage = "usage: code-forge architect check [--file <path>] [--json]\n"
+const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json]\n"
+
+func init() {
+	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check"}, subUsage: map[string]string{"check": architectCheckUsage}, prepare: prepareArchitect}.run
+}
+
+// Keep subcommand dispatch here so apply can register without changing check.
+func prepareArchitect(args []string) (func(io.Writer, io.Writer) int, handoverReason, bool) {
+	if len(args) == 0 || args[0] != "check" {
+		return architectInterview(args)
+	}
+	return func(out, errOut io.Writer) int {
+		flags, pos, problem := nodeFlags(args, []string{"json"}, []string{"file"})
+		if problem != "" || len(pos) != 1 || pos[0] != "check" {
+			fmt.Fprint(errOut, architectCheckUsage)
+			return 2
+		}
+		file := flags["file"]
+		if file == "" {
+			file = archdoc.DefaultFile
+		}
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(physicalCwd(), file)
+		}
+		rows, err := archdoc.Read(file)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		if _, ok := flags["json"]; ok {
+			return architectJSON(out, rows)
+		}
+		for _, d := range rows {
+			fmt.Fprintf(out, "%s [%s] %s: %s (%s)\n", d.ID, d.Area, d.Decision, d.Choice, d.Status)
+		}
+		return 0
+	}, 0, true
+}
+
+func architectJSON(out io.Writer, v any) int {
+	if json.NewEncoder(out).Encode(v) != nil {
+		return 1
+	}
+	return 0
+}

@@ -255,3 +255,7 @@ in a [`regression:` clause](docs/plan-regressions.md) with a named Go test (B103
 
 Maintainers compare speed changes against the [ten frozen baseline tasks](docs/speed-baseline.md),
 with named red→green acceptance tests and committed report JSON (B1031).
+
+Use `code-forge architect` for the stack interview (`--answers answers.yml` without a terminal), then `code-forge architect check` to validate a project’s [architecture decisions](docs/architecture-step.md).
+
+Plans and coder briefs use [specs by reference](docs/spec-by-reference.md) to retain the brief’s exact strings and examples.

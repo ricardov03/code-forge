@@ -1019,6 +1019,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"context", []key{{[]string{"skills"}, []any{}}}},
 		{"coder", []key{{[]string{"read_deny"}, []any{}}}},
 		{"rebase", []key{{[]string{"approved_binary_sources"}, []any{}}}},
+		{"architecture", []key{{[]string{"file"}, "docs/architecture.md"}}},
 	}
 	out := ledger.Object{}
 	for _, sec := range sections {

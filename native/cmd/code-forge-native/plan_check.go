@@ -345,8 +345,19 @@ func parsePlan(text string) ([]planBlock, []planSection, []planDispatch) {
 	var heads []head
 	var dispatch []planDispatch
 	wave := "default"
+	fence := ""
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
+		if fence != "" {
+			if planMarkdownFenceClose(line, fence) {
+				fence = ""
+			}
+			continue
+		}
+		if delimiter, ok := planMarkdownFence(line); ok {
+			fence = delimiter
+			continue
+		}
 		if n, rest, ok := planHeading(line); ok {
 			heads = append(heads, head{planPlain(rest), n, i + 1})
 			if m := waveRe.FindStringSubmatch(rest); m != nil {
@@ -1253,6 +1264,8 @@ func checkPlan(in planCheckInput) (planCheckResult, error) {
 		sheetText = in.factsText
 	}
 	sheet, hasSheet := parseSheet(sheetText)
+	var specBrief []byte
+	specBriefRead := false
 	if !hasSheet {
 		errs = append(errs, "facts sheet missing: run forge facts and paste the sheet into the plan §0")
 	} else {
@@ -1279,12 +1292,15 @@ func checkPlan(in planCheckInput) (planCheckResult, error) {
 			if err != nil {
 				return planCheckResult{}, errPlanNodeThrows
 			}
+			specBrief = data
+			specBriefRead = true
 			sum := sha256.Sum256(data)
 			if hex.EncodeToString(sum[:]) != sheet.briefSha {
 				errs = append(errs, "facts sheet is stale: brief changed after it was built")
 			}
 		}
 	}
+	errs = append(errs, planCheckSpecs(in.text, blocks, specBrief, specBriefRead)...)
 	verified := map[string]bool{}
 	for _, f := range sheet.facts {
 		if f == nil {
@@ -1601,6 +1617,10 @@ func preparePlanCheck(cwd, planPath, factsPath string, hasFacts bool, text, fact
 		hasFacts: hasFacts, limits: limits, decisions: rows, root: root})
 	if err != nil {
 		return nil, hPlanCheckNodeThrows, false
+	}
+	if architectureErrors := planArchitectureErrors(root, text, cfg); len(architectureErrors) > 0 {
+		result.errors = append(result.errors, architectureErrors...)
+		result.ok = false
 	}
 	if result.hasFactsMessage {
 		return refuse(result.factsError)

@@ -8,6 +8,12 @@
   "required": ["version", "provider", "levels"],
   "$comment": "version/provider/levels are REQUIRED with NO schema-level default (a config omitting them is refused here) — `migrate.mjs` fills a MISSING `version` to CURRENT_VERSION before this schema ever runs (so an on-disk file may omit `version`), but `provider` has no such auto-fill anywhere and must be present in the loaded document.",
   "properties": {
+    "architecture": {
+      "type": "object",
+      "description": "Architecture decisions used by plan check; brief runs skip this check.",
+      "properties": {"file": {"type": "string", "default": "docs/architecture.md", "description": "Project-relative decision file; empty disables the plan check."}},
+      "additionalProperties": false
+    },
     "version": { "type": "integer", "const": 1 },
     "worker": {
       "type": "object",

@@ -155,6 +155,17 @@ func fcPlanFacts(flags map[string]any, brief string) (*fcPlan, handoverReason) {
 	for _, s := range given {
 		p.sources = append(p.sources, spawnResolve(p.cwd, s))
 	}
+	if file, err := fcArchitectureSource(p.project); err == nil {
+		if _, err := os.Stat(file); err == nil {
+			found := false
+			for _, source := range p.sources {
+				found = found || source == file
+			}
+			if !found {
+				p.sources = append(p.sources, file)
+			}
+		}
+	}
 	if run, ok := flags["run"].(string); ok {
 		p.run = &run
 	}
@@ -928,7 +939,9 @@ func fcSessionAndSheet(p *fcPlan, root, dir, snapDir string, stderr io.Writer, l
 		return fail(err)
 	}
 	sum := sha256.Sum256(p.brief)
-	text := fcRenderSheet(filepath.ToSlash(fcRelative(filepath.Dir(p.outPath), p.briefPath)), hex.EncodeToString(sum[:]), p.mtime, fcISO(time.Now()), facts)
+	ref := filepath.ToSlash(fcRelative(filepath.Dir(p.outPath), p.briefPath))
+	text := fcRenderSheet(ref, hex.EncodeToString(sum[:]), p.mtime, fcISO(time.Now()), facts)
+	text += planRenderSpecs(p.brief, ref, hex.EncodeToString(sum[:]))
 	if err := os.MkdirAll(filepath.Dir(p.outPath), 0o777); err != nil {
 		return fail(err)
 	}
