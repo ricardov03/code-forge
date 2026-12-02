@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Freeze ten named red→green tasks and commit the first normal-CLI scripted-provider speed baseline from actual report JSON, with immutable hashes and explicit telemetry gaps (B1031).
+
 - Warn once at 50%, 80% and 100% of run and autopilot category spend with thresholded `budget.warn` rows and binnacle timeline entries, preserving configured stops (B1035).
 
 - Plan checks require named, runnable `regression:` clauses for fact-backed existing command, flag and endpoint amendments; the plan template includes the contract (B1034).

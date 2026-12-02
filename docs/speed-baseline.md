@@ -1,0 +1,70 @@
+# Frozen speed baseline (B1031)
+
+`native/cmd/code-forge-native/testdata/b1031/solid-base-v1.json` is the first
+measurement of **solid-base-v1**. It measures the normal CLI orchestration
+with a scripted provider: run start → block open → coder spawn → install the
+frozen candidate → signed worker review → named Go gate → close → commit →
+run end → `report --json`. Real git, workers, signatures and Go tests run;
+there are no paid model calls or network dependencies. It measures flow
+overhead, not model reasoning speed, reviewer recall, or MVP quality.
+
+The fixture `tasks.json` freezes ten small risk-0 tasks, their briefs, before
+and after candidates, and hidden acceptance tests. Each task has task and
+test SHA-256 values; the entire set is pinned to
+`de7c160d97687cf2dc5961753adfdc3cfd2e54c737e93ba618a1bbf07f354fb9`.
+Changing a task or hidden test requires a new baseline id and digest. Never
+edit this set to make a speed result pass.
+
+| Task | Named acceptance test |
+| --- | --- |
+| T01 clamp bounds | TestFrozenClamp |
+| T02 even parity | TestFrozenIsEven |
+| T03 absolute value | TestFrozenAbs |
+| T04 maximum | TestFrozenMax |
+| T05 minimum | TestFrozenMin |
+| T06 sum | TestFrozenSum |
+| T07 membership | TestFrozenContains |
+| T08 count positives | TestFrozenCountPositive |
+| T09 first or fallback | TestFrozenFirstOr |
+| T10 Unicode reverse | TestFrozenReverse |
+
+`TestB1031FrozenBaseline` verifies the frozen identity and committed result,
+then runs each named task. Each before candidate must fail its acceptance
+test by assertion; its after candidate must pass the ordinary block gate.
+Tests that start the CLI remove inherited `CODE_FORGE_RUN_ID`. Each flow
+uses a fresh HOME, isolated git configuration, a local Go toolchain, and fake
+provider/gh/keychain executables. Existing user runs and credentials are not
+used. Temporary test homes live under the invocation's HOME.
+
+From the repository root, validate or measure a later release by name:
+
+```sh
+mkdir -p .code-forge
+HOME=$(mktemp -d "$PWD/.code-forge/B1031-home.XXXXXX") \
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GOTOOLCHAIN=local \
+GOFLAGS=-trimpath go -C native test ./cmd/code-forge-native \
+  -run '^(TestB1031FrozenBaseline)$' -count=1 -p 2 -v
+```
+
+To record a new measurement, add `CODE_FORGE_BASELINE_OUT=<absolute new JSON
+path>`. The output uses exclusive creation and refuses to overwrite any
+existing measurement. By default the test builds the current binary;
+`CODE_FORGE_BASELINE_BINARY=<absolute binary>` selects a particular build.
+The committed first measurement used the lane's once-built **837eb085**
+binary and records its SHA-256 and platform. Use the same toolchain and
+machine conditions when comparing results; retain every original result.
+
+Every task stores its full, unmodified `report --json` and copies `wallMs`,
+`reviewTimeMs`, and `totalUsd` from `cost_per_block`, plus `fix_rounds`.
+USD is the report's estimate from scripted token usage, not a provider bill.
+Wall time is dispatch to close and excludes run startup and the final commit.
+The report currently has no per-task re-review count or rounds-by-risk
+field, and adaptive reviews yield an empty `fix_rounds`. These are explicit
+metric gaps: `reReviewCount` and risk-0 rounds are `null`, never estimated
+zeros. Risk is frozen fixture metadata. Extending report telemetry belongs
+to its owning lane; this benchmark does not modify `report_cmd.go`.
+
+Every 0.30.0 speed block should quote per-task before/after wall and review
+time against this set, keep report JSON evidence, and name regressions. An
+end-to-end real-model speed/quality benchmark and missing round telemetry
+remain separate follow-up work.

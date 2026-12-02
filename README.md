@@ -241,3 +241,6 @@ Autopilot evidence passes stay visible for owner audit. Use `code-forge run huma
 
 Plans that amend existing commands, flags or endpoints declare the prior behaviour
 in a [`regression:` clause](docs/plan-regressions.md) with a named Go test (B1034).
+
+Maintainers compare speed changes against the [ten frozen baseline tasks](docs/speed-baseline.md),
+with named red→green acceptance tests and committed report JSON (B1031).

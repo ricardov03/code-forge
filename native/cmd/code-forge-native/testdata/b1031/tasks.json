@@ -1,0 +1,115 @@
+{
+  "baselineId": "solid-base-v1",
+  "tasks": [
+    {
+      "id": "T01",
+      "risk": 0,
+      "brief": "Fix Clamp; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenClamp",
+      "before": "package task\nfunc Clamp(n int) int { return n }\n",
+      "after": "package task\nfunc Clamp(n int) int { if n < 0 { return 0 }; if n > 10 { return 10 }; return n }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenClamp(t *testing.T) { if Clamp(-1)!=0 || Clamp(5)!=5 || Clamp(11)!=10 {t.Fatal(\"clamp boundaries\")} }\n",
+      "taskSha256": "d08669891535399820a1e406c13450c18bd8f7064ffc8e718ce9610d757f894b",
+      "hiddenTestSha256": "0d53428189897241ac9f53ae63de3314f4c45daf29b8c16ee0d81f767b0dbec5"
+    },
+    {
+      "id": "T02",
+      "risk": 0,
+      "brief": "Fix IsEven; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenIsEven",
+      "before": "package task\nfunc IsEven(n int) bool { return n%2 == 1 }\n",
+      "after": "package task\nfunc IsEven(n int) bool { return n%2 == 0 }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenIsEven(t *testing.T) { if !IsEven(0) || !IsEven(-2) || IsEven(3) {t.Fatal(\"even parity\")} }\n",
+      "taskSha256": "66bc3691d7158aa49db468af7bb875e43aabd41794bf5484ea4ce87a5020d473",
+      "hiddenTestSha256": "20f9c068e9877b6ee9140830235dd1894b4c3085dc315fa3f16a5f844c83070e"
+    },
+    {
+      "id": "T03",
+      "risk": 0,
+      "brief": "Fix Abs; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenAbs",
+      "before": "package task\nfunc Abs(n int) int { return n }\n",
+      "after": "package task\nfunc Abs(n int) int { if n<0 {return -n}; return n }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenAbs(t *testing.T) { if Abs(-5)!=5 || Abs(0)!=0 || Abs(5)!=5 {t.Fatal(\"absolute value\")} }\n",
+      "taskSha256": "73e27b5b625a4f67f8657326ea4c64026edf82d4863484c8a4febe9310d7edca",
+      "hiddenTestSha256": "c75be1d75263523263c651dc3fb2cbc45fb7ddefe34d6a5bc2793eceb131f1b3"
+    },
+    {
+      "id": "T04",
+      "risk": 0,
+      "brief": "Fix Max; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenMax",
+      "before": "package task\nfunc Max(a,b int) int { return a }\n",
+      "after": "package task\nfunc Max(a,b int) int { if b>a {return b}; return a }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenMax(t *testing.T) { if Max(1,2)!=2 || Max(-1,-2)!=-1 || Max(3,3)!=3 {t.Fatal(\"maximum\")} }\n",
+      "taskSha256": "15996b74eda882c4fc6891acdad156d9aa7a432ecc53970ef87196b3eebab3cd",
+      "hiddenTestSha256": "6b9a57ff8f619022b08800b1e0303a5752b720483a098cd1934a3d041d364811"
+    },
+    {
+      "id": "T05",
+      "risk": 0,
+      "brief": "Fix Min; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenMin",
+      "before": "package task\nfunc Min(a,b int) int { return b }\n",
+      "after": "package task\nfunc Min(a,b int) int { if a<b {return a}; return b }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenMin(t *testing.T) { if Min(1,2)!=1 || Min(-1,-2)!=-2 || Min(3,3)!=3 {t.Fatal(\"minimum\")} }\n",
+      "taskSha256": "eec983ccb88cfcecfa8f93cf447a4d1fe582f55ba4a20834a8e1d35feb81a2a3",
+      "hiddenTestSha256": "93f78ae3994cf255325d7afeb448f4c52105032630743f1d39848283efb9e552"
+    },
+    {
+      "id": "T06",
+      "risk": 0,
+      "brief": "Fix Sum; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenSum",
+      "before": "package task\nfunc Sum(ns []int) int { return len(ns) }\n",
+      "after": "package task\nfunc Sum(ns []int) int { total:=0; for _,n:=range ns {total+=n}; return total }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenSum(t *testing.T) { if Sum(nil)!=0 || Sum([]int{1,2,3})!=6 || Sum([]int{-2,2})!=0 {t.Fatal(\"sum\")} }\n",
+      "taskSha256": "e9b741e3a45891c35825db889e3fe655fa9d0cb14cf65f510350e2f673595517",
+      "hiddenTestSha256": "21b480c853e24b30524ad57cd37ffd2ad9fde661313e91a9d0a7978fefbaae83"
+    },
+    {
+      "id": "T07",
+      "risk": 0,
+      "brief": "Fix Contains; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenContains",
+      "before": "package task\nfunc Contains(ns []int, x int) bool { return false }\n",
+      "after": "package task\nfunc Contains(ns []int, x int) bool { for _,n:=range ns {if n==x {return true}}; return false }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenContains(t *testing.T) { if Contains(nil,0) || !Contains([]int{1,2},2) || Contains([]int{1},2) {t.Fatal(\"membership\")} }\n",
+      "taskSha256": "eda4a84c7d80f9681412940017ad3b279ac4cc940eb3052b5728ce344057c69d",
+      "hiddenTestSha256": "349edd5a4b302d7405a597ec069001ff427d4745bf363aad51b388d141ef3738"
+    },
+    {
+      "id": "T08",
+      "risk": 0,
+      "brief": "Fix CountPositive; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenCountPositive",
+      "before": "package task\nfunc CountPositive(ns []int) int { return len(ns) }\n",
+      "after": "package task\nfunc CountPositive(ns []int) int { count:=0; for _,n:=range ns {if n>0 {count++}}; return count }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenCountPositive(t *testing.T) { if CountPositive(nil)!=0 || CountPositive([]int{-1,0,1,2})!=2 {t.Fatal(\"positive count\")} }\n",
+      "taskSha256": "3644efc0ebc25afd00df768de2bd1a5288bea28661de0af04da14a23b8c9b844",
+      "hiddenTestSha256": "9437c2d1a7271d7e5ae0adaf0b5ab7d036ad75cd6bb52fcc8ff0f3dceaea2948"
+    },
+    {
+      "id": "T09",
+      "risk": 0,
+      "brief": "Fix FirstOr; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenFirstOr",
+      "before": "package task\nfunc FirstOr(ns []int, fallback int) int { return fallback }\n",
+      "after": "package task\nfunc FirstOr(ns []int, fallback int) int { if len(ns)>0 {return ns[0]}; return fallback }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenFirstOr(t *testing.T) { if FirstOr(nil,9)!=9 || FirstOr([]int{0,1},9)!=0 {t.Fatal(\"first or fallback\")} }\n",
+      "taskSha256": "3e203f84292681e7aa5355e298282da3cfa0137a2d429f07927b17200f0b6821",
+      "hiddenTestSha256": "2da2541651e6c6a275c522134072daaec2aac345713501ba157992f917d732e9"
+    },
+    {
+      "id": "T10",
+      "risk": 0,
+      "brief": "Fix Reverse; preserve zero, boundary, and ordinary input behaviour.",
+      "testName": "TestFrozenReverse",
+      "before": "package task\nfunc Reverse(s string) string { return s }\n",
+      "after": "package task\nfunc Reverse(s string) string { rs:=[]rune(s); for i,j:=0,len(rs)-1;i<j;i,j=i+1,j-1 {rs[i],rs[j]=rs[j],rs[i]}; return string(rs) }\n",
+      "hiddenTest": "package task\nimport \"testing\"\nfunc TestFrozenReverse(t *testing.T) { if Reverse(\"\")!=\"\" || Reverse(\"abc\")!=\"cba\" || Reverse(\"a界é\")!=\"é界a\" {t.Fatal(\"rune reverse\")} }\n",
+      "taskSha256": "44bf0965be69814dacb7009cadf50a6291d0141f4074b906811d67bfe20c992e",
+      "hiddenTestSha256": "41db2ee63df5c361272264d04ff741c5fcbd415593d228fd0e0aee6947316ac4"
+    }
+  ]
+}
