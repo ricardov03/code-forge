@@ -959,3 +959,10 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+### Spend thresholds (B1035)
+
+The Go session budget gate records `budget.warn` at 50%, 80% and 100% of
+actual run or autopilot-category spend, once per threshold and scope (per
+grant for categories), and includes it in the binnacle timeline/full log.
+Existing category `stop_at` and run budget refusals are unchanged.

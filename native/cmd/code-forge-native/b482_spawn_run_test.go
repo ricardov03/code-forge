@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -67,6 +69,14 @@ func b482Rows(t *testing.T, home string) []string {
 	return rows
 }
 
+func b482ThresholdRow(scope string, threshold int, spent, cap float64) string {
+	extra := ""
+	if scope != "run" {
+		extra = `,"grant_id":"g1","category":"` + scope + `"`
+	}
+	return fmt.Sprintf(`{"event":"budget.warn","run":"r1","block":"B1","role":"reviewer","scope":"%s","threshold":%d,"budget_usd":%g,"spent_usd":%g%s,"tokens_source":null,"cost_source":null}`, scope, threshold, cap, spent, extra)
+}
+
 func TestB482SpawnRunMatchesNode(t *testing.T) {
 	refusedTail := `,"provider":"anthropic","model":"claude-x","effort":"high","fallback_step":0,"attempts":[]}` + "\n"
 	cases := []struct {
@@ -97,6 +107,21 @@ func TestB482SpawnRunMatchesNode(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			switch c.name {
+			case "budget reached", "would exceed":
+				spent, thresholds := 0.99, []int{50, 80}
+				if c.name == "budget reached" {
+					spent, thresholds = 1.2, []int{50, 80, 100}
+				}
+				warnings := []string{c.ledger[0]}
+				prefix := ""
+				for _, threshold := range thresholds {
+					warnings = append(warnings, b482ThresholdRow("run", threshold, spent, 1))
+					prefix += fmt.Sprintf("code-forge: budget.usd: spent %.2f of 1.00 (≥ %d%%); new sessions stop at 100%%\n", spent, threshold)
+				}
+				c.ledger = append(warnings, c.ledger[1:]...)
+				c.err = prefix + c.err
+			}
 			f := b482Fixture(t, c.budget, c.rows, c.record)
 			code, out, errText := b482Spawn(t)
 			if code != c.code || b477Norm(out) != c.out || errText != c.err {
@@ -128,11 +153,11 @@ func TestB482SpawnRunBudgetWarning(t *testing.T) {
 	spawnWarned = map[string]bool{}
 	spawnWarnMu.Unlock()
 	code, out, errText := b482Spawn(t)
-	if code != 0 || b477Norm(out) != b482OK || errText != "code-forge: budget.usd: spent 0.85 of 1.00 (≥ 80%); new sessions stop at 100%\n"+b482Started {
+	if code != 0 || b477Norm(out) != b482OK || errText != "code-forge: budget.usd: spent 0.85 of 1.00 (≥ 50%); new sessions stop at 100%\ncode-forge: budget.usd: spent 0.85 of 1.00 (≥ 80%); new sessions stop at 100%\n"+b482Started {
 		t.Fatalf("spawn = %d\n%s\n%q", code, out, errText)
 	}
 	want := []string{`{"event":"session","run":"r1","role":"reviewer","usd":0.85,"cost_source":"estimated"}`,
-		`{"event":"budget.warning","run":"r1","block":"B1","role":"reviewer","budget_usd":1,"spent_usd":0.85,"unknown_usd_sessions":0,"tokens_source":null,"cost_source":null}`,
+		b482ThresholdRow("run", 50, 0.85, 1), b482ThresholdRow("run", 80, 0.85, 1),
 		b482SessionRow}
 	if got := b482Rows(t, f.home); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("ledger rows =\n%s", strings.Join(got, "\n"))
@@ -141,9 +166,19 @@ func TestB482SpawnRunBudgetWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := regexp.MustCompile(`"ts":"[^"]*","version":"[^"]*","node":"[^"]*","platform":"[^"]*","arch":"[^"]*",`).ReplaceAllString(strings.TrimSpace(string(data)), "")
-	if line != `{"verb":"spawn","sub":null,"flags":[],"exit":0,"kind":"warning","warning":"budget_warning","message":"budget.usd: 80% of the run budget is spent; new sessions stop at 100%","stack":null,"cleaned":[],"fp":"731f737b8512","before":[]}` {
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if len(lines) != 2 {
 		t.Fatalf("error log = %s", data)
+	}
+	for i, threshold := range []int{50, 80} {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(lines[i]), &entry); err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf("budget.usd: %d%% of the run budget is spent; new sessions stop at 100%%", threshold)
+		if entry["kind"] != "warning" || entry["warning"] != "budget_warning" || entry["message"] != want {
+			t.Fatalf("error log = %s", data)
+		}
 	}
 	if got := b460Handovers(t, f.home); len(got) != 0 {
 		t.Fatalf("handed over: %v", got)
@@ -156,11 +191,11 @@ func TestB482SpawnRunAutopilotPause(t *testing.T) {
 	f := b482Fixture(t, "", `{"event":"session","run":"r1","role":"reviewer","usd":0.03,"cost_source":"estimated","ts":"2026-01-01T00:00:00.000Z"}`+"\n", b482Grant)
 	code, out, errText := b482Spawn(t)
 	if code != 3 || out != `{"status":"unavailable","reason":"autopilot-paused","message":"autopilot paused: review spend 0.03 of 0.05 reached the stop at 0.5; waiting for the owner","answer":null,"category":"review","cap_usd":0.05,"spent_usd":0.03,"reserved_usd":0,"provider":"anthropic","model":"claude-x","effort":"high","fallback_step":0,"attempts":[]}`+"\n" ||
-		errText != "code-forge: autopilot paused: review spend 0.03 of 0.05 reached the stop at 0.5; waiting for the owner\n" {
+		errText != "code-forge: autopilot review: spent 0.03 of 0.05 (≥ 50%); the configured category stop still applies\ncode-forge: autopilot paused: review spend 0.03 of 0.05 reached the stop at 0.5; waiting for the owner\n" {
 		t.Fatalf("spawn = %d\n%s\n%q", code, out, errText)
 	}
 	rows := b482Rows(t, f.home)
-	if len(rows) != 2 || rows[1] != `{"run":"r1","event":"autopilot.pause","grant_id":"g1","category":"review","spent_usd":0.03,"reserved_usd":0,"cap_usd":0.05,"stop_at":0.5,"role":"reviewer","block":"B1","tokens_source":null,"cost_source":null}` {
+	if len(rows) != 3 || rows[1] != b482ThresholdRow("review", 50, 0.03, 0.05) || rows[2] != `{"run":"r1","event":"autopilot.pause","grant_id":"g1","category":"review","spent_usd":0.03,"reserved_usd":0,"cap_usd":0.05,"stop_at":0.5,"role":"reviewer","block":"B1","tokens_source":null,"cost_source":null}` {
 		t.Fatalf("ledger rows =\n%s", strings.Join(rows, "\n"))
 	}
 	data, _ := os.ReadFile(filepath.Join(f.home, ".code-forge", "ledger", "unit.jsonl"))
@@ -174,7 +209,7 @@ func TestB482SpawnRunAutopilotPause(t *testing.T) {
 	}
 	// a second spawn stays paused and writes no second row
 	code, _, _ = b482Spawn(t)
-	if got := b482Rows(t, f.home); code != 3 || len(got) != 2 {
+	if got := b482Rows(t, f.home); code != 3 || len(got) != 3 {
 		t.Fatalf("second spawn = %d, rows %v", code, got)
 	}
 }

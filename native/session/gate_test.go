@@ -104,13 +104,13 @@ func TestBudgetGateWarningRunsInGo(t *testing.T) {
 			t.Fatalf("warn=%v: gate = %v, %v", withWarn, refused, err)
 		}
 		release()
-		if len(*written) != 1 || (*written)[0].Get("event") != "budget.warning" {
+		if len(*written) != 2 || (*written)[0].Get("event") != "budget.warn" || (*written)[0].Get("threshold") != 50.0 || (*written)[1].Get("threshold") != 80.0 {
 			t.Fatalf("warn=%v: rows %v", withWarn, *written)
 		}
-		if stderr.String() != "code-forge: budget.usd: spent 0.85 of 1.00 (≥ 80%); new sessions stop at 100%\n" {
+		if stderr.String() != "code-forge: budget.usd: spent 0.85 of 1.00 (≥ 50%); new sessions stop at 100%\ncode-forge: budget.usd: spent 0.85 of 1.00 (≥ 80%); new sessions stop at 100%\n" {
 			t.Fatalf("warn=%v: stderr %q", withWarn, stderr.String())
 		}
-		if withWarn && (len(warned) != 1 || warned[0] != BudgetWarningKind+": "+BudgetWarningMessage) || !withWarn && len(warned) != 0 {
+		if withWarn && (len(warned) != 2 || warned[1] != BudgetWarningKind+": "+BudgetWarningMessage) || !withWarn && len(warned) != 0 {
 			t.Fatalf("warn=%v: warned %v", withWarn, warned)
 		}
 	}

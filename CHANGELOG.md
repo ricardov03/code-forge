@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Warn once at 50%, 80% and 100% of run and autopilot category spend with thresholded `budget.warn` rows and binnacle timeline entries, preserving configured stops (B1035).
+
 - Plan checks require named, runnable `regression:` clauses for fact-backed existing command, flag and endpoint amendments; the plan template includes the contract (B1034).
 
 - Required macOS stable Go CI shares Ubuntu’s six shards, runs race on one shard and all other packages, with a local matrix guard and no skip list (B1030).

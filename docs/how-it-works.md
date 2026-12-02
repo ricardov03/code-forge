@@ -963,7 +963,7 @@ at the right place, passes with a `WARN` that names the exact heading.
 ### Cost and the budget
 
 Every session row in the ledger carries an estimated `usd`. With `budget.usd` set, each new session
-first adds up the run's spend: at 80% one warning, at 100% the session is refused. `run status`
+first adds up the run's spend: at 50% and 80% one warning each, at 100% the session is refused. `run status`
 and `report` show the spend; `ledger add coder --usd <n>` adds spend code-forge did not see.
 Sessions that run together each reserve their estimated cost first, so they cannot spend past the
 budget together (see [Several files at once](#several-files-at-once)).
@@ -1954,3 +1954,14 @@ proof and evidence hashes; the human verbs retain their guards.
 Autopilot evidence passes appear separately in `run status` and `run human-checks list` (`auto_passed`), the binnacle, and the full log. `run human-checks audit --run <r> [--json]` re-hashes each signed pass’s proof and evidence (`ok`, `changed`, `missing`). The owner can revoke one clause, or all passed autopilot clauses of a block, with `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"`. This needs an active run, terminal confirmation and no active grant; there is no `--yes`. Its signed `human_check.reopened` rows make the checks open again. An unlanded closed block returns to `awaiting_human_check`; a landed block stays closed and needs a stop or fix. Open checks hold `run end` in either case. Reports mark autopilot completions `autoPassed: true` with `humanWaitMs: null`.
 
 When a lane predates a release, the CHANGELOG union driver merges by release section: new lane entries stay in `[Unreleased]`, while unchanged shipped entries stay in their released section (B1021).
+
+<!-- B1035 -->
+Spend checks emit one `budget.warn` ledger row at each reached 50%, 80% and
+100% threshold (`threshold`, `scope`, `budget_usd`, `spent_usd`). The run
+budget uses `scope: run`; autopilot caps use `coding` or `review` and carry
+`grant_id`. The binnacle timeline and full log show one warning per row.
+Ledger rereads suppress repeats across processes; a new grant gets new
+category thresholds. Legacy run `budget.warning` rows count as the 80%
+warning. Crossing several thresholds at once records each. Reservations do
+not count as spent. The run still refuses new sessions at 100%, and each
+category retains its configured `stop_at` (even when below a warning).

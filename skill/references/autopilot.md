@@ -90,3 +90,14 @@ Paths are repository-relative and source patterns support `*`, `?`, `**`. Text n
 A mismatch refuses; success needs no terminal and signs `rebase.accepted` with `by: autopilot`,
 `grant_id`, `source`, `content_hash` and `source_hash`. Both hashes are SHA-256 of the checked bytes.
 Other changed files must already have their current review approvals. Design approvals stay owner-only.
+
+<!-- B1035 -->
+Spend checks emit one `budget.warn` ledger row at each reached 50%, 80% and
+100% threshold (`threshold`, `scope`, `budget_usd`, `spent_usd`). The run
+budget uses `scope: run`; autopilot caps use `coding` or `review` and carry
+`grant_id`. The binnacle timeline and full log show one warning per row.
+Ledger rereads suppress repeats across processes; a new grant gets new
+category thresholds. Legacy run `budget.warning` rows count as the 80%
+warning. Crossing several thresholds at once records each. Reservations do
+not count as spent. The run still refuses new sessions at 100%, and each
+category retains its configured `stop_at` (even when below a warning).

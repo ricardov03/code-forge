@@ -43,7 +43,7 @@ const (
 	bnLinkMax      = 2048
 )
 
-var bnExtraEvents = []string{"block.close", "review.session_timeout", "review.schema_fallback", "worker.down", "worker.replaced", "ledger.tamper", "budget.refused", "gate.red", "gate.done", "step.over_budget", "block.landed"}
+var bnExtraEvents = []string{"block.close", "review.session_timeout", "review.schema_fallback", "worker.down", "worker.replaced", "ledger.tamper", "budget.refused", "budget.warn", "gate.red", "gate.done", "step.over_budget", "block.landed"}
 
 // jsUndefined is a missing property: `${x}` gives "undefined", `??` skips it.
 type jsUndefined struct{}
@@ -654,6 +654,8 @@ func bnDescribe(row any) (string, string, any) {
 		return "Worker replaced", "the pinned worker was replaced by another process", nil
 	case "ledger.tamper":
 		return "Ledger check failed", "block " + bnCo(g("block"), "unknown") + " stopped", nil
+	case "budget.warn":
+		return "Budget warning: " + bnCo(g("scope"), "run") + " " + bnU(g("threshold"), "unknown") + "%", "spent " + bnMoneyOr(g("spent_usd")) + " of " + bnMoneyOr(g("budget_usd")) + " USD", nil
 	case "budget.refused":
 		return "Budget refused a session", bnCo(g("role"), "session") + " · spent " + bnMoneyOr(g("spent_usd")) + " of " + bnMoneyOr(g("budget_usd")) + " USD", nil
 	case "step.over_budget": // B950
