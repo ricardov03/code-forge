@@ -1,0 +1,4 @@
+# Merge into a project config. Cache lookup and storage are enabled by default.
+review:
+  cache: true
+# Set cache: false to require a new model review for every ticket.

@@ -194,3 +194,9 @@ Passing ticket reviews seed `.code-forge/review-cache/` with authenticated evide
 Content, diff, lens, config, rules/peer context and acceptance all form its identity.
 Never copy cache files into a commit. `report` counts repeat ticket reviews under
 `review_cache.re_reviews`; unavailable and failing reviews never seed the store.
+
+With `review.cache` (default true), a matching ticket reuses that pass with a new
+signed `review.approved {source: cache, from: <original row>}` and no model
+session. `report` shows hits. Reopens, later attempts, accepted-landed re-reviews
+and lane reruns use the same identity checks. Disable the cache before requesting
+a new model review when an unchanged approval must be challenged (B1049).

@@ -42,7 +42,7 @@ func (w *TicketRunner) approvalCacheFields(p *enginePlan) (reviewcache.Fields, b
 	}
 	blocks, _ := rec.Get("blocks").(ledger.Object)
 	entry, _ := blocks.Get(p.ticket.Block).(ledger.Object)
-	context := []any{in.File, in.RulesDigest, in.FactsExcerpt, peers, in.OwnedFiles, in.TestFiles}
+	context := []any{in.File, in.RulesDigest, in.FactsExcerpt, peers, in.OwnedFiles, in.TestFiles, diff.Kind, diff.Related, diff.Definitions}
 	return reviewcache.Fields{Content: p.ticket.ContentHash, Hunks: config.Hash(diff.DiffText), Lens: config.Hash(lenses), Reviewer: config.Hash(in.Cfg), Context: config.Hash(context), Acceptance: config.Hash([]any{entry.Get("acceptance"), entry.Get("acceptance_revision")})}, true
 }
 
@@ -83,4 +83,19 @@ func (w *TicketRunner) recordRepeat(p *enginePlan) {
 		}
 		return
 	}
+}
+
+// A hit creates evidence in this run, never a copied source-run signature.
+func (w *TicketRunner) reuseApproval(p *enginePlan, fields reviewcache.Fields) (ledger.Object, bool) {
+	// Get verifies the repository-key MAC over the entire envelope and fields.
+	// The old run key is deliberately not loaded or replaced by this run key.
+	from, ok := (reviewcache.Store{Root: w.RepoRoot}).Get(fields)
+	if !ok {
+		return nil, false
+	}
+	row, err := w.signObject(ledger.Object{{Key: "run", Value: w.RunID}, {Key: "event", Value: "review.approved"}, {Key: "block", Value: p.ticket.Block}, {Key: "file", Value: p.ticket.File}, {Key: "content_hash", Value: p.ticket.ContentHash}, {Key: "ticket", Value: p.input.Ticket}, {Key: "source", Value: "cache"}, {Key: "from", Value: from}, {Key: "cache_key", Value: fields.Key()}})
+	if err != nil || w.writeRow(row) != nil {
+		return nil, false
+	}
+	return ledger.Object{{Key: "event", Value: "review.result"}, {Key: "block", Value: p.ticket.Block}, {Key: "file", Value: p.ticket.File}, {Key: "content_hash", Value: p.ticket.ContentHash}, {Key: "status", Value: "reviewed"}, {Key: "approved", Value: true}, {Key: "engine", Value: "cache"}, {Key: "source", Value: "cache"}, {Key: "sessions", Value: []any{}}}, true
 }
