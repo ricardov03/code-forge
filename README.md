@@ -238,3 +238,5 @@ checks. With `human-pass:evidence`, use `block auto-pass <id> --run <r> --proof
 [Auto-pass on green evidence](docs/autopilot.md#auto-pass-on-green-evidence).
 
 Autopilot evidence passes stay visible for owner audit. Use `code-forge run human-checks audit --run <r> [--json]` to verify the recorded proof and evidence hashes, and `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"` at your terminal to revoke a pass after stopping the grant.
+
+Claude coders receive default sensitive-path read denies; projects can add `coder.read_deny` globs. See [coder inputs](docs/coder-inputs.md).

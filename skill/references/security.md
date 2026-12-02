@@ -33,3 +33,7 @@ Codex has no mode without a shell: `-s read-only` still lets it read any absolut
 ## §5 What the package itself never does
 
 No telemetry (`telemetry: off`, reserved). No `postinstall`. No secret in argv — a keychain write goes through stdin. Temp dirs live under one per-run root and are swept by the next `run start`; the reaper kills only processes this package registered whose start time still matches — never a foreign pid. Every child `git` runs with inherited `GIT_*` variables stripped, so a gate invoked from a hook still sees the right repository.
+
+### Sensitive coder inputs (B1032)
+
+Claude coders receive permanent Read deny patterns for SSH, AWS and gcloud credentials, Docker config, macOS keychains, `*.pem`, `*.key` and `.env*` except `.env.example`. `coder.read_deny` adds project globs; it cannot remove defaults. Close scans tool-call paths and shell commands for attempts and reports `sensitive-path-read`. These Read rules do not sandbox arbitrary Bash programs; the transcript check is additional detection, not filesystem isolation.

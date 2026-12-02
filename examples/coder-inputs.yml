@@ -1,0 +1,5 @@
+version: 1
+provider: anthropic
+coder:
+  # Add to the permanent sensitive-path read policy.
+  read_deny: [private/**, "**/production-credentials.json"]

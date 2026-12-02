@@ -721,6 +721,7 @@
       "additionalProperties": false,
       "description": "B93: what the coder session may write beyond the project tree (sandbox); B342 adds an optional cloud coder (cloud, read only by `code-forge cloud-coder`). sandbox is read by the Codex (openai) coder only; it has no effect on the Claude (anthropic) and Grok (xai) coders, whose argv does not change. No key means profile workspace and today's coder argv. Authority: fixed at run start; `run reload` refuses a change; `forge spawn --role coder --run <id>` refuses a live value that differs from the run-start snapshot (sandbox-changed). Without --run, spawn reads the live config.",
       "properties": {
+        "read_deny": { "type": "array", "items": { "type": "string", "minLength": 1, "pattern": "^[^!\\r\\n()]+$" }, "uniqueItems": true, "default": [], "description": "Additional sensitive path globs denied to Claude coder Read tools and checked by close. Defaults are permanent; this list only adds paths. Supports *, ** and ?. .env.example is allowed by defaults." },
         "sandbox": {
           "type": "object",
           "additionalProperties": false,

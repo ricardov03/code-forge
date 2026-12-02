@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- Deny sensitive-path reads for Claude coders by default, preserve `.env.example`, and flag read attempts at close; projects can extend `coder.read_deny` (B1032).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed
