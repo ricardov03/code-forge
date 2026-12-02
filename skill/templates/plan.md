@@ -26,7 +26,15 @@ Chosen approach and why · rejected alternatives (one line each) · the project 
 
 | id | title | level | depends_on | owned_files | cases | lines | acceptance (clauses, each naming its test ids and fact ids) | test_command | commit_message |
 |---|---|---|---|---|---|---|---|---|---|
-| B1 | … | L1 | — | `src/x.mjs`, `test/x.test.mjs` | 12 | 1 200 | (1) … (`test/x.test.mjs`, F3) · (2) … | `node --test 'test/x/**/*.test.mjs'` | … |
+| B1 | … | L1 | — | `cmd/status.go`, `cmd/status_test.go` | 4 | 500 | (1) … (F3) · (2) regression: --json preserves prior output (TestStatusLegacy, F3) | `go test ./cmd -run '^(TestNewField\|TestStatusLegacy)$'` | … |
+
+For each touched existing command, flag or endpoint backed by a VERIFIED fact,
+include `regression: <interface> preserves <prior behaviour> (TestName, F#)`.
+The named Go test must be selected by `test_command`'s `go test -run` filter.
+Facts should cite owned source paths in their evidence commands; a fact token
+mentioned in acceptance also links it to an existing owned file or directory.
+New files without an existing owned prefix are greenfield. The normal block
+gate runs these tests; `plan check` validates their declaration (B1034).
 
 Acceptance clauses are numbered `(1) … · (2) …` (or separated by `;`); `forge plan check` splits the cell on both and checks each clause on its own.
 

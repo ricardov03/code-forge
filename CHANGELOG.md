@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Plan checks require named, runnable `regression:` clauses for fact-backed existing command, flag and endpoint amendments; the plan template includes the contract (B1034).
+
 - Required macOS stable Go CI shares Ubuntu’s six shards, runs race on one shard and all other packages, with a local matrix guard and no skip list (B1030).
 
 ## [0.28.0] — 2026-11-20
