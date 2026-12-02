@@ -187,3 +187,49 @@ The worker runs `review.parallel_tickets` (1–16, default 3) tickets at once, o
 ## §8 Review only
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
+
+### Low-risk round cap (B1045)
+
+Light/trivial blocks with all file risks below 1 use `review.max_rounds_low_risk`
+(default 2, minimum 1), bypass the level ladder, then take the one L3 patch.
+Money/security and high-tier paths keep full per-file review and the ordinary
+cap. After the patch check, use an evidence-backed fresh agent waiver only
+for warnings, otherwise leave the block stopped for backlog handling. Criticals
+are never agent-waived. See `docs/low-risk-review.md`.
+
+### Refuter before fixes (B1044)
+
+Findings of severity warning (major) or critical first reach the
+existing L3 agent-waiver judge with the cited code, without a coder reply.
+One evidence-backed vote refutes a warning; two fresh votes must agree to
+refute a critical. Refutations become advisory, consume no fix round on an
+otherwise empty round, and appear separately at close. They are signed
+`review.refuted` decisions, never waivers. Missing evidence, timeouts, invalid
+answers, moved content and ledger failures retain the original finding.
+
+### Frozen block diff (B1046)
+
+When every owned file in a light/trivial block has risk below 1 and the
+whole diff fits `review.budgets.full_in`, one full review sees a frozen Git
+commit. The worker uses a private index and leaves the live index alone.
+Every approval names the frozen commit and file content hash. A live edit
+during review makes the batch stale. High-tier, money/security, unavailable
+risk assessments and oversized diffs keep per-file review; diffs are never
+truncated to fit. With no System 1 key, the existing rules risk floor applies.
+
+### File checks and audits (B1047)
+
+The block session must return one `resolved` entry per file: `id` is its path,
+`current_lines` copies its content hash, and `why` describes the check. A
+missing, duplicate or mismatched entry makes the batch unavailable. Any
+finding, including a nit, sends that file through per-file review.
+
+A stable SHA-256 sample of run ID and block ID selects one in ten blocks for
+a full per-file audit of the same frozen commit. An unavailable audit blocks
+approval; an audit finding also enters per-file review. Each signed file
+approval cites `review_session` and `tree_sha`; close still remeasures every
+file hash. System 1 risk scores are also retained by the ordinary review
+path, so a higher score cannot acquire the low-risk round cap on fallback.
+
+After a batch finding, further work in that block stays on the per-file
+path. A new content hash cannot restart the batch or bypass fix-loop state.

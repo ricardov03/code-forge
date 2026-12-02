@@ -30,6 +30,8 @@ import (
 // B1043: trivial.enabled is current and must be preserved, especially false
 // after an audit escape. There is no old key to migrate; schema errors are
 // reported for human repair, never replaced with the enabled default.
+// B1045: review.max_rounds_low_risk is current: preserve explicit values;
+// schema reports values below 1 for owner repair, and omission defaults to 2.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //

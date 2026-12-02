@@ -142,6 +142,7 @@ type enginePlan struct {
 	workDir string
 	// light: a light block's batch round (B545); ordinary is false when
 	// only the batch was planned
+	frozen   *frozenPlan
 	light    *lightPlan
 	ordinary bool
 	// answers: an answers ticket's one session (B609)
@@ -251,8 +252,6 @@ func (w *TicketRunner) planEngine(t ledger.Object, rec ledger.Object, cfg map[st
 func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map[string]any, contentRoot string, timeoutS float64) (ledger.Object, *enginePlan, error) {
 	block, _ := t.Get("block").(string)
 	file, _ := t.Get("file").(string)
-	hash, _ := t.Get("content_hash").(string)
-	id, _ := t.Get("ticket").(string)
 	e := blockEntryOf(rec, block, file)
 	facts := FactsFor(e.acceptance, e.tree, cfg, w.secrets())
 	digest, err := contextpack.ReviewDigest(w.RepoRoot, cfg, func(s string) string { return gates.Mask(s, w.secrets()) })
@@ -264,28 +263,20 @@ func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map
 		}
 		return nil, nil, unsupported("the context digest: " + err.Error())
 	}
-	// B545: a light block's batch round (lightRound), re-decided under its
-	// lock in the run phase; the ordinary round is planned too
+	// B1046: only eligible frozen block diffs take the batch path.
 	if (e.kind == "light" || e.kind == "trivial") && len(w.Key) > 0 {
-		light := &lightPlan{t: t, block: block, file: file, hash: hash, id: id, e: e, cfg: cfg, contentRoot: contentRoot, digest: digest, facts: facts,
-			workDir: filepath.Join(w.RunRootDir, "packets", id), sopts: w.sessionOpts(cfg, block, timeoutS), sdeps: w.sessionDeps()}
-		ordinary, err := w.lightDry(light)
+		frozen, err := w.planFrozen(t, e, cfg, contentRoot, digest, facts, timeoutS)
 		if err != nil {
 			return nil, nil, err
 		}
 		out, plan, err := w.planOrdinary(t, cfg, contentRoot, timeoutS, e, facts, digest)
-		if ordinary {
-			if err != nil || plan == nil {
-				return out, plan, err
-			}
-		} else if err != nil || plan == nil {
-			// only the batch was planned: the cap reached between the dry
-			// pass and the lock is left to Node
-			plan = &enginePlan{workDir: light.workDir}
+		if err != nil || plan == nil {
+			return out, plan, err
 		}
-		plan.light = light
-		return nil, plan, nil
+		plan.frozen = frozen
+		return out, plan, nil
 	}
+
 	return w.planOrdinary(t, cfg, contentRoot, timeoutS, e, facts, digest)
 }
 
@@ -313,6 +304,39 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 		Peers: peers, HasPeerDiffs: len(peers) > 0, OwnedFiles: ownedFiles, ChangedFiles: changed, TestFiles: tests, Secrets: w.secrets(), Ticket: id}
 	if e.base != nil {
 		in.Base = *e.base
+	}
+	if e.kind == "light" || e.kind == "trivial" {
+		_, all, err := frozenFiles(e, contentRoot)
+		if err != nil {
+			return nil, nil, err
+		}
+		in.OwnedFiles = all
+		if w.JevKey != "" {
+			risk, known := w.frozenRisk(contentRoot, in.Base, all, cfg)
+			if !known {
+				risk = 1
+			}
+			if diff, err := review.ReadFileDiff(contentRoot, file, in.Base); err == nil {
+				risk = max(risk, review.RulesRisk(file, diff.PlusCount, diff.MinusCount, cfg))
+			} else {
+				risk = 3
+			}
+			in.Risk = &risk
+		}
+
+	}
+
+	if review.SpeedProtectedPath(file) {
+		risk := 1.0
+		if d, err := review.ReadFileDiff(contentRoot, file, in.Base); err == nil {
+			risk = max(risk, review.RulesRisk(file, d.PlusCount, d.MinusCount, cfg))
+		} else {
+			risk = 3
+		}
+		if in.Risk != nil {
+			risk = max(risk, *in.Risk)
+		}
+		in.Risk = &risk
 	}
 	tk := FixLoopTicket{Block: block, File: file, ContentHash: hash}
 	stamp := func(row ledger.Object) error {
@@ -419,6 +443,15 @@ func (w *TicketRunner) runEngine(p *enginePlan, base func(string, string) ledger
 		}
 		return w.engineResult(outcome, base), nil
 	}
+	if p.frozen != nil {
+		outcome, ordinary, err := w.runFrozen(p.frozen)
+		if err != nil {
+			return base("unavailable", "block-diff-error"), nil
+		}
+		if !ordinary {
+			return w.engineResult(outcome, base), nil
+		}
+	}
 	if p.light != nil {
 		outcome, ordinary, err := w.lightRun(p.light)
 		if err != nil {
@@ -472,10 +505,18 @@ func (w *TicketRunner) engineResult(o ledger.Object, base func(string, string) l
 	for _, f := range packetSizeOf(o) {
 		out.Set(f.Key, f.Value)
 	}
+	for _, k := range []string{"review_scope", "tree_sha", "review_session"} {
+		if hasKey(o, k) {
+			out.Set(k, o.Get(k))
+		}
+	}
 	for _, k := range loopFieldNames {
 		if hasKey(o, k) {
 			out.Set(k, o.Get(k))
 		}
+	}
+	if hasKey(o, "refutations") {
+		out.Set("refutations", o.Get("refutations"))
 	}
 	if hasKey(o, "sessions") {
 		out.Set("sessions", o.Get("sessions"))

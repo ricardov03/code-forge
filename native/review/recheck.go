@@ -480,7 +480,7 @@ func addAny(a, b any) any { return addTokens(a, b) }
 
 // runRecheck is runRound's recheck / patch_check branch.
 func runRecheck(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, error) {
-	s := settingsFor(deps.Cfg, deps.ExtraRounds)
+	s := loopSettingsFor(deps)
 	late := "sweep"
 	if section(deps.Cfg, "review")["late_findings"] == "block" {
 		late = "block"
@@ -626,6 +626,8 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string) (ledger.Object,
 				if part.index != 0 {
 					found = sectionFindings(found, part.index)
 				}
+				found, refuted := refuteFindings(plan.rel, found, deps)
+				draft = appendRefutations(draft, refuted)
 				for _, v := range found {
 					f := asObject(v)
 					key := findingKey(f)

@@ -73,6 +73,7 @@ func RoundCap(cfg map[string]any, extraRounds int) int {
 
 type loopSettings struct {
 	maxRounds, perLevel, warnAfter int
+	lowRisk                        bool
 	warnThreshold                  any
 	stopAt, l3Mode                 string
 }
@@ -194,6 +195,9 @@ func decideNext(state ledger.Object, openBefore int, s loopSettings) ledger.Obje
 			return nextStep("action", "patch", "level", "L3", "trigger", "review_cap")
 		}
 		return nextStep("action", "stop", "reason", "review_cap", "trigger", "review_cap")
+	}
+	if s.lowRisk {
+		return nextStep("action", "fix", "level", level, "trigger", nil)
 	}
 	esc := escalationAfterAttempt(escalationCtx{current: level, reviewStall: round >= 2 && len(open) >= openBefore, openFixNow: true,
 		reviewRoundsAtLevel: num(state, "rounds_at_level"), reviewRoundsPerLevel: s.perLevel, warningRoundsAtLevel: num(state, "warn_rounds_at_level"),
@@ -351,7 +355,7 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 	if kind != "full" {
 		return runRecheck(state, deps, kind)
 	}
-	s := settingsFor(deps.Cfg, deps.ExtraRounds)
+	s := loopSettingsFor(deps)
 	file := state.Get("file").(string)
 	hash, err := gitx.ContentHash(deps.RepoRoot, file)
 	if err != nil {
@@ -380,6 +384,8 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 		return retry(state, kind, reason), nil
 	}
 	findings, _ := result.Get("findings").([]any)
+	findings, refuted := refuteFindings(file, findings, deps)
+	draft = appendRefutations(draft, refuted)
 	history, ids := []any{}, []any{}
 	seenKey, seenID := map[string]bool{}, map[string]bool{}
 	for _, v := range findings {
@@ -398,8 +404,10 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 	fixNow := triage(file, findings, cameFromJudge(result), "", deps)
 	draft.Set("open", fixNow)
 
-	draft.Set("round", float64(num(draft, "round")+1))
-	draft.Set("rounds_at_level", float64(num(draft, "rounds_at_level")+1))
+	if len(refuted) == 0 || len(findings) > 0 {
+		draft.Set("round", float64(num(draft, "round")+1))
+		draft.Set("rounds_at_level", float64(num(draft, "rounds_at_level")+1))
+	}
 	if heavyRound(fixNow, s.warnThreshold) {
 		draft.Set("warn_rounds_at_level", float64(num(draft, "warn_rounds_at_level")+1))
 	}

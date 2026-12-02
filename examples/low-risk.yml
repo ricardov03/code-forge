@@ -1,0 +1,10 @@
+version: 1
+# Optional: light/trivial blocks with risk below 1 use this cap.
+review:
+  max_rounds_low_risk: 2
+  max_rounds_per_file: 4
+# Add project-specific sensitive paths; built-in money/security guards also apply.
+proof:
+  tiers:
+    high:
+      paths: [src/accounting/**, src/access/**]
