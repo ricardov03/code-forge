@@ -208,9 +208,38 @@ func laneCombinedTests(cwd, run string, b *laneVerifiedBlock) (landResult, error
 	if err != nil {
 		return result, err
 	}
-	selection, err := gatesNamesSelect(cwd, module, b.id, b.entry, listed, b.files)
+	// Combine checks existing tests in every directly touched Go package,
+	// not only names introduced by this block. Reuse the named selector by
+	// expanding its changed-test inputs, retaining explicit acceptance tests.
+	expanded := append([]string{}, b.files...)
+	touched := map[string]bool{}
+	cliChanged := false
+	for _, file := range b.files {
+		if strings.HasSuffix(file, ".go") {
+			touched[filepath.Dir(file)] = true
+		}
+		if strings.HasPrefix(filepath.ToSlash(file), "native/cmd/code-forge-native/") || strings.HasPrefix(filepath.ToSlash(file), "cmd/code-forge-native/") {
+			cliChanged = true
+		}
+	}
+	for _, file := range listed {
+		if strings.HasSuffix(file, "_test.go") && touched[filepath.Dir(file)] {
+			expanded = append(expanded, file)
+		}
+	}
+	entry := append(ledger.Object{}, b.entry...)
+	if cliChanged {
+		existing, _ := entry.Get("test_files").([]any)
+		tests := append([]any{}, existing...)
+		tests = append(tests, "TestHandoverCommandVocabulary")
+		entry.Set("test_files", tests)
+	}
+	selection, err := gatesNamesSelect(cwd, module, b.id, entry, listed, expanded)
 	if err != nil {
 		return result, err
+	}
+	if selection == nil {
+		return result, fmt.Errorf("combine cannot select named tests for touched packages")
 	}
 	timeout := 300000.0
 	if n, ok := blockMap(cfg["gates"])["timeout_s"].(float64); ok {

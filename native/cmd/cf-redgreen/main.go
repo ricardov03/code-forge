@@ -30,6 +30,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/ricardov03/code-forge/native/gates"
 )
 
 func main() {
@@ -371,8 +373,18 @@ func redgreenExtract(top, base, module, dest string) error {
 // redgreenGoTest runs only names in pkg of the module at dir and gives each name's outcome:
 // "pass", "fail" (an assertion), "panic", "build" (the package did not build) or "none".
 func redgreenGoTest(dir, pkg string, names []string) map[string]string {
-	cmd := exec.Command("go", "test", "-count=1", "-json", "-run", "^("+strings.Join(names, "|")+")$", pkg)
+	cmd := exec.Command("go", "test", "-count=1", "-trimpath", "-p", "2", "-json", "-run", "^("+strings.Join(names, "|")+")$", pkg)
 	cmd.Dir = dir
+	env, cleanup, err := gates.CleanTestEnv(os.Environ())
+	if err != nil {
+		out := map[string]string{}
+		for _, name := range names {
+			out[name] = "build"
+		}
+		return out
+	}
+	defer cleanup()
+	cmd.Env = env
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	_ = cmd.Run()

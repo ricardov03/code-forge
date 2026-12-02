@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Fixed
+
+- Isolate test runners from host Git identity, HOME and toolchain downloads; combine checks named tests across touched packages and CLI vocabulary (B1029).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed

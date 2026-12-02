@@ -44,7 +44,8 @@ identity before creating a trial checkout; inherited `GIT_*` overrides and globa
 git configuration are excluded from its git children.
 Lane bases must already be ancestors of the integration tip. It validates every
 lane before merging, rechecks each tip, uses the existing land merge precheck
-and conflict resolution, runs that lane's named Go tests in the combined trial
+and conflict resolution, runs every named test in each touched Go package (plus
+CLI vocabulary tests for command changes) in the combined trial
 tree after each merge, then runs `land.regenerate` once and commits its output.
 It fast-forwards only the integration branch after all local checks pass and
 signs `lane.combine`; lane branches are never rebased or moved. Conflicts and red
@@ -54,6 +55,12 @@ fix finding mechanism. A dirty trial is preserved with its path printed.
 Combine currently performs local integration. The integrator still reviews the
 generated combined tip, runs one CI for that exact tip, and fast-forwards main.
 No lane CI is needed; combine itself does not push, open a PR or promote main.
+
+Go test children launched by `cf-gotest`, `cf-redgreen` and test gates receive a
+disposable HOME, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and
+`GOTOOLCHAIN=local`. Inherited Git overrides are removed; fixtures must configure
+their own repository identity and use the repository's minimum Go version.
+Build and module caches remain shared; the temporary HOME is removed after testing.
 
 ## What it is
 

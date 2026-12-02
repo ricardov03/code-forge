@@ -240,7 +240,7 @@ func TestB1010bCombineMergesAndTests(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "combined") {
 		t.Fatalf("combine %d %s %s", code, out, errs)
 	}
-	if strings.Count(out, "block B1: TestLaneFeature") != 2 || strings.Count(out, "block B2: TestSecond") != 1 {
+	if strings.Count(out, "block B1: TestLaneFeature") != 2 || strings.Count(out, "block B1: TestLaneFeature, TestSecond") != 1 || strings.Count(out, "block B2: TestLaneFeature, TestSecond") != 1 {
 		t.Fatalf("per-merge named checks: %s", out)
 	}
 	b1010Git(t, dir, "merge-base", "--is-ancestor", head, "HEAD")

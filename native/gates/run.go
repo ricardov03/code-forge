@@ -347,22 +347,50 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 			all = false
 			continue
 		}
+		commandEnv := p.CommandEnv(c.Env)
+		if item.name == "test" {
+			vars := map[string]string{}
+			for _, kv := range os.Environ() {
+				k, v, _ := strings.Cut(kv, "=")
+				vars[k] = v
+			}
+			for k, v := range commandEnv {
+				vars[k] = v
+			}
+			env := []string{}
+			for k, v := range vars {
+				env = append(env, k+"="+v)
+			}
+			clean, cleanup, err := CleanTestEnv(env)
+			if err != nil {
+				return nil, false, err
+			}
+			defer cleanup()
+			copy := *c
+			copy.Env = map[string]string{}
+			for _, kv := range clean {
+				k, v, _ := strings.Cut(kv, "=")
+				copy.Env[k] = v
+			}
+			c = &copy
+			commandEnv = copy.Env
+		}
 		r = ledger.Object{{Key: "gate", Value: item.name}, {Key: "duration_ms", Value: int64(0)}, {Key: "argv", Value: item.argv}, {Key: "skipped", Value: false}}
 		merge(&r, item.scope)
 		started := time.Now()
 		var outcome ledger.Object
 		if item.batches != nil {
-			outcome = runBatches(ctx, item.batches, c, p.CommandEnv(c.Env), cwd, run, timeout)
+			outcome = runBatches(ctx, item.batches, c, commandEnv, cwd, run, timeout)
 		} else {
-			outcome = execute(ctx, item.argv, p.CommandEnv(c.Env), cwd, run, timeout, c.FailOnStdout)
+			outcome = execute(ctx, item.argv, commandEnv, cwd, run, timeout, c.FailOnStdout)
 		}
 		merge(&r, outcome)
 		if item.name == "test" && p.ReuseReason != "" {
 			r.Set("reuse_reason", p.ReuseReason)
 		}
-		if len(c.Env) > 0 {
+		if len(item.c.Env) > 0 {
 			keys := []string{}
-			for k := range c.Env {
+			for k := range item.c.Env {
 				keys = append(keys, k)
 			}
 			sort.Strings(keys)
@@ -385,7 +413,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 					recovered = false
 					break
 				}
-				if execute(ctx, a, p.CommandEnv(c.Env), cwd, run, timeout, c.FailOnStdout).Get("ok") != true {
+				if execute(ctx, a, commandEnv, cwd, run, timeout, c.FailOnStdout).Get("ok") != true {
 					recovered = false
 				}
 			}
@@ -400,7 +428,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 				names, pkgs := goFailedTests(output, GoFlakyMax)
 				if a := goRerunCommand(item.argv, output, names, pkgs); names != nil && a != nil {
 					load := FlakyLoad()
-					if execute(ctx, a, goRerunEnv(p.CommandEnv(c.Env), load), cwd, run, timeout, c.FailOnStdout).Get("ok") == true && ctx.Err() == nil {
+					if execute(ctx, a, goRerunEnv(commandEnv, load), cwd, run, timeout, c.FailOnStdout).Get("ok") == true && ctx.Err() == nil {
 						tests := []any{}
 						for _, name := range names {
 							tests = append(tests, ledger.Object{{Key: "test", Value: name}, {Key: "packages", Value: pkgs}})
@@ -453,7 +481,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 					}
 					a := plan[0].argv
 					for i := 0; i < p.Repeat.N && ctx.Err() == nil; i++ {
-						repeated := execute(ctx, a, p.CommandEnv(c.Env), cwd, run, timeout, c.FailOnStdout)
+						repeated := execute(ctx, a, commandEnv, cwd, run, timeout, c.FailOnStdout)
 						if repeated.Get("ok") != true && repeats.Get("failed") != true {
 							repeats.Set("failed", true)
 							r.Set("reason", "flaky-test")
@@ -648,9 +676,21 @@ func execute(ctx context.Context, argv []string, env map[string]string, cwd, run
 		k, v, _ := strings.Cut(s, "=")
 		vars[k] = v
 	}
+	// Test commands receive a complete sanitized environment; do not merge
+	// inherited Git overrides back into it (even an empty GIT_INDEX_FILE breaks git).
+	if env["GIT_CONFIG_GLOBAL"] == os.DevNull && env["GIT_CONFIG_NOSYSTEM"] == "1" {
+		for k := range vars {
+			if strings.HasPrefix(k, "GIT_") {
+				delete(vars, k)
+			}
+		}
+	}
 	vars["CI"] = "1"
 	vars["npm_config_yes"] = "false"
 	for k, v := range env {
+		if env["GIT_CONFIG_GLOBAL"] == os.DevNull && env["GIT_CONFIG_NOSYSTEM"] == "1" && strings.HasPrefix(k, "GIT_") && k != "GIT_CONFIG_GLOBAL" && k != "GIT_CONFIG_NOSYSTEM" {
+			continue
+		}
 		vars[k] = v
 	}
 	vars["CODE_FORGE_OWNER_PID"] = strconv.Itoa(os.Getpid())

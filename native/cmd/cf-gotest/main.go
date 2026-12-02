@@ -46,6 +46,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/ricardov03/code-forge/native/gates"
 )
 
 // defaultP is go test's -p when --p is not given (B953).
@@ -137,7 +139,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 	}
-	env := loadCap(goEnv(os.Environ()), stdout)
+	clean, cleanup, err := gates.CleanTestEnv(os.Environ())
+	if err != nil {
+		fmt.Fprintf(stderr, "cf-gotest: clean environment: %v\n", err)
+		return 1
+	}
+	defer cleanup()
+	env := loadCap(goEnv(clean), stdout)
 	selections := [][]string{pkgs}
 	if len(filters) > 0 {
 		selections = nil
@@ -227,7 +235,13 @@ func runShards(o options, pkgs []string, all bool, stdout, stderr io.Writer) int
 		return 2
 	}
 	pkg := pkgs[0]
-	env := loadCap(goEnv(os.Environ()), stdout)
+	clean, cleanup, err := gates.CleanTestEnv(os.Environ())
+	if err != nil {
+		fmt.Fprintf(stderr, "cf-gotest: clean environment: %v\n", err)
+		return 1
+	}
+	defer cleanup()
+	env := loadCap(goEnv(clean), stdout)
 	tmp, err := os.MkdirTemp("", "cf-gotest-")
 	if err != nil {
 		fmt.Fprintf(stderr, "cf-gotest: %v\n", err)
