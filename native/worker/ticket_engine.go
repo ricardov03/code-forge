@@ -311,8 +311,33 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 			return nil, nil, err
 		}
 		in.OwnedFiles = all
+		if w.JevKey != "" {
+			risk, known := w.frozenRisk(contentRoot, in.Base, all, cfg)
+			if !known {
+				risk = 1
+			}
+			if diff, err := review.ReadFileDiff(contentRoot, file, in.Base); err == nil {
+				risk = max(risk, review.RulesRisk(file, diff.PlusCount, diff.MinusCount, cfg))
+			} else {
+				risk = 3
+			}
+			in.Risk = &risk
+		}
+
 	}
 
+	if review.SpeedProtectedPath(file) {
+		risk := 1.0
+		if d, err := review.ReadFileDiff(contentRoot, file, in.Base); err == nil {
+			risk = max(risk, review.RulesRisk(file, d.PlusCount, d.MinusCount, cfg))
+		} else {
+			risk = 3
+		}
+		if in.Risk != nil {
+			risk = max(risk, *in.Risk)
+		}
+		in.Risk = &risk
+	}
 	tk := FixLoopTicket{Block: block, File: file, ContentHash: hash}
 	stamp := func(row ledger.Object) error {
 		out := ledger.Object{{Key: "run", Value: w.RunID}}

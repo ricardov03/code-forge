@@ -2,13 +2,11 @@ package worker
 
 import (
 	"fmt"
-	"math"
 	"path/filepath"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gitx"
-	"github.com/ricardov03/code-forge/native/jev"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/owned"
 	"github.com/ricardov03/code-forge/native/review"
@@ -79,28 +77,11 @@ func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
 	if len(files) == 0 || !review.LowRiskInput(in) {
 		return nil, false, nil
 	}
-	if ask := w.jevAsk(); ask != nil {
-		q, ok := jev.RiskPayload(p.cfg)
-		if !ok {
-			return nil, false, nil
-		}
-		for _, f := range all {
-			diff, err := review.ReadFileDiff(p.root, f, *p.e.base)
-			if err != nil {
-				return nil, false, nil
-			}
-			result, err := ask(ledger.Object{{Key: "paths", Value: []any{f}}, {Key: "diff_stat", Value: fmt.Sprintf("+%d -%d", diff.PlusCount, diff.MinusCount)}}, q)
-			if err != nil || !result.OK {
-				return nil, false, nil
-			}
-			answers, _ := result.Answers.(map[string]any)
-			answer, _ := answers["risk"].(map[string]any)
-			score, ok := answer["score"].(float64)
-			if !ok || math.IsNaN(score) || math.IsInf(score, 0) || score < 0 || score >= 1 {
-				return nil, false, nil
-			}
-		}
+	risk, known := w.frozenRisk(p.root, *p.e.base, all, p.cfg)
+	if !known || risk >= 1 {
+		return nil, false, nil
 	}
+
 	for _, f := range files {
 		rule, err := w.exclusion(f, p.cfg)
 		if err != nil {
@@ -117,6 +98,13 @@ func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
 func (w *TicketRunner) planFrozen(t ledger.Object, e blockEntry, cfg map[string]any, root, digest, facts string, timeout float64) (*frozenPlan, error) {
 	id, _ := t.Get("ticket").(string)
 	block, _ := t.Get("block").(string)
+	retired, err := w.frozenRetired(block)
+	if err != nil {
+		return nil, err
+	}
+	if retired {
+		return nil, nil
+	}
 	p := &frozenPlan{t: t, e: e, cfg: cfg, root: root, digest: digest, facts: facts, timeout: timeout, workDir: filepath.Join(w.RunRootDir, "packets", id)}
 	_, ok, err := w.frozenEligible(p)
 	if err != nil || !ok {
@@ -145,6 +133,13 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	block, _ := p.t.Get("block").(string)
 	file, _ := p.t.Get("file").(string)
 	id, _ := p.t.Get("ticket").(string)
+	retired, err := w.frozenRetired(block)
+	if err != nil {
+		return nil, false, err
+	}
+	if retired {
+		return nil, true, nil
+	}
 	files, eligible, err := w.frozenEligible(p)
 	if err != nil {
 		return nil, false, err
@@ -195,6 +190,9 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		if r.Get("run") == w.RunID && r.Get("block") == block && r.Get("event") == "review.frozen_result" && r.Get("tree_sha") == snapshot.sha && verified(r, w.Key) {
 			results, _ := r.Get("outcomes").(ledger.Object)
 			if cached, ok := results.Get(file).(ledger.Object); ok {
+				if cached.Get("per_file") == true {
+					return nil, true, nil
+				}
 				return cached, false, nil
 			}
 		}
@@ -216,6 +214,18 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	if err != nil {
 		return nil, false, err
 	}
+
+	auditFindings := []any{}
+	if res.Get("status") == "reviewed" && frozenAuditSample(w.RunID, block) {
+		var auditOK bool
+		auditFindings, auditOK, err = w.auditFrozen(p, snapshot, files, id, write)
+		if err != nil {
+			return nil, false, err
+		}
+		if !auditOK {
+			return ledger.Object{{Key: "status", Value: "unavailable"}, {Key: "approved", Value: false}, {Key: "reason", Value: "block-diff-audit"}}, false, nil
+		}
+	}
 	// No partial approval when any member moved while the session ran.
 	nowFiles, nowOwned, err := frozenFiles(p.e, p.root)
 	if err != nil || strings.Join(files, "\x00") != strings.Join(nowFiles, "\x00") || strings.Join(allOwned, "\x00") != strings.Join(nowOwned, "\x00") {
@@ -231,6 +241,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		return res, false, nil
 	}
 	findings, _ := res.Get("findings").([]any)
+	findings = append(append([]any{}, findings...), auditFindings...)
 	for _, raw := range findings {
 		f, ok := raw.(ledger.Object)
 		matched := false
@@ -256,9 +267,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			f, _ := raw.(ledger.Object)
 			if f.Get("file") == h.file {
 				own = append(own, raw)
-				if f.Get("severity") != "nit" {
-					blocking = true
-				}
+				blocking = true
 			}
 		}
 		outcome := res.Clone()
@@ -270,6 +279,14 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			outcome.Set("next", ledger.Object{{Key: "action", Value: "fix"}, {Key: "level", Value: p.e.level}})
 		} else {
 			outcome.Set("next", ledger.Object{{Key: "action", Value: "complete"}})
+		}
+		if blocking {
+			outcome.Set("per_file", true)
+			outcomes.Set(h.file, outcome)
+			if err := write(ledger.Object{{Key: "event", Value: "review.frozen_fallback"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "findings", Value: own}}); err != nil {
+				return nil, false, err
+			}
+			continue
 		}
 		outcomes.Set(h.file, outcome)
 		if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: 1.0}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
@@ -314,5 +331,23 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		return nil, false, err
 	}
 	outcome, _ := outcomes.Get(file).(ledger.Object)
+	if outcome.Get("per_file") == true {
+		return nil, true, nil
+	}
 	return outcome, false, nil
+}
+
+// A batch finding retires the optimization for this block. Content changes
+// must enter the existing per-file state, not restart a clean batch round.
+func (w *TicketRunner) frozenRetired(block string) (bool, error) {
+	rows, err := w.readObjects()
+	if err != nil {
+		return false, err
+	}
+	for _, row := range rows {
+		if row.Get("run") == w.RunID && row.Get("block") == block && row.Get("event") == "review.frozen_fallback" && verified(row, w.Key) {
+			return true, nil
+		}
+	}
+	return false, nil
 }

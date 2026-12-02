@@ -36,6 +36,20 @@ func b1046Fixture(t *testing.T, cfg string, editDuring bool) (*b488Fix, *TicketR
 			}
 		}
 		answer := ledger.Object{{Key: "passed", Value: true}, {Key: "summary", Value: "checked all files"}, {Key: "reviewed_hunks", Value: heads}, {Key: "findings", Value: []any{}}, {Key: "needs_file", Value: []any{}}}
+
+		checks := []any{}
+		for _, line := range strings.Split(string(data), "\n") {
+			if raw, ok := strings.CutPrefix(line, "file_check: "); ok {
+				check, err := ledger.DecodeObject([]byte(raw))
+				if err != nil {
+					t.Fatal(err)
+				}
+				checks = append(checks, ledger.Object{{Key: "id", Value: check.Get("file")}, {Key: "resolved", Value: true}, {Key: "why", Value: "checked this file"}, {Key: "current_lines", Value: check.Get("content_hash")}})
+			}
+		}
+		if len(checks) > 0 {
+			answer.Set("resolved", checks)
+		}
 		return ledger.Object{{Key: "status", Value: "ok"}, {Key: "provider", Value: "anthropic"}, {Key: "model", Value: "claude-x"}, {Key: "answer", Value: answer}, {Key: "usage", Value: ledger.Object{{Key: "tokens_in", Value: 1000.0}, {Key: "tokens_out", Value: 300.0}}}}, nil
 	}
 	return fx, w, &calls, &packets

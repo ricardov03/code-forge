@@ -32,3 +32,20 @@ Every approval names the frozen commit and file content hash. A live edit
 during review makes the batch stale. High-tier, money/security, unavailable
 risk assessments and oversized diffs keep per-file review; diffs are never
 truncated to fit. With no System 1 key, the existing rules risk floor applies.
+
+### File checks and audits (B1047)
+
+The block session must return one `resolved` entry per file: `id` is its path,
+`current_lines` copies its content hash, and `why` describes the check. A
+missing, duplicate or mismatched entry makes the batch unavailable. Any
+finding, including a nit, sends that file through per-file review.
+
+A stable SHA-256 sample of run ID and block ID selects one in ten blocks for
+a full per-file audit of the same frozen commit. An unavailable audit blocks
+approval; an audit finding also enters per-file review. Each signed file
+approval cites `review_session` and `tree_sha`; close still remeasures every
+file hash. System 1 risk scores are also retained by the ordinary review
+path, so a higher score cannot acquire the low-risk round cap on fallback.
+
+After a batch finding, further work in that block stays on the per-file
+path. A new content hash cannot restart the batch or bypass fix-loop state.

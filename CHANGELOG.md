@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Require checked answers for every frozen file, hash-sample one in ten blocks for full per-file audit, and sign hash-bound session/tree citations (B1047).
+
 - Review eligible low-risk blocks once against a frozen Git tree, preserving the live index and rejecting moved or oversized diffs (B1046).
 
 - Refute major/critical findings against cited code before fixing; require two fresh votes for criticals and list signed advisory refutations at close (B1044).
