@@ -477,6 +477,9 @@ func (w *TicketRunner) engineResult(o ledger.Object, base func(string, string) l
 			out.Set(k, o.Get(k))
 		}
 	}
+	if hasKey(o, "refutations") {
+		out.Set("refutations", o.Get("refutations"))
+	}
 	if hasKey(o, "sessions") {
 		out.Set("sessions", o.Get("sessions"))
 	}

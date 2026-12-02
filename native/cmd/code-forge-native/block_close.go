@@ -981,6 +981,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			fmt.Fprint(stderr, w)
 		}
 		if !jsonFlag {
+			for _, r := range closeRefutations(run, id, rows, key, top) {
+				fmt.Fprintf(stdout, "refuted %s %s (%s; advisory)\n", r.Get("file"), r.Get("finding"), r.Get("severity"))
+			}
 			for _, v := range lines {
 				l := v.(ledger.Object)
 				fmt.Fprintf(stdout, "reviewed %s ticket %s\n", l.Get("file"), l.Get("ticket"))
@@ -1096,6 +1099,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 					ws = append(ws, w.Object(true))
 				}
 				out.Set("reviewed_by_waiver", ws)
+			}
+			if refs := closeRefutations(run, id, rows, key, top); len(refs) > 0 {
+				out.Set("refutations", refs)
 			}
 			if len(lines) > 0 {
 				out.Set("reviewed", lines)

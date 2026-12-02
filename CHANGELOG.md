@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Refute major/critical findings against cited code before fixing; require two fresh votes for criticals and list signed advisory refutations at close (B1044).
+
 - Cap low-risk light/trivial review at two rounds before the one L3 patch; retain full review for sensitive paths (B1045).
 
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).

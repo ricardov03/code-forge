@@ -625,6 +625,8 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string) (ledger.Object,
 				if part.index != 0 {
 					found = sectionFindings(found, part.index)
 				}
+				found, refuted := refuteFindings(plan.rel, found, deps)
+				draft = appendRefutations(draft, refuted)
 				for _, v := range found {
 					f := asObject(v)
 					key := findingKey(f)

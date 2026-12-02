@@ -196,3 +196,13 @@ Money/security and high-tier paths keep full per-file review and the ordinary
 cap. After the patch check, use an evidence-backed fresh agent waiver only
 for warnings, otherwise leave the block stopped for backlog handling. Criticals
 are never agent-waived. See `docs/low-risk-review.md`.
+
+### Refuter before fixes (B1044)
+
+Findings of severity warning (major) or critical first reach the
+existing L3 agent-waiver judge with the cited code, without a coder reply.
+One evidence-backed vote refutes a warning; two fresh votes must agree to
+refute a critical. Refutations become advisory, consume no fix round on an
+otherwise empty round, and appear separately at close. They are signed
+`review.refuted` decisions, never waivers. Missing evidence, timeouts, invalid
+answers, moved content and ledger failures retain the original finding.

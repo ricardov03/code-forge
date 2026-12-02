@@ -384,6 +384,8 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 		return retry(state, kind, reason), nil
 	}
 	findings, _ := result.Get("findings").([]any)
+	findings, refuted := refuteFindings(file, findings, deps)
+	draft = appendRefutations(draft, refuted)
 	history, ids := []any{}, []any{}
 	seenKey, seenID := map[string]bool{}, map[string]bool{}
 	for _, v := range findings {
@@ -402,8 +404,10 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 	fixNow := triage(file, findings, cameFromJudge(result), "", deps)
 	draft.Set("open", fixNow)
 
-	draft.Set("round", float64(num(draft, "round")+1))
-	draft.Set("rounds_at_level", float64(num(draft, "rounds_at_level")+1))
+	if len(refuted) == 0 || len(findings) > 0 {
+		draft.Set("round", float64(num(draft, "round")+1))
+		draft.Set("rounds_at_level", float64(num(draft, "rounds_at_level")+1))
+	}
 	if heavyRound(fixNow, s.warnThreshold) {
 		draft.Set("warn_rounds_at_level", float64(num(draft, "warn_rounds_at_level")+1))
 	}

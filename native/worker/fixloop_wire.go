@@ -255,6 +255,9 @@ func reopenForExtraRound(sp *ledger.Object, extraRounds int, cfg map[string]any)
 func roundOutcome(state ledger.Object, kind string, pl played) ledger.Object {
 	eng := pl.Engine
 	head := loopFields(state, kind)
+	if refs, ok := state.Get("refutations").([]any); ok {
+		head.Set("refutations", refs)
+	}
 	rechecks := pl.Rechecks
 	if rechecks == nil {
 		rechecks = []any{}
