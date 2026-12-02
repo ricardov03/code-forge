@@ -994,3 +994,7 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+## Stack pack library (B832)
+
+`native/packs` embeds stack data, validates package entries and asset paths, and selects packages, rules, templates and checks from a plain flag set. It never executes the commands. See [pack format](architecture-packs.md). The architect CLI integration belongs to the architecture lane.
