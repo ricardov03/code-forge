@@ -57,6 +57,7 @@ var commandKeys = []string{"build", "test", "lint", "format"}
 
 type settings struct {
 	rules    []string
+	skills   []string
 	lessons  string
 	commands map[string][]string
 	max      int
@@ -92,6 +93,13 @@ func settingsFor(cfg map[string]any, root string) (*settings, error) {
 		s.rules, ok = stringsList(m["rules"])
 		if !ok {
 			return nil, refusal("context.rules must be a list of file paths")
+		}
+	}
+	if m["skills"] != nil {
+		var ok bool
+		s.skills, ok = stringsList(m["skills"])
+		if !ok {
+			return nil, refusal("context.skills must be a list of SKILL.md paths or globs")
 		}
 	}
 	seen := map[string]bool{}
@@ -533,6 +541,21 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 		}
 	}
 	header = append(header, split(strings.Join(task, "\n"))...)
+	if s != nil && len(s.skills) > 0 {
+		paths, err := skillPaths(root, s.skills, entry)
+		if err != nil {
+			return r, err
+		}
+		if len(paths) > 0 {
+			header = append(header, "## skills (paths only)")
+			for _, file := range paths {
+				header = append(header, "- "+file)
+			}
+			if len(header) > s.max {
+				return r, refusal("context.skills: paths and fixed header exceed context.max_lines")
+			}
+		}
+	}
 	max := 300
 	if s != nil {
 		max = s.max

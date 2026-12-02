@@ -240,3 +240,5 @@ checks. With `human-pass:evidence`, use `block auto-pass <id> --run <r> --proof
 Autopilot evidence passes stay visible for owner audit. Use `code-forge run human-checks audit --run <r> [--json]` to verify the recorded proof and evidence hashes, and `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"` at your terminal to revoke a pass after stopping the grant.
 
 Claude coders receive default sensitive-path read denies; projects can add `coder.read_deny` globs. See [coder inputs](docs/coder-inputs.md).
+
+Use `context.skills` to hand coders exact `SKILL.md` paths, with stack matching for glob candidates and no skill text in the pack; see [coder inputs](docs/coder-inputs.md).

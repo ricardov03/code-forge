@@ -661,6 +661,7 @@
       "additionalProperties": false,
       "description": "The coder context pack. `code-forge context pack --run <id> --block <id>` builds one pack per block from it (header, commands, rules, lessons; cut to max_lines), and every review packet carries the rules and lessons in its project-rules digest. The whole key is read from the live config, not the run-start snapshot: it is not authority, and `run reload` accepts a change to it — except require_coder_tests, which is authority, read from the snapshot only and fixed for the run. Without this key packets are unchanged.",
       "properties": {
+        "skills": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "default": [], "description": "Repository-relative SKILL.md paths or globs (*, **, ?, character classes). Packs list sorted exact paths only, never skill text. Explicit paths always apply; recognized stack names from globs match owned-file rules. Missing, escaping or invalid paths are context errors. Paths count against max_lines; lessons still cut first." },
         "rules": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true, "default": [], "description": "Rules files (paths relative to the repository root), in order. Read from the main tree; a missing file or a path outside the repository is refused." },
         "lessons": { "type": "string", "minLength": 1, "description": "One lessons-learned file (path relative to the repository root). Cut first when the pack is over max_lines." },
         "commands": {

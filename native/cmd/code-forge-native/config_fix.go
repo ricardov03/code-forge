@@ -25,6 +25,8 @@ import (
 // schema issues (including require_proof:false) are reported for owner repair.
 // B1032: coder.read_deny is additive policy, preserved by schema-backed fix;
 // no migration rewrites or removes its project paths.
+// B1033: context.skills is a current additive input; preserve its paths and
+// globs unchanged while migrating unrelated legacy keys.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //

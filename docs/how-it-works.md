@@ -479,6 +479,7 @@ project rules, lessons and commands:
 ```yaml
 context:
   rules: [CLAUDE.md, docs/conventions.md]   # paths relative to the repository root, in order
+  skills: [skills/project/SKILL.md, "skills/stacks/**/SKILL.md"] # exact paths, never text
   lessons: docs/lessons.md                  # one file
   commands:                                 # argv lists, each optional; never run by code-forge
     build: [npm, run, build]
@@ -498,7 +499,7 @@ context:
   goes through the same secret redaction as the rules and lessons. A control character (a newline
   included) in a token, a rules or lessons path, or an owned or test file name is refused ("contains
   a control character"), so no value can forge a line of the pack;
-- each rules file, then the lessons file, each headed by its path (an empty or whitespace-only file
+- selected skill paths (see [matching rules](coder-inputs.md#skill-paths-b1033)), then each rules file and the lessons file, each headed by its path (an empty or whitespace-only file
   gives its heading alone).
 
 The header also carries generated rule sections: the forbidden list, `## git rules (code-forge)`
@@ -509,7 +510,7 @@ The header also carries generated rule sections: the forbidden list, `## git rul
 rule to the coder prompt as one `Test budget (code-forge):` line.
 
 Over `max_lines` the lessons are cut first, then the rules files from the last one backwards; each
-cut section ends in `[cut: N lines dropped]`. The header and the commands are never cut. It prints
+cut section ends in `[cut: N lines dropped]`. The header, commands and skill paths are never cut; skill paths count against the same cap, and a header plus paths that cannot fit is a context error. It prints
 the path and `tokens ~<n>` (bytes / 4, as for review packets), or with `--json` one line
 `{"path":…,"tokens":…,"lines":…,"cut":…,"sha256":…}`. A new pack writes a signed `context.pack`
 row with the fields `{block, path, sha256, tokens, lines, cut}`. A second pack with the same
