@@ -228,6 +228,8 @@ func b549Reap(t *testing.T, out string) {
 	}
 }
 
+// B1032 added the sensitive-read deny args to Claude coder argv: the
+// coder goldens under testdata/b549 are recorded from Go.
 func TestB549SpawnCoderFactsBackgroundMatchNode(t *testing.T) {
 	cases := []struct {
 		name, mode, record string

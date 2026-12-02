@@ -168,6 +168,9 @@ func b497TicketFiles(t *testing.T, fx *b488Fix, ids []string) string {
 	return out.String()
 }
 
+// B1036: the longer lens raises ctx_tokens_in/forecast_tokens (and the
+// estimate and packet hash that follow them); those values in the worker
+// goldens are recorded from Go.
 func b497SameLines(t *testing.T, got, want string) {
 	t.Helper()
 	if got == want {

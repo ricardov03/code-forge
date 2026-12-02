@@ -82,6 +82,8 @@ func buildRepo(t *testing.T, fx fixture) string {
 
 // TestPacketMatchesNodeGolden: every packet, refusal and size field equals what
 // Node's readFileDiff + assemblePacket gave on the same repository.
+// B1036 lens text and token counts are recorded from Go; the longer lens
+// leaves minimal-and-digest-trim room for 2 digest lines (was 29).
 func TestPacketMatchesNodeGolden(t *testing.T) {
 	useRepoLenses(t)
 	fx := readFixture(t, "packet_fixture.json")

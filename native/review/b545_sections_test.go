@@ -30,6 +30,9 @@ func TestB545DualConsensusMatchNode(t *testing.T) {
 	b545MatchNode(t, "b545_dual_fixture.json", "b545_dual_golden.json")
 }
 
+// B1036 added the found[] paragraph to the lens (+97/98 tokens): lens text
+// and token counts are recorded from Go, and the Markdown fixtures raise
+// full_in by 98 (md-group-too-big by 97) so section packing stays Node's.
 func b545MatchNode(t *testing.T, fixtureName, goldenName string) {
 	useRepoLenses(t)
 	fxRaw := readOrdered(t, fixtureName)

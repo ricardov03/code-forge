@@ -138,6 +138,7 @@ var gapCases = map[string]string{}
 // TestReviewFileMatchesNode: on 25 tickets the Go review gives Node's result
 // object, ledger rows, session calls, packet text and retry warnings, byte for
 // byte, and leaves no packet file behind.
+// B1036 lens text, token counts and packet hashes are recorded from Go.
 func TestReviewFileMatchesNode(t *testing.T) {
 	useRepoLenses(t)
 	fx := readFixture(t, "packet_fixture.json")

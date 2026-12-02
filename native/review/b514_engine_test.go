@@ -22,6 +22,8 @@ func TestB514ReviewFileMatchesNode(t *testing.T) {
 
 // matchEngineGolden runs each fixture case through File with a fake session
 // and compares it with Node's golden (B514, B538).
+// B1036 added the found[] paragraph to the A/B/full/quick lens: lens text,
+// token counts and packet hashes in these goldens are recorded from Go.
 func matchEngineGolden(t *testing.T, fixture, goldenFile string) {
 	useRepoLenses(t)
 	repo := buildRepo(t, readFixture(t, "packet_fixture.json"))

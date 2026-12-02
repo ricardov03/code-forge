@@ -36,7 +36,7 @@
     },
     "review": {
      "budgets": {
-      "full_in": 1000,
+      "full_in": 1098,
       "quick_in": 1000
      }
     }
@@ -232,7 +232,7 @@
     },
     "review": {
      "budgets": {
-      "full_in": 1000,
+      "full_in": 1098,
       "quick_in": 1000
      }
     }
@@ -831,7 +831,7 @@
     },
     "review": {
      "budgets": {
-      "full_in": 900,
+      "full_in": 998,
       "quick_in": 900
      }
     }
@@ -933,7 +933,7 @@
     },
     "review": {
      "budgets": {
-      "full_in": 900,
+      "full_in": 998,
       "quick_in": 900
      }
     }

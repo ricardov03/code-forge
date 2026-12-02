@@ -92,6 +92,8 @@ func b537Left(t *testing.T, work string) any {
 // TestB537PacketPartsMatchNode: on every case the Go review (File) and the Go
 // recheck round (RunRound) give Node's result, ledger rows, session calls and
 // packet bytes; none of them is refused as unsupported any more.
+// B1036 lens text and token counts are recorded from Go (recheck packets
+// are unchanged).
 func TestB537PacketPartsMatchNode(t *testing.T) {
 	useRepoLenses(t)
 	fixtureFile := readOrdered(t, "b537_fixture.json")

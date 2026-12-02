@@ -75,7 +75,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 2073
+      "full_in": 2171
      }
     }
    }

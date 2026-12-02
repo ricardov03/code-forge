@@ -231,6 +231,8 @@ var b618SandboxConfigs = map[string]string{
 	"runroot":   "coder:\n  sandbox:\n    profile: toolchain\n    add_dirs:\n      - @WS@/tmp/code-forge/x\n",
 }
 
+// B1032 added the sensitive-read deny args to Claude coder argv:
+// testdata/b618/sb-l0-claude.txt is recorded from Go.
 func TestB618SpawnCodexSandboxMatchesNode(t *testing.T) {
 	here, err := os.Getwd()
 	if err != nil {

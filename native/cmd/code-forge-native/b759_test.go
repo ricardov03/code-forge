@@ -179,6 +179,8 @@ func TestB759AttemptRunRecordUnreadable(t *testing.T) {
 // Case 1: report --export onto dangling symlinks (the export folder or a
 // section file) prints what Node prints; B764 already served these in Go,
 // these pin the file-level and nested forms.
+// B1038/B1039 added the found and waste sections: export writes 20 files
+// (was 18); the made case golden is recorded from Go.
 func TestB759ReportExportDanglingSymlinks(t *testing.T) {
 	for _, c := range []struct {
 		name, dir string
