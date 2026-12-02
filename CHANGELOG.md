@@ -22,7 +22,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Cap low-risk light/trivial review at two rounds before the one L3 patch; retain full review for sensitive paths (B1045).
 - Add a frozen opt-in passive prose tier with signed structural checks, local link validation and protected instruction/high-risk paths; mixed blocks retain model review (B1050).
 
-- Reuse matching approved review content across runs and attempts with current-run signed cache provenance, hit counts and a `review.cache` opt-out (B1049).
+- Reuse matching approved review content across runs and attempts with current-run signed cache provenance, hit counts and a `review.cache` opt-out; frozen block reviews also store and reuse authenticated batch approvals with complete identity checks and current-run provenance, and sampled per-file audits still run on cache hits (B1049).
 
 - Store authenticated passing review evidence by content, diff, lens, config, context and acceptance; report repeated ticket reviews (B1048).
 - Let run start classify task briefs automatically, print and sign its reason, and honor explicit brief/plan owner flags (B1052).
@@ -32,10 +32,6 @@ waits on a second real consumer (plan §10.4, Q17).
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
 ### Fixed
-
-- Populate the speed baseline's existing re-review and rounds-by-risk interfaces from measured review events, retaining frozen-round risk and original measurement gaps (B1031).
-
-- Frozen block reviews now store and reuse authenticated batch approvals with complete identity checks and current-run provenance; sampled per-file audits still run on cache hits (B1049).
 
 - A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).
 - Native parity goldens now carry the wave b changes: the reviewer found[] lens and schema text (B1036), the coder read-deny args (B1032) and the found/waste report export files (B1038/B1039) (B1096).
@@ -54,7 +50,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Report found work by run and fingerprint with cumulative seen counts, labels and open/queued/fixed state in text, JSON and export (B1038).
 - List exact `context.skills` paths in coder packs, select glob candidates by owned-file stack rules, and keep skill metadata within the existing line budget (B1033).
 - Deny sensitive-path reads for Claude coders by default, preserve `.env.example`, and flag read attempts at close; projects can extend `coder.read_deny` (B1032).
-- Freeze ten named red→green tasks and commit the first normal-CLI scripted-provider speed baseline from actual report JSON, with immutable hashes and explicit telemetry gaps (B1031).
+- Freeze ten named red→green tasks and commit the first normal-CLI scripted-provider speed baseline from actual report JSON, with immutable hashes and explicit telemetry gaps; the baseline now also populates its re-review and rounds-by-risk interfaces from measured review events, retaining frozen-round risk and original measurement gaps (B1031).
 
 - Warn once at 50%, 80% and 100% of run and autopilot category spend with thresholded `budget.warn` rows and binnacle timeline entries, preserving configured stops (B1035).
 
