@@ -1016,3 +1016,6 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 
 - `architect rules [--json]`, accepted/soft architecture context and architecture
   finding decision-id validation run in Go (B837).
+
+- Docs-MCP registration during `architect apply` and the live stdio handshake,
+  tool discovery and response gate in `architect docs-check` run in Go (B1056).

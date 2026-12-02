@@ -27,6 +27,10 @@ func hardChecks(root string, cfg map[string]any, errOut io.Writer) error {
 	return err
 }
 func gatesPrecommit(args []string) int {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintln(safeStdout, "usage: code-forge gates precommit [--json]")
+		return 0
+	}
 	flags, pos, problem := nodeFlags(args, []string{"json"}, nil)
 	if problem != "" || len(pos) != 0 {
 		fmt.Fprintln(safeStderr, "usage: code-forge gates precommit [--json]")

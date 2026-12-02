@@ -48,7 +48,7 @@ func TestB834ApplyOrderedIdempotent(t *testing.T) {
 		t.Fatal("no rules")
 	}
 	custom := cfg["gates"].(map[string]any)["custom"].([]any)
-	expected := map[string]string{"boost-mcp": "other", "dto-architecture": "arch", "types-drift": "types", "pint": "style", "phpstan": "arch", "money-arithmetic": "money", "money-migrations": "migrations", "production-db": "migrations"}
+	expected := map[string]string{"boost-mcp": "other", "docs-laravel-boost": "other", "dto-architecture": "arch", "types-drift": "types", "pint": "style", "phpstan": "arch", "money-arithmetic": "money", "money-migrations": "migrations", "production-db": "migrations"}
 	if len(custom) != len(expected) {
 		t.Fatalf("custom checks: %v", custom)
 	}

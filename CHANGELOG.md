@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Register stack documentation MCPs, require a live answering foundations gate and direct coders to current library APIs (B1056).
+
 - Carry accepted decisions and soft architecture rules into coder/reviewer context, validate finding decision ids and list rule promotion status (B837).
 
 - Enforce architecture machine checks at close, land and before review, with `gates precommit` and non-waivable protected categories (B835).

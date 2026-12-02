@@ -48,12 +48,14 @@ type Check struct {
 	Machine  bool   `yaml:"machine" json:"machine"`
 }
 
-// DocsMCP reserves a data-only declaration for the live documentation gate (B1056).
-// It does not imply registration or a successful response.
+// DocsMCP declares a stdio documentation server and an optional live tool probe.
+// Loading the pack remains data-only; registration and probing are explicit.
 type DocsMCP struct {
-	Name    string   `yaml:"name" json:"name"`
-	Command string   `yaml:"command" json:"command"`
-	Args    []string `yaml:"args,omitempty" json:"args,omitempty"`
+	Name      string         `yaml:"name" json:"name"`
+	Command   string         `yaml:"command" json:"command"`
+	Args      []string       `yaml:"args,omitempty" json:"args,omitempty"`
+	Tool      string         `yaml:"tool,omitempty" json:"tool,omitempty"`
+	Arguments map[string]any `yaml:"arguments,omitempty" json:"arguments,omitempty"`
 }
 
 type Entry struct {

@@ -123,3 +123,25 @@ the project, including through symlinks.
 Architecture review findings may carry `category: architecture` and `decision: A2`.
 The review validates that the id belongs to the project's accepted decisions;
 unknown and superseded ids are refused with the id in the diagnostic.
+
+## Live library documentation
+
+A stack package can declare `docs_mcp` with a server `name`, executable `command`
+and `args`, plus a documentation `tool` and its `arguments`. The Laravel pack
+uses Laravel Boost (`php artisan boost:mcp`) and its `search-docs` tool.
+
+`architect apply` registers selected servers in `.mcp.json`, preserves unrelated
+servers, and refuses conflicting same-name registrations. It adds a hard
+`docs-<server>` custom gate and a live-response foundations acceptance clause.
+Dry-run previews registration without writing it. Repeat apply is byte-stable.
+
+`code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]`
+verifies registration, initializes the stdio server, discovers its tools, and
+calls the declared documentation tool. The result must contain nonempty text;
+protocol errors, missing tools, empty/error results, process failures and
+non-answering servers exit 1. The default deadline is 10 seconds per server;
+`--timeout-ms` accepts 1..60000. Pack loading, apply and context generation never
+start the MCP. Only this explicit check makes a live request.
+
+The coder brief names the `docs-MCP` and instructs using it for library APIs and
+signatures. Unit tests provide a fake executable and never access the network.

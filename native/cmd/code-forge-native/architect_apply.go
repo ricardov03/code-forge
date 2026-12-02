@@ -172,6 +172,31 @@ func architectApplyPlan(root string) (architectPlan, error) {
 			custom = append(custom, entry)
 		}
 	}
+	servers := architectDocsServers(project)
+	if len(servers) > 0 {
+		registration, e := architectDocsRegistration(root, servers)
+		if e != nil {
+			return p, e
+		}
+		if err = add(".mcp.json", registration); err != nil {
+			return p, err
+		}
+		for _, server := range servers {
+			name := "docs-" + server.Name
+			gate := map[string]any{"name": name, "argv": []any{"code-forge", "architect", "docs-check", "--server", server.Name}, "hard": true, "category": "other"}
+			at := slices.IndexFunc(custom, func(v any) bool { m, _ := v.(map[string]any); return m["name"] == name })
+			if at >= 0 {
+				m, _ := custom[at].(map[string]any)
+				argv, ok := m["argv"].([]any)
+				if !ok || !slices.Equal(argv, gate["argv"].([]any)) {
+					return p, fmt.Errorf("docs gate conflicts with %s", name)
+				}
+				m["hard"], m["category"] = true, "other"
+			} else {
+				custom = append(custom, gate)
+			}
+		}
+	}
 	text := string(data)
 	for _, setting := range []struct {
 		path  []string
@@ -230,6 +255,9 @@ func architectApplyPlan(root string) (architectPlan, error) {
 			label = " review: "
 		}
 		clauses = append(clauses, map[string]any{"clause": c.ID + label + c.Command, "tests": []any{}})
+	}
+	for _, server := range servers {
+		clauses = append(clauses, map[string]any{"clause": "docs-" + server.Name + " passes: live docs MCP " + server.Name + " answers its documentation probe", "tests": []any{}})
 	}
 	brief += "Acceptance: " + dir + ".acc.yml\nRun code-forge gates run after installation. Do not add a PHPStan baseline.\n"
 	b, marshalErr := yaml.Marshal(clauses)

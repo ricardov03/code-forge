@@ -7,6 +7,12 @@ packages:
     install: composer require laravel/boost --dev
     enable: [php artisan boost:install]
     post_update: [php artisan boost:update]
+    docs_mcp:
+      name: laravel-boost
+      command: php
+      args: [artisan, boost:mcp]
+      tool: search-docs
+      arguments: {queries: [Laravel], token_limit: 500}
     checks:
       - {id: boost-mcp, command: 'php scripts/code-forge/boost-mcp.php', category: other, machine: true}
     templates: [scripts/code-forge/boost-mcp.php]
