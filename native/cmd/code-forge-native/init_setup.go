@@ -950,7 +950,7 @@ func initSummary(v initValues, ctx initCtx) (ledger.Object, []string, []string) 
 
 // initGenerated is generatedConfig in project-file.mjs.
 func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
-	review := ledger.Object{{Key: "multimodel", Value: v.multimodel}, {Key: "cache", Value: true}}
+	review := ledger.Object{{Key: "multimodel", Value: v.multimodel}, {Key: "cache", Value: true}, {Key: "passive", Value: []any{}}}
 	if v.multimodel && v.secondProvider != "" {
 		second := initDefaultLevels(v.secondProvider)
 		l2 := second.Get("L2").(ledger.Object).Clone()
@@ -1066,6 +1066,10 @@ func initDropKeys(obj ledger.Object, keys ...string) ledger.Object {
 func initMergeConfig(existing, generated ledger.Object) ledger.Object {
 	merged := initMergeInto(existing, generated)
 	if review, ok := merged.Get("review").(ledger.Object); ok {
+		if passive, has := initField(existing, "review", "passive"); has {
+			review.Set("passive", passive)
+			merged.Set("review", review)
+		}
 		if cache, has := initField(existing, "review", "cache"); has {
 			review.Set("cache", cache)
 			merged.Set("review", review)

@@ -10,6 +10,7 @@ An agent can write code quickly, but you still have to decide what to build and 
 Long tasks lose context, parallel edits collide, and a green test can miss the intended behavior.
 code-forge splits work into owned blocks, reviews each change, and records proof.
 Approved content is stored in a [repository review cache](docs/review-cache.md) for repeat work. Set `review.cache: false` to require a new model review.
+Use the opt-in [passive prose tier](docs/passive-review.md) for structural checks on notes and plans.
 You approve the plan and keep control of budgets, permissions, and landing the result.
 
 Projects may opt in to automatic clearance of identical rebased binaries with a frozen approved

@@ -1,0 +1,10 @@
+# Merge into a project config before run start. The list is frozen for the run.
+review:
+  passive:
+    - notes/**
+    - plans/**
+    - CHANGELOG.md
+    - docs/decisions/**
+# Skill/instruction files, prompts and command references always stay reviewed.
+# Mixed code/prose blocks also retain model review.
+# Marked generated prose requires the project's generated-doc-diff custom gate.

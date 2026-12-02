@@ -304,6 +304,9 @@ func (w *TicketRunner) reviewWith(id string, t ledger.Object, cfg map[string]any
 		}
 	}
 	if plan != nil {
+		if result, handled := w.passiveReview(plan); handled {
+			return result, nil
+		}
 		fields, cacheable := w.approvalCacheFields(plan)
 		w.recordRepeat(plan)
 		if cacheable {

@@ -200,3 +200,14 @@ signed `review.approved {source: cache, from: <original row>}` and no model
 session. `report` shows hits. Reopens, later attempts, accepted-landed re-reviews
 and lane reruns use the same identity checks. Disable the cache before requesting
 a new model review when an unchanged approval must be challenged (B1049).
+
+## Passive prose tier (B1050)
+
+`review.passive: [notes/**, plans/**, CHANGELOG.md]` is frozen before run start.
+Qualifying prose-only blocks get structural text/diff and link checks without a
+model session; ordinary acceptance tests and green gates still apply at close.
+Generated prose requires a `generated-doc-diff` custom gate. High-tier, risk 2+,
+security and money paths retain model review. Instruction files,
+skill prose, prompts, command references, code fences and mixed blocks retain
+normal review. Removed hunks count too. Passive approvals say `source: passive`
+and never seed the model cache. See [the structural contract](../../docs/passive-review.md).
