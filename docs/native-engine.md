@@ -964,14 +964,24 @@ blocks stopped by other failures return to their original tips and bases, includ
 the first unlanded block; a branch changed by the user is left alone.
 ## Maintainer lane ledger check
 
-The local `plans/tools/forge/p4/lane-ledger-check.py` tool accepts a findings
+The maintainer `plans/tools/forge/p4/lane-ledger-check.py` tool accepts a findings
 review resolved through answers as well as an ordinary approved result (B1024).
-Every open finding needs a `review.answered` row for the same run, block, file
-and content hash. Its separate `by_file` must still match `by_hash` at the block's
-last commit. Missing, incomplete or stale answers fail the check. Capped reviews
-still require an ordinary approval; cap supersession is left to the native gate.
+It uses the latest non-answers `review.result` for each run, block and file;
+a later refusal or verdict at another content hash invalidates an older approval.
+An answers ticket records resolutions without replacing that file verdict.
+Ledger rotations are read in numeric order, followed by the current file (B1028).
+Every open finding needs a `review.answered` row after that verdict for the same
+run, block, file and content hash. Its separate `by_file` must still match `by_hash` at the block's
+last commit. Missing, incomplete or stale answers fail the check. For answer-only
+reviews, every cap must be superseded by a later eligible `review.reopened`,
+then a later `review.round` at the committed content hash. Eligible reopens are
+human reopens, agent reopens with an `agree` verdict, or automatic reopens with
+`from: stopped`, reason `auto-requeue: content changed after stopped review`
+and distinct string `from_hash`/`to_hash` values, matching the native gate.
+An active cap still fails this conservative answer-only check.
 The checker reads local ledger evidence; `block close` verifies its signatures.
-This maintainer script is local tooling outside the tracked release artifacts.
+This maintainer script is outside the shipped release artifacts. Run its isolated
+behavior tests with `python3 plans/tools/forge/p4/test_lane_ledger_b1028.py`.
 
 ## Adaptive reviewer eligibility
 
