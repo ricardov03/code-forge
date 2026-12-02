@@ -191,3 +191,10 @@ A human who wants a review and nothing else runs `forge review`: it reviews the 
 Architecture machine checks run before a review is prepared. A failing hard
 check refuses the review; the packet records the ids that passed. Coders run
 `code-forge gates precommit` first. Review rounds remain unchanged (B835).
+
+The architecture decisions section contains accepted rows and soft rules only;
+use its `A#` ids in architecture findings (`category: architecture`,
+`decision: A2`). Unknown or superseded decision ids fail validation. Machine
+checks are handled by gates. `architect rules --json` lists selected machine and soft rules with their check
+ids; `machine: false` rows are the promotion list. The coder context pack carries
+the same section. UI board/tokens references arrive as `design-source` lines (B837).

@@ -1013,3 +1013,6 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 
 - `gates precommit [--json]`, hard custom gate enforcement at close/land,
   waiver refusal and passing-check review context run in Go (B835).
+
+- `architect rules [--json]`, accepted/soft architecture context and architecture
+  finding decision-id validation run in Go (B837).

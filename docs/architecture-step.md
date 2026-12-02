@@ -103,3 +103,23 @@ Agent and autopilot waivers for hard check ids are refused without a ledger writ
 The coder pack carries the exact precommit command and ids. Review preparation
 runs those same checks before contacting the reviewer; only a passing result is
 reported as passed in the packet. Review rounds are unchanged.
+
+## Soft rules and promotion
+
+`code-forge architect rules [--json]` lists selected checks and prose-only rules
+once, with stable `id`, accepted `decision`, `machine` and `check_id` fields.
+A machine rule names its gate; a soft rule has an empty check id. The
+`machine: false` rows form the promotion list for future machine checks.
+Rules link to the relevant accepted domain/UI/stack decision, falling back to
+the accepted backend or first accepted decision when there is no narrower row.
+
+Coder and reviewer context include an `architecture decisions` section with only
+accepted rows and soft rules. Machine checks stay in the gate list. An accepted
+UI design-source, board or tokens row also produces a `design-source: A# ...`
+line. Ordinary projects without a decision file keep their existing context;
+a malformed decision file is refused. Configured context paths stay local to
+the project, including through symlinks.
+
+Architecture review findings may carry `category: architecture` and `decision: A2`.
+The review validates that the id belongs to the project's accepted decisions;
+unknown and superseded ids are refused with the id in the diagnostic.

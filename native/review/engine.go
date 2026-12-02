@@ -340,6 +340,10 @@ func packetsFor(pl sessionPlan, d *FileDiff, in Input, paired, moved string) ([]
 // prepare is reviewFile before any write: the diff, the risk, the plan, the
 // packets. Every part Go does not port is ErrUnsupported here.
 func prepare(in Input) (*prepared, error) {
+	in, err := architectureReviewContext(in)
+	if err != nil {
+		return nil, err
+	}
 	digest, err := architectureBeforeReview(in)
 	if err != nil {
 		return nil, err

@@ -485,7 +485,9 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 			}
 		}
 	}
-	header = append(header, architectureContext(cfg, command)...)
+	if err := appendArchitectureContext(root, &header, cfg, command); err != nil {
+		return r, err
+	}
 	header = append(header, split(proofRule)...)
 	header = append(header, forbiddenSection()...)
 	ownBranch, _ := tree.Get("branch").(string)
