@@ -4239,6 +4239,7 @@ Start a fast lane on a combine tip
 usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
 usage: code-forge lane ready --run <lane-run> [--json]
 usage: code-forge lane combine --run <combine-run> <lane-run>...
+       code-forge lane combine --finish --run <combine-run>
 ```
 
 #### When to use
@@ -4265,6 +4266,7 @@ Usage:
   usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
   usage: code-forge lane ready --run <lane-run> [--json]
   usage: code-forge lane combine --run <combine-run> <lane-run>...
+         code-forge lane combine --finish --run <combine-run>
 
 Available commands:
   lane combine  Merge ready lane runs locally with named tests and one regeneration
@@ -4272,7 +4274,7 @@ Available commands:
   lane start    Pin a clean lane checkout for at most two local blocks
 
 Options:
-  -h, --help  Show this help
+…
 ```
 
 #### Exit codes
@@ -4299,8 +4301,6 @@ Pin a clean lane checkout for at most two local blocks
 
 ```text
 usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
-usage: code-forge lane ready --run <lane-run> [--json]
-usage: code-forge lane combine --run <combine-run> <lane-run>...
 ```
 
 #### When to use
@@ -4316,7 +4316,6 @@ In a clean lane branch at the newest combine tip: pin the base and start a brief
 | `--run <id>` | string | not set | Run id (r-...). |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
-| `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples
 
@@ -4332,8 +4331,6 @@ Description:
 
 Usage:
   usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
-  usage: code-forge lane ready --run <lane-run> [--json]
-  usage: code-forge lane combine --run <combine-run> <lane-run>...
 
 Options:
   --base <combine-tip>  The pinned starting commit for the lane checkout
@@ -4439,17 +4436,19 @@ Merge ready lane runs locally with named tests and one regeneration
 
 ```text
 usage: code-forge lane combine --run <combine-run> <lane-run>...
+       code-forge lane combine --finish --run <combine-run>
 ```
 
 #### When to use
 
-In a separate integration branch and active run: merge local ready lane runs without rebasing, run named tests after each merge and regenerate once. Review, CI and main promotion remain integrator steps.
+In a separate integration branch and active run: merge local ready lane runs without rebasing, run named tests after each merge and regenerate once. Then --finish reviews the signed combined tip in isolation, requires green CI for that SHA, and fast-forwards main.
 
 #### Flags
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--run <combine-run>` | string | not set | The active integration run; positional arguments name lane runs in merge order. |
+| `--finish` | bool | off | Finish an already combined run without positional lane ids: review the signed generated tip, run or reuse its CI and fast-forward main. May push a CI branch and open a draft PR using land CI settings; does not push main. |
 
 #### Examples
 
@@ -4465,9 +4464,11 @@ Description:
 
 Usage:
   usage: code-forge lane combine --run <combine-run> <lane-run>...
+         code-forge lane combine --finish --run <combine-run>
 
 Options:
   --run <r>   The run id
+  --finish    Review the signed combined tip, require its CI and fast-forward main
   -h, --help  Show this help
 ```
 
