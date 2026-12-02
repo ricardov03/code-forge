@@ -656,6 +656,14 @@
         }
       }
     },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional project-local Go lesson memory; no model, database or network.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Enable automatic capture and lesson selection. False preserves the original context pack." }
+      }
+    },
     "context": {
       "type": "object",
       "additionalProperties": false,

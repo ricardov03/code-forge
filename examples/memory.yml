@@ -1,0 +1,4 @@
+version: 1
+memory:
+  enabled: true
+# memory.enabled: false preserves the original context pack.
