@@ -13,6 +13,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
 
 - Check plan decision citations and pinned forbid patterns; facts verify accepted decision ids against the project architecture source (B836).
+
 - Register stack documentation MCPs, require a live answering foundations gate and direct coders to current library APIs (B1056).
 
 - Carry accepted decisions and soft architecture rules into coder/reviewer context, validate finding decision ids and list rule promotion status (B837).
@@ -24,11 +25,13 @@ waits on a second real consumer (plan §10.4, Q17).
 - Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
 
 - Validate short architecture decision files with `architect check`, including stable ids and supersession links (B830).
+
 - Prove Go test files or exact Test functions with a built-in isolated runner and signed red-green evidence, distinguishing assertions from build failures and panics (B995).
 
 - Ship the Laravel stack pack with verified dependency facts, short rules, PHPStan baseline refusal and foundations check templates (B833).
 
 - Add embedded stack pack validation, ordered flag selection and deterministic JSON APIs for architecture foundations (B832).
+
 - Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
 
 - Rank per-block memory lessons with BM25 and glob matches under a 40-line budget, preserving hand-written priority and the context-pack cap (B1059).
