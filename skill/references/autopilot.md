@@ -90,3 +90,7 @@ Paths are repository-relative and source patterns support `*`, `?`, `**`. Text n
 A mismatch refuses; success needs no terminal and signs `rebase.accepted` with `by: autopilot`,
 `grant_id`, `source`, `content_hash` and `source_hash`. Both hashes are SHA-256 of the checked bytes.
 Other changed files must already have their current review approvals. Design approvals stay owner-only.
+
+### Waste observations at close (B1040)
+
+Successful block close feeds its ledger-backed `report waste` rows through `autopilot found` with source `speed` under an active grant. Each fingerprint is recorded once per run, including concurrent closes; repeats do not inflate `seen`. Existing scope rules and B921 normal-severity backlog policy apply, and backlog entries persist in `.code-forge/next-release.md`. Without a grant, close prints observations only. Failed, stopped or pending-human closes do not feed waste; warnings never fail close. See [waste semantics](../../docs/report-waste.md).
