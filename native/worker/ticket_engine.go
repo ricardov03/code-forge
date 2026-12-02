@@ -397,6 +397,7 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 	req.Input = in
 	req.Session = review.Deps{Found: w.foundFor(block), Spawn: w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)), Warn: w.Warn,
 		SchemaHistory: schemaHistory(w.readRows, w.Key, w.RunID, file, hash)}
+	req.Refuter = w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps))
 	req.Jev = w.jevAsk()
 	spawns, kind, err := FixLoopCheck(tk, req)
 	if err != nil {

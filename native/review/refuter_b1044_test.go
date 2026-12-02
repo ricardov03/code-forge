@@ -37,7 +37,7 @@ func b1044Round(t *testing.T, severity string, mode string) (ledger.Object, []le
 	}, Review: func() (ledger.Object, error) {
 		return ledger.Object{{Key: "status", Value: "reviewed"}, {Key: "findings", Value: []any{f}}}, nil
 	}}
-	deps.Session.Spawn = func(o SpawnOpts) (ledger.Object, error) {
+	deps.Refuter = func(o SpawnOpts) (ledger.Object, error) {
 		calls++
 		data, err := os.ReadFile(o.PromptPath)
 		if err != nil {

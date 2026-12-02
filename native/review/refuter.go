@@ -15,7 +15,7 @@ import (
 // two fresh closed-book sessions against the same hash-bound cited code.
 func refuteFindings(file string, findings []any, deps LoopDeps) (remaining, advisory []any) {
 	remaining, advisory = []any{}, []any{}
-	if deps.Session.Spawn == nil {
+	if deps.Refuter == nil {
 		return findings, advisory
 	}
 	ladder, status := JudgeLadder(deps.Cfg, "L3", "judge")
@@ -98,7 +98,7 @@ func refuterVote(file, hash, quote string, f ledger.Object, vote int, cfg map[st
 	if os.WriteFile(path, []byte(text), 0o600) != nil {
 		return nil, false
 	}
-	res, err := deps.Session.Spawn(SpawnOpts{Level: "L3", Role: "judge", Cfg: cfg, PromptPath: path, RowExtra: ledger.Object{{Key: "lens", Value: "refuter"}, {Key: "vote", Value: float64(vote)}, {Key: "file", Value: file}, {Key: "content_hash", Value: hash}}})
+	res, err := deps.Refuter(SpawnOpts{Level: "L3", Role: "judge", Cfg: cfg, PromptPath: path, RowExtra: ledger.Object{{Key: "lens", Value: "refuter"}, {Key: "vote", Value: float64(vote)}, {Key: "file", Value: file}, {Key: "content_hash", Value: hash}}})
 	if err != nil || res.Get("status") != "ok" {
 		return nil, false
 	}

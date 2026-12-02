@@ -35,6 +35,9 @@ type LoopDeps struct {
 	// Rand; B517). WriteRow comes from the field above. Session.Warn also
 	// writes triage's s1_fallback line (B533).
 	Session Deps
+	// Refuter runs the separate L3 judge. A reviewer-only session must never
+	// receive judge packets or consume a recheck's next answer.
+	Refuter func(SpawnOpts) (ledger.Object, error)
 	// Jev asks System 1 for the triage and the recheck's resolved band
 	// (B533); nil = no key (the §3.5 fallback, no warning).
 	Jev JevAsk

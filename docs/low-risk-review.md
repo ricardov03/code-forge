@@ -22,6 +22,8 @@ refute a critical. Refutations become advisory, consume no fix round on an
 otherwise empty round, and appear separately at close. They are signed
 `review.refuted` decisions, never waivers. Missing evidence, timeouts, invalid
 answers, moved content and ledger failures retain the original finding.
+The worker wires the refuter judge separately from the L2 recheck session;
+a reviewer-only caller retains findings without sending it judge packets.
 
 ### Frozen block diff (B1046)
 
