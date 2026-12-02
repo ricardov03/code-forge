@@ -20,3 +20,45 @@ Ids are unique positive `A#` values. Status is `accepted` or `superseded by Ax`,
 where Ax exists and the links have no cycle. Revisit is `yes` or `no` (JSON
 `do_not_revisit: true`). Dates use YYYY-MM-DD; reasons stay on one line. Escape
 a literal pipe as `\|`. Updates retain old rows so plans can cite their history.
+
+## Interview
+
+`code-forge architect [--answers <yaml>] [--update] [--json]` asks the stack and
+domain questions in one round using init’s terminal prompts. Enter keeps each
+recommendation. Without a terminal, `--answers` is required (exit 2, no file).
+The backend defaults to the detected Laravel/PHP composer requirement or init
+stack profile. PHP analysis is fixed at level 6 with no baseline.
+
+```yaml
+product: web app
+# backend may be omitted to use composer.json
+frontend: Inertia + Vue
+ui:
+  library: PrimeVue
+  mode: styled
+  tokens: resources/css/tokens.css
+domain:
+  money: true
+  multi_tenant: true
+  locks: true
+  mobile_api: false
+  auth: true
+  search: false
+  files: false
+  realtime: false
+  i18n: [es, en]
+  audit: true
+test_db: production engine
+static_analysis: PHPStan level 6; no baseline
+```
+
+Money records brick/money, integer minor units/currency and backend formatting.
+Money, tenant, auth and migration decisions have revisit no. Test DB defaults to
+the production engine, including money/locking paths. Answers never install
+packages; a foundations block handles installation under normal gates.
+
+An existing file exits 1 without `--update`, leaving its bytes unchanged.
+Updates can supply only changed fields: `ui: {library: OtherUI}` appends a new
+row and marks the old UI library row `superseded by Ax`. Unchanged choices keep
+their ids. Every output is validated before writing; the 80-line limit still
+applies. JSON prints the resulting decision list.

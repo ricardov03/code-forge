@@ -40,7 +40,7 @@ var helpJSONOption = helpOption{"--json", "Print one JSON line instead of text"}
 var helpRunOption = helpOption{"--run <r>", "The run id"}
 
 var helpCommands = []helpEntry{
-	{name: "architect", summary: "Record architecture decisions"},
+	{name: "architect", summary: "Record architecture decisions", options: []helpOption{{"--answers <yaml>", "Interview answers"}, {"--update", "Append revised decisions and retain history"}, helpJSONOption}},
 	{name: "architect check", summary: "Validate architecture decisions", options: []helpOption{{"--file <path>", "Architecture decision file"}, helpJSONOption}},
 	{name: "author", summary: "Write or harden a plan draft from a brief"},
 	{name: "autopilot", summary: "Let a delegate decide for the owner within a grant", namespace: true},

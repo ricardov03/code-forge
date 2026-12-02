@@ -9,18 +9,22 @@ import (
 	"github.com/ricardov03/code-forge/native/archdoc"
 )
 
-const architectUsage = "usage: code-forge architect check [--file <path>] [--json]\n"
+const architectCheckUsage = "usage: code-forge architect check [--file <path>] [--json]\n"
+const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json]\n"
 
 func init() {
-	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check"}, subUsage: map[string]string{"check": architectUsage}, prepare: prepareArchitect}.run
+	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check"}, subUsage: map[string]string{"check": architectCheckUsage}, prepare: prepareArchitect}.run
 }
 
 // Keep subcommand dispatch here so apply can register without changing check.
 func prepareArchitect(args []string) (func(io.Writer, io.Writer) int, handoverReason, bool) {
+	if len(args) == 0 || args[0] != "check" {
+		return architectInterview(args)
+	}
 	return func(out, errOut io.Writer) int {
 		flags, pos, problem := nodeFlags(args, []string{"json"}, []string{"file"})
 		if problem != "" || len(pos) != 1 || pos[0] != "check" {
-			fmt.Fprint(errOut, architectUsage)
+			fmt.Fprint(errOut, architectCheckUsage)
 			return 2
 		}
 		file := flags["file"]
