@@ -823,12 +823,14 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("block", "review-file src/a.txt --block B1 --run {run}")},
 	},
 	"run": {
+		flags:    map[string]string{"--brief": "Owner selects brief mode; no value.", "--plan": "Owner selects plan mode; no value.", "--task": "Task brief file, relative to the workspace, for automatic mode classification."},
 		when:     "Start, check, reload and end a run.",
 		related:  []string{"run start", "run status", "run end"},
 		examples: []helpRefExample{helpRefEx("none", "run --help")},
 	},
 	"run start": {
-		when:     "Before any block: start a run and its review worker.",
+		flags:    map[string]string{"--brief": "Owner selects brief mode; no value.", "--plan": "Owner selects plan mode; no value.", "--task": "Task brief file, relative to the workspace, for automatic mode classification."},
+		when:     "Before any block: start a run and its review worker. Without owner mode flags, classify --task and print the reason; failed classification selects plan. The signed run.mode_auto row records the choice.",
 		related:  []string{"run end", "block open", "status"},
 		examples: []helpRefExample{helpRefEx("start", "run start")},
 	},

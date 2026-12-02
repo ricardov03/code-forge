@@ -245,3 +245,7 @@ Autopilot evidence passes stay visible for owner audit. Use `code-forge run huma
 Task mode classification: `code-forge jev ask mode --state task.json` checks risk,
 understanding, containment and whether a fresh coder can resume from the brief
 and git diff. Missing evidence selects plan mode. See [brief mode](docs/brief-mode.md#task-classification-b1051).
+
+Start from a task with `code-forge run start --task plans/cart.brief.md` to choose
+brief or plan mode automatically and record the reason. Use `--brief`, `--plan`
+or `--mode brief|plan` for an explicit owner choice; these bypass classification.

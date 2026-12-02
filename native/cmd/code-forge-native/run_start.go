@@ -661,8 +661,10 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 				return fail(msg)
 			}
 		}
-		brief := flags.values["mode"] == "brief"
+		choice, automatic := runModeChoice(snap.Map, flags, workspace)
+		brief := choice.Get("mode") == "brief"
 		record := runNewRecord(cfg, runID, project, ws, engine, worker, brief, now)
+		record.Set("mode", choice.Get("mode"))
 		rows := []ledger.Object{{{Key: "event", Value: "run.start"}, {Key: "engine", Value: engine}, {Key: "worker_pinned", Value: worker != nil}}}
 		if lane != nil {
 			record.Set("lane", lane)
@@ -670,6 +672,12 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		}
 		if brief {
 			rows = append(rows, ledger.Object{{Key: "event", Value: "run.mode"}, {Key: "mode", Value: "brief"}, {Key: "plan", Value: "none"}})
+		}
+		if automatic {
+			record.Set("mode_auto", choice)
+			row := choice.Clone()
+			row.Set("event", "run.mode_auto")
+			rows = append(rows, row)
 		}
 		if reviewer != "" {
 			rows = append(rows, ledger.Object{{Key: "event", Value: "review.external"}, {Key: "required", Value: true}, {Key: "reviewer", Value: reviewer}})
@@ -702,6 +710,12 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		line := fmt.Sprintf("run %s started · engine %s", runID, runJSString(engine))
 		if brief {
 			line += " · mode brief (no plan)"
+		}
+		if automatic {
+			if !brief {
+				line += " · mode plan"
+			}
+			line += " (auto: " + runString(choice.Get("reason")) + ")"
 		}
 		if lane != nil {
 			line += " · lane " + blockString(lane.Get("base"))[:12] + " (max 2 blocks; combine only)"
@@ -802,7 +816,7 @@ func runCreateLocked(home, runID string, record ledger.Object, rows []ledger.Obj
 
 func runStartArgs(flags runFlags, workerPid float64) []string {
 	args := []string{}
-	for _, name := range []string{"cwd", "run", "engine", "mode"} {
+	for _, name := range []string{"cwd", "run", "engine", "mode", "task"} {
 		if v, ok := flags.values[name]; ok {
 			args = append(args, "--"+name, v)
 		}

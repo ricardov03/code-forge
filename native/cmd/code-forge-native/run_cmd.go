@@ -29,10 +29,10 @@ import (
 // Go too (run_reload.go); odd cases keep named hand-overs.
 func init() { routes["run"] = runRun }
 
-const runUsage = "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]\n"
+const runUsage = "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]\n"
 
 var runSubUsage = map[string]string{
-	"start":        "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]\n",
+	"start":        "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]\n",
 	"status":       "usage: code-forge run status --run <id>\n",
 	"reload":       "usage: code-forge run reload --run <id>\n",
 	"end":          "usage: code-forge run end --run <id> [--json]\n",
@@ -80,14 +80,14 @@ type runFlags struct {
 func runParseFlags(args []string, allowJSON bool) (runFlags, error) {
 	f := runFlags{values: map[string]string{}}
 	seen := map[string]bool{}
-	valueFlags := map[string]bool{"run": true, "cwd": true, "engine": true, "worker-pid": true, "mode": true}
+	valueFlags := map[string]bool{"run": true, "cwd": true, "engine": true, "worker-pid": true, "mode": true, "task": true}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if !strings.HasPrefix(arg, "--") {
 			continue // positionals are ignored by run
 		}
 		name, inline, hasInline := strings.Cut(arg[2:], "=")
-		boolean := name == "reattach" || name == "add-worker" || allowJSON && name == "json"
+		boolean := name == "brief" || name == "plan" || name == "reattach" || name == "add-worker" || allowJSON && name == "json"
 		if !boolean && !valueFlags[name] {
 			quoted, _ := ledger.Stringify(arg, false)
 			return f, &runFail{"unknown flag " + string(quoted), true}
@@ -96,12 +96,19 @@ func runParseFlags(args []string, allowJSON bool) (runFlags, error) {
 			return f, &runFail{"--" + name + " given more than once", true}
 		}
 		seen[name] = true
+		if name == "mode" || name == "brief" || name == "plan" {
+			if _, selected := f.values["mode"]; selected {
+				return f, &runFail{"--brief, --plan and --mode cannot be combined", true}
+			}
+		}
 		switch {
 		case boolean:
 			if hasInline {
 				return f, &runFail{"--" + name + " takes no value", true}
 			}
-			if name == "reattach" {
+			if name == "brief" || name == "plan" {
+				f.values["mode"] = name
+			} else if name == "reattach" {
 				f.reattach = true
 			} else if name == "json" {
 				f.json = true
@@ -286,6 +293,10 @@ func runRun(args []string) int {
 
 // runCheckFlags holds run.mjs's checks after parseFlags, in its order.
 func runCheckFlags(sub string, f runFlags, workerPid *float64) error {
+	if _, task := f.values["task"]; task && (sub != "start" || f.reattach || f.add) {
+		return &runFail{"--task is only for a new run start", true}
+	}
+
 	if raw, ok := f.values["worker-pid"]; ok {
 		n, err := runIntFlag(raw, "worker-pid")
 		if err != nil {
