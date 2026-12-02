@@ -434,7 +434,7 @@ func runBlockOpen(args []string) int {
 // blockOpenUsage is Node's verbUsage("open"), with its --acceptance and
 // --brief notes.
 func blockOpenUsage() string {
-	return blockVerbUsage("open", "<id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch]") +
+	return blockVerbUsage("open", "<id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch]") +
 		"  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n" +
 		"                       Human checks use {clause, kind: human_check} without tests.\n" +
 		"  --brief <file>       A file inside the repository, not inline text.\n" +

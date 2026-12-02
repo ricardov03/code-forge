@@ -357,6 +357,13 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		}
 		o.changed = true
 	}
+	trivial := block.Get("kind") == "trivial"
+	if trivial {
+		if o.full || o.packages {
+			return gatesError(fmt.Errorf("trivial gates require named tests; use the wave combine for full gates"))
+		}
+		o.changed = true
+	}
 	light := block.Get("kind") == "light"
 	cwd := o.cwd
 	main := cwd
@@ -528,9 +535,13 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 	// packages (gates.go_changed_packages, default true).
 	goPackages := gpkMode(cwd, p, configured)
 	namesModule := gatesNamesModule(cwd, p)
-	namedMode := selected && (step == nil || record.Get("lane") != nil) && !o.packages && namesModule != ""
-	if record.Get("lane") != nil && gatesSelectable(p) && (!namedMode || !laneNamedRunner(p)) {
-		return gatesError(fmt.Errorf("lane gates require changed tests by name; configure a Go test command in a Go module"))
+	namedMode := selected && (step == nil || record.Get("lane") != nil || trivial) && !o.packages && namesModule != ""
+	if (record.Get("lane") != nil || trivial) && gatesSelectable(p) && (!namedMode || !laneNamedRunner(p)) {
+		kind := "lane"
+		if trivial {
+			kind = "trivial"
+		}
+		return gatesError(fmt.Errorf("%s gates require changed tests by name; configure a Go test command in a Go module", kind))
 	}
 	if step != nil && step.preflight {
 		return 0, true
@@ -811,6 +822,16 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 			if n := gatesSharedOpen(r, o.block); n > 0 {
 				sharedTree = n
 				gatesErrf("gates run: full suite in a shared tree (%d other open blocks); for this block's tests use --changed, or proof.isolation: worktree\n", n)
+			}
+		}
+		// Refuse incomplete selections or failed review publication before
+		// acquiring a test slot or creating a RAM temp directory.
+		if trivial {
+			if namedSelection == nil {
+				return fmt.Errorf("trivial requires a complete named-test selection")
+			}
+			if err := trivialQueueReviews(cwd, main, o.run, o.block, b); err != nil {
+				return err
 			}
 		}
 		// B352: the machine-wide FIFO test queue; full scope waits for the

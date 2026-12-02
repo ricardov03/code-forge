@@ -11,6 +11,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockclose"
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gatecheck"
+	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/proof"
@@ -21,6 +22,7 @@ import (
 type laneFinishTip struct {
 	workspace, branch, base, head string
 	reviewed, promoted            bool
+	lanes                         []string
 }
 
 // Only signed integration evidence can identify the tip to review and promote.
@@ -77,6 +79,10 @@ func laneFinishRead(home, run string) (*laneFinishTip, error) {
 			base, head := blockString(row["base"]), blockString(row["head"])
 			if tip.head != base || tip.promoted {
 				tip.base = base
+				tip.lanes = nil
+			}
+			for _, v := range gates.Strings(row["lanes"]) {
+				tip.lanes = append(tip.lanes, v)
 			}
 			tip.head = head
 			tip.reviewed, tip.promoted = false, false
@@ -213,7 +219,7 @@ func laneFinish(home, run string) error {
 	mainHead = strings.TrimSpace(mainHead)
 	if mainHead == tip.head && tip.promoted {
 		fmt.Fprintf(safeStdout, "combined tip %s already promoted\n", tip.head)
-		return nil
+		return trivialAuditCombined(home, run, main, tip.lanes)
 	}
 	if _, err := gitx.Run(main, "merge-base", "--is-ancestor", mainHead, tip.base); mainHead != tip.head && err != nil {
 		return fmt.Errorf("main moved beyond the combine base; recombine before promotion")
@@ -291,7 +297,7 @@ func laneFinish(home, run string) error {
 				return err
 			}
 			fmt.Fprintf(safeStdout, "combined tip %s promoted to main\n", tip.head)
-			return nil
+			return trivialAuditCombined(home, run, main, tip.lanes)
 		})
 	})
 }

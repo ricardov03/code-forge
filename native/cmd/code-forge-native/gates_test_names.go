@@ -68,6 +68,9 @@ func gatesGoTestNames(file string) ([]string, error) {
 }
 
 func gatesNamesSelect(cwd, module, id string, block ledger.Object, listed, changed []string) (*gatesNamedSelection, error) {
+	if block.Get("kind") == "trivial" {
+		return trivialNamedSelection(cwd, module, block, listed)
+	}
 	prefix, err := filepath.Rel(cwd, module)
 	if err != nil {
 		return nil, err

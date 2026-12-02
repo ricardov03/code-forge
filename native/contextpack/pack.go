@@ -656,6 +656,13 @@ func LastPack(home, run, slug, id string) (map[string]any, error) {
 // takes only the ledger append lock here, not a run lock, and so do we.
 func Publish(home, run, id string, r Result, last map[string]any) (string, error) {
 	file := r.Path
+	// Reuse only a verified ledger identity whose on-disk bytes still match.
+	// A missing or changed pack is repaired by ordinary atomic publication.
+	if last != nil && last["sha256"] == r.SHA256 && last["path"] == file {
+		if data, err := os.ReadFile(file); err == nil && fmt.Sprintf("%x", sha256.Sum256(data)) == r.SHA256 {
+			return "", nil
+		}
+	}
 	tmp := fmt.Sprintf("%s.%d.tmp", file, os.Getpid())
 	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
 		return "", refusal("cannot write " + file + " (" + errno(err) + ")")

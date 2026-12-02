@@ -8,6 +8,12 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Hash-sample one in ten trivial blocks for a signed full audit after wave promotion; escaped findings disable the live project lane and appear in the binnacle (B1043).
+
+- Reuse verified warm packs for trivial coders, run only declared behaviour/regression tests and start one quick batch review alongside the gate; require wave-combine landing (B1042).
+
+- Add guarded `block open --kind trivial` for a separate L0 coder, with two-file/40-line close limits and escalation to ordinary code (B1041).
+
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
 ### Fixed

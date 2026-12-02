@@ -542,7 +542,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		}
 	}
 	// B451: Node checks a light block's size after the test gate, before reviews.
-	if entry.Get("kind") == "light" {
+	if entry.Get("kind") == "light" || entry.Get("kind") == "trivial" {
 		limit, ok := lightLimits(top, base, prefix, entry, changed, cfg)
 		if !ok {
 			return fallback(hCloseLight)
@@ -550,6 +550,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		if len(limit) > 0 {
 			checks = append(checks, closeCheck{"light-limits " + strings.TrimSuffix(limit[0].Detail, " exceed light block limits"), limit})
 		}
+	}
+	if signal := trivialSignals(run, id, entry, rows, key); len(signal) > 0 {
+		checks = append(checks, closeCheck{"trivial-escalation", signal})
 	}
 	// B587: Node's loadGate exclusions and their npm lock-file safety check.
 	kept, excluded, lockBlockers, rulesOK, lockOK := closeExclusions(cfg, top, files)

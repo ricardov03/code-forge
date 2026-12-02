@@ -658,6 +658,8 @@ func bnDescribe(row any) (string, string, any) {
 		return "Budget warning: " + bnCo(g("scope"), "run") + " " + bnU(g("threshold"), "unknown") + "%", "spent " + bnMoneyOr(g("spent_usd")) + " of " + bnMoneyOr(g("budget_usd")) + " USD", nil
 	case "budget.refused":
 		return "Budget refused a session", bnCo(g("role"), "session") + " · spent " + bnMoneyOr(g("spent_usd")) + " of " + bnMoneyOr(g("budget_usd")) + " USD", nil
+	case "trivial.disabled":
+		return "Trivial lane disabled", "trivial.enabled: false after escaped audit findings; human re-enable required", nil
 	case "step.over_budget": // B950
 		return "Step over budget", bnCo(g("step"), "step") + " took " + bnStepMs(g("ms")) + " · budget " + bnStepMs(g("budget_ms")) + " (" + bnCo(g("source"), "unknown") + ")", nil
 	case "gate.red":
@@ -1158,6 +1160,8 @@ func (b *bnBuild) binnacle(rows []ledger.Row, record ledger.Object, now time.Tim
 			incidents = append(incidents, bnIncident(x.time, "A ledger check failed for block "+bnCo(g("block"), "unknown"), "The block was stopped.", "Look at the block before reopening it."))
 		case "autopilot.issue_failed":
 			incidents = append(incidents, bnIncident(x.time, "The waiver issue for "+bnU(g("finding"), "unknown finding")+" in "+bnU(g("file"), "unknown file")+" could not be opened", "The waiver stands without an issue.", "Open the tracking issue by hand."))
+		case "trivial.disabled":
+			incidents = append(incidents, bnIncident(x.time, "Trivial lane disabled for this project after full audit of block "+bnCo(g("block"), "unknown"), "New trivial opens are refused (trivial.enabled: false).", "Repair escaped findings; only a human re-enables trivial.enabled."))
 		case "step.over_budget": // B950
 			incidents = append(incidents, bnIncident(x.time, "The "+bnCo(g("step"), "unknown")+" step took "+bnStepMs(g("ms"))+", over its budget "+bnStepMs(g("budget_ms")), "The run went slower than usual.", "Look at the found block for this step, or set autopilot.step_budgets."))
 		case "budget.refused":

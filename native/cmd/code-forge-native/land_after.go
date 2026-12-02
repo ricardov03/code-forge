@@ -122,5 +122,5 @@ func landAfterRun(home, run string, cfg map[string]any, main string, ids []strin
 			return err
 		}
 	}
-	return nil
+	return trivialAuditLanded(home, run, main, ids)
 }

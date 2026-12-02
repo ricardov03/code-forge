@@ -255,3 +255,5 @@ in a [`regression:` clause](docs/plan-regressions.md) with a named Go test (B103
 
 Maintainers compare speed changes against the [ten frozen baseline tasks](docs/speed-baseline.md),
 with named red→green acceptance tests and committed report JSON (B1031).
+Tiny, risk-zero tasks can use [`block open --kind trivial`](docs/trivial-blocks.md): a separate L0 coder, at most two owned files and 40 changed lines, with a named test and signed review.
+Trivial coders reuse a [warm pack and parallel quick review](docs/trivial-gates.md). A [hashed full audit](docs/trivial-audits.md) samples one in ten blocks and disables `trivial.enabled` for the project after an escaped finding; a human re-enables it after repair.

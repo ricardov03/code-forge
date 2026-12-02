@@ -195,13 +195,14 @@ func runBlockReady(args []string) int {
 		}
 		blockers = append(blockers, check.Blockers...)
 	}
-	if entry.Get("kind") == "light" {
+	if entry.Get("kind") == "light" || entry.Get("kind") == "trivial" {
 		limit, ok := lightLimits(top, base, prefix, entry, changed, cfg)
 		if !ok {
 			return p.fallback()
 		}
 		blockers = append(blockers, limit...)
 	}
+	blockers = append(blockers, trivialSignals(p.run, p.id, entry, rows, key)...)
 	collectOnly := len(blockers) > 0
 	unowned, scopeWarnings, scopeChecked := gatecheck.Scope(top, prefix, p.id, p.run, blockObject(p.record.Get("blocks")), changed, rows, key, inTree)
 	noChanges := len(files) == 0 && !slices.ContainsFunc(gatecheck.ReviewedWork(top, rows, p.id), func(f string) bool { return gatecheck.Owns(prefix, entry, f) })
