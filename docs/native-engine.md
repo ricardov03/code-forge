@@ -52,9 +52,25 @@ signs `lane.combine`; lane branches are never rebased or moved. Conflicts and re
 tests leave the integration branch unchanged. Red tests use the existing single
 fix finding mechanism. A dirty trial is preserved with its path printed.
 
-Combine currently performs local integration. The integrator still reviews the
-generated combined tip, runs one CI for that exact tip, and fast-forwards main.
-No lane CI is needed; combine itself does not push, open a PR or promote main.
+The default combine remains local. Finish the signed generated tip with
+`code-forge lane combine --finish --run <integration-run>` (no lane ids). It runs
+the existing standalone review flow in a detached checkout, independently of lane
+approvals, and signs the approved base/tip pair. Consecutive combines retain the
+earliest unpromoted base, so the review covers every delta in a rolling wave. Review must approve actual files;
+no-change, denied, stopped or unavailable results cannot promote the tip.
+
+Finish then uses the land CI helpers for this exact combined SHA, with
+`land.ci_remote`, `land.ci_branch_prefix`, `land.ci_workflow` and `land.ci_wait`.
+It may push one combined CI branch and open a draft PR when that SHA has no CI;
+it reuses existing green CI and refuses known-red allowances. A timeout can be
+resumed with the same finish command without repeating an approved tip review.
+No lane CI is needed. Once CI is green, finish rechecks the signed tip, branch,
+and both checkouts, then fast-forwards local main with the existing land ref guard.
+It uses main's clean checkout or creates a temporary one if main is not checked
+out. It never pushes main. Dirty checkouts, moved tips or a main advance after
+the combine base refuse promotion. Repeating a completed finish is idempotent.
+Review and CI hold no block lock; a dirty failed review checkout is preserved
+and printed for inspection.
 
 Go test children launched by `cf-gotest`, `cf-redgreen` and test gates receive a
 disposable HOME, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_NOSYSTEM=1` and

@@ -19,8 +19,14 @@ changes, and regenerates once using `land.regenerate`. Red tests reuse land's
 single fix finding. Configure repo-local `user.name` and `user.email` first;
 combine checks author and committer identity before creating a trial checkout,
 using git children that exclude inherited `GIT_*` overrides and global config.
-The integrator reviews the generated tip, runs one CI for it,
-then fast-forwards main; that final promotion remains outside the local command.
+Run `forge lane combine --finish --run <integration>` without lane ids to
+review the signed generated tip in a detached checkout, independently of lane
+approvals, then require green CI for that SHA and fast-forward local main.
+Finish reuses land's CI branch/PR/wait settings and ref guard. It may push a CI
+branch and open a draft PR; it never pushes main. Resume the same command after
+a CI timeout: an approved tip review is reused. Known-red CI allowances, dirty
+checkouts, moved tips and main advances beyond the combine base refuse promotion.
+Review and CI hold no block lock. Report any preserved dirty review checkout.
 
 Test gates and the repository's `cf-gotest`/`cf-redgreen` tools use a temporary
 HOME, disable global/system Git configuration and force `GOTOOLCHAIN=local`.

@@ -18,8 +18,7 @@ import (
 
 // Combine is the local integration stage. Existing land helpers perform the
 // merge, named gates, regeneration and red-tip reporting. Lane refs never move.
-// Keep CI/review/main promotion outside this stage until their evidence can be
-// bound to the generated combined tip rather than to individual lane tips.
+// The explicit --finish stage binds review/CI/promotion to this signed tip.
 func laneCombine(home, run string, ids []string) error {
 	// Serialize combines of this run, without holding any lane's lock or
 	// changing lane records. Every lane is reverified before its merge.
@@ -182,7 +181,7 @@ func laneCombine(home, run string, ids []string) error {
 		if _, err := state.WriteSigned(home, run, ledger.Object{{Key: "event", Value: "lane.combine"}, {Key: "lanes", Value: ids}, {Key: "base", Value: original}, {Key: "head", Value: final}}); err != nil {
 			return err
 		}
-		fmt.Fprintf(safeStdout, "combined %d lane(s) at %s; next: review the combined tip, run one CI, then fast-forward main\n", len(lanes), final)
+		fmt.Fprintf(safeStdout, "combined %d lane(s) at %s; next: code-forge lane combine --finish --run %s\n", len(lanes), final, run)
 		return nil
 	})
 }
@@ -212,18 +211,38 @@ func laneCombinedTests(cwd, run string, b *laneVerifiedBlock) (landResult, error
 	// not only names introduced by this block. Reuse the named selector by
 	// expanding its changed-test inputs, retaining explicit acceptance tests.
 	expanded := append([]string{}, b.files...)
-	touched := map[string]bool{}
+	local := func(file string) string {
+		rel, err := filepath.Rel(module, filepath.Join(cwd, file))
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return ""
+		}
+		return filepath.ToSlash(rel)
+	}
+	changed := []string{}
 	cliChanged := false
 	for _, file := range b.files {
-		if strings.HasSuffix(file, ".go") {
-			touched[filepath.Dir(file)] = true
+		if rel := local(file); rel != "" {
+			changed = append(changed, rel)
 		}
 		if strings.HasPrefix(filepath.ToSlash(file), "native/cmd/code-forge-native/") || strings.HasPrefix(filepath.ToSlash(file), "cmd/code-forge-native/") {
 			cliChanged = true
 		}
 	}
+	// The package mapper also assigns testdata assets to their parent package
+	// and treats module changes as affecting every package.
+	packages, all := gpkPackages(module, changed)
+	touched := map[string]bool{}
+	for _, pkg := range packages {
+		touched[pkg] = true
+	}
 	for _, file := range listed {
-		if strings.HasSuffix(file, "_test.go") && touched[filepath.Dir(file)] {
+		rel := local(file)
+		dir := filepath.ToSlash(filepath.Dir(rel))
+		pkg := "./" + dir
+		if dir == "." {
+			pkg = "."
+		}
+		if rel != "" && strings.HasSuffix(file, "_test.go") && (all || touched[pkg]) {
 			expanded = append(expanded, file)
 		}
 	}

@@ -18,15 +18,19 @@ func init() { routes["lane"] = runLane }
 
 const laneStartUsage = "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]\n"
 const laneReadyUsage = "usage: code-forge lane ready --run <lane-run> [--json]\n"
-const laneCombineUsage = "usage: code-forge lane combine --run <combine-run> <lane-run>...\n"
+const laneCombineUsage = "usage: code-forge lane combine --run <combine-run> <lane-run>...\n       code-forge lane combine --finish --run <combine-run>\n"
 const laneUsage = laneStartUsage + laneReadyUsage + laneCombineUsage
 
 func runLane(args []string) int {
 	if len(args) > 0 && (args[0] == "ready" || args[0] == "combine") {
 		return runLaneIntegration(args)
 	}
-	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h" || len(args) > 1 && args[0] == "start" && (args[1] == "--help" || args[1] == "-h")) {
+	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(safeStdout, laneUsage)
+		return 0
+	}
+	if len(args) > 1 && args[0] == "start" && (args[1] == "--help" || args[1] == "-h") {
+		fmt.Fprint(safeStdout, laneStartUsage)
 		return 0
 	}
 	fail := func(message string) int {
