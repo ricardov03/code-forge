@@ -6,4 +6,4 @@ A first attempt needs risk zero, no high-tier path match, at most two exact owne
 
 Close remeasures added plus removed lines, including new files, against the fixed 40-line and two-file caps. Any risk signal, coder escalation or finding ends the shortcut: stop the attempt and reopen the same block as `--kind code --attempt <n+1>` at L1 or higher. A trivial attempt cannot be retried as trivial or downgraded after escalation. Reviews still bind to the exact content hash; critical findings are never waived.
 
-Warm context and the named gate are described by subsequent trivial-lane blocks. B1053 measures speed after the wave combine; no before/after number is claimed here.
+See [warm context and the named/regression gate](trivial-gates.md) and the [full audit and live project switch](trivial-audits.md). B1053 measures speed after the wave combine; no before/after number is claimed here.

@@ -1,0 +1,6 @@
+# Merge into the project config before dispatching small risk-zero blocks.
+trivial:
+  enabled: true
+# A sampled full audit with any escaped finding sets this to false.
+# Repair the findings; only a human re-enables the project lane.
+# The live switch is checked at every open, including existing runs/worktrees.

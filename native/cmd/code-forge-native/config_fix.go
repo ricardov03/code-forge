@@ -23,6 +23,9 @@ import (
 // minus the old shape, or that would add a schema issue, writes nothing.
 // B1011: human_check.autopilot is a current opt-in section: preserve it;
 // schema issues (including require_proof:false) are reported for owner repair.
+// B1043: trivial.enabled is current and must be preserved, especially false
+// after an audit escape. There is no old key to migrate; schema errors are
+// reported for human repair, never replaced with the enabled default.
 // Unknown keys are reported, never deleted. `upgrade` runs the fixer on the
 // cwd's .code-forge.yml after a successful upgrade and never fails on it.
 //

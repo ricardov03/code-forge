@@ -55,6 +55,13 @@
       }
     },
     "orchestrator": { "$ref": "#/$defs/levelName" },
+    "trivial": {
+      "type": "object", "additionalProperties": false,
+      "description": "Trivial L0 lane. A full-audit escape sets enabled false; every open reads the live project switch. Only a human re-enables it.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true, "description": "Allow risk-zero trivial blocks; false refuses new trivial opens even in existing runs." }
+      }
+    },
     "light": {
       "type": "object",
       "additionalProperties": false,

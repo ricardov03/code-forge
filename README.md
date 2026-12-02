@@ -243,3 +243,4 @@ checks. With `human-pass:evidence`, use `block auto-pass <id> --run <r> --proof
 Autopilot evidence passes stay visible for owner audit. Use `code-forge run human-checks audit --run <r> [--json]` to verify the recorded proof and evidence hashes, and `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"` at your terminal to revoke a pass after stopping the grant.
 
 Tiny, risk-zero tasks can use [`block open --kind trivial`](docs/trivial-blocks.md): a separate L0 coder, at most two owned files and 40 changed lines, with a named test and signed review.
+Trivial coders reuse a [warm pack and parallel quick review](docs/trivial-gates.md). A [hashed full audit](docs/trivial-audits.md) samples one in ten blocks and disables `trivial.enabled` for the project after an escaped finding; a human re-enables it after repair.
