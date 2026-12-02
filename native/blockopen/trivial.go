@@ -71,7 +71,11 @@ func trivialCheck(o Options, record ledger.Object, clauses []any) error {
 			if !ok || !trivialTestName.MatchString(s) {
 				return refuse("trivial requires a named test")
 			}
-			tests[s] = true
+			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(text(object(c).Get("clause")))), "regression:") {
+				// Regression names run alongside the single behavior test.
+			} else {
+				tests[s] = true
+			}
 		}
 	}
 	if len(tests) != 1 {

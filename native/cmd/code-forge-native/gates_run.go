@@ -357,6 +357,13 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		}
 		o.changed = true
 	}
+	trivial := block.Get("kind") == "trivial"
+	if trivial {
+		if o.full || o.packages {
+			return gatesError(fmt.Errorf("trivial gates require named tests; use the wave combine for full gates"))
+		}
+		o.changed = true
+	}
 	light := block.Get("kind") == "light"
 	cwd := o.cwd
 	main := cwd
@@ -528,8 +535,8 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 	// packages (gates.go_changed_packages, default true).
 	goPackages := gpkMode(cwd, p, configured)
 	namesModule := gatesNamesModule(cwd, p)
-	namedMode := selected && (step == nil || record.Get("lane") != nil) && !o.packages && namesModule != ""
-	if record.Get("lane") != nil && gatesSelectable(p) && (!namedMode || !laneNamedRunner(p)) {
+	namedMode := selected && (step == nil || record.Get("lane") != nil || trivial) && !o.packages && namesModule != ""
+	if (record.Get("lane") != nil || trivial) && gatesSelectable(p) && (!namedMode || !laneNamedRunner(p)) {
 		return gatesError(fmt.Errorf("lane gates require changed tests by name; configure a Go test command in a Go module"))
 	}
 	if step != nil && step.preflight {
@@ -827,6 +834,14 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		// B924: TMPDIR on the RAM disk (gates.ram_tmp), a fresh dir per run.
 		ramEnv, ramDone := gatesRamTmpEnv(configured, o.run, o.block, stderr)
 		runPlan.BaseEnv = ramEnv
+		if trivial {
+			if namedSelection == nil {
+				return fmt.Errorf("trivial requires a complete named-test selection")
+			}
+			if err := trivialQueueReviews(cwd, main, o.run, o.block, b); err != nil {
+				return err
+			}
+		}
 		if namedSelection != nil {
 			fmt.Fprintf(stderr, "gates run: %s: %s\n", namedSelection.fields().Get("tests_only"), strings.Join(namedSelection.Names, ", "))
 			results, all, err = gatesNamesRun(ctx, runPlan, namedSelection, cwd, o.run, timeout, scope)

@@ -126,8 +126,8 @@ func blockEntryOf(rec ledger.Object, block, file string) blockEntry {
 	if l, ok := entry.Get("level").(string); ok && levelForm.MatchString(l) {
 		e.level = l
 	}
-	if entry.Get("kind") == "light" {
-		e.kind = "light"
+	if entry.Get("kind") == "light" || entry.Get("kind") == "trivial" {
+		e.kind, _ = entry.Get("kind").(string)
 	} else {
 		e.kind = blockKindOf(names, entry.Get("kind"))
 	}
@@ -266,7 +266,7 @@ func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map
 	}
 	// B545: a light block's batch round (lightRound), re-decided under its
 	// lock in the run phase; the ordinary round is planned too
-	if e.kind == "light" && len(w.Key) > 0 {
+	if (e.kind == "light" || e.kind == "trivial") && len(w.Key) > 0 {
 		light := &lightPlan{t: t, block: block, file: file, hash: hash, id: id, e: e, cfg: cfg, contentRoot: contentRoot, digest: digest, facts: facts,
 			workDir: filepath.Join(w.RunRootDir, "packets", id), sopts: w.sessionOpts(cfg, block, timeoutS), sdeps: w.sessionDeps()}
 		ordinary, err := w.lightDry(light)

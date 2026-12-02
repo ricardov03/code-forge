@@ -141,7 +141,7 @@ func (w *TicketRunner) lightDecide(p *lightPlan) (lightState, error) {
 }
 
 func (p *lightPlan) input(files []string) review.LightInput {
-	in := review.LightInput{RepoRoot: p.contentRoot, Files: files, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}
+	in := review.LightInput{RepoRoot: p.contentRoot, Files: files, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest, Quick: p.e.kind == "trivial"}
 	if p.e.base != nil {
 		in.Base = *p.e.base
 	}

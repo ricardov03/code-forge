@@ -21,6 +21,7 @@ type LightInput struct {
 	WorkDir      string
 	FactsExcerpt string
 	RulesDigest  string
+	Quick        bool // trivial blocks use one quick lens
 }
 
 // LightBatch is one batch round read before any write: the diffs and the
@@ -51,7 +52,11 @@ func PrepareLight(in LightInput) (*LightBatch, error) {
 	if err := levelGuards(in.Cfg, "L2"); err != nil {
 		return nil, err
 	}
-	p, err := assembleLightPacket(diffs, in.Cfg, in.RulesDigest, in.FactsExcerpt)
+	lens := "full"
+	if in.Quick {
+		lens = "quick"
+	}
+	p, err := assembleBatchPacket(diffs, in.Cfg, in.RulesDigest, in.FactsExcerpt, lens)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +67,11 @@ func PrepareLight(in LightInput) (*LightBatch, error) {
 // names of every diff (B537, the files not shown, sorted, at most 12) go in
 // until the packet is over the budget.
 func assembleLightPacket(diffs []*FileDiff, cfg map[string]any, rulesDigest, facts string) (*Packet, error) {
-	full, err := LoadLens("full")
+	return assembleBatchPacket(diffs, cfg, rulesDigest, facts, "full")
+}
+
+func assembleBatchPacket(diffs []*FileDiff, cfg map[string]any, rulesDigest, facts, lensName string) (*Packet, error) {
+	full, err := LoadLens(lensName)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +85,11 @@ func assembleLightPacket(diffs []*FileDiff, cfg map[string]any, rulesDigest, fac
 		}
 	}
 	diffText := strings.Join(parts, "\n\n")
-	budget := BudgetFor(cfg, "full_in")
+	budgetName := "full_in"
+	if lensName == "quick" {
+		budgetName = "quick_in"
+	}
+	budget := BudgetFor(cfg, budgetName)
 	rd := rulesDigest
 	digest := SplitLines(&rd)
 	if len(digest) > DigestMaxLines {
@@ -173,7 +186,11 @@ func (b *LightBatch) Run(deps Deps) (ledger.Object, error) {
 	if b.ReadErr != nil {
 		return nil, b.ReadErr
 	}
-	head := ledger.Object{{Key: "engine", Value: "adaptive"}, {Key: "depth", Value: "full"}}
+	lens := "full"
+	if b.in.Quick {
+		lens = "quick"
+	}
+	head := ledger.Object{{Key: "engine", Value: "adaptive"}, {Key: "depth", Value: lens}}
 	result := func(fields ...ledger.Field) ledger.Object {
 		return append(head.Clone(), fields...)
 	}
@@ -186,7 +203,7 @@ func (b *LightBatch) Run(deps Deps) (ledger.Object, error) {
 		return nil, err
 	}
 	in := Input{RepoRoot: b.in.RepoRoot, Cfg: b.in.Cfg, WorkDir: b.in.WorkDir}
-	final, err := runOneWith(sessionSpec{lens: "full", role: "reviewer", level: "L2"}, p.Text, p, in, deps, false)
+	final, err := runOneWith(sessionSpec{lens: lens, role: "reviewer", level: "L2"}, p.Text, p, in, deps, false)
 	if err != nil {
 		return nil, err
 	}

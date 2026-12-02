@@ -167,6 +167,11 @@ func runBlockLand(args []string) int {
 	if record.Get("lane") != nil {
 		return fail("lane blocks are closed locally and combined; no lane land, push or CI", 1)
 	}
+	for _, id := range pos {
+		if blockObject(blockObject(record.Get("blocks")).Get(id)).Get("kind") == "trivial" {
+			return fail("trivial blocks land through the wave combine; no own land, push or CI", 1)
+		}
+	}
 	// B990b: a later plain git merge in this clone (a wave combine) folds
 	// CHANGELOG headings like this land does.
 	ws, _ := record.Get("workspace").(string)

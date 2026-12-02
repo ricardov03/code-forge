@@ -147,6 +147,14 @@ func spawnCoderPrompt(cfg map[string]any, brief []byte, block string, run *strin
 				return nil, nil, hSpawnCoderRun
 			}
 			task = lines
+			if entry.Get("kind") == "trivial" {
+				warm, err := trivialWarmPrompt(root, *run, block, entry, cfg, blockString(record.Get("project")))
+				if err != nil {
+					return nil, &session.Error{Code: "context", Message: err.Error()}, 0
+				}
+				original = warm
+				task = nil
+			}
 		}
 	}
 	text := contextpack.TrimEnd(original) + "\n\n"
