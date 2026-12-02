@@ -2,6 +2,7 @@
 
 This page lists every CLI command: its purpose, when to use it, its usage and flags, examples with their real output, exit codes, the `--json` shape and related commands. It is generated from the Go help table; agents read the same data in [`commands.json`](commands.json). Regenerate both with `sh scripts/gen-commands-doc.sh`.
 
+- [architect](#architect)
 - [audit](#audit)
 - [author](#author)
 - [autopilot](#autopilot)
@@ -25,6 +26,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [ledger](#ledger)
 - [list](#list)
 - [logs](#logs)
+- [memory](#memory)
 - [models](#models)
 - [native-status](#native-status)
 - [outcome](#outcome)
@@ -49,6 +51,286 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [validate](#validate)
 - [version](#version)
 - [worker](#worker)
+
+## architect
+
+Record architecture decisions
+
+```text
+usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json] | apply [--dry-run] [--json] | rules [--json] | docs-check [--server <id>] [--timeout-ms <n>] [--json]
+```
+
+#### When to use
+
+Before facts for a new project: record the stack and domain interview; use --answers without a terminal and --update to retain history.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--answers <yaml>` | string | not set | YAML interview answers; required without a terminal. |
+| `--update` | bool | off | Append revised decisions and mark old rows superseded. |
+| `--json` | bool | off | Print JSON instead of text. |
+| `--file <path>` | path | not set | File path inside the repository. |
+| `--dry-run` | bool | off | Show what would happen; change nothing. |
+| `--server <id>` | string | not set |  |
+| `--timeout-ms <n>` | number | not set | Longest run time per gate, in milliseconds. |
+
+#### Examples
+
+```sh
+code-forge architect --answers missing.yml --json
+```
+
+Exit 2. Output:
+
+```text
+{"ok":false,"error":"open <repo>/missing.yml: no such file or directory","next":null}
+open <repo>/missing.yml: no such file or directory
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | null |
+
+#### Related
+
+- [`architect check`](#architect-check)
+- [`plan check`](#plan-check)
+
+### architect check
+
+Validate architecture decisions
+
+```text
+usage: code-forge architect check [--file <path>] [--json]
+```
+
+#### When to use
+
+Validate the short decision file before using its ids in a plan.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--file <path>` | path | not set | Decision file; defaults to docs/architecture.md. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge architect check --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"line 1: <repo>/docs/architecture.md missing; run code-forge architect","next":"code-forge architect"}
+line 1: <repo>/docs/architecture.md missing; run code-forge architect
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | string |
+
+#### Related
+
+- [`architect`](#architect)
+- [`plan check`](#plan-check)
+
+### architect apply
+
+Prepare architecture foundations
+
+```text
+usage: code-forge architect apply [--dry-run] [--json]
+```
+
+#### When to use
+
+After recording decisions: prepare rules, gates, docs MCP registration and a foundations block without running installs.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--dry-run` | bool | off | Preview planned commands and files without writes. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge architect apply --dry-run --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"line 1: <repo>/docs/architecture.md missing; run code-forge architect","next":"code-forge architect"}
+line 1: <repo>/docs/architecture.md missing; run code-forge architect
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | string |
+
+#### Related
+
+- [`architect`](#architect)
+- [`architect check`](#architect-check)
+- [`gates precommit`](#gates-precommit)
+
+### architect rules
+
+List architecture rule status and promotion candidates
+
+```text
+usage: code-forge architect rules [--json]
+```
+
+#### When to use
+
+Inspect selected machine and soft rule status; machine-false rows are the promotion list.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge architect rules --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"line 1: <repo>/docs/architecture.md missing; run code-forge architect","next":"code-forge architect"}
+line 1: <repo>/docs/architecture.md missing; run code-forge architect
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | string |
+
+#### Related
+
+- [`architect apply`](#architect-apply)
+
+### architect docs-check
+
+Verify the selected live documentation MCP answers
+
+```text
+usage: code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]
+```
+
+#### When to use
+
+Prove the registered pack docs MCP answers its live documentation probe; a missing/error/timeout response is a red gate.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--server <id>` | string | not set | One selected server id; absent probes all selected servers. |
+| `--timeout-ms <n>` | number | not set | Deadline per server, 1..60000 milliseconds; default 10000. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge architect docs-check --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"line 1: <repo>/docs/architecture.md missing; run code-forge architect","next":"code-forge architect"}
+line 1: <repo>/docs/architecture.md missing; run code-forge architect
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | string |
+
+#### Related
+
+- [`architect apply`](#architect-apply)
+- [`gates precommit`](#gates-precommit)
 
 ## audit
 
@@ -134,7 +416,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":133,"checks":266,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"audit","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"audit","check":"bad-flag","result":"ok","severity":"…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":143,"checks":286,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -3112,7 +3394,7 @@ next: code-forge doctor (checks each provider CLI and its login; code-forge logs
 Run the project gates and the safety checks
 
 ```text
-usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]
+usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]
   gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.
   gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.
   gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.
@@ -3143,7 +3425,7 @@ Description:
   Run the project gates and the safety checks
 
 Usage:
-  usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]
+  usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]
     gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.
     gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.
     gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.
@@ -3487,6 +3769,58 @@ Exit 0. Output:
 - [`block accept-hit`](#block-accept-hit)
 - [`block close`](#block-close)
 
+### gates precommit
+
+Run only hard architecture checks
+
+```text
+usage: code-forge gates precommit [--json]
+```
+
+#### When to use
+
+Before review and commit: run the same hard custom checks enforced at close and land.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge gates precommit --json
+```
+
+Exit 0. Output:
+
+```text
+{"ok":true,"results":[{"gate":"test","duration_ms":0,"argv":null,"skipped":true,"ok":true,"code":null,"stdout":"","stderr":""},{"gate":"lint","duration_ms":0,"argv":null,"skipped":true,"ok":true,"code":null,"stdout":"","stderr":""},{"gate":"types","duration_ms":0,"argv":null,"skipped":true,"ok":true…
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `results` | array |
+
+#### Related
+
+- [`gates run`](#gates-run)
+- [`architect apply`](#architect-apply)
+
 ## heal
 
 Retry failures that pass by themselves
@@ -3757,7 +4091,7 @@ code-forge help --json
 Exit 0. Output:
 
 ```text
-[{"name":"audit","summary":"Audit every command before a major release","owner":false,"group":"audit"},{"name":"audit commands","summary":"Run every command in a throwaway HOME and write the audit report","owner":false,"group":"audit"},{"name":"author","summary":"Write or harden a plan draft from a …
+[{"name":"architect","summary":"Record architecture decisions","owner":false,"group":"architect"},{"name":"architect apply","summary":"Prepare architecture foundations","owner":false,"group":"architect"},{"name":"architect check","summary":"Validate architecture decisions","owner":false,"group":"arc…
 ```
 
 #### Exit codes
@@ -5093,6 +5427,230 @@ no errors logged
 
 - [`logs`](#logs)
 - [`logs summary`](#logs-summary)
+
+## memory
+
+Inspect local lesson memory
+
+```text
+usage: code-forge memory list [--json]
+       code-forge memory capture --run <id> [--json]
+       code-forge memory audit [--json] [--age]
+```
+
+#### When to use
+
+Inspect optional project-local lessons.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge memory --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Inspect local lesson memory
+
+Usage:
+  usage: code-forge memory list [--json]
+         code-forge memory capture --run <id> [--json]
+         code-forge memory audit [--json] [--age]
+
+Available commands:
+  memory audit    Audit pack tokens and lesson usage or apply aging
+  memory capture  Capture lessons from confirmed signed events
+  memory list     List project lessons in deterministic order
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; the examples above refuse, so no shape is recorded.
+
+#### Related
+
+- [`memory list`](#memory-list)
+- [`context pack`](#context-pack)
+
+### memory audit
+
+Audit pack tokens and lesson usage or apply aging
+
+```text
+usage: code-forge memory list [--json]
+       code-forge memory capture --run <id> [--json]
+       code-forge memory audit [--json] [--age]
+```
+
+#### When to use
+
+Inspect published pack tokens, lesson use and idle runs; --age prunes generated idle lessons.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--age` | bool | off | Apply aging using memory.age_after_runs; handwritten lessons are protected. |
+
+#### Examples
+
+```sh
+code-forge memory audit --json
+```
+
+Exit 0. Output:
+
+```text
+{"lessons":[],"packs":[],"aged":[]}
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `lessons` | array (empty in the example) |
+| `packs` | array (empty in the example) |
+| `aged` | array (empty in the example) |
+
+#### Related
+
+- [`memory list`](#memory-list)
+- [`context pack`](#context-pack)
+
+### memory list
+
+List project lessons in deterministic order
+
+```text
+usage: code-forge memory list [--json]
+       code-forge memory capture --run <id> [--json]
+       code-forge memory audit [--json] [--age]
+```
+
+#### When to use
+
+Inspect stored lessons without changing them.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--age` | bool | off |  |
+
+#### Examples
+
+```sh
+code-forge memory list --json
+```
+
+Exit 0. Output:
+
+```text
+[]
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints JSON: an array (empty in the example).
+
+#### Related
+
+- [`memory`](#memory)
+- [`context pack`](#context-pack)
+
+### memory capture
+
+Capture lessons from confirmed signed events
+
+```text
+usage: code-forge memory list [--json]
+       code-forge memory capture --run <id> [--json]
+       code-forge memory audit [--json] [--age]
+```
+
+#### When to use
+
+Learn from confirmed events in this workspace's run.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--age` | bool | off |  |
+
+#### Examples
+
+```sh
+code-forge memory capture --run <run> --json
+```
+
+Exit 0. Output:
+
+```text
+{"captured":0}
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `captured` | number |
+
+#### Related
+
+- [`memory list`](#memory-list)
+- [`context pack`](#context-pack)
 
 ## models
 

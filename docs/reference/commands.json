@@ -3,6 +3,381 @@
   "source": "Generated from the Go help table by scripts/gen-commands-doc.sh; do not edit.",
   "commands": [
     {
+      "name": "architect",
+      "purpose": "Record architecture decisions.",
+      "when": "Before facts for a new project: record the stack and domain interview; use --answers without a terminal and --update to retain history.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json] | apply [--dry-run] [--json] | rules [--json] | docs-check [--server <id>] [--timeout-ms <n>] [--json]",
+      "flags": [
+        {
+          "name": "--answers",
+          "value": "<yaml>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "YAML interview answers; required without a terminal."
+        },
+        {
+          "name": "--update",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Append revised decisions and mark old rows superseded."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        },
+        {
+          "name": "--file",
+          "value": "<path>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "File path inside the repository."
+        },
+        {
+          "name": "--dry-run",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Show what would happen; change nothing."
+        },
+        {
+          "name": "--server",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": ""
+        },
+        {
+          "name": "--timeout-ms",
+          "value": "<n>",
+          "type": "number",
+          "default": "not set",
+          "meaning": "Longest run time per gate, in milliseconds."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect --answers missing.yml --json",
+          "exit": 2,
+          "output": "{\"ok\":false,\"error\":\"open <repo>/missing.yml: no such file or directory\",\"next\":null}\nopen <repo>/missing.yml: no such file or directory"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "null"
+          }
+        ]
+      },
+      "related": [
+        "architect check",
+        "plan check"
+      ]
+    },
+    {
+      "name": "architect check",
+      "purpose": "Validate architecture decisions.",
+      "when": "Validate the short decision file before using its ids in a plan.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect check [--file <path>] [--json]",
+      "flags": [
+        {
+          "name": "--file",
+          "value": "<path>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "Decision file; defaults to docs/architecture.md."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect check --json",
+          "exit": 1,
+          "output": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "architect",
+        "plan check"
+      ]
+    },
+    {
+      "name": "architect apply",
+      "purpose": "Prepare architecture foundations.",
+      "when": "After recording decisions: prepare rules, gates, docs MCP registration and a foundations block without running installs.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect apply [--dry-run] [--json]",
+      "flags": [
+        {
+          "name": "--dry-run",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Preview planned commands and files without writes."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect apply --dry-run --json",
+          "exit": 1,
+          "output": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "architect",
+        "architect check",
+        "gates precommit"
+      ]
+    },
+    {
+      "name": "architect rules",
+      "purpose": "List architecture rule status and promotion candidates.",
+      "when": "Inspect selected machine and soft rule status; machine-false rows are the promotion list.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect rules [--json]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect rules --json",
+          "exit": 1,
+          "output": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "architect apply"
+      ]
+    },
+    {
+      "name": "architect docs-check",
+      "purpose": "Verify the selected live documentation MCP answers.",
+      "when": "Prove the registered pack docs MCP answers its live documentation probe; a missing/error/timeout response is a red gate.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]",
+      "flags": [
+        {
+          "name": "--server",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "One selected server id; absent probes all selected servers."
+        },
+        {
+          "name": "--timeout-ms",
+          "value": "<n>",
+          "type": "number",
+          "default": "not set",
+          "meaning": "Deadline per server, 1..60000 milliseconds; default 10000."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect docs-check --json",
+          "exit": 1,
+          "output": "{\"ok\":false,\"error\":\"line 1: <repo>/docs/architecture.md missing; run code-forge architect\",\"next\":\"code-forge architect\"}\nline 1: <repo>/docs/architecture.md missing; run code-forge architect"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "error",
+            "type": "string"
+          },
+          {
+            "key": "next",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "architect apply",
+        "gates precommit"
+      ]
+    },
+    {
       "name": "audit",
       "purpose": "Audit every command before a major release.",
       "when": "Before a major release: check every command's help and refusals in a throwaway HOME.",
@@ -71,7 +446,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":133,\"checks\":266,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"audit\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"audit\",\"check\":\"bad-flag\",\"result\":\"ok\",\"severity\":\"…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":143,\"checks\":286,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -4224,13 +4599,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n  gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n  gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n  gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n  gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n  gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n  gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n  gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.",
+      "usage": "usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n  gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n  gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n  gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n  gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n  gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n  gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n  gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.",
       "flags": [],
       "examples": [
         {
           "command": "code-forge gates --help",
           "exit": 0,
-          "output": "Description:\n  Run the project gates and the safety checks\n\nUsage:\n  usage: code-forge gates detect|run|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n    gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n    gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n    gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n    gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n    gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n    gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n    gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.\n\nAvailable commands:\n  gates acceptance       Check each acceptance clause has a passing test\n…"
+          "output": "Description:\n  Run the project gates and the safety checks\n\nUsage:\n  usage: code-forge gates detect|run|precommit|secret-scan|safe-edit|scope|acceptance|transcript-grep --cwd <dir> [...]\n    gates run: an argv item exactly {test_files} runs the block's related tests (needs --run and --block); without --changed, over gates.full_suite_threshold_files owned files, or with no test file known, the full suite runs.\n    gates run: a gate may be {argv, env}. code-forge never prints or records an env value. Gate env is not a secret store. Child output is masked only for values of 8 or more characters.\n    gates run --run --block: when the block's base branch moved past its recorded base, no gate runs (exit 1) and the fix is printed: code-forge block rebase <id> --run <r> --accept-landed. --auto-rebase runs that rebase first; --allow-stale-base gates on the old base with a WARN line.\n    gates run --run --block --changed: in Go projects, changed tests by name, TestB<id> tests and acceptance tests per package (-count=1 -trimpath); no names builds only; --packages keeps whole-package scope. Other projects keep the related-test selection.\n    gates run --run --block --full: the only local full suite of a block (scope full, reason explicit); cannot go with --changed.\n    gates run --run --block: a full suite in the shared checkout while other blocks of the run are open there prints 'full suite in a shared tree (N other open blocks)' and records shared_tree: N on gate.done; use --changed for the block's tests, or proof.isolation: worktree.\n    gates run --run --block: the close-blocker preflight runs first by default; --no-preflight skips it, --preflight asks for it.\n\nAvailable commands:\n  gates acceptance       Check each acceptance clause has a passing test\n…"
         }
       ],
       "exit_codes": [
@@ -4674,6 +5049,63 @@
       ]
     },
     {
+      "name": "gates precommit",
+      "purpose": "Run only hard architecture checks.",
+      "when": "Before review and commit: run the same hard custom checks enforced at close and land.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge gates precommit [--json]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge gates precommit --json",
+          "exit": 0,
+          "output": "{\"ok\":true,\"results\":[{\"gate\":\"test\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true,\"code\":null,\"stdout\":\"\",\"stderr\":\"\"},{\"gate\":\"lint\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true,\"code\":null,\"stdout\":\"\",\"stderr\":\"\"},{\"gate\":\"types\",\"duration_ms\":0,\"argv\":null,\"skipped\":true,\"ok\":true…"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "results",
+            "type": "array"
+          }
+        ]
+      },
+      "related": [
+        "gates run",
+        "architect apply"
+      ]
+    },
+    {
       "name": "heal",
       "purpose": "Retry failures that pass by themselves.",
       "when": "Retry failures that tend to pass on their own, such as a flaky review.",
@@ -4951,7 +5383,7 @@
         {
           "command": "code-forge help --json",
           "exit": 0,
-          "output": "[{\"name\":\"audit\",\"summary\":\"Audit every command before a major release\",\"owner\":false,\"group\":\"audit\"},{\"name\":\"audit commands\",\"summary\":\"Run every command in a throwaway HOME and write the audit report\",\"owner\":false,\"group\":\"audit\"},{\"name\":\"author\",\"summary\":\"Write or harden a plan draft from a …"
+          "output": "[{\"name\":\"architect\",\"summary\":\"Record architecture decisions\",\"owner\":false,\"group\":\"architect\"},{\"name\":\"architect apply\",\"summary\":\"Prepare architecture foundations\",\"owner\":false,\"group\":\"architect\"},{\"name\":\"architect check\",\"summary\":\"Validate architecture decisions\",\"owner\":false,\"group\":\"arc…"
         }
       ],
       "exit_codes": [
@@ -6571,6 +7003,250 @@
       "related": [
         "logs",
         "logs summary"
+      ]
+    },
+    {
+      "name": "memory",
+      "purpose": "Inspect local lesson memory.",
+      "when": "Inspect optional project-local lessons.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge memory --help",
+          "exit": 0,
+          "output": "Description:\n  Inspect local lesson memory\n\nUsage:\n  usage: code-forge memory list [--json]\n         code-forge memory capture --run <id> [--json]\n         code-forge memory audit [--json] [--age]\n\nAvailable commands:\n  memory audit    Audit pack tokens and lesson usage or apply aging\n  memory capture  Capture lessons from confirmed signed events\n  memory list     List project lessons in deterministic order\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "none",
+        "lines": "one",
+        "keys": []
+      },
+      "related": [
+        "memory list",
+        "context pack"
+      ]
+    },
+    {
+      "name": "memory audit",
+      "purpose": "Audit pack tokens and lesson usage or apply aging.",
+      "when": "Inspect published pack tokens, lesson use and idle runs; --age prunes generated idle lessons.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        },
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--age",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Apply aging using memory.age_after_runs; handwritten lessons are protected."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge memory audit --json",
+          "exit": 0,
+          "output": "{\"lessons\":[],\"packs\":[],\"aged\":[]}"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "lessons",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "packs",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "aged",
+            "type": "array (empty in the example)"
+          }
+        ]
+      },
+      "related": [
+        "memory list",
+        "context pack"
+      ]
+    },
+    {
+      "name": "memory list",
+      "purpose": "List project lessons in deterministic order.",
+      "when": "Inspect stored lessons without changing them.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        },
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--age",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge memory list --json",
+          "exit": 0,
+          "output": "[]"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "array",
+        "lines": "one",
+        "keys": []
+      },
+      "related": [
+        "memory",
+        "context pack"
+      ]
+    },
+    {
+      "name": "memory capture",
+      "purpose": "Capture lessons from confirmed signed events.",
+      "when": "Learn from confirmed events in this workspace's run.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        },
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--age",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": ""
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge memory capture --run <run> --json",
+          "exit": 0,
+          "output": "{\"captured\":0}"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "captured",
+            "type": "number"
+          }
+        ]
+      },
+      "related": [
+        "memory list",
+        "context pack"
       ]
     },
     {

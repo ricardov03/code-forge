@@ -71,6 +71,12 @@ coder:
   read_deny: []
 rebase:
   approved_binary_sources: []
+architecture:
+  file: docs/architecture.md
+memory:
+  enabled: true
+  budget_lines: 40
+  age_after_runs: 20
 
 home:
 .code-forge drwx------
