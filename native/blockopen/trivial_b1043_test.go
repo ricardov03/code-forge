@@ -1,6 +1,7 @@
 package blockopen
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,8 +31,9 @@ func TestB1043TrivialSwitch(t *testing.T) {
 	if err := os.WriteFile(file, []byte("version: 1\ntrivial:\n  enabled: false\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Open(o); err == nil {
-		t.Fatal("live project off switch ignored")
+	var refused *state.Error
+	if _, err := Open(o); !errors.As(err, &refused) || refused.Code != "trivial-disabled" {
+		t.Fatalf("live project off switch: got %v, want trivial-disabled", err)
 	}
 	if err := os.WriteFile(file, []byte("version: 1\ntrivial:\n  enabled: true\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -62,8 +64,8 @@ func TestB1043TrivialSwitch(t *testing.T) {
 	}
 	o.ID = "B3"
 	o.Owned = []string{"linked.go"}
-	if _, err := Open(o); err == nil {
-		t.Fatal("linked run bypassed main project's off switch")
+	if _, err := Open(o); !errors.As(err, &refused) || refused.Code != "trivial-disabled" {
+		t.Fatalf("linked project off switch: got %v, want trivial-disabled", err)
 	}
 
 }

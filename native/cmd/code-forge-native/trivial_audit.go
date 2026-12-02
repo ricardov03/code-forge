@@ -74,11 +74,15 @@ func trivialAuditEntries(home, run, root string, ids []string, record ledger.Obj
 					continue
 				}
 				if r["selected"] == false || r["status"] == "reviewed" {
-					if r["selected"] == true && r["approved"] != true {
+					findings, _ := r["findings"].([]any)
+					if r["selected"] == true && len(findings) > 0 {
 						if err := trivialDisable(home, run, root, id, commit); err != nil {
 							return err
 						}
 						return fmt.Errorf("trivial audit %s has escaped findings; repair them before continuing", id)
+					}
+					if r["selected"] == true && r["approved"] != true {
+						return fmt.Errorf("trivial full audit %s did not approve the content", id)
 					}
 					return nil
 				}
@@ -190,6 +194,24 @@ func trivialFullAudit(home, run, root, id, commit string, entry ledger.Object, p
 func trivialDisable(home, run, root, id, commit string) error {
 	file := filepath.Join(config.ProjectRootFor(root), config.Filename)
 	return filelock.WithLock("trivial-switch:"+file, func() error {
+		record, err := state.ReadRun(home, run)
+		if err != nil {
+			return err
+		}
+		key, err := blockclose.ReadKey(home, run)
+		if err != nil {
+			return err
+		}
+		rows, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge/ledger"), blockString(record.Get("project")))
+		if err != nil {
+			return err
+		}
+		for _, v := range rows {
+			r, ok := v.(map[string]any)
+			if ok && r["run"] == run && r["block"] == id && r["commit"] == commit && r["event"] == "trivial.disabled" && gatecheck.Verified(r, key) {
+				return nil
+			}
+		}
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return err
@@ -222,25 +244,6 @@ func trivialDisable(home, run, root, id, commit string) error {
 		if err := os.Rename(name, file); err != nil {
 			return err
 		}
-		record, err := state.ReadRun(home, run)
-		if err != nil {
-			return err
-		}
-		key, err := blockclose.ReadKey(home, run)
-		if err != nil {
-			return err
-		}
-		rows, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge/ledger"), blockString(record.Get("project")))
-		if err != nil {
-			return err
-		}
-		for _, v := range rows {
-			r, ok := v.(map[string]any)
-			if ok && r["run"] == run && r["block"] == id && r["commit"] == commit && r["event"] == "trivial.disabled" && gatecheck.Verified(r, key) {
-				return nil
-			}
-		}
-
 		_, err = state.WriteSigned(home, run, ledger.Object{{Key: "event", Value: "trivial.disabled"}, {Key: "block", Value: id}, {Key: "commit", Value: commit}, {Key: "reason", Value: "escaped full-audit finding"}, {Key: "config", Value: "trivial.enabled: false"}})
 		return err
 	}, filelock.Options{})
@@ -249,41 +252,46 @@ func trivialDisable(home, run, root, id, commit string) error {
 // Combine finish supplies the lane commits instead of auditing a later tip's
 // version. This also runs on an already-promoted finish to retry unavailable audits.
 func trivialAuditCombined(home, run, root string, lanes []string) error {
+	var auditErr error
 	for _, laneID := range lanes {
-		record, err := state.ReadRun(home, laneID)
-		if err != nil {
-			return err
-		}
-		hasTrivial := false
-		for _, f := range blockObject(record.Get("blocks")) {
-			if blockObject(f.Value).Get("kind") == "trivial" {
-				hasTrivial = true
-			}
-		}
-		if !hasTrivial {
-			continue
-		}
-		lane, err := laneVerify(home, laneID)
-		if err != nil {
-			return err
-		}
-		blocks := blockObject(record.Get("blocks"))
-		ids := []string{}
-		for _, b := range lane.blocks {
-			if b.entry.Get("kind") != "trivial" {
-				continue
-			}
-			entry := b.entry.Clone()
-			entry.Set("landed", ledger.Object{{Key: "commit", Value: b.last}})
-			blocks.Set(b.id, entry)
-			ids = append(ids, b.id)
-		}
-		record.Set("blocks", blocks)
-		if err := trivialAuditEntries(home, laneID, root, ids, record); err != nil {
-			return err
+		if err := trivialAuditLane(home, root, laneID); err != nil && auditErr == nil {
+			auditErr = err
 		}
 	}
-	return nil
+	return auditErr
+}
+
+func trivialAuditLane(home, root, laneID string) error {
+	record, err := state.ReadRun(home, laneID)
+	if err != nil {
+		return err
+	}
+	hasTrivial := false
+	for _, f := range blockObject(record.Get("blocks")) {
+		if blockObject(f.Value).Get("kind") == "trivial" {
+			hasTrivial = true
+		}
+	}
+	if !hasTrivial {
+		return nil
+	}
+	lane, err := laneVerify(home, laneID)
+	if err != nil {
+		return err
+	}
+	blocks := blockObject(record.Get("blocks"))
+	ids := []string{}
+	for _, b := range lane.blocks {
+		if b.entry.Get("kind") != "trivial" {
+			continue
+		}
+		entry := b.entry.Clone()
+		entry.Set("landed", ledger.Object{{Key: "commit", Value: b.last}})
+		blocks.Set(b.id, entry)
+		ids = append(ids, b.id)
+	}
+	record.Set("blocks", blocks)
+	return trivialAuditEntries(home, laneID, root, ids, record)
 }
 
 // Preserve mapping order/comments for JSON and flow-style YAML when the
