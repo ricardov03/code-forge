@@ -202,7 +202,7 @@ func TestB568FactsServedLikeNode(t *testing.T) {
 			if data, _ := os.ReadFile(filepath.Join(base, "home", ".code-forge", "native", "handovers.jsonl")); len(data) != 0 {
 				t.Fatalf("handed over: %s", data)
 			}
-			got, node := fcB568Mask(fcReport(base, code, stdout, stderr)), fcB568Mask(string(want))
+			got, node := fcB568Mask(fcReport(base, code, stdout, stderr)), fcB568Mask(fcWaveDWant(t, want, base))
 			if c.name == "outside" {
 				// the brief names absolute paths in the workspace: its hash differs per workspace
 				sha := regexp.MustCompile("brief_sha256: `[0-9a-f]{64}`")

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -183,6 +185,26 @@ func fcReport(base string, code int, stdout, stderr string) string {
 	return fcMask(strings.ReplaceAll(b.String(), base, "<WS>"))
 }
 
+// B836/B1054: add only the decision enum and verbatim Specs to the Node expectations.
+func fcWaveDWant(t *testing.T, want []byte, base string) string {
+	t.Helper()
+	text := strings.ReplaceAll(string(want), `"env","symbol"]`, `"env","symbol","decision"]`)
+	if !strings.Contains(text, "<!-- facts-json\n") {
+		return text
+	}
+	brief, err := os.ReadFile(filepath.Join(base, "repo", "brief.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// These fixtures have a heading paragraph followed by one body paragraph.
+	heading, body, ok := strings.Cut(string(brief), "\n\n")
+	if !ok || heading != "# Brief" {
+		t.Fatalf("unexpected fixture brief: %q", brief)
+	}
+	specs := fmt.Sprintf("\n## Specs\n\nSource: `../brief.md` · sha256: `%x`\n\n### S1\n\n~~~spec\n# Brief\n\n\n~~~\n\n### S2\n\n~~~spec\n%s\n~~~\n", sha256.Sum256(brief), body)
+	return text + strings.ReplaceAll(specs, base, "<WS>")
+}
+
 func TestB556FactsSessionMatchesNode(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
@@ -215,7 +237,7 @@ func TestB556FactsSessionMatchesNode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := fcReport(base, code, stdout, stderr); got != fcMask(string(want)) {
+			if got := fcReport(base, code, stdout, stderr); got != fcMask(fcWaveDWant(t, want, base)) {
 				t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, want)
 			}
 		})
