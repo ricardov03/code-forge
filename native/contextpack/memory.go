@@ -14,7 +14,7 @@ import (
 // memorySections is the sole additive assembly hook. It reserves room before
 // the existing trimming pass, so memory cannot displace hand-written context
 // or increase a pack beyond the existing cap. Disabled means no reads or writes.
-func memorySections(root, run, id string, entry ledger.Object, cfg map[string]any, sections []section, header, maxLines int) ([]section, error) {
+func memorySections(root, run, id string, entry ledger.Object, cfg map[string]any, sections []section, header, maxLines int, result *Result) ([]section, error) {
 	if !memory.Enabled(cfg) {
 		return sections, nil
 	}
@@ -22,6 +22,12 @@ func memorySections(root, run, id string, entry ledger.Object, cfg map[string]an
 	if err != nil {
 		return nil, err
 	}
+	age, err := memory.AgeAfterRuns(cfg)
+	if err != nil {
+		return nil, err
+	}
+	result.memoryRoot = root
+	result.memoryAge = age
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -68,6 +74,17 @@ func memorySections(root, run, id string, entry ledger.Object, cfg map[string]an
 	body := []string{}
 	for _, l := range picked {
 		body = append(body, "- ["+l.ID+"] "+l.Text)
+		result.memoryLessons = append(result.memoryLessons, l.ID)
 	}
 	return append(sections, section{heading: "## lessons: memory", body: body}), nil
+}
+
+// Called only after successful pack publication, so audit never claims a
+// failed or merely assembled pack was delivered. No metadata means disabled.
+func recordMemoryPack(run, id string, r Result) error {
+	if r.memoryRoot == "" {
+		return nil
+	}
+	_, err := memory.Open(r.memoryRoot).RecordPack(memory.PackUsage{Run: run, Block: id, Tokens: r.Tokens, SHA256: r.SHA256, Lessons: r.memoryLessons}, r.memoryAge)
+	return err
 }

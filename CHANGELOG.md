@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
+
 - Rank per-block memory lessons with BM25 and glob matches under a 40-line budget, preserving hand-written priority and the context-pack cap (B1059).
 
 - Capture confirmed review, gate, waiver, flaky-test and repeated papercut lessons from signed local events, deduplicating replays (B1058).

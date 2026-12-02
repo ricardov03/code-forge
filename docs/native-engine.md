@@ -994,3 +994,7 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+## Local memory (F012)
+
+`memory list`, `memory capture` and `memory audit` run in Go. The optional `native/memory` module captures confirmed signed events, ranks lessons per block inside the existing context cap, journals successful pack usage and ages only generated lessons. It uses local JSONL without a database, provider call or network. See [memory configuration and aging](memory.md).

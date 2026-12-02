@@ -2,4 +2,5 @@ version: 1
 memory:
   enabled: true
   budget_lines: 40
+  age_after_runs: 20
 # memory.enabled: false preserves the original context pack.

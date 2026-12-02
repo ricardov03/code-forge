@@ -1017,7 +1017,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"release", []key{{[]string{"max_blocks"}, float64(releasecheck.DefaultMaxBlocks)}}},
 		{"human_check", []key{{[]string{"autopilot", "enabled"}, false}, {[]string{"autopilot", "require_proof"}, true}, {[]string{"autopilot", "proof_dirs"}, []any{}}, {[]string{"autopilot", "exclude_waits_for"}, []any{}}, {[]string{"autopilot", "require_separate_prover"}, true}}},
 		{"rebase", []key{{[]string{"approved_binary_sources"}, []any{}}}},
-		{"memory", []key{{[]string{"enabled"}, true}, {[]string{"budget_lines"}, float64(40)}}},
+		{"memory", []key{{[]string{"enabled"}, true}, {[]string{"budget_lines"}, float64(40)}, {[]string{"age_after_runs"}, float64(20)}}},
 	}
 	out := ledger.Object{}
 	for _, sec := range sections {

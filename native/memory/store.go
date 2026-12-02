@@ -19,6 +19,7 @@ import (
 // Lesson is one short, portable JSONL record. Handwritten records are protected
 // from automated aging; context.lessons is separate and is never written here.
 type Lesson struct {
+	Generated   bool           `json:"generated,omitempty"`
 	Occurrences map[string]int `json:"occurrences,omitempty"`
 	ID          string         `json:"id"`
 	Text        string         `json:"text"`
@@ -127,6 +128,7 @@ func (s *JSONStore) Lessons() ([]Lesson, error) {
 	}
 	lessons := []Lesson{}
 	scanner := bufio.NewScanner(bytes.NewReader(raw))
+	scanner.Buffer(make([]byte, 4096), 8<<20)
 	for scanner.Scan() {
 		var l Lesson
 		if err := json.Unmarshal(scanner.Bytes(), &l); err != nil {

@@ -9,7 +9,7 @@ import (
 	"github.com/ricardov03/code-forge/native/memory"
 )
 
-const memoryUsage = "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n"
+const memoryUsage = "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]\n"
 
 func init() {
 	routes["memory"] = runMemory
@@ -26,6 +26,9 @@ func runMemory(args []string) int {
 	if len(args) > 0 && (args[len(args)-1] == "--help" || args[len(args)-1] == "-h") {
 		fmt.Fprint(safeStdout, memoryUsage)
 		return 0
+	}
+	if len(args) > 0 && args[0] == "audit" {
+		return memoryAuditCommand(args[1:])
 	}
 	if len(args) > 0 && args[0] == "capture" {
 		return memoryCaptureCommand(args[1:])

@@ -36,14 +36,23 @@ type AuditRequest struct {
 	Apply        bool
 }
 type PackUsage struct {
-	Run     string   `json:"run"`
-	Block   string   `json:"block"`
-	Tokens  int      `json:"tokens"`
-	Lessons []string `json:"lessons"`
+	SHA256    string   `json:"sha256"`
+	Available []string `json:"available"`
+	Run       string   `json:"run"`
+	Block     string   `json:"block"`
+	Tokens    int      `json:"tokens"`
+	Lessons   []string `json:"lessons"`
+}
+type LessonUsage struct {
+	ID        string `json:"id"`
+	Hits      int    `json:"hits"`
+	IdleRuns  int    `json:"idle_runs"`
+	Protected bool   `json:"protected"`
 }
 type AuditReport struct {
-	Packs []PackUsage `json:"packs"`
-	Aged  []string    `json:"aged"`
+	Lessons []LessonUsage `json:"lessons"`
+	Packs   []PackUsage   `json:"packs"`
+	Aged    []string      `json:"aged"`
 }
 
 // Enabled defaults on, including when the section has not been configured.

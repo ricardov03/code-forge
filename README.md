@@ -247,3 +247,5 @@ Project-local [lesson memory](docs/memory.md) is optional (`memory.enabled`, def
 `code-forge memory capture --run <id>` learns only from confirmed signed events; replay does not duplicate lessons.
 
 Context packs rank relevant lessons by BM25 plus file globs under `memory.budget_lines` (default 40), with hand-written lessons first.
+
+`code-forge memory audit --json` reports tokens and selected lessons for published packs. Generated lessons age after `memory.age_after_runs` (default 20); hand-written lessons stay protected.

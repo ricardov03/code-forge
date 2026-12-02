@@ -22,6 +22,10 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 	})
 	changed := 0
 	err := s.Update(func(lessons []Lesson) ([]Lesson, error) {
+		tombs, err := s.tombstones()
+		if err != nil {
+			return nil, err
+		}
 		index := map[string]int{}
 		for i, l := range lessons {
 			index[l.ID] = i
@@ -36,11 +40,24 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 				continue
 			}
 			id := fmt.Sprintf("L-%x", sha256.Sum256([]byte(e.Kind+":"+e.Key)))[:18]
+			eventID := fmt.Sprintf("%x", sha256.Sum256([]byte(e.Run+":"+e.ID)))
+			seen := 1
+			if e.Kind == "papercut" {
+				seen = e.Seen
+			}
 			i, ok := index[id]
 			if !ok {
+				tomb := tombs[id]
+				if seen <= tomb.Occurrences[eventID] {
+					continue
+				}
+				counters := map[string]int{}
+				for key, n := range tomb.Occurrences {
+					counters[key] = n
+				}
 				i = len(lessons)
 				index[id] = i
-				lessons = append(lessons, Lesson{ID: id, Text: e.Text, SourceEvent: e.Kind, Created: e.Created, Occurrences: map[string]int{}})
+				lessons = append(lessons, Lesson{Generated: true, ID: id, Text: e.Text, SourceEvent: e.Kind, Created: e.Created, Hits: tomb.Hits, Occurrences: counters})
 			}
 			l := &lessons[i]
 			if l.Handwritten {
@@ -49,11 +66,7 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			if l.Occurrences == nil {
 				l.Occurrences = map[string]int{}
 			}
-			eventID := fmt.Sprintf("%x", sha256.Sum256([]byte(e.Run+":"+e.ID)))
-			seen := 1
-			if e.Kind == "papercut" {
-				seen = e.Seen
-			}
+
 			if seen <= l.Occurrences[eventID] {
 				continue
 			}
