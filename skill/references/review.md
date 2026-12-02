@@ -187,3 +187,12 @@ The worker runs `review.parallel_tickets` (1–16, default 3) tickets at once, o
 ## §8 Review only
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
+
+### Low-risk round cap (B1045)
+
+Light/trivial blocks with all file risks below 1 use `review.max_rounds_low_risk`
+(default 2, minimum 1), bypass the level ladder, then take the one L3 patch.
+Money/security and high-tier paths keep full per-file review and the ordinary
+cap. After the patch check, use an evidence-backed fresh agent waiver only
+for warnings, otherwise leave the block stopped for backlog handling. Criticals
+are never agent-waived. See `docs/low-risk-review.md`.

@@ -165,7 +165,22 @@ func (r FixLoopRequest) prepare(t FixLoopTicket, rows []ledger.Object, loaded Lo
 		return prepared{}, err
 	}
 	p.extraRounds = extra
-	reopenForExtraRound(&state, extra, r.Cfg)
+	capCfg := r.Cfg
+	if review.LowRiskInput(r.Input) {
+		capCfg = make(map[string]any, len(r.Cfg))
+		for k, v := range r.Cfg {
+			capCfg[k] = v
+		}
+		rev := make(map[string]any)
+		if m, ok := r.Cfg["review"].(map[string]any); ok {
+			for k, v := range m {
+				rev[k] = v
+			}
+		}
+		rev["max_rounds_per_file"] = max(1, cfgInt(r.Cfg, "review", "max_rounds_low_risk", 2))
+		capCfg["review"] = rev
+	}
+	reopenForExtraRound(&state, extra, capCfg)
 	next, _ := state.Get("next").(ledger.Object)
 	if state.Get("status") == "stopped" {
 		p.outcome = append(stoppedOutcome(state, "", loopFields(state, "")),
@@ -194,7 +209,7 @@ func (r FixLoopRequest) prepare(t FixLoopTicket, rows []ledger.Object, loaded Lo
 		return prepared{}, unsupported(err.Error())
 	}
 	p.state, p.kind, p.spawns = state, kind, spawns
-	p.underLock = MayTakeRung(state, kind, r.Cfg, rungUsed)
+	p.underLock = MayTakeRung(state, kind, capCfg, rungUsed)
 	return p, nil
 }
 

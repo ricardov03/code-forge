@@ -857,7 +857,7 @@ func rrRestoreFrozen(target ledger.Object, parts []string, leaf string, value an
 
 var rrLimitKeys = []string{
 	"budget", "review.budgets", "review.block_budget_tokens", "review.block_budget_usd",
-	"review.max_rounds_per_file", "review.single_reviewer_max_risk", "review.multimodel",
+	"review.max_rounds_low_risk", "review.max_rounds_per_file", "review.single_reviewer_max_risk", "review.multimodel",
 	"review.closed_book", "review.allow_open_book_codex", "thresholds", "escalation", "proof",
 	"system1", "production", "autopilot",
 }

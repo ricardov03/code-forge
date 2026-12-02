@@ -270,6 +270,7 @@
         },
         "on_unavailable_backoff_s": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 3600 }, "default": [0, 30, 120], "description": "B629: seconds to wait before each review.on_unavailable step that runs: the nth run waits entry n and the last entry repeats; an empty list never waits." },
         "workers": { "type": "integer", "minimum": 1, "maximum": 4, "default": 1, "description": "B107: Maximum live workers serving the queue. The orchestrator adds one with run start --add-worker --run <id>." },
+        "max_rounds_low_risk": { "type": "integer", "minimum": 1, "default": 2, "description": "Fix rounds for risk below 1 in light/trivial blocks, then the one L3 patch. Sensitive paths keep full review." },
         "max_rounds_per_file": { "type": "integer", "minimum": 2, "maximum": 6, "default": 4 },
         "recheck_scope": { "type": "string", "enum": ["fix_hunks", "file"], "default": "fix_hunks" },
         "late_findings": { "type": "string", "enum": ["sweep", "block"], "default": "sweep" },

@@ -950,7 +950,7 @@ func initSummary(v initValues, ctx initCtx) (ledger.Object, []string, []string) 
 
 // initGenerated is generatedConfig in project-file.mjs.
 func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
-	review := ledger.Object{{Key: "multimodel", Value: v.multimodel}}
+	review := ledger.Object{{Key: "multimodel", Value: v.multimodel}, {Key: "max_rounds_low_risk", Value: 2.0}}
 	if v.multimodel && v.secondProvider != "" {
 		second := initDefaultLevels(v.secondProvider)
 		l2 := second.Get("L2").(ledger.Object).Clone()
@@ -1065,6 +1065,13 @@ func initDropKeys(obj ledger.Object, keys ...string) ledger.Object {
 // initMergeConfig is mergeConfig in project-file.mjs.
 func initMergeConfig(existing, generated ledger.Object) ledger.Object {
 	merged := initMergeInto(existing, generated)
+	// B1045: the round cap is a project setting, not a wizard choice.
+	if kept, present := initField(existing, "review", "max_rounds_low_risk"); present {
+		if rev, ok := merged.Get("review").(ledger.Object); ok {
+			rev.Set("max_rounds_low_risk", initClone(kept))
+			merged.Set("review", rev)
+		}
+	}
 	if review, ok := merged.Get("review").(ledger.Object); ok {
 		if _, has := initField(generated, "review", "second_provider"); !has {
 			merged.Set("review", initDropKeys(review, "second_provider", "second_levels"))
