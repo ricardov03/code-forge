@@ -92,8 +92,8 @@ var (
 
 // apfInput is one finding as given.
 type apfInput struct {
-	source, title, evidence, from, fingerprint, severity string
-	labels                                               []string
+	source, title, evidence, from, fingerprint, severity, fix string
+	labels                                                    []string
 }
 
 // apfResult is what one finding became.
@@ -224,9 +224,9 @@ func apfInputs(flags autopilotFlags) ([]apfInput, []string, error) {
 
 // apfScan reads the FOUND lines of a coder report:
 //
-//	FOUND [<source>] [<label>,…] <title> :: <evidence>
+//	FOUND [<source>] [<label>,…] <title> :: <evidence> [:: <fix>]
 //
-// A list marker and backticks around the line are allowed; the source
+// A bracketed or bare source, a list marker and backticks around the line are allowed; the source
 // defaults to coder. A FOUND line without " :: " is skipped with a WARN.
 func apfScan(text, from string) ([]apfInput, []string) {
 	inputs, warns := []apfInput{}, []string{}
@@ -243,10 +243,19 @@ func apfScan(text, from string) ([]apfInput, []string) {
 		head, evidence, ok := strings.Cut(rest, " :: ")
 		head, evidence = strings.TrimSpace(head), strings.TrimSpace(evidence)
 		if !ok || head == "" || evidence == "" {
-			warns = append(warns, "WARN found: report line "+strconv.Itoa(n+1)+" skipped: write it as FOUND [<source>] [<label>,…] <title> :: <evidence>")
+			warns = append(warns, "WARN found: report line "+strconv.Itoa(n+1)+" skipped: write it as FOUND [<source>] [<label>,…] <title> :: <evidence> [:: <fix>]")
 			continue
 		}
 		in := apfInput{source: "coder", from: from, labels: []string{}, severity: apfSevNormal}
+		// Keep the suggested fix separate: only title and evidence identify a problem.
+		if before, fix, has := strings.Cut(evidence, " :: "); has {
+			evidence, in.fix = strings.TrimSpace(before), strings.TrimSpace(fix)
+		}
+		if strings.HasPrefix(head, "[") {
+			if source, after, has := strings.Cut(head[1:], "]"); has && slices.Contains(apfSources, source) && strings.TrimSpace(after) != "" {
+				in.source, head = source, strings.TrimSpace(after)
+			}
+		}
 		if word, after, _ := strings.Cut(head, " "); slices.Contains(apfSources, word) && strings.TrimSpace(after) != "" {
 			in.source, head = word, strings.TrimSpace(after)
 		}
@@ -457,17 +466,31 @@ func apfRecord(home, runID string, inputs []apfInput, now time.Time) ([]apfResul
 		for _, in := range inputs {
 			title, titleHit := apfClean(in.title, apfMaxTitle, true)
 			evidence, evidenceHit := apfClean(in.evidence, apfMaxEvidence, false)
+			fix, fixHit := apfClean(in.fix, apfMaxEvidence, false)
 			fp := apfFingerprint(in, title, evidence)
 			var dup ledger.Object
-			for _, item := range found {
+			dupIndex := -1
+			for i, item := range found {
 				if e, ok := item.(ledger.Object); ok && e.Get("fingerprint") == fp {
-					dup = e
+					dup, dupIndex = e, i
 				}
 			}
 			if dup != nil {
+				// Enrich the existing problem without changing its identity or state.
+				labels, _ := dup.Get("labels").([]any)
+				for _, label := range in.labels {
+					if !slices.Contains(labels, any(label)) {
+						labels = append(labels, label)
+					}
+				}
+				dup.Set("labels", labels)
+				if fix != "" && dup.Get("fix") == nil {
+					dup.Set("fix", fix)
+				}
 				seen, _ := dup.Get("seen").(float64)
 				dup.Set("seen", seen+1)
 				dup.Set("last_seen_at", autopilotStamp(now))
+				found[dupIndex] = dup
 				results = append(results, apfResult{entry: dup, duplicate: true})
 				rows = append(rows, apfRow(dup, true, now))
 				continue
@@ -493,10 +516,13 @@ func apfRecord(home, runID string, inputs []apfInput, now time.Time) ([]apfResul
 				{Key: "seen", Value: float64(1)},
 				{Key: "found_at", Value: autopilotStamp(now)},
 			}
+			if fix != "" {
+				entry.Set("fix", fix)
+			}
 			if in.from != "" {
 				entry.Set("from_block", in.from)
 			}
-			reason := apfOwnerReason(in.labels, title, evidence, titleHit || evidenceHit)
+			reason := apfOwnerReason(in.labels, title, evidence, titleHit || evidenceHit || fixHit)
 			backlog := reason == "" && in.severity != apfSevBreaking
 			if reason == "" && !backlog && queued >= limit {
 				reason = "cap: " + strconv.Itoa(limit) + " found block(s) already queued in this run (autopilot.max_found_blocks)"
@@ -539,6 +565,9 @@ func apfRow(entry ledger.Object, duplicate bool, now time.Time) ledger.Object {
 	for _, k := range []string{"finding", "fingerprint", "source", "title", "labels", "severity", "from_block", "block", "state", "reason", "seen"} {
 		row = append(row, ledger.Field{Key: k, Value: entry.Get(k)})
 	}
+	if fix := entry.Get("fix"); fix != nil {
+		row.Set("fix", fix)
+	}
 	return append(row, ledger.Field{Key: "duplicate", Value: duplicate}, ledger.Field{Key: "ts", Value: autopilotStamp(now)})
 }
 
@@ -567,6 +596,9 @@ func apfJSON(entry, record ledger.Object, duplicate bool) ledger.Object {
 	out := ledger.Object{}
 	for _, k := range []string{"finding", "fingerprint", "source", "title", "labels", "severity", "from_block", "block", "state", "reason", "seen", "brief", "acceptance"} {
 		out = append(out, ledger.Field{Key: k, Value: entry.Get(k)})
+	}
+	if fix := entry.Get("fix"); fix != nil {
+		out.Set("fix", fix)
 	}
 	if record != nil {
 		out = append(out, ledger.Field{Key: "block_state", Value: apfBlockState(record, entry)})
@@ -665,8 +697,18 @@ func apfBinnacle(runID string, record ledger.Object) ([]any, []string) {
 		if s, ok := e.Get("block").(string); ok && s != "" {
 			block = s
 		}
+		title := autopilotText(e.Get("title"))
+		labels, _ := e.Get("labels").([]any)
+		seen, _ := e.Get("seen").(float64)
+		if slices.Contains(labels, any("papercut")) && seen >= 2 {
+			lesson, _ := e.Get("fix").(string)
+			if lesson == "" {
+				lesson = title + ": " + autopilotText(e.Get("evidence"))
+			}
+			title += " · Proposed lesson for next docs block: " + strings.Join(strings.Fields(lesson), " ")
+		}
 		rows = append(rows, ledger.Object{
-			{Key: "found", Value: e.Get("finding")}, {Key: "source", Value: e.Get("source")}, {Key: "title", Value: e.Get("title")},
+			{Key: "found", Value: e.Get("finding")}, {Key: "source", Value: e.Get("source")}, {Key: "title", Value: title},
 			{Key: "block", Value: block}, {Key: "state", Value: apfBlockState(record, e)},
 		})
 		if block == "-" && e.Get("state") != apfStateBacklog {

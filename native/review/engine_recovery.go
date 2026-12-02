@@ -951,6 +951,7 @@ func runOneWith(spec sessionSpec, text string, packet *Packet, in Input, deps De
 		}
 		return meta, nil
 	}
+	publishFound(verdict, deps)
 	meta.Set("status", "ok")
 	meta.Set("reason", nil)
 	meta.Set("review", verdict.Review)
@@ -975,4 +976,28 @@ func levelGuards(cfg map[string]any, level string) error {
 		return unsupported("levels." + level + " has no provider")
 	}
 	return nil
+}
+
+// publishFound is called only after the final session passes all review guards.
+func publishFound(v Verdict, deps Deps) {
+	if !v.OK {
+		return
+	}
+	if deps.Warn != nil {
+		for _, warning := range v.Warnings {
+			deps.Warn("review_found", warning)
+		}
+	}
+	if deps.Found != nil {
+		entries, _ := v.Review.Get("found").([]any)
+		found := []ledger.Object{}
+		for _, entry := range entries {
+			if obj, ok := entry.(ledger.Object); ok {
+				found = append(found, obj)
+			}
+		}
+		if len(found) > 0 {
+			deps.Found(found)
+		}
+	}
 }

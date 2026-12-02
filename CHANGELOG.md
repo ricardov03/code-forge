@@ -16,6 +16,9 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Isolate test runners from host Git identity, HOME and toolchain downloads; combine checks named tests across touched packages and CLI vocabulary (B1029).
 - The maintainer lane ledger checker uses the latest file verdict, reads ledger rotations in numeric order, and accepts answer-only reviews after native-compatible cap supersession (B1028).
+- Reviewer answers accept optional found-work entries; valid entries feed autopilot review-source intake with fingerprint dedup and seen, while malformed entries warn without discarding the verdict (B1036).
+
+- FOUND reports accept bracketed sources, papercut labels and optional fixes without changing fingerprint dedup; repeated papercuts propose one lesson for the next docs block in the binnacle (B1037).
 
 ## [0.28.0] — 2026-11-20
 

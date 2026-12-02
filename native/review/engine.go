@@ -42,6 +42,9 @@ type SpawnOpts struct {
 
 // Deps are reviewFile's seams.
 type Deps struct {
+	// Found receives valid out-of-scope work from an accepted review session.
+	// Intake is independent of the file verdict and writes no review findings.
+	Found func([]ledger.Object)
 	// Spawn runs one isolated session and returns its result object; an error
 	// is a session that threw (an `exit` failure, never retried).
 	Spawn func(SpawnOpts) (ledger.Object, error)
@@ -785,6 +788,9 @@ func publicSummary(s ledger.Object) ledger.Object {
 	if review != nil {
 		out.Set("passed", review.Get("passed") == true)
 		out.Set("findings", review.Get("findings"))
+		if found, has := lookup(review, "found"); has {
+			out.Set("found", found)
+		}
 	}
 	return out
 }

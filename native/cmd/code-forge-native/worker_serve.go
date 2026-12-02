@@ -109,6 +109,9 @@ func workerServePlan(home string, a workerServeArgs) (*worker.TicketRunner, map[
 		return nil, nil, nil, hWorkerShape, nil
 	}
 	runner := &worker.TicketRunner{Home: home, RunID: a.runID, RepoRoot: root, Slug: slug}
+	runner.Found = func(block string, entries []ledger.Object) {
+		apfFoundReview(safeStderr, home, a.runID, block, entries)
+	}
 	cfg, bad, err := runner.ConfigInForce()
 	if err != nil {
 		return nil, nil, nil, hWorkerRecord, nil

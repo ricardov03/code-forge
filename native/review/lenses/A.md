@@ -27,3 +27,5 @@ Code or tests beyond what the change needs (unused options, extra layers, specul
 - `passed` is true only when you found no `critical` and no `warning`.
 - Do not invent a problem to look thorough. An empty `findings` list is a valid answer.
 - A `## test-quality` section names lines of a test that reads a source file and asserts on its text. Check those lines: such a test is a `warning` with the claim "test reads source text; prove behaviour instead", unless the read file is a fixture. The section is a hint, not a finding.
+
+- Optional `found[]` records evidenced work outside this block, without affecting `passed` or `findings`. Each entry has exactly `title` (nonblank, ≤ 200 chars), `evidence` (nonblank, ≤ 4000 chars), and `label` (one lowercase label word, e.g. `papercut` or `docs`). Omit it or use `[]` when there is none. Use `findings` for defects in the changed file. Never invent out-of-scope work.
