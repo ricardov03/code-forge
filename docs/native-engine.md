@@ -827,8 +827,19 @@ See [Releasing](releasing.md).
 
 ## Red→green proof for Go tests (B957)
 
-`code-forge proof red-green` has no Go runner, so a lane proves its new Go tests with the
-maintainer tool `native/cmd/cf-redgreen` (not shipped):
+B995 adds a built-in Go runner to `code-forge proof red-green <block> --run <r> --test
+<file_test.go[::TestName]>`. It runs only the file's top-level tests (or one exact function),
+using the nearest in-worktree module and `go test -count=1 -trimpath -p 2 -json` with an anchored
+name filter. Assertion failures are RED; build failures, panics, skipped/missing tests and
+process failures are RED_INVALID; GREEN requires every selected test to pass. Other `_test.go`
+files stay at tip during source reversion. Each step has a disposable HOME inside the proof
+worktree, clean Git config and `GOTOOLCHAIN=local`; test children do not inherit
+`CODE_FORGE_RUN_ID`. The CLI retains its normal HOME. B827's signed proof row now supports
+`runner: go`, `failed_tests` and environment key names without values. See
+[proof runners](../skill/references/proof.md) for selection.
+
+A lane can also prove all new Go functions against a commit with the maintainer tool
+`native/cmd/cf-redgreen` (not shipped):
 
 ```
 go -C native run ./cmd/cf-redgreen --base <sha> [--out <file>] <test files...>

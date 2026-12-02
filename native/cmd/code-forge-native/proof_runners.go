@@ -43,12 +43,14 @@ var prRuntimeKey = regexp.MustCompile(`^com\.apple\.CoreSimulator\.SimRuntime\.(
 
 // prRunner is one proof.runners entry (RunnerEntry), already validated.
 type prRunner struct {
-	match   []string
-	adapter string
-	argv    []string
-	env     map[string]string
-	timeout time.Duration
-	xcode   map[string]any
+	match    []string
+	adapter  string
+	argv     []string
+	env      map[string]string
+	timeout  time.Duration
+	xcode    map[string]any
+	goModule string
+	goNames  []string
 }
 
 func prStringList(v any) []string {
@@ -304,6 +306,9 @@ type prHook struct {
 // prNewHook is runnerHook: the expansion is checked up front (a usage error
 // changes nothing) and the entry's long env values are registered as secrets.
 func prNewHook(r *prRunner, file, testCase string, hasCase bool, runID string) (*prHook, error) {
+	if r.adapter == "go" {
+		return &prHook{runner: r, file: file, testCase: testCase, hasCase: hasCase, runID: runID}, nil
+	}
 	if _, err := r.expand(file, testCase, hasCase, filepath.Join(prReportBase(), prReportName), ""); err != nil {
 		return nil, err
 	}
@@ -330,6 +335,9 @@ type prStep struct {
 }
 
 func (h *prHook) step(cwd string, env map[string]string, timeout time.Duration) (*prStep, error) {
+	if h.runner.adapter == "go" {
+		return h.goStep(cwd, env, timeout)
+	}
 	base := prReportBase()
 	if err := os.MkdirAll(base, 0o700); err != nil {
 		return nil, err
@@ -390,6 +398,9 @@ func (h *prHook) red(cwd string, env map[string]string, timeout time.Duration) (
 		return nil, err
 	}
 	switch h.runner.adapter {
+	case "go":
+		red := prGoRed(s)
+		return &red, nil
 	case "xcodebuild":
 		red := prClassifyXcodeRed(s.run, s.reports[0], h.scope)
 		return &red, nil

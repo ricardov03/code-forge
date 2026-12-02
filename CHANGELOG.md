@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Prove Go test files or exact Test functions with a built-in isolated runner and signed red-green evidence, distinguishing assertions from build failures and panics (B995).
+
 - Ship the Laravel stack pack with verified dependency facts, short rules, PHPStan baseline refusal and foundations check templates (B833).
 
 - Add embedded stack pack validation, ordered flag selection and deterministic JSON APIs for architecture foundations (B832).
