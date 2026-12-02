@@ -363,6 +363,7 @@ type section struct {
 	dropped int
 }
 type Result struct {
+	memoryIdentity     string
 	memoryRoot         string
 	memoryLessons      []string
 	memoryAge          int
@@ -570,6 +571,9 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 	if err != nil {
 		return r, err
 	}
+	if r.memoryIdentity != "" {
+		header[0] += " <!-- memory: " + r.memoryIdentity + " -->"
+	}
 	total := func() int {
 		n := len(header)
 		for _, s := range sections {
@@ -670,7 +674,7 @@ func Publish(home, run, id string, r Result, last map[string]any) (string, error
 	// A missing or changed pack is repaired by ordinary atomic publication.
 	if last != nil && last["sha256"] == r.SHA256 && last["path"] == file {
 		if data, err := os.ReadFile(file); err == nil && fmt.Sprintf("%x", sha256.Sum256(data)) == r.SHA256 {
-			return "", nil
+			return "", recordMemoryPack(run, id, r)
 		}
 	}
 	tmp := fmt.Sprintf("%s.%d.tmp", file, os.Getpid())

@@ -463,3 +463,6 @@ and commit. The context pack lists the exact command and hard check ids. Fix
 failures: auth, money, tenant and migration checks cannot be waived by agents.
 Close checks current content again; the ordinary gates also enforce these rules
 through any block-kind selection.
+
+Memory selection is refreshed before warm-pack reuse. A lesson or memory config
+change invalidates the pack; reused packs still contribute to `memory audit`.

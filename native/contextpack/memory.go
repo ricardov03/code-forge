@@ -1,7 +1,10 @@
 package contextpack
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 
@@ -43,6 +46,17 @@ func memorySections(root, run, id string, entry ledger.Object, cfg map[string]an
 		if !errors.As(err, &missing) || missing.Code != "no-run" {
 			return nil, err
 		}
+	}
+	lessons, err := memory.Open(root).Lessons()
+	if err != nil {
+		return nil, err
+	}
+	if len(lessons) > 0 || cfg["memory"] != nil {
+		identity, err := json.Marshal([]any{cfg["memory"], lessons})
+		if err != nil {
+			return nil, err
+		}
+		result.memoryIdentity = fmt.Sprintf("%x", sha256.Sum256(identity))
 	}
 	remaining := maxLines - header
 	for _, s := range sections {

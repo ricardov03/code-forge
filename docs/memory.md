@@ -29,3 +29,7 @@ Only records explicitly marked `generated: true` can age. `handwritten: true`, s
 Warm-pack combine hookup: B1042 must retain `recordMemoryPack` on a successful reuse return as well as successful rename. Regenerate command/config references and B801 pins with the wave; this lane does not regenerate them.
 
 Aging keeps only hashed event counters in `aged.jsonl`; old ledger replay cannot recreate an aged lesson. New confirmed evidence can revive it.
+
+Warm context packs include the memory configuration and lesson-store identity in
+invalidation. Reusing verified pack bytes still records memory usage for audit;
+immediate replay of the same publication remains deduplicated.
