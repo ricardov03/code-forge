@@ -12,6 +12,7 @@ import (
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/session"
+	"github.com/ricardov03/code-forge/native/state"
 )
 
 // B477: the session part of `code-forge spawn` in Go (runSpawn after the
@@ -80,6 +81,20 @@ func spawnSessionPlan(cwd string, parsed cliParsed, makeRoot func() (string, boo
 	role := parsed.values["role"]
 	opts := session.Opts{Cfg: cfg, Level: parsed.values["level"], Role: role, PromptPath: brief,
 		Slug: session.SlugFor(cfg, config.ProjectRootFor(cwd)), Background: parsed.booleans["background"]}
+	// A trivial dispatch always starts a separate L0 coder session.
+	if role == "coder" && parsed.values["run"] != "" && parsed.values["block"] != "" {
+		record, err := state.ReadRun(os.Getenv("HOME"), parsed.values["run"])
+		if err != nil {
+			var se *state.Error
+			if !errors.As(err, &se) || se.Code != "no-run" {
+				return nil, hSpawnCoderRun
+			}
+		}
+		entry := blockObject(blockObject(record.Get("blocks")).Get(parsed.values["block"]))
+		if entry.Get("kind") == "trivial" {
+			opts.Level = "L0"
+		}
+	}
 	// B549: --cwd is the coder's tree; B556: a facts session's --cwd is its
 	// snapshot, checked by session.Spawn/Preview (assertFactsCwd)
 	if dir, ok := parsed.values["cwd"]; ok {

@@ -165,8 +165,8 @@ func Open(o Options) (result Result, err error) {
 	if o.Attempt < 1 {
 		return result, refusal("bad-attempt", "attempt must be an integer >= 1")
 	}
-	if o.Kind != "" && o.Kind != "light" && o.Kind != "code" && o.Kind != "docs" && o.Kind != "contract" {
-		return result, refusal("bad-kind", "kind must be one of code, docs, contract, light")
+	if o.Kind != "" && o.Kind != "trivial" && o.Kind != "light" && o.Kind != "code" && o.Kind != "docs" && o.Kind != "contract" {
+		return result, refusal("bad-kind", "kind must be one of code, docs, contract, light, trivial")
 	}
 	var fit APIFit
 	if o.BriefPath != "" {
@@ -206,6 +206,15 @@ func Open(o Options) (result Result, err error) {
 	before, err := state.ReadRun(o.Home, o.Run)
 	if err != nil {
 		return result, err
+	}
+	if kind == "trivial" {
+		if err := trivialCheck(o, before, acceptance); err != nil {
+			return result, err
+		}
+	}
+	prev := object(object(before.Get("blocks")).Get(o.ID))
+	if prev.Get("kind") == "trivial" && (kind != "code" || o.Attempt != int64Number(prev.Get("attempt"))+1 || level < "L1") {
+		return result, refusal("trivial-escalation", "a trivial attempt can only reopen as code at attempt n+1 with level L1 or higher")
 	}
 	if head, err := laneOpenBase(before, o); err != nil {
 		return result, err
@@ -284,6 +293,11 @@ func Open(o Options) (result Result, err error) {
 		// two blocks, and the lane checkout cannot move during preparation.
 		if _, err := laneOpenBase(*record, o); err != nil {
 			return nil, err
+		}
+		if kind == "trivial" {
+			if err := trivialCheck(o, *record, acceptance); err != nil {
+				return nil, err
+			}
 		}
 		blocks := object(record.Get("blocks"))
 		status := object(blocks.Get(o.ID)).Get("status")
