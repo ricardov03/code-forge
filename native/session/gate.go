@@ -479,7 +479,12 @@ func (g gateEnv) checkGate(budget, estimate float64, p *categoryPlan) (ledger.Ob
 // Category thresholds are scoped to the current grant, like category spend.
 func (g gateEnv) warnSpend(rows []ledger.Row, run, scope string, spent, cap float64, grantID any) {
 	for _, threshold := range []int{50, 80, 100} {
-		if spent < runstatus.RoundUSD(float64(threshold)*cap/100) {
+		// B1097: reached only when something was spent and the spend is at
+		// least the exact threshold amount. Rounding the amount let a tiny
+		// cap round to $0, so zero spend "reached" every threshold. The
+		// relative epsilon only absorbs float error in threshold*cap/100.
+		amount := float64(threshold) * cap / 100
+		if spent <= 0 || spent < amount*(1-1e-12) {
 			continue
 		}
 		found := false

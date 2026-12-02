@@ -12,6 +12,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).
 - Limit clean-room HOME/Git/toolchain isolation to Go test commands; combine runs the full test set of touched Go packages, including examples and fuzz seeds (B1087).
 
 - Isolate test runners from host Git identity, HOME and toolchain downloads; combine checks named tests across touched packages and CLI vocabulary (B1029).
