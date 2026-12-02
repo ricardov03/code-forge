@@ -9,7 +9,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json] | apply [--dry-run] [--json] | rules [--json] | docs-check [--server <id>] [--timeout-ms <n>] [--json]",
+      "usage": "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs",
       "flags": [
         {
           "name": "--answers",
@@ -31,34 +31,6 @@
           "type": "bool",
           "default": "off",
           "meaning": "Print JSON instead of text."
-        },
-        {
-          "name": "--file",
-          "value": "<path>",
-          "type": "path",
-          "default": "not set",
-          "meaning": "File path inside the repository."
-        },
-        {
-          "name": "--dry-run",
-          "value": "",
-          "type": "bool",
-          "default": "off",
-          "meaning": "Show what would happen; change nothing."
-        },
-        {
-          "name": "--server",
-          "value": "<id>",
-          "type": "string",
-          "default": "not set",
-          "meaning": ""
-        },
-        {
-          "name": "--timeout-ms",
-          "value": "<n>",
-          "type": "number",
-          "default": "not set",
-          "meaning": "Longest run time per gate, in milliseconds."
         }
       ],
       "examples": [
@@ -7052,7 +7024,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "usage": "usage: code-forge memory audit [--json] [--age]",
       "flags": [
         {
           "name": "--json",
@@ -7060,13 +7032,6 @@
           "type": "bool",
           "default": "off",
           "meaning": "Print JSON instead of text."
-        },
-        {
-          "name": "--run",
-          "value": "<id>",
-          "type": "string",
-          "default": "not set",
-          "meaning": "Run id (r-...)."
         },
         {
           "name": "--age",
@@ -7127,7 +7092,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "usage": "usage: code-forge memory list [--json]",
       "flags": [
         {
           "name": "--json",
@@ -7135,20 +7100,6 @@
           "type": "bool",
           "default": "off",
           "meaning": "Print JSON instead of text."
-        },
-        {
-          "name": "--run",
-          "value": "<id>",
-          "type": "string",
-          "default": "not set",
-          "meaning": "Run id (r-...)."
-        },
-        {
-          "name": "--age",
-          "value": "",
-          "type": "bool",
-          "default": "off",
-          "meaning": ""
         }
       ],
       "examples": [
@@ -7189,15 +7140,8 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge memory list [--json]\n       code-forge memory capture --run <id> [--json]\n       code-forge memory audit [--json] [--age]",
+      "usage": "usage: code-forge memory capture --run <id> [--json]",
       "flags": [
-        {
-          "name": "--json",
-          "value": "",
-          "type": "bool",
-          "default": "off",
-          "meaning": "Print JSON instead of text."
-        },
         {
           "name": "--run",
           "value": "<id>",
@@ -7206,11 +7150,11 @@
           "meaning": "Run id (r-...)."
         },
         {
-          "name": "--age",
+          "name": "--json",
           "value": "",
           "type": "bool",
           "default": "off",
-          "meaning": ""
+          "meaning": "Print JSON instead of text."
         }
       ],
       "examples": [

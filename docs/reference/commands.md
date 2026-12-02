@@ -57,7 +57,12 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 Record architecture decisions
 
 ```text
-usage: code-forge architect [--answers <yaml>] [--update] [--json] | check [--file <path>] [--json] | apply [--dry-run] [--json] | rules [--json] | docs-check [--server <id>] [--timeout-ms <n>] [--json]
+usage: code-forge architect [--answers <yaml>] [--update] [--json]
+Available commands:
+  check       Validate architecture decisions
+  apply       Prepare architecture foundations
+  rules       List architecture rules
+  docs-check  Probe live documentation MCPs
 ```
 
 #### When to use
@@ -71,10 +76,6 @@ Before facts for a new project: record the stack and domain interview; use --ans
 | `--answers <yaml>` | string | not set | YAML interview answers; required without a terminal. |
 | `--update` | bool | off | Append revised decisions and mark old rows superseded. |
 | `--json` | bool | off | Print JSON instead of text. |
-| `--file <path>` | path | not set | File path inside the repository. |
-| `--dry-run` | bool | off | Show what would happen; change nothing. |
-| `--server <id>` | string | not set |  |
-| `--timeout-ms <n>` | number | not set | Longest run time per gate, in milliseconds. |
 
 #### Examples
 
@@ -5494,9 +5495,7 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 Audit pack tokens and lesson usage or apply aging
 
 ```text
-usage: code-forge memory list [--json]
-       code-forge memory capture --run <id> [--json]
-       code-forge memory audit [--json] [--age]
+usage: code-forge memory audit [--json] [--age]
 ```
 
 #### When to use
@@ -5508,7 +5507,6 @@ Inspect published pack tokens, lesson use and idle runs; --age prunes generated 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--json` | bool | off | Print JSON instead of text. |
-| `--run <id>` | string | not set | Run id (r-...). |
 | `--age` | bool | off | Apply aging using memory.age_after_runs; handwritten lessons are protected. |
 
 #### Examples
@@ -5552,8 +5550,6 @@ List project lessons in deterministic order
 
 ```text
 usage: code-forge memory list [--json]
-       code-forge memory capture --run <id> [--json]
-       code-forge memory audit [--json] [--age]
 ```
 
 #### When to use
@@ -5565,8 +5561,6 @@ Inspect stored lessons without changing them.
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--json` | bool | off | Print JSON instead of text. |
-| `--run <id>` | string | not set | Run id (r-...). |
-| `--age` | bool | off |  |
 
 #### Examples
 
@@ -5602,9 +5596,7 @@ Prints JSON: an array (empty in the example).
 Capture lessons from confirmed signed events
 
 ```text
-usage: code-forge memory list [--json]
-       code-forge memory capture --run <id> [--json]
-       code-forge memory audit [--json] [--age]
+usage: code-forge memory capture --run <id> [--json]
 ```
 
 #### When to use
@@ -5615,9 +5607,8 @@ Learn from confirmed events in this workspace's run.
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
-| `--json` | bool | off | Print JSON instead of text. |
 | `--run <id>` | string | not set | Run id (r-...). |
-| `--age` | bool | off |  |
+| `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples
 
