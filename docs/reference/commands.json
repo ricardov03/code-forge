@@ -1688,13 +1688,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]\n       code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]\n       code-forge block rebase <id> --run <r> --accept-landed\n       code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>\n       code-forge block waive <id> <finding-id> --run <r> --file <path> --reason <text> [--yes]\n       code-forge block reopen <id> --run <r> --file <path> --reason <text> [--yes]\n       code-forge block accept-hit <id> --run <r> [--rule <rule-id>] --line <n> --transcript <path> --reason <text>\n       code-forge block unwaive <id> <finding-id> --run <r> --file <path> --reason <text>\n       code-forge block ack-waivers <id> --run <r>\n       code-forge block human-pass <id> --run <r> --note <text> [--proof <dir-or-file>] [--dry-run]\n       code-forge block settle <id> --run <r> [--report <file>] [--transcript <file>]\n       code-forge block amend-acceptance <id> --run <r> --acceptance <file> --reason <text>\n       code-forge block land <id> --run <r> --report <file> --transcript <file> [--max <dur>] [--merge] [--no-merge-gate] [--push] [--watch-ci] [--copy-links]\n       code-forge block land <id> <id>... --run <r> [--max <dur>] [--push] [--watch-ci] [--copy-links]\n       every block verb takes --json: one JSON line on stdout ({\"block\",\"event\",…}) instead of the text",
+      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]\n       code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]\n       code-forge block rebase <id> --run <r> --accept-landed\n       code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>\n       code-forge block waive <id> <finding-id> --run <r> --file <path> --reason <text> [--yes]\n       code-forge block reopen <id> --run <r> --file <path> --reason <text> [--yes]\n       code-forge block accept-hit <id> --run <r> [--rule <rule-id>] --line <n> --transcript <path> --reason <text>\n       code-forge block unwaive <id> <finding-id> --run <r> --file <path> --reason <text>\n       code-forge block ack-waivers <id> --run <r>\n       code-forge block human-pass <id> --run <r> --note <text> [--proof <dir-or-file>] [--dry-run]\n       code-forge block settle <id> --run <r> [--report <file>] [--transcript <file>]\n       code-forge block amend-acceptance <id> --run <r> --acceptance <file> --reason <text>\n       code-forge block land <id> --run <r> --report <file> --transcript <file> [--max <dur>] [--merge] [--no-merge-gate] [--push] [--watch-ci] [--copy-links]\n       code-forge block land <id> <id>... --run <r> [--max <dur>] [--push] [--watch-ci] [--copy-links]\n       every block verb takes --json: one JSON line on stdout ({\"block\",\"event\",…}) instead of the text",
       "flags": [],
       "examples": [
         {
           "command": "code-forge block --help",
           "exit": 0,
-          "output": "Description:\n  Open, check, close and land the blocks of a run\n\nUsage:\n  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]\n         code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]\n         code-forge block rebase <id> --run <r> --accept-landed\n         code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>\n         code-forge block waive <id> <finding-id> --run <r> --file <path> --reason <text> [--yes]\n         code-forge block reopen <id> --run <r> --file <path> --reason <text> [--yes]\n         code-forge block accept-hit <id> --run <r> [--rule <rule-id>] --line <n> --transcript <path> --reason <text>\n         code-forge block unwaive <id> <finding-id> --run <r> --file <path> --reason <text>\n         code-forge block ack-waivers <id> --run <r>\n         code-forge block human-pass <id> --run <r> --note <text> [--proof <dir-or-file>] [--dry-run]\n         code-forge block settle <id> --run <r> [--report <file>] [--transcript <file>]\n…"
+          "output": "Description:\n  Open, check, close and land the blocks of a run\n\nUsage:\n  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]\n         code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]\n         code-forge block rebase <id> --run <r> --accept-landed\n         code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>\n         code-forge block waive <id> <finding-id> --run <r> --file <path> --reason <text> [--yes]\n         code-forge block reopen <id> --run <r> --file <path> --reason <text> [--yes]\n         code-forge block accept-hit <id> --run <r> [--rule <rule-id>] --line <n> --transcript <path> --reason <text>\n         code-forge block unwaive <id> <finding-id> --run <r> --file <path> --reason <text>\n         code-forge block ack-waivers <id> --run <r>\n         code-forge block human-pass <id> --run <r> --note <text> [--proof <dir-or-file>] [--dry-run]\n         code-forge block settle <id> --run <r> [--report <file>] [--transcript <file>]\n…"
         }
       ],
       "exit_codes": [
@@ -1726,7 +1726,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]\n  --help, -h  Print this usage and exit without changing state.\n  --json      Print one JSON line on success instead of text.\n  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                       Human checks use {clause, kind: human_check} without tests.\n  --brief <file>       A file inside the repository, not inline text.\n                       Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                       each named parameter exists, else exit 2 with an api-fit: line.\n                       Its extends: lines (<file>: <symbol>) own that file for additive change.\n  --shared <files…>    Owned files another open block may also own when it names\n                       them --shared too (append-only: CHANGELOG.md, docs tables).\n  --allow-api-mismatch  Open anyway; print each api-fit: line as a note (native only).",
+      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]\n  --help, -h  Print this usage and exit without changing state.\n  --json      Print one JSON line on success instead of text.\n  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                       Human checks use {clause, kind: human_check} without tests.\n  --brief <file>       A file inside the repository, not inline text.\n                       Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                       each named parameter exists, else exit 2 with an api-fit: line.\n                       Its extends: lines (<file>: <symbol>) own that file for additive change.\n  --shared <files…>    Owned files another open block may also own when it names\n                       them --shared too (append-only: CHANGELOG.md, docs tables).\n  --allow-api-mismatch  Open anyway; print each api-fit: line as a note (native only).",
       "flags": [
         {
           "name": "--run",
@@ -1786,7 +1786,7 @@
         },
         {
           "name": "--kind",
-          "value": "code|docs|contract|light",
+          "value": "code|docs|contract|light|trivial",
           "type": "enum",
           "default": "not set",
           "meaning": "Kind of item."
@@ -4946,7 +4946,7 @@
         {
           "command": "code-forge help block open",
           "exit": 0,
-          "output": "Description:\n  Start a block: owned files, acceptance tests, brief\n\nUsage:\n  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [-…\n    --help, -h  Print this usage and exit without changing state.\n    --json      Print one JSON line on success instead of text.\n    --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                         Human checks use {clause, kind: human_check} without tests.\n    --brief <file>       A file inside the repository, not inline text.\n                         Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                         each named parameter exists, else exit 2 with an api-fit: line.\n                         Its extends: lines (<file>: <symbol>) own that file for additive change.\n    --shared <files…>    Owned files another open block may also own when it names\n                         them --shared too (append-only: CHANGELOG.md, docs tables).\n…"
+          "output": "Description:\n  Start a block: owned files, acceptance tests, brief\n\nUsage:\n  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mism…\n    --help, -h  Print this usage and exit without changing state.\n    --json      Print one JSON line on success instead of text.\n    --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                         Human checks use {clause, kind: human_check} without tests.\n    --brief <file>       A file inside the repository, not inline text.\n                         Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                         each named parameter exists, else exit 2 with an api-fit: line.\n                         Its extends: lines (<file>: <symbol>) own that file for additive change.\n    --shared <files…>    Owned files another open block may also own when it names\n                         them --shared too (append-only: CHANGELOG.md, docs tables).\n…"
         },
         {
           "command": "code-forge help --json",
@@ -8305,13 +8305,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]",
+      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]",
       "flags": [],
       "examples": [
         {
           "command": "code-forge run --help",
           "exit": 0,
-          "output": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | h…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -8342,11 +8342,11 @@
     {
       "name": "run start",
       "purpose": "Start a run, or add or reattach a worker.",
-      "when": "Before any block: start a run and its review worker.",
+      "when": "Before any block: start a run and its review worker. Without owner mode flags, classify --task and print the reason; failed classification selects plan. The signed run.mode_auto row records the choice.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]",
+      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]",
       "flags": [
         {
           "name": "--cwd",
@@ -8384,6 +8384,27 @@
           "meaning": "plan runs the whole pipeline; brief runs one brief."
         },
         {
+          "name": "--brief",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Owner selects brief mode; no value."
+        },
+        {
+          "name": "--plan",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Owner selects plan mode; no value."
+        },
+        {
+          "name": "--task",
+          "value": "<file>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "Task brief file, relative to the workspace, for automatic mode classification."
+        },
+        {
           "name": "--add-worker",
           "value": "",
           "type": "bool",
@@ -8402,7 +8423,7 @@
         {
           "command": "code-forge run start",
           "exit": 0,
-          "output": "run <run> started · engine auto · worker pid <pid>"
+          "output": "run <run> started · engine auto · mode plan (auto: classification failed: no task brief) · worker pid <pid>"
         }
       ],
       "exit_codes": [

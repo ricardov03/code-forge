@@ -8,9 +8,9 @@
    "--state",
    "--rules"
   ],
-  "fp": "543760f6e85d",
+  "fp": "62f14d990a8f",
   "kind": "usage",
-  "message": "jev ask: no rule answers \"next\" (--rules covers lane, risk, security_sensitive)",
+  "message": "jev ask: no rule answers \"next\" (--rules covers lane, risk, security_sensitive, mode)",
   "platform": "darwin",
   "stack": null,
   "sub": "ask",

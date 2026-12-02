@@ -9,6 +9,9 @@ review:
     - "true"
     - a
   multimodel: false
+  cache: true
+  passive: []
+  max_rounds_low_risk: 2
 thresholds:
   default:
     act: 0.75
@@ -74,6 +77,8 @@ coder:
   read_deny: []
 rebase:
   approved_binary_sources: []
+trivial:
+  enabled: true
 
 home:
 .code-forge drwx------

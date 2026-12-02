@@ -8,6 +8,9 @@ review:
     - a
     - b
   multimodel: false
+  cache: true
+  passive: []
+  max_rounds_low_risk: 2
 project:
   name: myproj
   slug: myproj
@@ -67,6 +70,8 @@ coder:
   read_deny: []
 rebase:
   approved_binary_sources: []
+trivial:
+  enabled: true
 
 home:
 .code-forge drwx------

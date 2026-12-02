@@ -1192,7 +1192,7 @@ Prints one JSON line: an object with these keys.
 Open, check, close and land the blocks of a run
 
 ```text
-usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]
+usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]
        code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]
        code-forge block rebase <id> --run <r> --accept-landed
        code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>
@@ -1230,7 +1230,7 @@ Description:
   Open, check, close and land the blocks of a run
 
 Usage:
-  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]
+  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--after <ids…>] [--after-outcome <ids…>]
          code-forge block ready <id> --run <r> [--transcript <file>] [--report <file>]
          code-forge block rebase <id> --run <r> --accept-landed
          code-forge block attempt|rebase <id> --run <r> · block close <id> --run <r> [--transcript <file>] [--report <file>] [--no-require-reviews] [--remove-worktree] [--auto-claim] [--dry-run] · block claim <id> <path> --run <r> · block stop <id> --run <r> --reason <text>
@@ -1264,7 +1264,7 @@ Usage:
 Start a block: owned files, acceptance tests, brief
 
 ```text
-usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]
+usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]
   --help, -h  Print this usage and exit without changing state.
   --json      Print one JSON line on success instead of text.
   --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.
@@ -1294,7 +1294,7 @@ Start a block in a live run, with its owned files and acceptance tests.
 | `--attempt <n>` | number | not set | Attempt number of the block. |
 | `--base <sha>` | string | not set | Base commit or ref to compare against. |
 | `--lines <n>` | number | not set | Expected size of the change in lines. |
-| `--kind code\|docs\|contract\|light` | enum | not set | Kind of item. |
+| `--kind code\|docs\|contract\|light\|trivial` | enum | not set | Kind of item. |
 | `--tests <paths…>` | list | not set | Test files of the block. |
 | `--shared <files…>` | list | not set | Owned files another open block may also own (append-only). |
 | `--after <ids…>` | list | not set | Open only after these blocks are closed. |
@@ -3736,7 +3736,7 @@ Description:
   Start a block: owned files, acceptance tests, brief
 
 Usage:
-  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [-…
+  usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mism…
     --help, -h  Print this usage and exit without changing state.
     --json      Print one JSON line on success instead of text.
     --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.
@@ -6592,7 +6592,7 @@ review-file: no live worker for run <run>; started worker pid <pid>
 Start, check, reload or end a run
 
 ```text
-usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]
+usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]
 ```
 
 #### When to use
@@ -6616,7 +6616,7 @@ Description:
   Start, check, reload or end a run
 
 Usage:
-  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json…
+  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | h…
 
 Available commands:
   run end           End a run
@@ -6652,14 +6652,14 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 Start a run, or add or reattach a worker
 
 ```text
-usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief]
+usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]
 usage: code-forge run start --add-worker --run <id>
 usage: code-forge run start --reattach --run <id> [--worker-pid <pid>]
 ```
 
 #### When to use
 
-Before any block: start a run and its review worker.
+Before any block: start a run and its review worker. Without owner mode flags, classify --task and print the reason; failed classification selects plan. The signed run.mode_auto row records the choice.
 
 #### Flags
 
@@ -6670,6 +6670,9 @@ Before any block: start a run and its review worker.
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
 | `--mode plan\|brief` | enum | not set | plan runs the whole pipeline; brief runs one brief. |
+| `--brief` | bool | off | Owner selects brief mode; no value. |
+| `--plan` | bool | off | Owner selects plan mode; no value. |
+| `--task <file>` | path | not set | Task brief file, relative to the workspace, for automatic mode classification. |
 | `--add-worker` | bool | off | Add one more review worker to a live run. |
 | `--reattach` | bool | off | Attach a new worker to a run whose worker stopped. |
 
@@ -6682,7 +6685,7 @@ code-forge run start
 Exit 0. Output:
 
 ```text
-run <run> started · engine auto · worker pid <pid>
+run <run> started · engine auto · mode plan (auto: classification failed: no task brief) · worker pid <pid>
 ```
 
 #### Exit codes
