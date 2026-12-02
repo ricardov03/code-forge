@@ -90,6 +90,9 @@ jobs:
 
       # Each shard's -run regex selects exactly its tests, no test is in two shards, and the union
       # is the full `go test -list` of cmd/code-forge-native.
+      - name: required macOS matrix guard
+        run: go run ./cmd/cf-ci-check
+
       - name: shard coverage guard
         run: sh ../scripts/ci-shards.sh check "$NATIVE_SHARDS"
 
@@ -127,7 +130,7 @@ jobs:
       fail-fast: false
       matrix:
         go: [stable, '1.22.x']
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: &native-shards [1, 2, 3, 4, 5, 6]
     env:
       NATIVE_SHARDS: 6
       RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
@@ -182,3 +185,53 @@ jobs:
           [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
           echo "RACE='$RACE', $(printf '%s\n' "$pkgs" | wc -l) packages"
           go test $RACE -count=1 -timeout 30m $pkgs
+
+  # B1030: required on every workflow run, including combine branches. No skips.
+  go-native-macos:
+    name: go native (macOS stable, shard ${{ matrix.shard }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: *native-shards
+    env:
+      NATIVE_SHARDS: 6
+      RACE: ${{ matrix.shard == 1 && '-race' || '' }}
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: native/go.sum
+      - name: go test (macOS shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+          JOBS: ${{ strategy.job-total }}
+          GOFLAGS: -trimpath
+        run: |
+          [ "$JOBS" -eq "$NATIVE_SHARDS" ] || { echo "macOS shard matrix mismatch"; exit 1; }
+          re=$(sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
+          go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+
+  go-other-macos:
+    name: go other packages (macOS stable)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: native/go.sum
+      - name: go test (all other macOS packages)
+        env:
+          GOFLAGS: -trimpath
+        run: |
+          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
+          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
+          go test -count=1 -timeout 30m $pkgs

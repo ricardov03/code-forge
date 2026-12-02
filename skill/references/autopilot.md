@@ -96,3 +96,14 @@ Other changed files must already have their current review approvals. Design app
 ### Waste observations at close (B1040)
 
 Successful block close feeds its ledger-backed `report waste` rows through `autopilot found` with source `speed` under an active grant. Each fingerprint is recorded once per run, including concurrent closes; repeats do not inflate `seen`. Existing scope rules and B921 normal-severity backlog policy apply, and backlog entries persist in `.code-forge/next-release.md`. Without a grant, close prints observations only. Failed, stopped or pending-human closes do not feed waste; warnings never fail close. See [waste semantics](../../docs/report-waste.md).
+
+<!-- B1035 -->
+Spend checks emit one `budget.warn` ledger row at each reached 50%, 80% and
+100% threshold (`threshold`, `scope`, `budget_usd`, `spent_usd`). The run
+budget uses `scope: run`; autopilot caps use `coding` or `review` and carry
+`grant_id`. The binnacle timeline and full log show one warning per row.
+Ledger rereads suppress repeats across processes; a new grant gets new
+category thresholds. Legacy run `budget.warning` rows count as the 80%
+warning. Crossing several thresholds at once records each. Reservations do
+not count as spent. The run still refuses new sessions at 100%, and each
+category retains its configured `stop_at` (even when below a warning).

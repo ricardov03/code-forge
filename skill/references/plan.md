@@ -77,3 +77,9 @@ In a brief-mode run `forge block open <id> --run <r> --owned <paths…> --accept
 - else `L0` (a docs or contract block is still raised to `levels.coder_floor_docs`).
 
 `block open` writes one signed `decision {question: lane, answer: <lane>, source: rules}` row naming the block, then the `dispatch` row, and prints `(rules lane)` after the level. An explicit `--level` still wins and writes no decision row. Give `--lines` whenever you can: without it the size rule sees only the number of owned entries. Outside brief mode a missing `--level` with no autopilot level stays a usage error, and `--lines` stays the forecast it always was.
+
+<!-- B1034 -->
+Existing command/flag/endpoint amendments need `regression:` acceptance clauses
+linked to VERIFIED facts and named Go tests selected by `test_command -run`.
+The block gate runs them. Use [the regression contract](../../docs/plan-regressions.md)
+and the updated plan template, including for a later trivial lane.

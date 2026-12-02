@@ -193,3 +193,15 @@ on the recorded base branch. The list must be non-empty and an active signed gra
 `rebase:accept-identical`. A signed `rebase.accepted` row records both SHA-256 content hashes,
 source and autopilot grant; it never substitutes for text review or design approval. Symlinks,
 missing files, unapproved sources and byte mismatches refuse. Other changed files need review.
+
+<!-- B1030 -->
+Combine CI must pass the required macOS stable Go shards (race on shard 1)
+and other packages as well as Ubuntu. There is no Darwin skip list. See
+[the matrix check](../../docs/ci-macos.md) for local workflow validation.
+
+<!-- B1031 -->
+Speed changes use the [solid-base-v1 ten-task set](../../docs/speed-baseline.md).
+Keep task and hidden-test hashes fixed, quote actual `report --json` wall,
+review and USD fields, and write later measurements to new files. Missing
+round/re-review telemetry is null, not zero. The scripted-provider baseline
+measures orchestration overhead; real-model quality needs separate evidence.

@@ -251,7 +251,7 @@ budget:
   usd: 20
 ```
 
-At 80% of it you get one warning. At 100% no new session starts: the message names the budget
+At 50% and 80% of it you get one warning each. At 100% no new session starts: the message names the budget
 and the spend, and a review in flight is reported `unavailable: budget`. If the spend cannot be
 read, no session starts either. Raise `budget.usd` (then `code-forge run reload --run <run>`) or
 end the run. That choice is yours: the orchestrator never raises a budget or any other limit on
@@ -411,7 +411,7 @@ or anything else you typed. code-forge keeps that short list in `~/.code-forge/l
 
 Problems code-forge recovers from on its own are logged too, as **warnings** (`kind: warning`): a
 1Password call that needed its retry, a review session retried after a timeout, System 1 (Jev)
-falling back to the rules, and the 80% budget warning. A warning never prints the hint below.
+falling back to the rules, and the 50% and 80% budget warnings. A warning never prints the hint below.
 
 In a terminal, a failure (not a usage mistake) prints one more line: `code-forge: this error was
 saved to the local log. To send it to us: code-forge logs report` — at most once a day for the same

@@ -7,6 +7,7 @@ package session
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/big"
 	"os"
@@ -27,7 +28,7 @@ const SpendUnreadableMessage = "budget.usd is set but the run's spend cannot be 
 // RecordUnknownMessage is limits.mjs RECORD_UNKNOWN_MESSAGE.
 const RecordUnknownMessage = "autopilot: the run record cannot be read, so the autopilot budget is unknown; not starting a session"
 
-// BudgetWarning is the error log's warning (logWarning) at 80 % of budget.usd.
+// BudgetWarning identifies spend threshold warnings in the error log.
 const (
 	BudgetWarningKind    = "budget_warning"
 	BudgetWarningMessage = "budget.usd: 80% of the run budget is spent; new sessions stop at 100%"
@@ -442,6 +443,7 @@ func (g gateEnv) checkGate(budget, estimate float64, p *categoryPlan) (ledger.Ob
 	base.Set("budget_usd", budget)
 	base.Set("spent_usd", spent)
 	base.Set("unknown_usd_sessions", float64(unknownSessions))
+	g.warnSpend(rows, run, "run", spent, budget, nil)
 	if spent >= budget || runstatus.RoundUSD(spent+held+next) > budget {
 		var message string
 		switch {
@@ -469,36 +471,63 @@ func (g gateEnv) checkGate(budget, estimate float64, p *categoryPlan) (ledger.Ob
 		out.Set("budget_usd", budget)
 		return out, nil
 	}
-	if spent >= runstatus.RoundUSD(0.8*budget) && !hasWarningRow(rows, run) {
-		recorded := false
-		if g.writeRow != nil {
-			row := ledger.Object{{Key: "event", Value: "budget.warning"}}
-			row = append(row, base...)
-			recorded = g.writeRow(row) == nil
-		}
-		warnedMu.Lock()
-		show := recorded || !warnedRuns[run]
-		if show {
-			warnedRuns[run] = true
-		}
-		warnedMu.Unlock()
-		if show {
-			g.deps.stderr("code-forge: budget.usd: spent " + toFixed2(spent) + " of " + toFixed2(budget) + " (≥ 80%); new sessions stop at 100%\n")
-			if g.deps.Warn != nil {
-				g.deps.Warn(BudgetWarningKind, BudgetWarningMessage)
-			}
-		}
-	}
 	return nil, nil
 }
 
-func hasWarningRow(rows []ledger.Row, run string) bool {
-	for _, value := range rows {
-		if row, ok := value.(map[string]any); ok && row["event"] == "budget.warning" && row["run"] == run {
-			return true
+// warnSpend runs under the budget lock. The ledger is authoritative across
+// processes; the memory key only suppresses repeated output if a write fails.
+// Category thresholds are scoped to the current grant, like category spend.
+func (g gateEnv) warnSpend(rows []ledger.Row, run, scope string, spent, cap float64, grantID any) {
+	for _, threshold := range []int{50, 80, 100} {
+		if spent < runstatus.RoundUSD(float64(threshold)*cap/100) {
+			continue
+		}
+		found := false
+		for _, value := range rows {
+			row, ok := value.(map[string]any)
+			if !ok || row["run"] != run {
+				continue
+			}
+			if scope == "run" && threshold == 80 && row["event"] == "budget.warning" {
+				found = true
+			}
+			if row["event"] == "budget.warn" && row["scope"] == scope && row["threshold"] == float64(threshold) && (scope == "run" || sameJSON(row["grant_id"], grantID)) {
+				found = true
+			}
+		}
+		if found {
+			continue
+		}
+		row := ledger.Object{{Key: "event", Value: "budget.warn"}, {Key: "run", Value: run}, {Key: "block", Value: strPtr(g.o.Block)}, {Key: "role", Value: g.o.Role}, {Key: "scope", Value: scope}, {Key: "threshold", Value: float64(threshold)}, {Key: "budget_usd", Value: cap}, {Key: "spent_usd", Value: spent}}
+		if scope != "run" {
+			row.Set("grant_id", grantID)
+			row.Set("category", scope)
+		}
+		if g.writeRow != nil {
+			_ = g.writeRow(row)
+		}
+		key := g.home + ":" + run + ":" + scope + ":" + fmt.Sprint(grantID) + ":" + fmt.Sprint(threshold)
+		warnedMu.Lock()
+		show := !warnedRuns[key]
+		warnedRuns[key] = true
+		warnedMu.Unlock()
+		if !show {
+			continue
+		}
+		label, stop := "budget.usd", "new sessions stop at 100%"
+		if scope != "run" {
+			label = "autopilot " + scope
+			stop = "the configured category stop still applies"
+		}
+		g.deps.stderr(fmt.Sprintf("code-forge: %s: spent %s of %s (≥ %d%%); %s\n", label, toFixed2(spent), toFixed2(cap), threshold, stop))
+		if g.deps.Warn != nil {
+			message := fmt.Sprintf("%s: %d%% of the run budget is spent; %s", label, threshold, stop)
+			if scope != "run" {
+				message = fmt.Sprintf("%s: %d%% of the category cap is spent; %s", label, threshold, stop)
+			}
+			g.deps.Warn(BudgetWarningKind, message)
 		}
 	}
-	return false
 }
 
 // categoryGate is limits.mjs categoryGate.
@@ -518,6 +547,7 @@ func (g gateEnv) categoryGate(p *categoryPlan, run, slug string, now time.Time, 
 	if err != nil {
 		return nil, nil, err
 	}
+	g.warnSpend(rows, run, p.category, spent, p.cap, p.grantID)
 	reserved := reservedUSD(key)
 	total := runstatus.RoundUSD(spent + reserved)
 	if p.paused || total >= runstatus.RoundUSD(p.stopAt*p.cap) {

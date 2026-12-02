@@ -1006,3 +1006,10 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 ### Waste found at block close (B1040)
 
 After a successful close, its block’s waste observations become `autopilot found` work with source `speed` under an active grant, once per fingerprint per run. Normal findings persist in the next-release backlog (B921); without an active grant close prints observations only. Errors warn without changing the close result. See [the waste hook](report-waste.md#automatic-found-work-at-close).
+
+### Spend thresholds (B1035)
+
+The Go session budget gate records `budget.warn` at 50%, 80% and 100% of
+actual run or autopilot-category spend, once per threshold and scope (per
+grant for categories), and includes it in the binnacle timeline/full log.
+Existing category `stop_at` and run budget refusals are unchanged.

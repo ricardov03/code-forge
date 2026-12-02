@@ -1,0 +1,1557 @@
+{
+  "baselineId": "solid-base-v1",
+  "setSha256": "de7c160d97687cf2dc5961753adfdc3cfd2e54c737e93ba618a1bbf07f354fb9",
+  "mode": "scripted-provider-normal-cli",
+  "binarySha256": "48234538d6e9bb1b7cfbcd05ced9ea52e7d3d275f2d01da95b1ad5b26bcc9297",
+  "platform": "darwin/arm64",
+  "metricGaps": [
+    "report has no per-task reReviewCount; null is not zero",
+    "risk is frozen task metadata; report has no rounds-by-risk field",
+    "adaptive reviews yielded empty report.fix_rounds; rounds by risk unavailable"
+  ],
+  "roundsByRisk": {
+    "0": null
+  },
+  "tasks": [
+    {
+      "task": "T01",
+      "risk": 0,
+      "testName": "TestFrozenClamp",
+      "wallMs": 2434,
+      "reviewTimeMs": 259,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t01",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2434,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 259,
+            "gateTimeMs": 461
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t01",
+              "block": "B1",
+              "openToCloseMinutes": 0.04056666666666667,
+              "coderMinutes": 0.0041333333333333335,
+              "reviewWaitMinutes": 0.0016,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.007683333333333334,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t01",
+              "openToCloseMinutes": 0.04056666666666667,
+              "coderMinutes": 0.0041333333333333335,
+              "reviewWaitMinutes": 0.0016,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.007683333333333334,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.04056666666666667,
+            "coderMinutes": 0.0041333333333333335,
+            "reviewWaitMinutes": 0.0016,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.007683333333333334,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t01",
+              "started": "2026-12-02T20:40:10.156Z",
+              "ended": "2026-12-02T20:40:13.751Z",
+              "wallMs": 3595,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 3595,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T02",
+      "risk": 0,
+      "testName": "TestFrozenIsEven",
+      "wallMs": 2109,
+      "reviewTimeMs": 234,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t02",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2109,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 234,
+            "gateTimeMs": 480
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t02",
+              "block": "B1",
+              "openToCloseMinutes": 0.03515,
+              "coderMinutes": 0.0029,
+              "reviewWaitMinutes": 0.0019333333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t02",
+              "openToCloseMinutes": 0.03515,
+              "coderMinutes": 0.0029,
+              "reviewWaitMinutes": 0.0019333333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.03515,
+            "coderMinutes": 0.0029,
+            "reviewWaitMinutes": 0.0019333333333333333,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.008,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t02",
+              "started": "2026-12-02T20:40:14.318Z",
+              "ended": "2026-12-02T20:40:16.831Z",
+              "wallMs": 2513,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2513,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T03",
+      "risk": 0,
+      "testName": "TestFrozenAbs",
+      "wallMs": 2057,
+      "reviewTimeMs": 238,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t03",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2057,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 238,
+            "gateTimeMs": 527
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t03",
+              "block": "B1",
+              "openToCloseMinutes": 0.03428333333333333,
+              "coderMinutes": 0.0047,
+              "reviewWaitMinutes": 0.00055,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008783333333333334,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t03",
+              "openToCloseMinutes": 0.03428333333333333,
+              "coderMinutes": 0.0047,
+              "reviewWaitMinutes": 0.00055,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008783333333333334,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.03428333333333333,
+            "coderMinutes": 0.0047,
+            "reviewWaitMinutes": 0.00055,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.008783333333333334,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t03",
+              "started": "2026-12-02T20:40:17.336Z",
+              "ended": "2026-12-02T20:40:19.796Z",
+              "wallMs": 2460,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2460,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T04",
+      "risk": 0,
+      "testName": "TestFrozenMax",
+      "wallMs": 2054,
+      "reviewTimeMs": 248,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t04",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2054,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 248,
+            "gateTimeMs": 429
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t04",
+              "block": "B1",
+              "openToCloseMinutes": 0.03423333333333333,
+              "coderMinutes": 0.0032166666666666667,
+              "reviewWaitMinutes": 0.0021,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.00715,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t04",
+              "openToCloseMinutes": 0.03423333333333333,
+              "coderMinutes": 0.0032166666666666667,
+              "reviewWaitMinutes": 0.0021,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.00715,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.03423333333333333,
+            "coderMinutes": 0.0032166666666666667,
+            "reviewWaitMinutes": 0.0021,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.00715,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t04",
+              "started": "2026-12-02T20:40:20.312Z",
+              "ended": "2026-12-02T20:40:22.771Z",
+              "wallMs": 2459,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2459,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T05",
+      "risk": 0,
+      "testName": "TestFrozenMin",
+      "wallMs": 2179,
+      "reviewTimeMs": 242,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t05",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2179,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 242,
+            "gateTimeMs": 412
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t05",
+              "block": "B1",
+              "openToCloseMinutes": 0.036316666666666664,
+              "coderMinutes": 0.0034666666666666665,
+              "reviewWaitMinutes": 0.0035833333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.006866666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t05",
+              "openToCloseMinutes": 0.036316666666666664,
+              "coderMinutes": 0.0034666666666666665,
+              "reviewWaitMinutes": 0.0035833333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.006866666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.036316666666666664,
+            "coderMinutes": 0.0034666666666666665,
+            "reviewWaitMinutes": 0.0035833333333333333,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.006866666666666667,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t05",
+              "started": "2026-12-02T20:40:23.565Z",
+              "ended": "2026-12-02T20:40:26.532Z",
+              "wallMs": 2967,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2967,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T06",
+      "risk": 0,
+      "testName": "TestFrozenSum",
+      "wallMs": 2097,
+      "reviewTimeMs": 347,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t06",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2097,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 347,
+            "gateTimeMs": 445
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t06",
+              "block": "B1",
+              "openToCloseMinutes": 0.03495,
+              "coderMinutes": 0.00345,
+              "reviewWaitMinutes": 0.00155,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.007416666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t06",
+              "openToCloseMinutes": 0.03495,
+              "coderMinutes": 0.00345,
+              "reviewWaitMinutes": 0.00155,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.007416666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.03495,
+            "coderMinutes": 0.00345,
+            "reviewWaitMinutes": 0.00155,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.007416666666666667,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t06",
+              "started": "2026-12-02T20:40:27.206Z",
+              "ended": "2026-12-02T20:40:30.112Z",
+              "wallMs": 2906,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2906,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T07",
+      "risk": 0,
+      "testName": "TestFrozenContains",
+      "wallMs": 2274,
+      "reviewTimeMs": 302,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t07",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2274,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 302,
+            "gateTimeMs": 521
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t07",
+              "block": "B1",
+              "openToCloseMinutes": 0.0379,
+              "coderMinutes": 0.0034666666666666665,
+              "reviewWaitMinutes": 0.0001,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008683333333333333,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t07",
+              "openToCloseMinutes": 0.0379,
+              "coderMinutes": 0.0034666666666666665,
+              "reviewWaitMinutes": 0.0001,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008683333333333333,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.0379,
+            "coderMinutes": 0.0034666666666666665,
+            "reviewWaitMinutes": 0.0001,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.008683333333333333,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t07",
+              "started": "2026-12-02T20:40:31.499Z",
+              "ended": "2026-12-02T20:40:34.795Z",
+              "wallMs": 3296,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 3296,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T08",
+      "risk": 0,
+      "testName": "TestFrozenCountPositive",
+      "wallMs": 2935,
+      "reviewTimeMs": 479,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t08",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2935,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 479,
+            "gateTimeMs": 511
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t08",
+              "block": "B1",
+              "openToCloseMinutes": 0.048916666666666664,
+              "coderMinutes": 0.00555,
+              "reviewWaitMinutes": 0.0015,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008516666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t08",
+              "openToCloseMinutes": 0.048916666666666664,
+              "coderMinutes": 0.00555,
+              "reviewWaitMinutes": 0.0015,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.008516666666666667,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.048916666666666664,
+            "coderMinutes": 0.00555,
+            "reviewWaitMinutes": 0.0015,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.008516666666666667,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t08",
+              "started": "2026-12-02T20:40:35.370Z",
+              "ended": "2026-12-02T20:40:38.735Z",
+              "wallMs": 3365,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 3365,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T09",
+      "risk": 0,
+      "testName": "TestFrozenFirstOr",
+      "wallMs": 2032,
+      "reviewTimeMs": 272,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t09",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2032,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 272,
+            "gateTimeMs": 466
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t09",
+              "block": "B1",
+              "openToCloseMinutes": 0.03386666666666667,
+              "coderMinutes": 0.0029666666666666665,
+              "reviewWaitMinutes": 0.0019166666666666666,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.0077666666666666665,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t09",
+              "openToCloseMinutes": 0.03386666666666667,
+              "coderMinutes": 0.0029666666666666665,
+              "reviewWaitMinutes": 0.0019166666666666666,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.0077666666666666665,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.03386666666666667,
+            "coderMinutes": 0.0029666666666666665,
+            "reviewWaitMinutes": 0.0019166666666666666,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.0077666666666666665,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t09",
+              "started": "2026-12-02T20:40:39.257Z",
+              "ended": "2026-12-02T20:40:41.794Z",
+              "wallMs": 2537,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2537,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    },
+    {
+      "task": "T10",
+      "risk": 0,
+      "testName": "TestFrozenReverse",
+      "wallMs": 2457,
+      "reviewTimeMs": 293,
+      "totalUsd": 0.0234,
+      "fixRounds": {},
+      "reReviewCount": null,
+      "report": {
+        "cost_per_block": [
+          {
+            "run": "r-b1031-t10",
+            "block": "B1",
+            "level": "L1",
+            "lane": null,
+            "completed": true,
+            "reviewUsd": 0.0195,
+            "coderUsd": 0.0039,
+            "s1s2Usd": 0,
+            "factsUsd": 0,
+            "otherUsd": 0,
+            "proofTimeMs": 0,
+            "wallMs": 2457,
+            "humanWaitMs": null,
+            "totalUsd": 0.0234,
+            "unknownUsdSessions": 0,
+            "reviewTimeMs": 293,
+            "gateTimeMs": 438
+          }
+        ],
+        "lane_distribution": [
+          {
+            "block": "B1",
+            "lanePicked": null,
+            "levelOpened": "L1"
+          }
+        ],
+        "escalations": [],
+        "s1_calls_per_block": {},
+        "s2_rate": {
+          "calls": {},
+          "overrules": {}
+        },
+        "review_budget": {
+          "filesPlanned": 1,
+          "degradedCount": 0,
+          "missedAfterDegrade": 0,
+          "byDegradeStep": {
+            "0": 1
+          }
+        },
+        "review_depth_and_findings": {
+          "contextModeDistribution": {},
+          "findingsBySeverity": {}
+        },
+        "fix_rounds": {},
+        "review_unavailable": {},
+        "proof_time": {},
+        "forecast_vs_actual_lines": [],
+        "blocks_stopped_at_l3": [],
+        "run_stop_counts": {
+          "overspend": 0,
+          "l3Fallback": 0,
+          "noEngineStops": 0
+        },
+        "outside_review": [],
+        "agent_waivers": [],
+        "pace": {
+          "blocks": [
+            {
+              "run": "r-b1031-t10",
+              "block": "B1",
+              "openToCloseMinutes": 0.04095,
+              "coderMinutes": 0.004966666666666667,
+              "reviewWaitMinutes": 0.0017333333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.0073,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "runs": [
+            {
+              "run": "r-b1031-t10",
+              "openToCloseMinutes": 0.04095,
+              "coderMinutes": 0.004966666666666667,
+              "reviewWaitMinutes": 0.0017333333333333333,
+              "reviewTimeouts": 0,
+              "reviewUnavailable": 0,
+              "gateMinutes": 0.0073,
+              "gateRedCount": 0,
+              "landWaitMinutes": 0,
+              "claimsAfterOpen": 0,
+              "stopCount": 0,
+              "machineWaitMinutes": 0,
+              "deviceMinutes": 0,
+              "lockWaitMinutes": 0,
+              "lockWaitCount": 0
+            }
+          ],
+          "total": {
+            "openToCloseMinutes": 0.04095,
+            "coderMinutes": 0.004966666666666667,
+            "reviewWaitMinutes": 0.0017333333333333333,
+            "reviewTimeouts": 0,
+            "reviewUnavailable": 0,
+            "gateMinutes": 0.0073,
+            "gateRedCount": 0,
+            "landWaitMinutes": 0,
+            "claimsAfterOpen": 0,
+            "stopCount": 0,
+            "machineWaitMinutes": 0,
+            "deviceMinutes": 0,
+            "lockWaitMinutes": 0,
+            "lockWaitCount": 0
+          }
+        },
+        "run_time": {
+          "runs": [
+            {
+              "run": "r-b1031-t10",
+              "started": "2026-12-02T20:40:42.414Z",
+              "ended": "2026-12-02T20:40:45.285Z",
+              "wallMs": 2871,
+              "usd": 0.0234,
+              "blocks_closed": 1,
+              "blocks_stopped": 0
+            }
+          ],
+          "total": {
+            "runs": 1,
+            "wallMs": 2871,
+            "usd": 0.0234,
+            "blocks_closed": 1
+          }
+        },
+        "specialist_outcomes": {
+          "outcomes": [],
+          "total": {
+            "count": 0,
+            "cost_usd": 0,
+            "minutes": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -38,7 +38,7 @@ cap and a fingerprint. code-forge writes one for:
 | `op_retry` | a 1Password call did not answer in time and was retried once | `1Password did not answer in time; the call was retried once` |
 | `review_retry` | a review session timed out and was started once more | `a review session timed out; it was retried once` |
 | `s1_fallback` | System 1 (Jev) was asked but gave no usable answer, so the rules decided | `System 1 (Jev) gave no answer (<reason>); fell back to the rules`, where the reason is a fixed word such as `timeout` |
-| `budget_warning` | a run spent 80% of `budget.usd` | `budget.usd: 80% of the run budget is spent; new sessions stop at 100%` (never the amounts) |
+| `budget_warning` | a run or autopilot category reached 50%, 80% or 100% of its cap | `budget.usd: 50% of the run budget is spent; new sessions stop at 100%` (also 80%/100%, or the category name) (never the amounts) |
 
 The same warning is written at most once per command run. `code-forge logs` marks warnings
 `[warning]`, `logs summary` counts them in their own list, and `logs report` includes them only

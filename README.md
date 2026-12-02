@@ -88,7 +88,7 @@ hidden, so it needs a terminal; from a script, store a 1Password reference with
 Write a brief describing the change and how you will know it works. In your agent, invoke
 `/code-forge full path/to/brief.md`: it plans, hardens, asks you to approve the plan, then codes.
 Use `/code-forge plan|harden|code <file>` for one phase at a time.
-Set a per-run `budget.usd` before starting paid sessions: one warning at 80%, no new session at 100%.
+Set a per-run `budget.usd` before starting paid sessions: warnings once at 50% and 80%, no new session at 100% (B1035).
 The [first-test tutorial](docs/tutorial-first-test.md) walks through a complete delivery;
 [brief mode](docs/brief-mode.md) covers one small task without a plan.
 
@@ -249,3 +249,9 @@ Autopilot evidence passes stay visible for owner audit. Use `code-forge run huma
 Claude coders receive default sensitive-path read denies; projects can add `coder.read_deny` globs. See [coder inputs](docs/coder-inputs.md).
 
 Use `context.skills` to hand coders exact `SKILL.md` paths, with stack matching for glob candidates and no skill text in the pack; see [coder inputs](docs/coder-inputs.md).
+
+Plans that amend existing commands, flags or endpoints declare the prior behaviour
+in a [`regression:` clause](docs/plan-regressions.md) with a named Go test (B1034).
+
+Maintainers compare speed changes against the [ten frozen baseline tasks](docs/speed-baseline.md),
+with named red→green acceptance tests and committed report JSON (B1031).

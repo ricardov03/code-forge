@@ -26,6 +26,13 @@ waits on a second real consumer (plan §10.4, Q17).
 - Report found work by run and fingerprint with cumulative seen counts, labels and open/queued/fixed state in text, JSON and export (B1038).
 - List exact `context.skills` paths in coder packs, select glob candidates by owned-file stack rules, and keep skill metadata within the existing line budget (B1033).
 - Deny sensitive-path reads for Claude coders by default, preserve `.env.example`, and flag read attempts at close; projects can extend `coder.read_deny` (B1032).
+- Freeze ten named red→green tasks and commit the first normal-CLI scripted-provider speed baseline from actual report JSON, with immutable hashes and explicit telemetry gaps (B1031).
+
+- Warn once at 50%, 80% and 100% of run and autopilot category spend with thresholded `budget.warn` rows and binnacle timeline entries, preserving configured stops (B1035).
+
+- Plan checks require named, runnable `regression:` clauses for fact-backed existing command, flag and endpoint amendments; the plan template includes the contract (B1034).
+
+- Required macOS stable Go CI shares Ubuntu’s six shards, runs race on one shard and all other packages, with a local matrix guard and no skip list (B1030).
 
 ## [0.28.0] — 2026-11-20
 

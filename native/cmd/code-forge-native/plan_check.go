@@ -230,6 +230,7 @@ func forecastNumber(raw string, present bool) (float64, bool) {
 
 type planBlock struct {
 	id, wave, level, acceptance string
+	testCommand                 string
 	dependsOn, owned, imports   []string
 	cases, lines                float64
 	hasCases, hasLines          bool
@@ -425,6 +426,7 @@ func parsePlan(text string) ([]planBlock, []planSection, []planDispatch) {
 				return 0, false
 			}
 			b := planBlock{id: id, wave: wave, acceptance: at(accCol)}
+			b.testCommand = strings.Trim(at(col("test_command")), "` ")
 			b.level = levelRe.FindString(planPlain(at(col("level"))))
 			b.dependsOn = []string{}
 			for _, s := range depSplit.Split(planPlain(at(col("depends_on"))), -1) {
@@ -1154,6 +1156,89 @@ func planOwnsFile(entries []string, file string, kinds ledger.Object) bool {
 	return owned.OwnsFile(list, kinds, file)
 }
 
+// A regression clause links an existing fact-backed interface to a named Go
+// test selected by the block's command. Plan check validates the contract; the
+// normal block test gate executes it.
+var planRegressionName = regexp.MustCompile(`\bTest[A-Z0-9_][A-Za-z0-9_]*\b`)
+var planRegressionRun = regexp.MustCompile(`(?:^|\s)-run(?:=|\s+)["']?([^\s"']+)`)
+
+func planRegressionCovers(b planBlock, token string) bool {
+	if !strings.Contains(b.testCommand, "go test ") {
+		return false
+	}
+	run := planRegressionRun.FindStringSubmatch(b.testCommand)
+	if len(run) < 2 {
+		return false
+	}
+	filter, err := regexp.Compile(run[1])
+	if err != nil {
+		return false
+	}
+	for _, clause := range splitClauses(b.acceptance) {
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(clause)), "regression:") || !strings.Contains(clause, token) {
+			continue
+		}
+		for _, name := range planRegressionName.FindAllString(clause, -1) {
+			if filter.MatchString(name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func planRegressionErrors(b planBlock, sheet factsSheet, root string) []string {
+	// Static ownership prefixes establish an amendment, including directory and
+	// glob ownership. New files with no existing owned prefix are greenfield.
+	existing := false
+	entries := make([]any, len(b.owned))
+	for i, entry := range b.owned {
+		entries[i] = entry
+		prefix := strings.Join(staticSegments(entry), "/")
+		if prefix != "" {
+			if _, err := os.Stat(filepath.Join(root, prefix)); err == nil {
+				existing = true
+			}
+		}
+	}
+	if !existing {
+		return nil
+	}
+	kinds := owned.Kinds(root, entries)
+	out := []string{}
+	seen := map[string]bool{}
+	for _, value := range sheet.facts {
+		fact, ok := value.(map[string]any)
+		if !ok || fact["tag"] != "VERIFIED" {
+			continue
+		}
+		kind, _ := fact["kind"].(string)
+		if kind != "command" && kind != "flag" && kind != "endpoint" {
+			continue
+		}
+		token, _ := fact["claim"].(string)
+		if token == "" || seen[token] {
+			continue
+		}
+		touched := strings.Contains(b.acceptance, token)
+		evidence, _ := fact["command"].(string)
+		for _, word := range strings.Fields(evidence) {
+			file := strings.Trim(word, "`\"'(),:;")
+			if file == "" || filepath.IsAbs(file) || strings.HasPrefix(file, "../") {
+				continue
+			}
+			if info, err := os.Stat(filepath.Join(root, file)); err == nil && !info.IsDir() && planOwnsFile(b.owned, file, kinds) {
+				touched = true
+			}
+		}
+		if touched && !planRegressionCovers(b, token) {
+			out = append(out, "block "+b.id+": regression clause required for existing "+kind+" "+token+" (regression: prior behaviour + named Test id selected by test_command -run)")
+		}
+		seen[token] = true
+	}
+	return out
+}
+
 // checkPlan is plan-check.mjs's checkPlan; err is errPlanNodeThrows where
 // Node throws.
 func checkPlan(in planCheckInput) (planCheckResult, error) {
@@ -1241,6 +1326,7 @@ func checkPlan(in planCheckInput) (planCheckResult, error) {
 		return bins, "", nil
 	}
 	for _, b := range blocks {
+		errs = append(errs, planRegressionErrors(b, sheet, in.root)...)
 		for _, clause := range splitClauses(b.acceptance) {
 			factual := clause
 			if loc := testCitation.FindStringIndex(clause); loc != nil {
