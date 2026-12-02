@@ -6355,14 +6355,14 @@ usage: code-forge report --slug <slug> [--json] [--export <dir>]
 
 #### When to use
 
-Read a project's spend, reviews and outcomes from its ledger.
+Read a project's spend, reviews, outcomes found work and waste from its ledger.
 
 #### Flags
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--slug <slug>` | string | not set | Project slug (from .code-forge.yml). |
-| `--json` | bool | off | Print JSON instead of text. |
+| `--json` | bool | off | Print report sections as JSON; found groups ledger findings by run and fingerprint with seen, source, labels and state (open, queued or fixed); waste lists review_rounds, usd_unknown and same_model_timeout_retry with block, fingerprint, minutesLost and usdLost (null when unknown). |
 | `--export <dir>` | path | not set | Write each report section to a file in this folder. |
 
 #### Examples
@@ -6374,7 +6374,7 @@ code-forge report --slug demo --json
 Exit 0. Output:
 
 ```text
-{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.0134,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.0134,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
+{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.0149,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.0149,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
 ```
 
 #### Exit codes
@@ -6409,6 +6409,8 @@ Prints one JSON line: an object with these keys.
 | `pace` | object |
 | `run_time` | object |
 | `specialist_outcomes` | object |
+| `found` | array (empty in the example) |
+| `waste` | array (empty in the example) |
 
 #### Related
 
@@ -7074,7 +7076,7 @@ code-forge status --json
 Exit 0. Output:
 
 ```text
-{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.0134,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
+{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.0149,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 ```

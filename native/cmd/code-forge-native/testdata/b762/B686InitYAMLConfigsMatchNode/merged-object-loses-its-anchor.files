@@ -61,6 +61,10 @@ human_check:
     proof_dirs: []
     exclude_waits_for: []
     require_separate_prover: true
+context:
+  skills: []
+coder:
+  read_deny: []
 rebase:
   approved_binary_sources: []
 

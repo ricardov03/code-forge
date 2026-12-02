@@ -7880,7 +7880,7 @@
     {
       "name": "report",
       "purpose": "Show or export the project ledger report.",
-      "when": "Read a project's spend, reviews and outcomes from its ledger.",
+      "when": "Read a project's spend, reviews, outcomes found work and waste from its ledger.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
@@ -7898,7 +7898,7 @@
           "value": "",
           "type": "bool",
           "default": "off",
-          "meaning": "Print JSON instead of text."
+          "meaning": "Print report sections as JSON; found groups ledger findings by run and fingerprint with seen, source, labels and state (open, queued or fixed); waste lists review_rounds, usd_unknown and same_model_timeout_retry with block, fingerprint, minutesLost and usdLost (null when unknown)."
         },
         {
           "name": "--export",
@@ -7912,7 +7912,7 @@
         {
           "command": "code-forge report --slug demo --json",
           "exit": 0,
-          "output": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.0134,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.0134,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
+          "output": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.0149,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.0149,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
         }
       ],
       "exit_codes": [
@@ -8004,6 +8004,14 @@
           {
             "key": "specialist_outcomes",
             "type": "object"
+          },
+          {
+            "key": "found",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "waste",
+            "type": "array (empty in the example)"
           }
         ]
       },
@@ -8897,7 +8905,7 @@
         {
           "command": "code-forge status --json",
           "exit": 0,
-          "output": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.0134,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
+          "output": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.0149,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
         }
       ],
       "exit_codes": [
