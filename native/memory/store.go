@@ -19,14 +19,15 @@ import (
 // Lesson is one short, portable JSONL record. Handwritten records are protected
 // from automated aging; context.lessons is separate and is never written here.
 type Lesson struct {
-	ID          string   `json:"id"`
-	Text        string   `json:"text"`
-	Files       []string `json:"files"`
-	Tags        []string `json:"tags"`
-	SourceEvent string   `json:"source_event"`
-	Created     string   `json:"created"`
-	Hits        int      `json:"hits"`
-	Handwritten bool     `json:"handwritten,omitempty"`
+	Occurrences map[string]int `json:"occurrences,omitempty"`
+	ID          string         `json:"id"`
+	Text        string         `json:"text"`
+	Files       []string       `json:"files"`
+	Tags        []string       `json:"tags"`
+	SourceEvent string         `json:"source_event"`
+	Created     string         `json:"created"`
+	Hits        int            `json:"hits"`
+	Handwritten bool           `json:"handwritten,omitempty"`
 }
 
 type JSONStore struct{ Root string }

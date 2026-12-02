@@ -243,3 +243,5 @@ checks. With `human-pass:evidence`, use `block auto-pass <id> --run <r> --proof
 Autopilot evidence passes stay visible for owner audit. Use `code-forge run human-checks audit --run <r> [--json]` to verify the recorded proof and evidence hashes, and `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"` at your terminal to revoke a pass after stopping the grant.
 
 Project-local [lesson memory](docs/memory.md) is optional (`memory.enabled`, default on); inspect it with `code-forge memory list --json`.
+
+`code-forge memory capture --run <id>` learns only from confirmed signed events; replay does not duplicate lessons.
