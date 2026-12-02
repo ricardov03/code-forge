@@ -306,7 +306,14 @@ fingerprint and never changing the command's exit code:
 
 `--source` is one of `gate`, `land`, `coder`, `flaky`, `handover`, `review` or `speed`. A coder writes its
 leftovers in its report as `FOUND [<source>] [<label>,…] <title> :: <evidence>` (the source is
-`coder` when it is left out); a FOUND line without ` :: <evidence>` is skipped with a WARN.
+`coder` when it is left out); bare sources such as `FOUND review …` remain valid.
+Add `[papercut]` for a recurring friction and an optional fix after the evidence:
+`FOUND [review] [papercut] unclear help :: help.go:12 omits the default :: show the default`.
+The fix is stored separately and does not change the title/evidence fingerprint. Repeated
+entries increment `seen`; labels and the first suggested fix enrich the existing entry.
+A papercut seen at least twice proposes one lesson in the binnacle's Found work row. The next
+docs block writes that lesson once; intake does not edit lessons automatically.
+A FOUND line without ` :: <evidence>` is skipped with a WARN.
 
 For each finding the autopilot:
 

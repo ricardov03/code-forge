@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- FOUND reports accept bracketed sources, papercut labels and optional fixes without changing fingerprint dedup; repeated papercuts propose one lesson for the next docs block in the binnacle (B1037).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed
