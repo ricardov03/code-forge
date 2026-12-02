@@ -13,16 +13,17 @@ const DefaultFile = "docs/architecture.md"
 const MaxLines = 80
 
 type Decision struct {
-	ID           string `json:"id"`
-	Area         string `json:"area"`
-	Decision     string `json:"decision"`
-	Choice       string `json:"choice"`
-	Date         string `json:"date"`
-	Status       string `json:"status"`
-	SupersededBy string `json:"superseded_by"`
-	Why          string `json:"why"`
-	DoNotRevisit bool   `json:"do_not_revisit"`
-	Line         int    `json:"line"`
+	Forbid       []string `json:"forbid,omitempty"`
+	ID           string   `json:"id"`
+	Area         string   `json:"area"`
+	Decision     string   `json:"decision"`
+	Choice       string   `json:"choice"`
+	Date         string   `json:"date"`
+	Status       string   `json:"status"`
+	SupersededBy string   `json:"superseded_by"`
+	Why          string   `json:"why"`
+	DoNotRevisit bool     `json:"do_not_revisit"`
+	Line         int      `json:"line"`
 }
 
 var idPattern = regexp.MustCompile(`^A[1-9][0-9]*$`)
@@ -143,6 +144,18 @@ func Parse(text string) ([]Decision, error) {
 			}
 		} else if d.Status != "accepted" {
 			return fail(i+1, "unknown status; use accepted or superseded by Ax")
+		}
+		if value := fields["forbid"]; value != "" {
+			for _, pattern := range strings.Split(value, ";") {
+				pattern = strings.TrimSpace(pattern)
+				if pattern == "" {
+					continue
+				}
+				if _, err := regexp.Compile("(?i)" + pattern); err != nil {
+					return fail(i+1, "invalid forbid pattern")
+				}
+				d.Forbid = append(d.Forbid, pattern)
+			}
 		}
 		rows = append(rows, d)
 	}

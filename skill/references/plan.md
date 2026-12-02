@@ -2,6 +2,8 @@
 
 ## §0 Facts before design (step 0 of every plan)
 
+When the configured architecture file is missing, run `code-forge architect` first (non-TTY: provide `--answers`). Plans cite its ids in §1. `plan check` checks `architecture.file` when set, rejects unknown ids and pinned `forbid` patterns unless §1 cites a newer superseding row. Brief-mode runs skip planning.
+
 Run `forge facts --brief <brief> [--sources <path>...] --out <plans_dir>/<slug>.facts.md` before anything else.
 
 Claims come from the brief only. `--sources <path>` chooses where checks run. Source text adds no claims.
@@ -77,3 +79,5 @@ In a brief-mode run `forge block open <id> --run <r> --owned <paths…> --accept
 - else `L0` (a docs or contract block is still raised to `levels.coder_floor_docs`).
 
 `block open` writes one signed `decision {question: lane, answer: <lane>, source: rules}` row naming the block, then the `dispatch` row, and prints `(rules lane)` after the level. An explicit `--level` still wins and writes no decision row. Give `--lines` whenever you can: without it the size rule sees only the number of owned entries. Outside brief mode a missing `--level` with no autopilot level stays a usage error, and `--lines` stays the forecast it always was.
+
+The facts snapshot includes the architecture file automatically. `decision A3` is verified directly from accepted rows; superseded or missing ids are NOT-FOUND. The model cannot override this check.

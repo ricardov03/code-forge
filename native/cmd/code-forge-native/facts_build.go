@@ -155,6 +155,17 @@ func fcPlanFacts(flags map[string]any, brief string) (*fcPlan, handoverReason) {
 	for _, s := range given {
 		p.sources = append(p.sources, spawnResolve(p.cwd, s))
 	}
+	if file, err := fcArchitectureSource(p.project); err == nil {
+		if _, err := os.Stat(file); err == nil {
+			found := false
+			for _, source := range p.sources {
+				found = found || source == file
+			}
+			if !found {
+				p.sources = append(p.sources, file)
+			}
+		}
+	}
 	if run, ok := flags["run"].(string); ok {
 		p.run = &run
 	}

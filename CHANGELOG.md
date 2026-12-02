@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Check plan decision citations and pinned forbid patterns; facts verify accepted decision ids against the project architecture source (B836).
+
 - Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
 
 - Validate short architecture decision files with `architect check`, including stable ids and supersession links (B830).

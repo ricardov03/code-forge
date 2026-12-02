@@ -998,3 +998,5 @@ candidate returns `unavailable: route-invalid`. Replacement choices get a fresh 
 `architect check` validates architecture decision tables entirely in Go.
 
 `architect [--answers <yaml>] [--update] [--json]` runs the stack interview in Go, reusing init’s terminal prompts and stack profile detection.
+
+`plan check` enforces configured architecture ids and pinned forbid patterns in Go; `facts` verifies decision claims from the sealed snapshot.

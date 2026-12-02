@@ -1516,6 +1516,10 @@ func preparePlanCheck(cwd, planPath, factsPath string, hasFacts bool, text, fact
 	if err != nil {
 		return nil, hPlanCheckNodeThrows, false
 	}
+	if architectureErrors := planArchitectureErrors(root, text, cfg); len(architectureErrors) > 0 {
+		result.errors = append(result.errors, architectureErrors...)
+		result.ok = false
+	}
 	if result.hasFactsMessage {
 		return refuse(result.factsError)
 	}

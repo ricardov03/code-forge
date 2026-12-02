@@ -20,7 +20,7 @@
 
 ## §1 Architecture decision
 
-Chosen approach and why · rejected alternatives (one line each) · the project conventions that apply · risk class of this tranche (`harden.md` §3).
+Cite accepted ids from `docs/architecture.md` (for example `A3 money`); revise a decision through `architect --update` before superseding its constraints. Chosen approach and why · rejected alternatives (one line each) · the project conventions that apply · risk class of this tranche (`harden.md` §3).
 
 ## §2 Blocks
 

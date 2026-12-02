@@ -187,3 +187,32 @@ func TestB475PlanCheckHandsOverOddCases(t *testing.T) {
 	planCheckProject(t, "", `{"fact_id":"F1"`, `null,{"fact_id":"F1"`)
 	expectHandover(t, "plan-check-node-throws", "plan", "check", "plans/x.plan.md", "--slug", "lanes")
 }
+
+func TestB836PlanDecisions(t *testing.T) {
+	home, repo := planCheckProject(t, "architecture:\n  file: docs/architecture.md\n")
+	writeHomeFile(t, filepath.Join(home, ".code-forge/ledger"), "lanes.jsonl", `{"event":"decision","question":"lane","block":"B1","answer":"L1","source":"jev"}`+"\n"+`{"event":"decision","question":"lane","block":"B2","answer":"L2","source":"rules"}`+"\n"+`{"event":"decision","question":"lane","block":"B3","answer":"L1","source":"jev"}`+"\n")
+	path := filepath.Join(repo, "plans/x.plan.md")
+	base, _ := os.ReadFile(path)
+	check := func(want int, needle string) {
+		t.Helper()
+		code, out, e := runCaptured(t, "plan", "check", "plans/x.plan.md", "--slug", "lanes")
+		if code != want || !strings.Contains(out+e, needle) {
+			t.Fatalf("want %d %s got %d %s %s", want, needle, code, out, e)
+		}
+	}
+	check(1, "code-forge architect")
+	doc := "## Money\n| id | decision | choice | date | status | why | revisit | forbid |\n|---|---|---|---|---|---|---|---|\n| A3 | money | minor units | 2026-12-02 | accepted | precision | no | float.*money |\n## Commands\n- test\n"
+	writeHomeFile(t, repo, "docs/architecture.md", doc)
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA3\n")
+	check(0, "plan check: ok")
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA9\n")
+	check(1, "A9")
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA3\nAdd a float money column.\n")
+	check(1, "A3")
+	writeHomeFile(t, repo, "docs/architecture.md", strings.Replace(doc, "float.*money", "[", 1))
+	check(1, "invalid forbid pattern")
+	doc = strings.Replace(doc, "| accepted |", "| superseded by A4 |", 1) + "\n## Money\n| id | decision | choice | date | status | why | revisit |\n|---|---|---|---|---|---|---|\n| A4 | money | reviewed exception | 2026-12-02 | accepted | approved revision | no |\n"
+	writeHomeFile(t, repo, "docs/architecture.md", doc)
+	writeHomeFile(t, repo, "plans/x.plan.md", string(base)+"\n## §1 Architecture decision\nA4\nAdd a float money column.\n")
+	check(0, "plan check: ok")
+}

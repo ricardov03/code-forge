@@ -1,0 +1,4 @@
+# Opt into architecture validation for plan check. Brief runs skip it.
+version: 1
+architecture:
+  file: docs/architecture.md

@@ -62,3 +62,24 @@ Updates can supply only changed fields: `ui: {library: OtherUI}` appends a new
 row and marks the old UI library row `superseded by Ax`. Unchanged choices keep
 their ids. Every output is validated before writing; the 80-line limit still
 applies. JSON prints the resulting decision list.
+
+## Planning and facts
+
+Set `architecture.file: docs/architecture.md` in `.code-forge.yml` (new init
+configs include it). Existing configs remain unchanged until opted in. Empty
+or absent disables the plan requirement; brief-mode runs skip planning.
+When missing, `plan check` exits 1 with `run code-forge architect first`.
+The planning skill runs the interview before facts; the CLI's `plan` entry
+point is `plan check`, so it refuses until the decision file is ready.
+
+Cite decision ids in the plan’s Architecture decision section. Unknown ids
+are refused. Tables may add a `forbid` column with semicolon-separated,
+case-insensitive Go regular expressions, such as `float.*money; FormRequest`.
+An invalid expression is refused with its architecture line number. If a
+revisit-no decision matches the plan text, the plan is refused unless its
+architecture section cites a newer decision in that row’s supersession chain.
+
+Facts includes the architecture file as a source, including untracked changes.
+A brief claim `decision A3` is verified against accepted rows in the sealed
+snapshot; superseded or absent ids become NOT-FOUND. Invalid files become
+UNVERIFIABLE. The configured path must stay inside the project for facts.
