@@ -148,7 +148,7 @@ func CustomMessages(configured map[string]any) []string {
 		names[id] = true
 		command := map[string]any{}
 		for k, v := range m {
-			if k != "name" && k != "evidence" {
+			if k != "name" && k != "evidence" && k != "hard" && k != "category" {
 				command[k] = v
 			}
 		}

@@ -52,7 +52,7 @@ const cfxInvariantsReason = "gates.extra.invariants is refused since 0.22.0 and 
 
 const cfxInvariantsByHand = "remove gates.extra.invariants from .code-forge.yml; to run its script as a gate, add it to gates.custom as {name, argv}"
 
-var cfxRules = []cfxRule{
+var cfxRules = append([]cfxRule{
 	{
 		name:   "gates-extra-invariants",
 		reason: cfxInvariantsReason,
@@ -86,7 +86,7 @@ var cfxRules = []cfxRule{
 			return "to run " + strconv.Quote(config.MaskSecrets(script)) + " as a gate, add it to gates.custom as {name, argv}"
 		},
 	},
-}
+}, cfxArchitectureRules()...)
 
 // cfxResult is one fixer pass over a config text.
 type cfxResult struct {

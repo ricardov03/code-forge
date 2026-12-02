@@ -62,3 +62,30 @@ Updates can supply only changed fields: `ui: {library: OtherUI}` appends a new
 row and marks the old UI library row `superseded by Ax`. Unchanged choices keep
 their ids. Every output is validated before writing; the 80-line limit still
 applies. JSON prints the resulting decision list.
+
+## Apply and foundations
+
+Run `code-forge architect apply --dry-run` to preview ordered install and enable
+commands. `--json` includes the planned files; dry-run writes nothing. Apply
+requires a valid decision file and a supported pack (detected from accepted
+backend decisions, or selected with `architecture.pack`). Set `architecture.file`
+to use a different decision file.
+
+`code-forge architect apply` copies the selected rules to `docs/rules/<stack>/`,
+adds them to `context.rules`, and copies check templates without overwriting
+project modifications. Each machine check becomes a `gates.custom` entry with
+its category and `hard: true`. Existing commands with the same id must match.
+Repeated apply is byte-stable. Composer/npm manifests and lock files are never
+written and install commands are never executed by apply.
+
+One `code-forge:foundations` pipeline step gets the next free lowercase block id.
+Its `.code-forge/foundations/<id>.md` brief lists commands in pack order;
+`<id>.acc.yml` lists package facts and one clause per selected machine check,
+including Boost MCP, PHPStan level 6 without a baseline, architecture checks and
+money checks when selected. Open this block with that brief and acceptance file,
+install the packages, then run normal gates before closing it. Apply prepares
+checks; the foundations coder implements the project-specific seams they require.
+
+Old custom entries remain soft by default (`hard: false`, `category: other`).
+`code-forge config fix` adds those explicit defaults without changing commands.
+See [the config example](../examples/architecture.yml).

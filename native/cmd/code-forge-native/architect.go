@@ -18,6 +18,9 @@ func init() {
 
 // Keep subcommand dispatch here so apply can register without changing check.
 func prepareArchitect(args []string) (func(io.Writer, io.Writer) int, handoverReason, bool) {
+	if len(args) > 0 && args[0] == "apply" {
+		return architectApply(args)
+	}
 	if len(args) == 0 || args[0] != "check" {
 		return architectInterview(args)
 	}

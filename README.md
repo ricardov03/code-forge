@@ -245,3 +245,6 @@ checks. With `human-pass:evidence`, use `block auto-pass <id> --run <r> --proof
 Autopilot evidence passes stay visible for owner audit. Use `code-forge run human-checks audit --run <r> [--json]` to verify the recorded proof and evidence hashes, and `run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>"` at your terminal to revoke a pass after stopping the grant.
 
 Use `code-forge architect` for the stack interview (`--answers answers.yml` without a terminal), then `code-forge architect check` to validate a project’s [architecture decisions](docs/architecture-step.md).
+
+Preview stack foundations with `code-forge architect apply --dry-run`, then apply
+the rules and open the generated foundations block. See [architecture apply](docs/architecture-step.md#apply-and-foundations).

@@ -16,3 +16,13 @@ Check the result with `code-forge architect check`. An existing file requires
 previous accepted rows. History remains available to old plans. When the
 80-line limit is reached, stop and review the architecture with the owner.
 See [answers format](../../docs/architecture-step.md).
+
+Apply decisions with `code-forge architect apply [--dry-run] [--json]`.
+Preview first when inspecting an existing project. Apply prints install/enable
+commands, copies selected rules and check templates, and adds one foundations
+pipeline step. It does not execute installs or write package manifests/locks.
+The foundations brief and acceptance live under `.code-forge/foundations/`;
+open that block under normal gates. Repeated apply is byte-stable, and differing
+project templates or same-id custom commands are refused instead of overwritten.
+`architecture.file` defaults to `docs/architecture.md`; `architecture.pack`
+selects the embedded pack. Machine checks carry `category` and `hard: true`.

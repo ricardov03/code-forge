@@ -1007,3 +1007,6 @@ The shipped Laravel pack (B833) supplies dependency facts, short rules and copya
 PHP/Pest check templates. PHPStan refuses baselines before running level 6, and the
 types check compares the canonical generated contract without leaving it changed.
 Tenant boundaries require a real foundations implementation; the supplied stub fails.
+
+- `architect apply [--dry-run] [--json]` runs in Go: ordered pack commands,
+  rules/config/check templates and one idempotent foundations pipeline step (B834).
