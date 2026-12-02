@@ -140,6 +140,13 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 	if entry == nil {
 		entry = prPestRunner(rg.dir, file, hasCase)
 	}
+	if entry == nil {
+		var err error
+		entry, err = prGoRunner(rg.dir, file, testCase, hasCase)
+		if err != nil {
+			return nil, proofRefuse(sub, err.Error(), 2), 0
+		}
+	}
 	if entry != nil {
 		hook, err := prNewHook(entry, file, testCase, hasCase, runID)
 		if err != nil {
@@ -217,7 +224,7 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 				}
 			}
 		}
-		if mechanism != "assertion-deletion" && f != file && !proofTestPath.MatchString(f) && !prRunnerCovers(rg.runners, f) {
+		if mechanism != "assertion-deletion" && f != file && !proofTestPath.MatchString(f) && !strings.HasSuffix(f, "_test.go") && !prRunnerCovers(rg.runners, f) {
 			rg.sources = append(rg.sources, f)
 		}
 	}
@@ -710,6 +717,10 @@ func proofExec(argv []string, cwd string, env map[string]string, runID string, t
 	}
 	if _, present := vars["CODE_FORGE_RUN_ID"]; !present {
 		vars["CODE_FORGE_RUN_ID"] = runID
+	}
+	// Go test children can invoke a CLI against their own fixture run.
+	if len(argv) > 1 && argv[0] == "go" && argv[1] == "test" {
+		delete(vars, "CODE_FORGE_RUN_ID")
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
