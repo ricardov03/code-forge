@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Review eligible low-risk blocks once against a frozen Git tree, preserving the live index and rejecting moved or oversized diffs (B1046).
+
 - Refute major/critical findings against cited code before fixing; require two fresh votes for criticals and list signed advisory refutations at close (B1044).
 
 - Cap low-risk light/trivial review at two rounds before the one L3 patch; retain full review for sensitive paths (B1045).

@@ -206,3 +206,13 @@ refute a critical. Refutations become advisory, consume no fix round on an
 otherwise empty round, and appear separately at close. They are signed
 `review.refuted` decisions, never waivers. Missing evidence, timeouts, invalid
 answers, moved content and ledger failures retain the original finding.
+
+### Frozen block diff (B1046)
+
+When every owned file in a light/trivial block has risk below 1 and the
+whole diff fits `review.budgets.full_in`, one full review sees a frozen Git
+commit. The worker uses a private index and leaves the live index alone.
+Every approval names the frozen commit and file content hash. A live edit
+during review makes the batch stale. High-tier, money/security, unavailable
+risk assessments and oversized diffs keep per-file review; diffs are never
+truncated to fit. With no System 1 key, the existing rules risk floor applies.
