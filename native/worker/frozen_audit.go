@@ -58,7 +58,7 @@ func (w *TicketRunner) auditFrozen(p *frozenPlan, snapshot frozenSnapshot, files
 		risk := 1.0
 		in := review.Input{RepoRoot: snapshot.root, File: file, Base: *p.e.base, Cfg: p.cfg, Risk: &risk, Kind: "code", WorkDir: filepath.Join(p.workDir, "audit-"+shaPath(file)), RulesDigest: p.digest, FactsExcerpt: p.facts}
 		spawn := w.pooled(id, p.cfg, w.reviewSpawn(w.sessionOpts(p.cfg, block, p.timeout), w.sessionDeps()))
-		deps := review.Deps{WriteRow: write, Warn: w.Warn, ReadRows: w.readRows, Spawn: func(o review.SpawnOpts) (ledger.Object, error) {
+		deps := review.Deps{WriteRow: write, Warn: w.Warn, ReadRows: w.readRows, Found: w.foundFor(block), Spawn: func(o review.SpawnOpts) (ledger.Object, error) {
 			if o.RowExtra == nil {
 				o.RowExtra = ledger.Object{}
 			}

@@ -33,6 +33,10 @@ func TestB1036WorkerFoundSessions(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.SessionDeps.Bins = map[string]string{"claude": bin}
+			if light {
+				// B1047 requires checked evidence as well as optional B1036 found work.
+				b1047CheckedFake(t, w, "B1")
+			}
 			id := fx.ticket(t, "r1", "B1", "a.txt", sha("hello\nworld\n"))
 			done, poison, err := w.RunTicket(id)
 			if err != nil || done != 1 || poison {

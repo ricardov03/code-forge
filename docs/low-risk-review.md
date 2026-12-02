@@ -45,6 +45,11 @@ The block session must return one `resolved` entry per file: `id` is its path,
 `current_lines` copies its content hash, and `why` describes the check. A
 missing, duplicate or mismatched entry makes the batch unavailable. Any
 finding, including a nit, sends that file through per-file review.
+The optional B1036 `found` array remains available alongside these checks:
+each entry contains `title`, `evidence` and `label`. Frozen sessions and their
+per-file audits send valid entries to the existing review-source intake.
+Malformed found work is dropped with a warning under the existing B1036
+rules; it does not replace or relax any required file check.
 
 A stable SHA-256 sample of run ID and block ID selects one in ten blocks for
 a full per-file audit of the same frozen commit. An unavailable audit blocks

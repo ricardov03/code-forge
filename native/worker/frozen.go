@@ -225,7 +225,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	if err := write(ledger.Object{{Key: "event", Value: "review.frozen"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "files", Value: files}}); err != nil {
 		return nil, false, err
 	}
-	deps := review.Deps{Spawn: w.pooled(id, p.cfg, w.reviewSpawn(w.sessionOpts(p.cfg, block, p.timeout), w.sessionDeps())), WriteRow: write, Warn: w.Warn, ReadRows: w.readRows}
+	deps := review.Deps{Spawn: w.pooled(id, p.cfg, w.reviewSpawn(w.sessionOpts(p.cfg, block, p.timeout), w.sessionDeps())), WriteRow: write, Warn: w.Warn, ReadRows: w.readRows, Found: w.foundFor(block)}
 	res, err := batch.Run(deps)
 	if err != nil {
 		return nil, false, err
