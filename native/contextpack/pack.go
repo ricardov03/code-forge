@@ -537,6 +537,10 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 	if s != nil {
 		max = s.max
 	}
+	sections, err = memorySections(root, run, id, entry, cfg, sections, len(header), max)
+	if err != nil {
+		return r, err
+	}
 	total := func() int {
 		n := len(header)
 		for _, s := range sections {

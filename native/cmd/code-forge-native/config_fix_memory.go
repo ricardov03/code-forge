@@ -37,4 +37,6 @@ func memoryDefaultRule(key string, value any) cfxRule {
 		},
 	}
 }
-func init() { cfxRules = append(cfxRules, memoryDefaultRule("enabled", true)) }
+func init() {
+	cfxRules = append(cfxRules, memoryDefaultRule("enabled", true), memoryDefaultRule("budget_lines", float64(40)))
+}

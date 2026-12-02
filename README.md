@@ -245,3 +245,5 @@ Autopilot evidence passes stay visible for owner audit. Use `code-forge run huma
 Project-local [lesson memory](docs/memory.md) is optional (`memory.enabled`, default on); inspect it with `code-forge memory list --json`.
 
 `code-forge memory capture --run <id>` learns only from confirmed signed events; replay does not duplicate lessons.
+
+Context packs rank relevant lessons by BM25 plus file globs under `memory.budget_lines` (default 40), with hand-written lessons first.
