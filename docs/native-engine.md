@@ -1023,3 +1023,12 @@ Existing category `stop_at` and run budget refusals are unchanged.
 `facts` emits verbatim S# source paragraphs with the brief pointer and sha256, directly from the original byte buffer in Go.
 
 `plan check` validates S# citations and verbatim source quotes in Go. Fenced source content cannot introduce executable plan tables.
+
+## Stack pack library (B832)
+
+`native/packs` embeds stack data, validates package entries and asset paths, and selects packages, rules, templates and checks from a plain flag set. It never executes the commands. See [pack format](architecture-packs.md). The architect CLI integration belongs to the architecture lane.
+
+The shipped Laravel pack (B833) supplies dependency facts, short rules and copyable
+PHP/Pest check templates. PHPStan refuses baselines before running level 6, and the
+types check compares the canonical generated contract without leaving it changed.
+Tenant boundaries require a real foundations implementation; the supplied stub fails.

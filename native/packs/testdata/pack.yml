@@ -1,0 +1,19 @@
+stack: test
+packages:
+  - name: base
+    manager: none
+    when: always
+    install: echo base
+    rules: [rules/base.md]
+    checks: [{id: style, command: echo check, category: style, machine: true}]
+    facts: base package
+  - name: cash
+    manager: composer
+    when: money
+    install: composer require brick/money
+    facts: cash package
+  - name: ui
+    manager: npm
+    when: inertia && vue
+    install: npm install ui
+    facts: ui package

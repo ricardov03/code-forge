@@ -17,6 +17,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
 
 - Validate short architecture decision files with `architect check`, including stable ids and supersession links (B830).
+- Ship the Laravel stack pack with verified dependency facts, short rules, PHPStan baseline refusal and foundations check templates (B833).
+
+- Add embedded stack pack validation, ordered flag selection and deterministic JSON APIs for architecture foundations (B832).
 
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
