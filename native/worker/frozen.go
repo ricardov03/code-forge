@@ -197,6 +197,19 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			}
 		}
 	}
+	// Preserve B545's reservation and crash/restart cap for frozen batches.
+	// Frozen citations add evidence to the batch; they do not replace it.
+	light := &lightPlan{t: p.t, block: block, file: file, hash: p.t.Get("content_hash").(string), id: id, e: p.e, cfg: p.cfg, contentRoot: p.root}
+	st, err := w.lightDecide(light)
+	if err != nil {
+		return nil, false, err
+	}
+	if st.outcome != nil {
+		return st.outcome, false, nil
+	}
+	if st.ordinary {
+		return nil, true, nil
+	}
 	// The first ticket id is also the session citation, shared by every file.
 	batch, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, snapshot.sha, id)
 	if err != nil {
@@ -206,6 +219,9 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		return nil, true, nil
 	}
 	write := func(row ledger.Object) error { return w.writeBlockRow(block, row) }
+	if err := write(ledger.Object{{Key: "event", Value: "review.light_batch"}, {Key: "round", Value: float64(st.round)}, {Key: "signature", Value: st.signature}}); err != nil {
+		return nil, false, err
+	}
 	if err := write(ledger.Object{{Key: "event", Value: "review.frozen"}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}, {Key: "files", Value: files}}); err != nil {
 		return nil, false, err
 	}
@@ -273,7 +289,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		outcome := res.Clone()
 		outcome.Set("findings", own)
 		outcome.Set("approved", !blocking)
-		outcome.Set("round", 1.0)
+		outcome.Set("round", float64(st.round))
 		if blocking {
 			outcome.Set("reason", "findings-open")
 			outcome.Set("next", ledger.Object{{Key: "action", Value: "fix"}, {Key: "level", Value: p.e.level}})
@@ -289,7 +305,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			continue
 		}
 		outcomes.Set(h.file, outcome)
-		if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: 1.0}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
+		if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: float64(st.round)}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
 			return nil, false, err
 		}
 		if !blocking {

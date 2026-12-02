@@ -22,6 +22,7 @@ func TestB537LightCapWithPeersMatchesNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.SessionDeps.Bins = map[string]string{"claude": bin}
+	b1047CheckedFake(t, w, "L")
 	ids := []string{}
 	for _, text := range []string{"hello\nworld\n", "hello\nworld2\n", "hello\nworld3\n"} {
 		b545Write("a.txt", text)(fx.root)
@@ -33,7 +34,8 @@ func TestB537LightCapWithPeersMatchesNode(t *testing.T) {
 		}
 	}
 	got := b497Normalize(b497Files(t, fx, ids))
-	want := b497Normalize(readFile(t, filepath.Join("testdata", "b537r_node_light_cap_peers.golden")))
+	// B1046 adds frozen citations to the first two batches and retains the cap.
+	want := b497Normalize(readFile(t, filepath.Join("testdata", "b1046_light_cap_peers.golden")))
 	b497SameLines(t, got, want)
 	line := "level=L2 provider=anthropic model=claude-x effort=none fallback_step=0\n"
 	if stderr.String() != line+line+line {

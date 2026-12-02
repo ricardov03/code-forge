@@ -34,6 +34,10 @@ Every approval names the frozen commit and file content hash. A live edit
 during review makes the batch stale. High-tier, money/security, unavailable
 risk assessments and oversized diffs keep per-file review; diffs are never
 truncated to fit. With no System 1 key, the existing rules risk floor applies.
+Frozen batches retain the signed `review.light_batch` reservation (round and
+content signature) and its two-session cap across worker restarts. A separate
+`review.frozen` event records the commit, session and files. Cached peer
+outcomes reuse that session without reserving another batch.
 
 ### File checks and audits (B1047)
 

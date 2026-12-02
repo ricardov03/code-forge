@@ -29,6 +29,7 @@ func b545LightRun(t *testing.T, cfg, golden string, edit func(root string)) {
 		t.Fatalf("%s is not executable: %v", bin, err)
 	}
 	w.SessionDeps.Bins = map[string]string{"claude": bin}
+	b1047CheckedFake(t, w, "L")
 	ids := []string{
 		fx.ticket(t, "r1", "L", "a.txt", sha(readFile(t, filepath.Join(fx.root, "a.txt")))),
 		fx.ticket(t, "r1", "L", "b.txt", sha(readFile(t, filepath.Join(fx.root, "b.txt")))),
@@ -43,8 +44,12 @@ func b545LightRun(t *testing.T, cfg, golden string, edit func(root string)) {
 	want := b497Normalize(readFile(t, filepath.Join("testdata", golden)))
 	b497SameLines(t, got, want)
 	line := "level=L2 provider=anthropic model=claude-x effort=none fallback_step=0\n"
-	if stderr.String() != line {
-		t.Errorf("stderr = %q, Node prints %q once (one batch session)", stderr.String(), line)
+	wantStderr := line
+	if golden == "b1046_light_warn.golden" || golden == "b1046_light_other.golden" {
+		wantStderr += line
+	}
+	if stderr.String() != wantStderr {
+		t.Errorf("stderr = %q, want %q", stderr.String(), wantStderr)
 	}
 }
 
@@ -55,7 +60,8 @@ const b545Cfg = `{"levels":{"L2":{"model":"claude-x","provider":"anthropic"}}}`
 // both signed results, light_result); the second ticket takes its cached
 // outcome. Byte-equal to Node.
 func TestB545LightBatchMatchesNode(t *testing.T) {
-	b545LightRun(t, b545Cfg, "b545_node_light_warn.golden", nil)
+	// B1046 adds frozen citations; B1047 sends the finding's file to per-file review.
+	b545LightRun(t, b545Cfg, "b1046_light_warn.golden", nil)
 }
 
 func b545Write(name, text string) func(string) {
@@ -69,14 +75,16 @@ func b545Write(name, text string) func(string) {
 // TestB545LightBatchApprovedMatchesNode: a batch that passes approves both
 // files (review.approved for each), byte-equal to Node.
 func TestB545LightBatchApprovedMatchesNode(t *testing.T) {
-	b545LightRun(t, b545Cfg, "b545_node_light_clean.golden", b545Write("b.txt", "one\ntwo\n"))
+	// B1046 adds frozen citations while retaining the light batch reservation.
+	b545LightRun(t, b545Cfg, "b1046_light_clean.golden", b545Write("b.txt", "one\ntwo\n"))
 }
 
 // TestB545LightBatchFindingFileMatchesNode: a finding on a file outside the
 // batch ends both tickets unavailable/finding-file, no round rows, the
 // second ticket from the cached outcome, byte-equal to Node.
 func TestB545LightBatchFindingFileMatchesNode(t *testing.T) {
-	b545LightRun(t, b545Cfg, "b545_node_light_other.golden", b545Write("b.txt", "one\nOTHERFILE\n"))
+	// B1046 records frozen attempts; an invalid answer cannot supply cached approvals.
+	b545LightRun(t, b545Cfg, "b1046_light_other.golden", b545Write("b.txt", "one\nOTHERFILE\n"))
 }
 
 // TestB545LightCapMatchesNode: three a.txt contents in turn (scratch
@@ -94,6 +102,7 @@ func TestB545LightCapMatchesNode(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.SessionDeps.Bins = map[string]string{"claude": bin}
+	b1047CheckedFake(t, w, "L")
 	ids := []string{}
 	for _, text := range []string{"hello\nworld\n", "hello\nworld2\n", "hello\nworld3\n"} {
 		b545Write("a.txt", text)(fx.root)
@@ -105,7 +114,8 @@ func TestB545LightCapMatchesNode(t *testing.T) {
 		}
 	}
 	got := b497Normalize(b497Files(t, fx, ids))
-	want := b497Normalize(readFile(t, filepath.Join("testdata", "b545_node_light_cap.golden")))
+	// B1046 adds frozen citations to the first two batches and retains the cap.
+	want := b497Normalize(readFile(t, filepath.Join("testdata", "b1046_light_cap.golden")))
 	b497SameLines(t, got, want)
 	line := "level=L2 provider=anthropic model=claude-x effort=none fallback_step=0\n"
 	if stderr.String() != line+line+line {
