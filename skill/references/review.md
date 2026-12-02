@@ -187,3 +187,10 @@ The worker runs `review.parallel_tickets` (1–16, default 3) tickets at once, o
 ## §8 Review only
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
+
+## Repository approval store (B1048)
+
+Passing ticket reviews seed `.code-forge/review-cache/` with authenticated evidence.
+Content, diff, lens, config, rules/peer context and acceptance all form its identity.
+Never copy cache files into a commit. `report` counts repeat ticket reviews under
+`review_cache.re_reviews`; unavailable and failing reviews never seed the store.

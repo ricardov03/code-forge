@@ -1364,6 +1364,9 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 		waivers = append(waivers, o)
 	}
 	s.Set("agent_waivers", waivers)
+	if counts := rpReviewCache(acted); counts.Get("re_reviews") != float64(0) || counts.Get("hits") != float64(0) {
+		s.Set("review_cache", counts)
+	}
 	s.Set("pace", rpPace(acted))
 	s.Set("run_time", rpRunTime(acted, costs))
 

@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Store authenticated passing review evidence by content, diff, lens, config, context and acceptance; report repeated ticket reviews (B1048).
+
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
 ### Fixed

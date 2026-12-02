@@ -8,7 +8,8 @@ Latest: 0.28.0 - see [CHANGELOG.md](CHANGELOG.md)
 
 An agent can write code quickly, but you still have to decide what to build and how to check it.
 Long tasks lose context, parallel edits collide, and a green test can miss the intended behavior.
-code-forge splits work into owned blocks, gives each change a fresh review, and records proof.
+code-forge splits work into owned blocks, reviews each change, and records proof.
+Approved content is stored in a [repository review cache](docs/review-cache.md) for repeat work.
 You approve the plan and keep control of budgets, permissions, and landing the result.
 
 Projects may opt in to automatic clearance of identical rebased binaries with a frozen approved

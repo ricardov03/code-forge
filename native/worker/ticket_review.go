@@ -304,7 +304,13 @@ func (w *TicketRunner) reviewWith(id string, t ledger.Object, cfg map[string]any
 		}
 	}
 	if plan != nil {
-		return w.runEngine(plan, base)
+		fields, cacheable := w.approvalCacheFields(plan)
+		w.recordRepeat(plan)
+		result, err := w.runEngine(plan, base)
+		if err == nil && cacheable && result.Get("approved") == true && result.Get("status") == "reviewed" {
+			w.storeApproval(plan, fields)
+		}
+		return result, err
 	}
 	return outcome, nil
 }
