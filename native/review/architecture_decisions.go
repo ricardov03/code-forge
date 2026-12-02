@@ -21,7 +21,7 @@ func architectureFindingVerdict(in Input, answer ledger.Object) error {
 	referenced := false
 	for _, v := range found {
 		f := asObject(v)
-		referenced = referenced || f.Get("decision") != nil || f.Get("category") == "architecture"
+		referenced = referenced || f.Get("decision") != nil
 	}
 	if !referenced {
 		return nil
@@ -39,7 +39,7 @@ func architectureFindingVerdict(in Input, answer ledger.Object) error {
 	for _, v := range found {
 		f := asObject(v)
 		id, _ := f.Get("decision").(string)
-		if id != "" || f.Get("category") == "architecture" {
+		if f.Get("decision") != nil {
 			if !ids[id] {
 				return fmt.Errorf("unknown architecture decision %s", id)
 			}

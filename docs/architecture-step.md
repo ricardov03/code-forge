@@ -142,6 +142,8 @@ a malformed decision file is refused. Configured context paths stay local to
 the project, including through symlinks.
 
 Architecture review findings may carry `category: architecture` and `decision: A2`.
+The `decision` annotation may be absent or null on every provider path, including
+Codex strict output and light batch reviews. When populated, it must be an `A#` id.
 The review validates that the id belongs to the project's accepted decisions;
 unknown and superseded ids are refused with the id in the diagnostic.
 

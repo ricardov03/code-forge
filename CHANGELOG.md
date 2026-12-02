@@ -44,6 +44,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Keep review decision annotations optional and nullable across providers while rejecting malformed and unknown ids (B837).
+
 - A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).
 - Native parity goldens now carry the wave b changes: the reviewer found[] lens and schema text (B1036), the coder read-deny args (B1032) and the found/waste report export files (B1038/B1039) (B1096).
 - macOS Go CI runs one required job (build plus native shard 1, with race) on every run, including ci-* combine pushes; the six-shard matrix and other packages run on pushes to main and tags, and the matrix guard checks that scope with no skip list (B1098).

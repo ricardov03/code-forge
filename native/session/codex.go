@@ -396,6 +396,19 @@ func codexFindingValid(value any, schema ledger.Object) bool {
 	props = props.Clone()
 	props.Delete("found")
 	coreSchema.Set("properties", props)
+	// B837: older Codex answers may omit the optional decision annotation.
+	// Other strict-schema properties retain their existing presence checks.
+	if findings, ok := core.Get("findings").([]any); ok {
+		copyFindings := append([]any(nil), findings...)
+		for i, raw := range findings {
+			if finding, ok := raw.(ledger.Object); ok && !codexHas(finding, "decision") {
+				finding = finding.Clone()
+				finding.Set("decision", nil)
+				copyFindings[i] = finding
+			}
+		}
+		core.Set("findings", copyFindings)
+	}
 	return codexAllKeys(core, coreSchema) && review.ValidAnswer(codexDropNulls(value, schema))
 }
 

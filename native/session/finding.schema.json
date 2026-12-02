@@ -22,7 +22,7 @@
           "line_end": { "type": "integer", "minimum": 0 },
           "severity": { "type": "string", "enum": ["critical", "warning", "nit"] },
           "category": { "type": "string", "maxLength": 64 },
-          "decision": { "type": "string", "pattern": "^A[1-9][0-9]*$", "maxLength": 64 },
+          "decision": { "type": ["string", "null"], "pattern": "^A[1-9][0-9]*$", "maxLength": 64 },
           "claim": { "type": "string", "maxLength": 300 },
           "evidence": { "type": "string", "maxLength": 300 },
           "fix": { "type": "string", "maxLength": 300 },
