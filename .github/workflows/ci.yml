@@ -219,8 +219,8 @@ jobs:
           GOFLAGS: -trimpath
         run: |
           go build ./...
-          go build -o bin-ci/code-forge-native ./cmd/code-forge-native
-          bin-ci/code-forge-native version
+          go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
+          bin-ci/darwin-host/code-forge-native version
       - name: go test (macOS shard ${{ matrix.shard }})
         env:
           SHARD: ${{ matrix.shard }}
