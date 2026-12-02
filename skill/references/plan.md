@@ -68,7 +68,7 @@ One L0 session per plan for the facts (typically a claim list of 40–80 items) 
 
 ## §6 Brief mode — briefs, no plan
 
-For a small change whose blocks are clear from their briefs (a fix, a doc pass, one or two blocks with no ordering to argue about), skip §0–§4: `forge run start --mode brief`. The run record stores `mode: brief` and the ledger gets one signed `run.mode {mode: brief, plan: none}` row right after `run.start`; the mode is fixed for the run (`run reload` never changes it) and `forge report` lists each run as `brief` or `plan`. Plan mode (`--mode plan`, or no flag) is the default and is unchanged. There is no separate verb for a task: each block is still `forge block open` with its brief, owned files and acceptance clauses, and is closed by the same gate.
+For a small change whose blocks are clear from their briefs (a fix, a doc pass, one or two blocks with no ordering to argue about), skip §0–§4: `forge run start --mode brief`. The run record stores `mode: brief` and the ledger gets one signed `run.mode {mode: brief, plan: none}` row right after `run.start`; the mode is fixed for the run (`run reload` never changes it) and `forge report` lists each run as `brief` or `plan`. Without an owner mode flag, `forge run start --task <brief-file>` classifies the task automatically and records `run.mode_auto` with the reason. No task or failed classification selects plan. Explicit `--brief`, `--plan` or `--mode brief|plan` bypass classification and always win; never combine mode flags. There is no separate verb for a task: each block is still `forge block open` with its brief, owned files and acceptance clauses, and is closed by the same gate.
 
 In a brief-mode run `forge block open <id> --run <r> --owned <paths…> --acceptance <file> --brief <file> --lines <n>` may leave out `--level`: the lane then comes from the deterministic rules (the `--rules` fallback of `jev ask lane`), over these facts only —
 
@@ -83,3 +83,14 @@ Existing command/flag/endpoint amendments need `regression:` acceptance clauses
 linked to VERIFIED facts and named Go tests selected by `test_command -run`.
 The block gate runs them. Use [the regression contract](../../docs/plan-regressions.md)
 and the updated plan template, including for a later trivial lane.
+
+### Automatic task classification (B1051)
+
+Use `jev ask mode --state <json>` to assess a task before choosing a run mode.
+The state contains `task`; S1 assesses risk, understanding, containment and whether
+another coder could resume using the brief and git diff. Require all four checks;
+file count is insufficient. Rules and S1 only escalate to plan. Preserve a prior
+plan decision with `previous_mode: plan`. Missing evidence or a classifier failure
+means plan mode. Keep the reason alongside the decision for the owner.
+`--rules` takes explicit `risk`, `understood`, `contained` and
+`resumable_from_diff` facts; never invent positive facts to obtain brief mode.

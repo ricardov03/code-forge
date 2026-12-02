@@ -21,9 +21,9 @@ right.
 
 ## Brief mode or plan mode
 
-| | Brief mode | Plan mode (the default) |
+| | Brief mode | Plan mode |
 |---|---|---|
-| Start | `code-forge run start --mode brief` | `code-forge run start` |
+| Explicit start | `code-forge run start --brief` (or `--mode brief`) | `code-forge run start --plan` (or `--mode plan`) |
 | Use it for | one small task, or a short list of tasks (for example in a monorepo), when each block is clear from its brief | multi-block work with an order to argue about, shared files or a design to approve |
 | Before coding | a brief and an acceptance file per block | facts sheet, plan, hardening, `plan check`, the owner's approval |
 | The coder's level | `block open` without `--level`: the rules pick the lane | `block open --level L<n>`: the level the plan recorded |
@@ -399,3 +399,35 @@ run cart-1 ended
 - [how-it-works.md](how-it-works.md): the full workflow, plan mode included.
 - [review-only.md](review-only.md): only review code you already wrote.
 - [reference/config.md](reference/config.md): every `.code-forge.yml` key.
+
+## Task classification (B1051)
+
+`code-forge jev ask mode --state task.json` assesses a JSON object with a `task`
+string. S1 answers the risk, understood, contained and `resumable_from_diff`
+questions. Brief mode requires confident answers, risk below 2, a concrete result,
+a contained change and enough evidence for a fresh coder to resume from the brief
+and git diff. File count alone never decides the mode.
+
+The result is an object with `mode` and `reason`. `--rules` accepts those four
+facts directly (`risk` is 0–3; the other three are booleans). Migration, policy,
+high-path and security/money signals force plan mode. `previous_mode: plan` or
+`s1_mode: plan` cannot be downgraded. Missing, malformed, uncertain or failed
+classification chooses plan mode. S1 uses the environment key
+`CODE_FORGE_KEY_JEV` (or the configured `keys.jev: env:NAME`); unavailable keys
+select plan without opening a keychain. No new configuration key is required.
+A classifier decision never substitutes for a block’s acceptance checks or review.
+
+## Start with automatic mode (B1052)
+
+Run `code-forge run start --task plans/cart.brief.md` to classify a plain-text
+brief automatically. The path is relative to the workspace root. The result and
+reason are printed, stored in the run's `mode_auto` object, and recorded in a
+signed `run.mode_auto` row. The brief's SHA-256 is recorded; its text is not put
+in the run record. The mode stays fixed for the run.
+
+Owner flags `--brief`, `--plan` and `--mode brief|plan` always win and bypass both
+task reading and S1. They are mutually exclusive. Without an owner flag, no task,
+an unreadable or larger-than-64-KiB brief, missing S1 credentials, uncertainty or
+a classification failure selects plan mode. A migration or high-risk path also
+selects plan, even if S1 suggests a small task. A small file count alone never
+selects brief mode.

@@ -260,3 +260,10 @@ with named red→green acceptance tests and committed report JSON (B1031).
 Tiny, risk-zero tasks can use [`block open --kind trivial`](docs/trivial-blocks.md): a separate L0 coder, at most two owned files and 40 changed lines, with a named test and signed review.
 Trivial coders reuse a [warm pack and parallel quick review](docs/trivial-gates.md). A [hashed full audit](docs/trivial-audits.md) samples one in ten blocks and disables `trivial.enabled` for the project after an escaped finding; a human re-enables it after repair.
 Low-risk light/trivial blocks use [two fix rounds then the L3 patch](docs/low-risk-review.md); sensitive paths keep full review.
+Task mode classification: `code-forge jev ask mode --state task.json` checks risk,
+understanding, containment and whether a fresh coder can resume from the brief
+and git diff. Missing evidence selects plan mode. See [brief mode](docs/brief-mode.md#task-classification-b1051).
+
+Start from a task with `code-forge run start --task plans/cart.brief.md` to choose
+brief or plan mode automatically and record the reason. Use `--brief`, `--plan`
+or `--mode brief|plan` for an explicit owner choice; these bypass classification.

@@ -169,7 +169,7 @@ func TestRunStartWithWorkerPid(t *testing.T) {
 
 func TestRunStartLaunchesAndPinsTheWorker(t *testing.T) {
 	f := newStartFixture(t, "project:\n  slug: unit\ntmp:\n  root: TMPROOT\n")
-	code, out, errs := runVerbCall(t, "start", "--cwd", f.repo, "--engine", "codex")
+	code, out, errs := runVerbCall(t, "start", "--cwd", f.repo, "--engine", "codex", "--mode", "plan")
 	launched := f.launched(t)
 	if len(launched) != 1 {
 		t.Fatalf("launched = %v (%d %q %q)", launched, code, out, errs)

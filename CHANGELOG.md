@@ -25,6 +25,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Reuse matching approved review content across runs and attempts with current-run signed cache provenance, hit counts and a `review.cache` opt-out (B1049).
 
 - Store authenticated passing review evidence by content, diff, lens, config, context and acceptance; report repeated ticket reviews (B1048).
+- Let run start classify task briefs automatically, print and sign its reason, and honor explicit brief/plan owner flags (B1052).
+
+- Classify task mode with S1 risk and git-diff resumability checks, deterministic plan floors, an explicit decision reason and conservative failure behavior (B1051).
 
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
