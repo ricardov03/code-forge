@@ -76,3 +76,5 @@ is signed only after an identical binary matches an approved source under the fr
 source policy and signed active `rebase:accept-identical` grant. Both hashes use SHA-256 of raw
 bytes (`gitx.ContentHash`); the following `block.rebase` row marks the clearance `via: autopilot`.
 It records binary clearance, not a human pass or a human wait.
+
+`found` groups `autopilot.found` snapshots by run and fingerprint, ordered by those keys. It preserves `source` and the `labels` array, takes the cumulative `seen` count without double counting, and reports `open`, `queued` or `fixed` from the linked block lifecycle. Text, JSON and export include it; see [found report semantics](../../docs/report-found.md).

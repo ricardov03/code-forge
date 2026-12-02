@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- Report found work by run and fingerprint with cumulative seen counts, labels and open/queued/fixed state in text, JSON and export (B1038).
+
 ## [0.28.0] — 2026-11-20
 
 ### Changed

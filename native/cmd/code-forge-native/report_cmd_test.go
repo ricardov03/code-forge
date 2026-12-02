@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,7 +157,7 @@ func TestB456ReportExportWritesSectionFiles(t *testing.T) {
 	home := b456ReportHome(t, map[string]string{"t.jsonl": b456ReportLedger})
 	dir := filepath.Join(home, "out", "deep")
 	code, out, _ := b456Report(t, "--slug", "t", "--export", dir, "--json")
-	if code != 0 || out != "exported 19 section file(s) to "+dir+"\n" {
+	if code != 0 || out != fmt.Sprintf("exported %d section file(s) to %s\n", len(reportSectionNames)+1, dir) {
 		t.Fatalf("code %d out %q", code, out)
 	}
 	for _, name := range append(append([]string{}, reportSectionNames...), "flaky") {

@@ -959,3 +959,7 @@ once. `review.allow_open_book_codex: true` retains its explicit opt-in behavior.
 incompatible pinned route also gives way to a compatible alternative; no eligible
 candidate returns `unavailable: route-invalid`. Replacement choices get a fresh signed
 `review.route` row; retries reuse the latest compatible choice without duplicate rows.
+
+### Found work in reports (B1038)
+
+`report --slug <slug>` includes a ledger-only `found` section in text, JSON and export. See [the found report](report-found.md) for grouping and state semantics.
