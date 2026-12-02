@@ -174,6 +174,25 @@ func b550JevPlan(args []string) (*b550JevCall, handoverReason) {
 	if !ledgerSlugPattern.MatchString(call.slug) {
 		return nil, hJevAskConfig // appendRow throws
 	}
+	// Mode uses four S1 assessments with deterministic escalation floors.
+	if call.id == "mode" {
+		facts, _ := state.(ledger.Object)
+		if ref, ok := values["--key-ref"]; ok {
+			keys, _ := cfg["keys"].(map[string]any)
+			if keys == nil {
+				keys = map[string]any{}
+			}
+			keys["jev"] = ref
+			cfg["keys"] = keys
+		}
+		call.rules = modeClassify(cfg, facts, rules)
+		if !rules {
+			result := call.rules.(ledger.Object)
+			result.Set("source", "s1+rules")
+			call.rules = result
+		}
+		return call, 0
+	}
 	system1, _ := cfg["system1"].(map[string]any)
 	if disabled, ok := system1["disable"].([]any); ok {
 		for _, item := range disabled {
@@ -225,6 +244,13 @@ func b550NodeBasename(p string) string {
 
 // b550JevRules is the --rules branch: badRuleFacts, then the fallback rules.
 func b550JevRules(call *b550JevCall, state any) (*b550JevCall, handoverReason) {
+	// Mode uses four S1 assessments with deterministic escalation floors.
+	if call.id == "mode" {
+		facts, _ := state.(ledger.Object)
+		call.rules = modeRules(facts)
+		return call, 0
+	}
+
 	names := []string{"filesChanged", "linesAdded", "touchesMigration", "touchesPolicyOrMiddleware", "pathFloorHit", "keywordsFound"}
 	facts, isObject := state.(ledger.Object)
 	var bad []string
@@ -569,8 +595,14 @@ func (call *b550JevCall) run(stdout, stderr io.Writer) (int, handoverReason) {
 			fmt.Fprintf(stderr, "code-forge: verb %q failed: Error: %s\n", "jev", err.Error())
 			return 1, 0
 		}
-		row := ledger.Object{{Key: "event", Value: "decision"}, {Key: "decision_id", Value: id}, {Key: "question", Value: call.id}, {Key: "answer", Value: call.rules}, {Key: "source", Value: "rules"}}
-		out := ledger.Object{{Key: "decision_id", Value: id}, {Key: "question", Value: call.id}, {Key: "answer", Value: call.rules}, {Key: "source", Value: "rules"}}
+		source := "rules"
+		if call.id == "mode" {
+			if result, ok := call.rules.(ledger.Object); ok && result.Get("source") == "s1+rules" {
+				source = "s1+rules"
+			}
+		}
+		row := ledger.Object{{Key: "event", Value: "decision"}, {Key: "decision_id", Value: id}, {Key: "question", Value: call.id}, {Key: "answer", Value: call.rules}, {Key: "source", Value: source}}
+		out := ledger.Object{{Key: "decision_id", Value: id}, {Key: "question", Value: call.id}, {Key: "answer", Value: call.rules}, {Key: "source", Value: source}}
 		return write(append(row, call.scope...), append(out, call.scope...)), 0
 	}
 	fmt.Fprint(stderr, call.warning)

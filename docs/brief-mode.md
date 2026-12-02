@@ -399,3 +399,20 @@ run cart-1 ended
 - [how-it-works.md](how-it-works.md): the full workflow, plan mode included.
 - [review-only.md](review-only.md): only review code you already wrote.
 - [reference/config.md](reference/config.md): every `.code-forge.yml` key.
+
+## Task classification (B1051)
+
+`code-forge jev ask mode --state task.json` assesses a JSON object with a `task`
+string. S1 answers the risk, understood, contained and `resumable_from_diff`
+questions. Brief mode requires confident answers, risk below 2, a concrete result,
+a contained change and enough evidence for a fresh coder to resume from the brief
+and git diff. File count alone never decides the mode.
+
+The result is an object with `mode` and `reason`. `--rules` accepts those four
+facts directly (`risk` is 0–3; the other three are booleans). Migration, policy,
+high-path and security/money signals force plan mode. `previous_mode: plan` or
+`s1_mode: plan` cannot be downgraded. Missing, malformed, uncertain or failed
+classification chooses plan mode. S1 uses the environment key
+`CODE_FORGE_KEY_JEV` (or the configured `keys.jev: env:NAME`); unavailable keys
+select plan without opening a keychain. No new configuration key is required.
+A classifier decision never substitutes for a block’s acceptance checks or review.

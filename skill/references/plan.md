@@ -77,3 +77,14 @@ In a brief-mode run `forge block open <id> --run <r> --owned <paths…> --accept
 - else `L0` (a docs or contract block is still raised to `levels.coder_floor_docs`).
 
 `block open` writes one signed `decision {question: lane, answer: <lane>, source: rules}` row naming the block, then the `dispatch` row, and prints `(rules lane)` after the level. An explicit `--level` still wins and writes no decision row. Give `--lines` whenever you can: without it the size rule sees only the number of owned entries. Outside brief mode a missing `--level` with no autopilot level stays a usage error, and `--lines` stays the forecast it always was.
+
+### Automatic task classification (B1051)
+
+Use `jev ask mode --state <json>` to assess a task before choosing a run mode.
+The state contains `task`; S1 assesses risk, understanding, containment and whether
+another coder could resume using the brief and git diff. Require all four checks;
+file count is insufficient. Rules and S1 only escalate to plan. Preserve a prior
+plan decision with `previous_mode: plan`. Missing evidence or a classifier failure
+means plan mode. Keep the reason alongside the decision for the owner.
+`--rules` takes explicit `risk`, `understood`, `contained` and
+`resumable_from_diff` facts; never invent positive facts to obtain brief mode.

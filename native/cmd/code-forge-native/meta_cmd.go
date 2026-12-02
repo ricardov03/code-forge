@@ -285,8 +285,8 @@ func metaSessionVerb(verb, usage string, spec metaFlagSpec, required []string, r
 	})
 }
 
-// jevQuestions is QUESTIONS in src/decide/questions.mjs.
-var jevQuestions = []string{"lane", "risk", "security_sensitive", "next", "scope", "defect", "resolved"}
+// jevQuestions includes the task mode classifier alongside the block questions.
+var jevQuestions = []string{"lane", "risk", "security_sensitive", "next", "scope", "defect", "resolved", "mode"}
 
 var jevBlockID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$`)
 
@@ -327,8 +327,8 @@ func jevAskUsage(args []string) string {
 	if block, ok := values["--block"]; ok && !jevBlockID.MatchString(block) {
 		return "jev ask: --block must be a block id (letters, digits, . _ -; at most 32 characters)\n"
 	}
-	if rules && id != "lane" && id != "risk" && id != "security_sensitive" {
-		return "jev ask: no rule answers " + strconvQuoteJS(id) + " (--rules covers lane, risk, security_sensitive)\n"
+	if rules && id != "lane" && id != "risk" && id != "security_sensitive" && id != "mode" {
+		return "jev ask: no rule answers " + strconvQuoteJS(id) + " (--rules covers lane, risk, security_sensitive, mode)\n"
 	}
 	return ""
 }
