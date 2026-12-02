@@ -187,3 +187,7 @@ The worker runs `review.parallel_tickets` (1–16, default 3) tickets at once, o
 ## §8 Review only
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
+
+Architecture machine checks run before a review is prepared. A failing hard
+check refuses the review; the packet records the ids that passed. Coders run
+`code-forge gates precommit` first. Review rounds remain unchanged (B835).

@@ -56,6 +56,8 @@ type Custom struct {
 	Name     string
 	Command  *Command
 	Evidence []string
+	Hard     bool
+	Category string
 }
 type Repeat struct {
 	N      int

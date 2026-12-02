@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Enforce architecture machine checks at close, land and before review, with `gates precommit` and non-waivable protected categories (B835).
+
 - Apply accepted architecture decisions as ordered install commands, rules, hard checks and one foundations pipeline block (B834).
 
 - Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).

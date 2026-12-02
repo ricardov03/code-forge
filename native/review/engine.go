@@ -87,22 +87,23 @@ type NeedsFileCarry struct {
 
 // Input is one ticket's review input (Node's ReviewInput).
 type Input struct {
-	RepoRoot     string
-	File         string
-	Base         string // "" = HEAD
-	Cfg          map[string]any
-	Risk         *float64 // nil: the rules risk (RulesRisk of the diff)
-	Kind         string   // the block kind; "" = blockKind of the reviewed file
-	RulesDigest  string
-	FactsExcerpt string
-	WorkDir      string
-	Peers        []string
-	HasPeerDiffs bool
-	OwnedFiles   []string
-	ChangedFiles []string // nil = Peers
-	TestFiles    []string
-	Secrets      []string // the registered redact values
-	Ticket       string   // the queue ticket id ("" = none; B627's row)
+	RepoRoot       string
+	File           string
+	Base           string // "" = HEAD
+	Cfg            map[string]any
+	Risk           *float64 // nil: the rules risk (RulesRisk of the diff)
+	Kind           string   // the block kind; "" = blockKind of the reviewed file
+	RulesDigest    string
+	FactsExcerpt   string
+	WorkDir        string
+	Peers          []string
+	HasPeerDiffs   bool
+	OwnedFiles     []string
+	ChangedFiles   []string // nil = Peers
+	TestFiles      []string
+	Secrets        []string // the registered redact values
+	skipHardChecks bool     // planning passes do not execute project commands
+	Ticket         string   // the queue ticket id ("" = none; B627's row)
 }
 
 // GapError: a session already ran and its result needs a step not ported yet.
@@ -339,6 +340,11 @@ func packetsFor(pl sessionPlan, d *FileDiff, in Input, paired, moved string) ([]
 // prepare is reviewFile before any write: the diff, the risk, the plan, the
 // packets. Every part Go does not port is ErrUnsupported here.
 func prepare(in Input) (*prepared, error) {
+	digest, err := architectureBeforeReview(in)
+	if err != nil {
+		return nil, err
+	}
+	in.RulesDigest = digest
 	diff, err := ReadFileDiff(in.RepoRoot, in.File, in.Base)
 	if err != nil {
 		return nil, err
@@ -470,6 +476,7 @@ func isAbsent(repoRoot, file string) bool {
 // may still end in a *GapError), ErrUnsupported when a part it needs is not
 // ported. Nothing is written.
 func Check(in Input) error {
+	in.skipHardChecks = true
 	_, err := prepare(in)
 	return err
 }
@@ -477,6 +484,7 @@ func Check(in Input) error {
 // SpawnLevel is the level and role File's first session runs at (Check's
 // pass); ok false when File ends before any session.
 func SpawnLevel(in Input) (level, role string, ok bool, err error) {
+	in.skipHardChecks = true
 	p, err := prepare(in)
 	if err != nil || p.early != nil {
 		return "", "", false, err

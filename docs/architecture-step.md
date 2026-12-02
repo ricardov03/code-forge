@@ -89,3 +89,17 @@ checks; the foundations coder implements the project-specific seams they require
 Old custom entries remain soft by default (`hard: false`, `category: other`).
 `code-forge config fix` adds those explicit defaults without changing commands.
 See [the config example](../examples/architecture.yml).
+
+## Machine rules before commit
+
+Run `code-forge gates precommit [--json]` before review and commit. It runs only
+hard custom checks, names every failure and exits 1 if any fails. Checks use the existing `gates.timeout_s` deadline (default five minutes). Ordinary gates and land also run hard checks even when
+`gates.kinds` omits them. Auth, money, tenant and migrations categories are always
+hard; configuring one as false prints a warning naming it.
+
+Close reruns hard checks on the current project content, including when there is
+no fixed test gate. A green record or a review waiver cannot bypass this check.
+Agent and autopilot waivers for hard check ids are refused without a ledger write.
+The coder pack carries the exact precommit command and ids. Review preparation
+runs those same checks before contacting the reviewer; only a passing result is
+reported as passed in the packet. Review rounds are unchanged.

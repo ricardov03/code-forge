@@ -1010,3 +1010,6 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 
 - `architect apply [--dry-run] [--json]` runs in Go: ordered pack commands,
   rules/config/check templates and one idempotent foundations pipeline step (B834).
+
+- `gates precommit [--json]`, hard custom gate enforcement at close/land,
+  waiver refusal and passing-check review context run in Go (B835).

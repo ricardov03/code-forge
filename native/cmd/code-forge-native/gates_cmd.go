@@ -268,6 +268,9 @@ func gatesClasses(args []string, home string, stdout, stderr io.Writer) int {
 }
 
 func runGates(args []string) int {
+	if len(args) > 0 && args[0] == "precommit" {
+		return gatesPrecommit(args[1:])
+	}
 	gatesLastMessage = nil
 	gatesBaseChecked = false
 	_ = os.Unsetenv(gatesBaseCheckedEnv)

@@ -455,3 +455,9 @@ The CHANGELOG union driver keeps additions from lanes based before a release in 
 
 `regen-docs` records command summaries, examples and init goldens before generating
 the command and config references; one write pass is sufficient before `--check` (B1022).
+
+For architecture machine rules, run `code-forge gates precommit` before review
+and commit. The context pack lists the exact command and hard check ids. Fix
+failures: auth, money, tenant and migration checks cannot be waived by agents.
+Close checks current content again; the ordinary gates also enforce these rules
+through any block-kind selection.

@@ -146,6 +146,18 @@ func CustomMessages(configured map[string]any) []string {
 			messages = append(messages, fmt.Sprintf("gates.%s.name must be unique", label))
 		}
 		names[id] = true
+		if v, present := m["hard"]; present {
+			if _, ok := v.(bool); !ok {
+				messages = append(messages, fmt.Sprintf("gates.%s.hard must be a boolean", label))
+			}
+		}
+		if v, present := m["category"]; present {
+			category, ok := v.(string)
+			if !ok || !Has([]string{"auth", "money", "tenant", "migrations", "types", "style", "arch", "other"}, category) {
+				messages = append(messages, fmt.Sprintf("gates.%s.category must be a known architecture category", label))
+			}
+		}
+
 		command := map[string]any{}
 		for k, v := range m {
 			if k != "name" && k != "evidence" && k != "hard" && k != "category" {

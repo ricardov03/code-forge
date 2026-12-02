@@ -316,6 +316,14 @@ func autopilotWaive(o *runOut, home, runID string, flags autopilotFlags) int {
 	if err != nil {
 		return report(err)
 	}
+	cfg, configOK := blockSnapshot(record)
+	if !configOK {
+		return report(&roundRefused{"cannot read hard gate configuration; nothing was recorded"})
+	}
+	if reason := hardGateRefusal(cfg, in.finding); reason != "" {
+		return report(&roundRefused{reason})
+	}
+
 	if blocks, _ := record.Get("blocks").(ledger.Object); blocks == nil || !runTruthy(blocks.Get(in.block)) {
 		return report(&state.Error{Code: "unknown_block", Message: "block " + in.block + " is not in run " + runID})
 	}
