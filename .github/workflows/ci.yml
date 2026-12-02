@@ -6,6 +6,8 @@ on:
     # pushed sha too, not only on the pull request merge commit: the land gate needs every run of a
     # tip green (B948 had a green PR run and a red push run for the same sha).
     branches: [main, 'ci-*']
+    # B1098: release tags run the full macOS matrix like main does.
+    tags: ['v*']
   workflow_dispatch:
   pull_request:
 
@@ -186,16 +188,21 @@ jobs:
           echo "RACE='$RACE', $(printf '%s\n' "$pkgs" | wc -l) packages"
           go test $RACE -count=1 -timeout 30m $pkgs
 
-  # B1030: required on every workflow run, including combine branches. No skips.
+  # B1030 + B1098: macOS runs on every workflow run with no skip list, scoped by ref. ci-* pushes,
+  # pull requests and manual runs get ONE macOS job: the build plus native shard 1 (with -race).
+  # Pushes to main and tags get Ubuntu's full six-shard matrix (race on shard 1 only) plus
+  # go-other-macos. Seven macOS jobs per combine run exceeded the account's macOS runner limit, so
+  # shards started 5-9 min late. `go run ./cmd/cf-ci-check` guards this layout.
   go-native-macos:
     name: go native (macOS stable, shard ${{ matrix.shard }})
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: *native-shards
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5, 6]' || '[1]') }}
     env:
       NATIVE_SHARDS: 6
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
       RACE: ${{ matrix.shard == 1 && '-race' || '' }}
     defaults:
       run:
@@ -206,19 +213,30 @@ jobs:
         with:
           go-version: stable
           cache-dependency-path: native/go.sum
+      - name: go build (macOS, every native package and the host binary)
+        if: matrix.shard == 1
+        env:
+          GOFLAGS: -trimpath
+        run: |
+          go build ./...
+          go build -o bin-ci/code-forge-native ./cmd/code-forge-native
+          bin-ci/code-forge-native version
       - name: go test (macOS shard ${{ matrix.shard }})
         env:
           SHARD: ${{ matrix.shard }}
           JOBS: ${{ strategy.job-total }}
           GOFLAGS: -trimpath
         run: |
-          [ "$JOBS" -eq "$NATIVE_SHARDS" ] || { echo "macOS shard matrix mismatch"; exit 1; }
+          if [ "$MACOS_FULL" = true ]; then want=$NATIVE_SHARDS; else want=1; fi
+          [ "$JOBS" -eq "$want" ] || { echo "macOS shard matrix has $JOBS jobs, want $want (MACOS_FULL=$MACOS_FULL)"; exit 1; }
           re=$(sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
           go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
 
+  # B1098: every other native package on macOS, on pushes to main and tags only.
   go-other-macos:
     name: go other packages (macOS stable)
     runs-on: macos-latest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
     defaults:
       run:
         working-directory: native

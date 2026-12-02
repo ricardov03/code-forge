@@ -195,9 +195,11 @@ source and autopilot grant; it never substitutes for text review or design appro
 missing files, unapproved sources and byte mismatches refuse. Other changed files need review.
 
 <!-- B1030 -->
-Combine CI must pass the required macOS stable Go shards (race on shard 1)
-and other packages as well as Ubuntu. There is no Darwin skip list. See
-[the matrix check](../../docs/ci-macos.md) for local workflow validation.
+Combine CI must pass the required macOS stable Go job (build plus native
+shard 1, with race) as well as Ubuntu. All six macOS shards and the other
+packages run on pushes to main and on tags (B1098). There is no Darwin skip
+list. See [the matrix check](../../docs/ci-macos.md) for local workflow
+validation.
 
 <!-- B1031 -->
 Speed changes use the [solid-base-v1 ten-task set](../../docs/speed-baseline.md).
