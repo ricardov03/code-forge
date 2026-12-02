@@ -33,6 +33,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Populate the speed baseline's existing re-review and rounds-by-risk interfaces from measured review events, retaining frozen-round risk and original measurement gaps (B1031).
+
 - Frozen block reviews now store and reuse authenticated batch approvals with complete identity checks and current-run provenance; sampled per-file audits still run on cache hits (B1049).
 
 - A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).

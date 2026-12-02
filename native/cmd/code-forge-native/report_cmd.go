@@ -530,6 +530,7 @@ type reportBlockCost struct {
 	wallMs, humanWaitMs                                        any
 	unknownUsdSessions                                         int
 	gateTimeMs, reviewTimeMs                                   float64
+	reReviewCount                                              float64
 	extras                                                     []string
 }
 
@@ -575,6 +576,8 @@ func (e *reportBlockCost) object() ledger.Object {
 			o.Set(key, e.gateTimeMs)
 		case "reviewTimeMs":
 			o.Set(key, e.reviewTimeMs)
+		case "reReviewCount":
+			o.Set(key, e.reReviewCount)
 		}
 	}
 	return o
@@ -657,6 +660,7 @@ func rpCostPerBlock(rows []ledger.Object) []*reportBlockCost {
 			e.completed = false
 		case "block.close":
 			e.completed = true
+			e.add("reReviewCount")
 			keep[key] = true
 		case "block.awaiting_human_check":
 			e.completed = false
@@ -673,6 +677,10 @@ func rpCostPerBlock(rows []ledger.Object) []*reportBlockCost {
 		case "block.stop":
 			e.completed = false
 			e.add("stopped")
+		}
+		if event == "review.repeat" {
+			e.reReviewCount++
+			e.add("reReviewCount")
 		}
 		if ts := rpTS(rpGet(row, "ts")); ts != nil {
 			switch event {
@@ -1291,7 +1299,7 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 	})
 
 	rounds := ledger.Object{}
-	for _, r := range done {
+	for _, r := range rpFilter(acted, func(r ledger.Object) bool { return rpIs(r, "event", "review.done") || rpIs(r, "event", "review.round") }) {
 		if f, _ := rpGet(r, "file").(string); f == "" {
 			continue
 		}
@@ -1301,6 +1309,9 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 		rounds.Set(key, math.Max(prev, round))
 	}
 	s.Set("fix_rounds", rounds)
+	if byRisk := rpRoundsByRisk(acted); len(byRisk) > 0 {
+		s.Set("roundsByRisk", byRisk)
+	}
 	s.Set("review_unavailable", rpCountBy(rpFilter(acted, rpEvent("review.unavailable")), rpField("reason")))
 
 	proof := ledger.Object{}

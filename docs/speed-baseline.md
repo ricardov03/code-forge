@@ -58,11 +58,29 @@ Every task stores its full, unmodified `report --json` and copies `wallMs`,
 `reviewTimeMs`, and `totalUsd` from `cost_per_block`, plus `fix_rounds`.
 USD is the report's estimate from scripted token usage, not a provider bill.
 Wall time is dispatch to close and excludes run startup and the final commit.
-The report currently has no per-task re-review count or rounds-by-risk
-field, and adaptive reviews yield an empty `fix_rounds`. These are explicit
-metric gaps: `reReviewCount` and risk-0 rounds are `null`, never estimated
-zeros. Risk is frozen fixture metadata. Extending report telemetry belongs
-to its owning lane; this benchmark does not modify `report_cmd.go`.
+The original measurement has no per-task re-review count or rounds-by-risk
+field, and its adaptive reviews yielded an empty `fix_rounds`. Its retained
+`reReviewCount` and risk-0 rounds stay `null`; the original result is unchanged.
+
+Wave c fills the existing interface for later measurements:
+`cost_per_block[].reReviewCount` counts B1048's `review.repeat` rows for that
+run and block; a completed block with no repeat rows records zero.
+`fix_rounds` also consumes adaptive `review.round` events. `roundsByRisk`
+groups measured round high-water marks by observed risk, then
+`run/block/file`. Ordinary rounds use the current dispatch's `review.plan`
+risk; frozen rounds carry their measured risk on the signed round row.
+The report retains the rounds actually executed under B1045's cap, including
+any patch check, without clamping or estimating them. Cache hits consume no
+review round. Missing risk telemetry remains null with an explicit gap, even
+when the task fixture declares risk 0.
+
+B1031 defines no dedicated fields for cache hits, refuted findings or the
+trivial-lane flag. These remain FOUND interface gaps; the benchmark retains
+the full report JSON (including B1048's existing `review_cache` section)
+without adding measurement fields or changing the frozen tasks or digest.
+`TestC30BaselineReviewTelemetry` covers report-to-baseline copying and the
+original measurement's gaps; `TestC30FrozenRoundRiskTelemetry` covers signed
+frozen round risk. B1045's behavior tests remain the cap proof.
 
 Every 0.30.0 speed block should quote per-task before/after wall and review
 time against this set, keep report JSON evidence, and name regressions. An

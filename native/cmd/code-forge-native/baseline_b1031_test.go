@@ -164,20 +164,22 @@ func b1031ReportGaps(tasks []b1031Measurement) (map[string]any, []string) {
 		if grouped[risk] == nil {
 			grouped[risk] = map[string]any{}
 		}
-		rounds, ok := task.FixRounds.(map[string]any)
-		if !ok || len(rounds) == 0 {
+		var report map[string]any
+		_ = json.Unmarshal(task.Report, &report)
+		byRisk, _ := report["roundsByRisk"].(map[string]any)
+		rounds, measured := byRisk[risk].(map[string]any)
+		if !measured || len(rounds) == 0 {
 			grouped[risk][task.Task] = nil
-			missingRounds = true
+			missingRisk = true
 		} else {
-			grouped[risk][task.Task] = task.FixRounds
+			grouped[risk][task.Task] = rounds
+		}
+		fixed, ok := task.FixRounds.(map[string]any)
+		if !ok || len(fixed) == 0 {
+			missingRounds = true
 		}
 		if task.ReReviewCount == nil {
 			missingReReview = true
-		}
-		var report map[string]any
-		_ = json.Unmarshal(task.Report, &report)
-		if report["roundsByRisk"] == nil {
-			missingRisk = true
 		}
 	}
 	byRisk := map[string]any{}

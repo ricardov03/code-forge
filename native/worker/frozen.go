@@ -20,6 +20,7 @@ type frozenPlan struct {
 	cfg                          map[string]any
 	root, digest, facts, workDir string
 	timeout                      float64
+	risk                         float64
 }
 
 // frozenFiles expands ownership, including unchanged owned peers, before
@@ -82,6 +83,7 @@ func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
 	if !known || risk >= 1 {
 		return nil, false, nil
 	}
+	p.risk = risk
 
 	for _, f := range files {
 		rule, err := w.exclusion(f, p.cfg)
@@ -321,7 +323,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		}
 		outcomes.Set(h.file, outcome)
 		if !hit {
-			if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: float64(round)}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
+			if err := write(ledger.Object{{Key: "event", Value: "review.round"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}, {Key: "round", Value: float64(round)}, {Key: "risk", Value: p.risk}, {Key: "kind", Value: "full"}, {Key: "level", Value: p.e.level}, {Key: "open_after", Value: float64(len(own))}, {Key: "tree_sha", Value: snapshot.sha}, {Key: "review_session", Value: id}}); err != nil {
 				return nil, false, err
 			}
 		}
