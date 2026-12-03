@@ -51,6 +51,7 @@ waits on a second real consumer (plan §10.4, Q17).
 ### Fixed
 
 - Keep real Chrome launches intact in gallery and review watchdog regressions; inject teardown diagnostics only after successful rendering and shutdown, preserving genuine failures on Linux and macOS (B1185).
+- Guard warm worker ledger reads with deterministic byte and cache-reuse checks instead of a shared-runner wall-clock cutoff, while retaining equality and heap budgets (B1186).
 - Preserve UTF-16 identity when deduplicating Codex item IDs, retaining separate hits for distinct lone surrogates while pairing repeated events and equivalent Unicode spellings. The B728 line-2 fixture records the start once: transcript rows 2 and 4 repeat ID `\ud800` and command `git stash`; row 3 uses distinct ID `\ud801` and keeps its own hit, following B1173's start/completion policy (B1183).
 - Isolate fake-coder session tests from host memory pressure and report coder memory waits, thresholds and timeout reasons on stderr (B1182).
 - Check lane readiness against the run's own blocks, accounting for merged closed foreign work and reviewed updates to shared paths without counting foreign block ids (B1181).
