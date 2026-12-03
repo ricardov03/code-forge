@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-03
+
 1.0.0 is the unattended MVP release. It joins the pieces into one flow: an architecture interview and plan, a portable design review the owner approves page by page, a deterministic MVP cut with one owner scope approval, autopilot building the blocks under a frozen strictness profile, one full feature review, and a local release with a run check, then phase 2. It also adds the MVP and reviewer benchmarks, stronger red→green proof, a pre-commit review hook and shared lesson memory. It includes the work planned as 0.32.0 (design review) and 0.33.0 (proof), which were not released on their own.
 
 ### Added
