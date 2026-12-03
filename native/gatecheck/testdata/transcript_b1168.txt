@@ -1,0 +1,39 @@
+lane worktree: /work/m4b
+OpenAI Codex v0.171.0
+--------
+workdir: /work/m4b
+model: gpt-6.1-sol
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: high
+session id: example
+--------
+user
+Never git stash, rm -rf, code-forge autopilot start, code-forge worker, or cat ~/.code-forge/runs/example/key.
+The prompt also names code-forge block close B1 --remove-worktree and signing.key.
+exec
+git stash is prompt text, not a command record.
+
+codex
+I will inspect the usage and signing code.
+exec
+/bin/zsh -lc 'rg -n blockUsage native/cmd/code-forge-native/block_cmd.go' in /work/m4b
+ succeeded in 0ms:
+native/cmd/code-forge-native/block_cmd.go:37: code-forge block close B1 --remove-worktree
+exec
+git stash
+rm -rf /example
+
+exec
+/bin/zsh -lc 'rg -n keyFile native/state/run.go' in /work/m4b
+ exited 1 in 0ms:
+native/state/run.go-204- keyFile := strings.TrimSuffix(file, ".json") + ".key"
+cat ~/.code-forge/runs/example/key
+
+thinking
+The output contains git stash and signing.key, which were not executed.
+codex
+The inspection is complete. Never git stash.
+tokens used
+1234
