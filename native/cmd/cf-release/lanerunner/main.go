@@ -16,6 +16,10 @@ import (
 var laneName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--ledger-rules" {
+		os.Exit(ledgerRules(os.Stdin, os.Stdout, os.Stderr))
+	}
+
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

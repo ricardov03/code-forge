@@ -1004,6 +1004,10 @@ human reopens, agent reopens with an `agree` verdict, or automatic reopens with
 and distinct string `from_hash`/`to_hash` values, matching the native gate.
 An active cap still fails this conservative answer-only check.
 The checker reads local ledger evidence; `block close` verifies its signatures.
+B1127 delegates ownership and review exclusions to the native `owned` and
+`reviewq` packages through the maintainer lanerunner helper, honoring the run
+snapshot. Directory/glob ownership includes descendants, shared files still
+need ownership, and excluded lockfiles such as `native/go.sum` need no review.
 This maintainer script is outside the shipped release artifacts. Run its isolated
 behavior tests with `python3 plans/tools/forge/p4/test_lane_ledger_b1028.py`.
 

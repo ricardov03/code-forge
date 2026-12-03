@@ -52,3 +52,13 @@ an approval or grant one. A later real findings/refusal verdict at that hash
 still refuses the file until resolved. Native close verifies signed evidence.
 Run these Python behavior fixtures through the repository gates with
 `GOMAXPROCS=4 go -C native run ./cmd/cf-gotest native/cmd/cf-release/lanerunner/b1139_test.go`.
+
+For ownership and review exclusions, the checker batches paths through
+`go -C native run ./cmd/cf-release/lanerunner --ledger-rules` (B1127).
+This uses the same Go directory/glob matcher as close and the same exclusion
+function as review-file. Shared files remain ordinary owned files. Exclusions
+skip only review requirements, never ownership. The run's frozen config,
+including an empty exclusion list, overrides defaults; corrupt snapshots disable
+exclusions. The checker needs Go and this repository's native sources.
+The named gate entry point for these fixtures is
+`GOMAXPROCS=4 go -C native run ./cmd/cf-gotest native/cmd/cf-release/lanerunner/b1127_test.go`.
