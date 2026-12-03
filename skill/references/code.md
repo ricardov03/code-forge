@@ -473,3 +473,14 @@ closes. Keep the FOUND evidence and fix text so capture can retain provenance.
 When a run has facts with Specs, send the pack's facts/source pointers, hashes
 and S# ids with the brief even for a trivial or automatically chosen brief run.
 Rebuild facts if a source hash changes. No-Spec brief runs keep the old checks.
+
+**Machine memory admission (B1109).** `cf-gotest` and `cf-redgreen` take a
+machine queue slot before compiling; children keep the held marker so nested
+gates do not deadlock. On macOS, swap above 80% or physical compressor usage
+above 25% of RAM admits only a lone queued compile. New coder sessions wait for
+that same pressure to clear, within their session timeout (`caps.coders` remains
+the ceiling). Explicit queue-off or already-admitted children bypass admission.
+For this repository, `types` uses `cf-gotest --vet {changed_files}`: selected Go
+packages only, no full-module vet. `--vet` without files refuses; a selection
+without Go files does nothing. Customer `init` defaults are unchanged: retain
+stack-detected vet until the project config supplies a scoped wrapper.

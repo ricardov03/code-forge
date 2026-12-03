@@ -30,6 +30,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -48,6 +49,7 @@ import (
 	"unicode"
 
 	"github.com/ricardov03/code-forge/native/gates"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // defaultP is go test's -p when --p is not given (B953).
@@ -69,6 +71,7 @@ const usage = "usage: cf-gotest [--shards N] [--p N] [file ...]"
 
 type options struct {
 	p      int
+	vet    bool
 	shards int // 0: one plain go test run
 }
 
@@ -76,6 +79,11 @@ type options struct {
 func parseFlags(args []string) (options, []string, error) {
 	o := options{p: defaultP}
 	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
+		if args[0] == "--vet" {
+			o.vet = true
+			args = args[1:]
+			continue
+		}
 		name, val, hasVal := strings.Cut(strings.TrimPrefix(args[0], "--"), "=")
 		if name == "" { // a bare "--" ends the flags
 			return o, args[1:], nil
@@ -119,6 +127,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		o.shards = 0
 	}
 	pkgs, all := packages(args)
+	if o.vet {
+		return runVet(o, pkgs, all, stdout, stderr)
+	}
+	release, err := testslot.AcquireDefault(context.Background(), testslot.Request{Kind: slotKind(all), Label: "cf-gotest"})
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	defer release()
 	if o.shards > 0 {
 		return runShards(o, pkgs, all, stdout, stderr)
 	}
@@ -145,7 +162,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer cleanup()
-	env := loadCap(goEnv(clean), stdout)
+	env := testslot.HeldEnv(loadCap(goEnv(clean), stdout))
 	selections := [][]string{pkgs}
 	if len(filters) > 0 {
 		selections = nil
@@ -241,7 +258,7 @@ func runShards(o options, pkgs []string, all bool, stdout, stderr io.Writer) int
 		return 1
 	}
 	defer cleanup()
-	env := loadCap(goEnv(clean), stdout)
+	env := testslot.HeldEnv(loadCap(goEnv(clean), stdout))
 	tmp, err := os.MkdirTemp("", "cf-gotest-")
 	if err != nil {
 		fmt.Fprintf(stderr, "cf-gotest: %v\n", err)

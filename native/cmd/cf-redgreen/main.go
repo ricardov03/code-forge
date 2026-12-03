@@ -17,6 +17,7 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/redgreen"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 func main() {
@@ -404,6 +406,12 @@ func redgreenExtract(top, base, module, dest string) error {
 // redgreenGoTest runs only names in pkg of the module at dir and gives each name's outcome:
 // "pass", "fail" (an assertion), "panic", "build" (the package did not build) or "none".
 func redgreenGoResult(dir, pkg string, names []string) (redgreen.Result, bool) {
+	release, err := testslot.AcquireDefault(context.Background(), testslot.Request{Kind: testslot.Names, Label: "cf-redgreen"})
+	if err != nil {
+		return redgreen.Result{Invalid: "error"}, false
+	}
+	defer release()
+
 	cmd := exec.Command("go", "test", "-count=1", "-trimpath", "-p", "2", "-json", "-run", "^("+strings.Join(names, "|")+")$", pkg)
 	cmd.Dir = dir
 	env, cleanup, err := gates.CleanTestEnv(os.Environ())
@@ -426,7 +434,7 @@ func redgreenGoResult(dir, pkg string, names []string) (redgreen.Result, bool) {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
-	cmd.Env = append(cmd.Env, "HOME="+home)
+	cmd.Env = testslot.HeldEnv(append(cmd.Env, "HOME="+home))
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	err = cmd.Run()

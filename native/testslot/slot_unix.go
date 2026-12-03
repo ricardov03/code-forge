@@ -117,21 +117,7 @@ func SystemResources() Resources {
 	r := Resources{Cores: runtime.NumCPU()}
 	switch runtime.GOOS {
 	case "darwin":
-		load := sysctlName("vm.loadavg") // struct loadavg { uint32 ldavg[3]; long fscale; }
-		page := leUint(sysctlName("hw.pagesize"))
-		if len(load) < 24 || page == 0 {
-			return r
-		}
-		scale := binary.LittleEndian.Uint64(load[16:24])
-		if scale == 0 {
-			return r
-		}
-		r.Load1 = float64(binary.LittleEndian.Uint32(load[0:4])) / float64(scale)
-		pages := uint64(0)
-		for _, name := range []string{"vm.page_free_count", "vm.page_speculative_count", "vm.page_purgeable_count", "vm.page_pageable_external_count"} {
-			pages += leUint(sysctlName(name))
-		}
-		r.FreeBytes, r.Known = pages*page, true
+		r = darwinResources(sysctlName)
 	case "linux":
 		load, err := os.ReadFile("/proc/loadavg")
 		if err != nil {
@@ -185,4 +171,34 @@ func leUint(b []byte) uint64 {
 		v = v<<8 | uint64(b[i])
 	}
 	return v
+}
+
+// darwinResources reads xsw_usage (total, available, used), and physical
+// compressor bytes via sysctl, like the existing VM counters. No cgo or child
+// process is needed; compressor_bytes_used avoids logical compressed-page size.
+func darwinResources(read func(string) []byte) Resources {
+	r := Resources{Cores: runtime.NumCPU()}
+	swap := read("vm.swapusage")
+	if len(swap) >= 24 {
+		r.SwapTotal = leUint(swap[:8])
+		r.SwapUsed = leUint(swap[16:24])
+	}
+	r.TotalBytes = leUint(read("hw.memsize"))
+	r.CompressorBytes = leUint(read("vm.compressor_bytes_used"))
+	load := read("vm.loadavg")
+	page := leUint(read("hw.pagesize"))
+	if len(load) < 24 || page == 0 {
+		return r
+	}
+	scale := leUint(load[16:24])
+	if scale == 0 {
+		return r
+	}
+	r.Load1 = float64(binary.LittleEndian.Uint32(load[:4])) / float64(scale)
+	pages := uint64(0)
+	for _, name := range []string{"vm.page_free_count", "vm.page_speculative_count", "vm.page_purgeable_count", "vm.page_pageable_external_count"} {
+		pages += leUint(read(name))
+	}
+	r.FreeBytes, r.Known = pages*page, true
+	return r
 }
