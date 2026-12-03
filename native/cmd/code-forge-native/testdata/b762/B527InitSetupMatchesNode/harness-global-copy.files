@@ -79,6 +79,8 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 .git drwxr-xr-x
 .git/HEAD -rw-r--r--

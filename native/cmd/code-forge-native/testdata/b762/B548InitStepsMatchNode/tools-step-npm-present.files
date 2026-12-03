@@ -79,18 +79,14 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 home:
 .claude drwxr-xr-x
 .claude/skills drwxr-xr-x
 .claude/skills/code-forge L -> <PKG>/skill
 .code-forge drwx------
-.code-forge/config.yml -rw-r--r--
-tools: recommended
-keys:
-  jev:
-    source: none
-
 .code-forge/installs.json -rw-r--r--
 {
   "version": 1,

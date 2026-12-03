@@ -78,15 +78,11 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 home:
 .code-forge drwxr-xr-x
-.code-forge/config.yml -rw-r--r--
-tools: current
-keys:
-  jev:
-    source: file
-
 .code-forge/store drwx------
 .code-forge/store/index.json -rw-------
 {}

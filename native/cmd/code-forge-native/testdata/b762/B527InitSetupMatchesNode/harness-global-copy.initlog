@@ -11,4 +11,6 @@ Set the blanks later: edit .code-forge.yml (gates.test, gates.lint, gates.types,
 keys: jev from none
 .code-forge.yml: written
 link cursor: copy <HOME>/.cursor/skills/code-forge
+user config: tools changed
+user config: keys changed
 engine: auto

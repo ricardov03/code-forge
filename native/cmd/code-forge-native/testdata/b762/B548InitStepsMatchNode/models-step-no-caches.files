@@ -78,6 +78,8 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 home:
 .code-forge drwx------
@@ -88,9 +90,3 @@ home:
   "updated_at": "<ISO>",
   "seen": {}
 }
-
-.code-forge/config.yml -rw-r--r--
-tools: current
-keys:
-  jev:
-    source: none

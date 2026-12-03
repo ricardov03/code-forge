@@ -78,15 +78,14 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 home:
 .code-forge drwxr-xr-x
 .code-forge/config.yml -rw-r--r--
 tools: none
 profiles:
-  base: &a1
+  base: &b
     model: x
-  fast: *a1
-keys:
-  jev:
-    source: none
+  fast: *b

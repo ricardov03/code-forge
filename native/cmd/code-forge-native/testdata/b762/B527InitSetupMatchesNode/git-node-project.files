@@ -88,6 +88,8 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 .env -rw-r--r--
 A=1
@@ -102,8 +104,3 @@ tsconfig.json -rw-r--r--
 {}
 home:
 .code-forge drwx------
-.code-forge/config.yml -rw-r--r--
-tools: current
-keys:
-  jev:
-    source: none

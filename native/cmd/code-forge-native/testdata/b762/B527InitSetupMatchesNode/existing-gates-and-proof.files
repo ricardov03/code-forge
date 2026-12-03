@@ -89,13 +89,10 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15
+lane:
+  max_blocks: 2
 
 package.json -rw-r--r--
 {"name":"app"}
 home:
 .code-forge drwx------
-.code-forge/config.yml -rw-r--r--
-tools: current
-keys:
-  jev:
-    source: none

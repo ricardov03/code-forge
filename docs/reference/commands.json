@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":157,\"checks\":314,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":158,\"checks\":316,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -6129,7 +6129,7 @@
           "name": "--max",
           "value": "<seconds>",
           "type": "number",
-          "default": "not set",
+          "default": "60",
           "meaning": "Review wait in seconds; default 60. Timeout refuses the commit."
         }
       ],
@@ -6709,13 +6709,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]\nusage: code-forge lane ready --run <lane-run> [--json]\nusage: code-forge lane combine --run <combine-run> <lane-run>...\n       code-forge lane combine --finish --run <combine-run>",
+      "usage": "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]\nusage: code-forge lane pin --run <id> --base <sha>\nusage: code-forge lane ready --run <lane-run> [--json]\nusage: code-forge lane combine --run <combine-run> <lane-run>...\n       code-forge lane combine --finish --run <combine-run>",
       "flags": [],
       "examples": [
         {
           "command": "code-forge lane --help",
           "exit": 0,
-          "output": "Description:\n  Start a fast lane on a combine tip\n\nUsage:\n  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]\n  usage: code-forge lane ready --run <lane-run> [--json]\n  usage: code-forge lane combine --run <combine-run> <lane-run>...\n         code-forge lane combine --finish --run <combine-run>\n\nAvailable commands:\n  lane combine  Merge ready lane runs locally with named tests and one regeneration\n  lane ready    Verify a lane's committed review evidence, ownership and size\n  lane start    Pin a clean lane checkout for at most two local blocks\n\nOptions:\n…"
+          "output": "Description:\n  Start a fast lane on a combine tip\n\nUsage:\n  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]\n  usage: code-forge lane pin --run <id> --base <sha>\n  usage: code-forge lane ready --run <lane-run> [--json]\n  usage: code-forge lane combine --run <combine-run> <lane-run>...\n         code-forge lane combine --finish --run <combine-run>\n\nAvailable commands:\n  lane combine  Merge ready lane runs locally with named tests and one regeneration\n  lane pin      Pin an existing run after verifying every block's base ancestry\n  lane ready    Verify a lane's committed review evidence, ownership and size\n  lane start    Pin a clean lane checkout with a frozen block limit\n…"
         }
       ],
       "exit_codes": [
@@ -6745,12 +6745,12 @@
     },
     {
       "name": "lane start",
-      "purpose": "Pin a clean lane checkout for at most two local blocks.",
-      "when": "In a clean lane branch at the newest combine tip: pin the base and start a brief run with at most two blocks, named Go gates and no lane landing.",
+      "purpose": "Pin a clean lane checkout with a frozen block limit.",
+      "when": "In a clean lane branch at the newest combine tip: pin the base and start a brief run with a frozen block limit (lane.max_blocks defaults to 2; --max-blocks overrides), named Go gates and no lane landing.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]",
+      "usage": "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]",
       "flags": [
         {
           "name": "--base",
@@ -6774,6 +6774,13 @@
           "meaning": "Run id (r-...)."
         },
         {
+          "name": "--max-blocks",
+          "value": "<n>",
+          "type": "number",
+          "default": "not set",
+          "meaning": ""
+        },
+        {
           "name": "--engine",
           "value": "<e>",
           "type": "string",
@@ -6792,7 +6799,7 @@
         {
           "command": "code-forge lane start --help",
           "exit": 0,
-          "output": "Description:\n  Pin a clean lane checkout for at most two local blocks\n\nUsage:\n  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]\n\nOptions:\n  --base <combine-tip>  The pinned starting commit for the lane checkout\n  --cwd <dir>           The existing lane checkout on its own branch\n  --run <r>             The run id\n  --engine <e>          The run engine\n  --worker-pid <pid>    Pin an existing worker\n  -h, --help            Show this help"
+          "output": "Description:\n  Pin a clean lane checkout with a frozen block limit\n\nUsage:\n  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]\n\nOptions:\n  --max-blocks <n>      Maximum distinct blocks; defaults to lane.max_blocks (2)\n  --base <combine-tip>  The pinned starting commit for the lane checkout\n  --cwd <dir>           The existing lane checkout on its own branch\n  --run <r>             The run id\n  --engine <e>          The run engine\n  --worker-pid <pid>    Pin an existing worker\n  -h, --help            Show this help"
         }
       ],
       "exit_codes": [
@@ -6815,6 +6822,58 @@
         "block open",
         "block close",
         "block land"
+      ]
+    },
+    {
+      "name": "lane pin",
+      "purpose": "Pin an existing run after verifying every block's base ancestry.",
+      "when": "Convert an existing run-start run into a pinned lane after checking HEAD and every block base descend from the supplied commit. Existing blocks raise the frozen limit as needed; readiness still requires signed close and review evidence.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge lane pin --run <id> --base <sha>",
+      "flags": [
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--base",
+          "value": "<sha>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Base commit or ref to compare against."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge lane pin --help",
+          "exit": 0,
+          "output": "Description:\n  Pin an existing run after verifying every block's base ancestry\n\nUsage:\n  usage: code-forge lane pin --run <id> --base <sha>\n\nOptions:\n  --run <r>     The run id\n  --base <sha>  An ancestor of HEAD and every recorded block base\n  -h, --help    Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "lane start",
+        "lane ready",
+        "run start"
       ]
     },
     {
@@ -9261,7 +9320,7 @@
     {
       "name": "report",
       "purpose": "Show or export the project ledger report.",
-      "when": "Read a project's spend, reviews, outcomes found work and waste from its ledger.",
+      "when": "Read a project's spend, reviews, outcomes found work and waste from its current and rotated ledgers in Go. Unknown row kinds are skipped with one stderr WARN containing per-kind counts; historical shapes never hand over.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
@@ -9882,7 +9941,7 @@
     {
       "name": "run reload",
       "purpose": "Load the changed settings into a run.",
-      "when": "After you change .code-forge.yml during a run: apply it to the run.",
+      "when": "After you change .code-forge.yml during a run: apply it and cancel queued reviews newly excluded by the effective config. Running reviews are untouched; a nonzero dropped count is reported.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,

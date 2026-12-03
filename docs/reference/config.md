@@ -10,6 +10,8 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 
 | Key | Type | Required | Default | Notes |
 |---|---|---|---|---|
+| `lane` | object |  | — |  |
+| `lane.max_blocks` | integer |  | `2` | min 1; Maximum distinct blocks frozen at lane start; --max-blocks overrides this value. |
 | `architecture` | object |  | — | Architecture decisions used by plan check and architect apply; brief runs skip the plan check. |
 | `architecture.file` | string |  | `"docs/architecture.md"` | Project-relative decision file; empty disables the plan check. |
 | `architecture.pack` | string |  | — | Stack pack for architect apply; detected from accepted backend decisions when absent. |

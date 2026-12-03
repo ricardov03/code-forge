@@ -502,7 +502,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":157,"checks":314,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":158,"checks":316,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -4839,7 +4839,7 @@ Install from the repository checkout; foreign hooks require explicit replacement
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
-| `--max <seconds>` | number | not set | Review wait in seconds; default 60. Timeout refuses the commit. |
+| `--max <seconds>` | number | 60 | Review wait in seconds; default 60. Timeout refuses the commit. |
 
 #### Examples
 
@@ -5327,7 +5327,8 @@ Options:
 Start a fast lane on a combine tip
 
 ```text
-usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
+usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]
+usage: code-forge lane pin --run <id> --base <sha>
 usage: code-forge lane ready --run <lane-run> [--json]
 usage: code-forge lane combine --run <combine-run> <lane-run>...
        code-forge lane combine --finish --run <combine-run>
@@ -5354,17 +5355,17 @@ Description:
   Start a fast lane on a combine tip
 
 Usage:
-  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
+  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]
+  usage: code-forge lane pin --run <id> --base <sha>
   usage: code-forge lane ready --run <lane-run> [--json]
   usage: code-forge lane combine --run <combine-run> <lane-run>...
          code-forge lane combine --finish --run <combine-run>
 
 Available commands:
   lane combine  Merge ready lane runs locally with named tests and one regeneration
+  lane pin      Pin an existing run after verifying every block's base ancestry
   lane ready    Verify a lane's committed review evidence, ownership and size
-  lane start    Pin a clean lane checkout for at most two local blocks
-
-Options:
+  lane start    Pin a clean lane checkout with a frozen block limit
 …
 ```
 
@@ -5388,15 +5389,15 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 
 ### lane start
 
-Pin a clean lane checkout for at most two local blocks
+Pin a clean lane checkout with a frozen block limit
 
 ```text
-usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
+usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]
 ```
 
 #### When to use
 
-In a clean lane branch at the newest combine tip: pin the base and start a brief run with at most two blocks, named Go gates and no lane landing.
+In a clean lane branch at the newest combine tip: pin the base and start a brief run with a frozen block limit (lane.max_blocks defaults to 2; --max-blocks overrides), named Go gates and no lane landing.
 
 #### Flags
 
@@ -5405,6 +5406,7 @@ In a clean lane branch at the newest combine tip: pin the base and start a brief
 | `--base <combine-tip>` | string | not set | The newest combine tip (main when no combine is open); HEAD must equal this commit. |
 | `--cwd <dir>` | path | not set | The existing clean lane checkout; blocks use proof.isolation: export. |
 | `--run <id>` | string | not set | Run id (r-...). |
+| `--max-blocks <n>` | number | not set |  |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
 
@@ -5418,12 +5420,13 @@ Exit 0. Output:
 
 ```text
 Description:
-  Pin a clean lane checkout for at most two local blocks
+  Pin a clean lane checkout with a frozen block limit
 
 Usage:
-  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]
+  usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]
 
 Options:
+  --max-blocks <n>      Maximum distinct blocks; defaults to lane.max_blocks (2)
   --base <combine-tip>  The pinned starting commit for the lane checkout
   --cwd <dir>           The existing lane checkout on its own branch
   --run <r>             The run id
@@ -5446,6 +5449,60 @@ Options:
 - [`block open`](#block-open)
 - [`block close`](#block-close)
 - [`block land`](#block-land)
+
+### lane pin
+
+Pin an existing run after verifying every block's base ancestry
+
+```text
+usage: code-forge lane pin --run <id> --base <sha>
+```
+
+#### When to use
+
+Convert an existing run-start run into a pinned lane after checking HEAD and every block base descend from the supplied commit. Existing blocks raise the frozen limit as needed; readiness still requires signed close and review evidence.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--base <sha>` | string | not set | Base commit or ref to compare against. |
+
+#### Examples
+
+```sh
+code-forge lane pin --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Pin an existing run after verifying every block's base ancestry
+
+Usage:
+  usage: code-forge lane pin --run <id> --base <sha>
+
+Options:
+  --run <r>     The run id
+  --base <sha>  An ancestor of HEAD and every recorded block base
+  -h, --help    Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`lane start`](#lane-start)
+- [`lane ready`](#lane-ready)
+- [`run start`](#run-start)
 
 ### lane ready
 
@@ -7660,7 +7717,7 @@ usage: code-forge report --slug <slug> [--json] [--export <dir>]
 
 #### When to use
 
-Read a project's spend, reviews, outcomes found work and waste from its ledger.
+Read a project's spend, reviews, outcomes found work and waste from its current and rotated ledgers in Go. Unknown row kinds are skipped with one stderr WARN containing per-kind counts; historical shapes never hand over.
 
 #### Flags
 
@@ -8062,7 +8119,7 @@ usage: code-forge run reload --run <id>
 
 #### When to use
 
-After you change .code-forge.yml during a run: apply it to the run.
+After you change .code-forge.yml during a run: apply it and cancel queued reviews newly excluded by the effective config. Running reviews are untouched; a nonzero dropped count is reported.
 
 #### Flags
 
