@@ -1405,7 +1405,7 @@
         {
           "args": "config fix --dry-run",
           "exit": 0,
-          "out": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -20,1 +21,1 @@\n-harnesses: [claude]\n+harnesses: [ claude ]\n@@ -24,1 +25,1 @@\n-  test: [sh, test/a.test.sh]\n+  test: [ sh, test/a.test.sh ]\n@@ -38,0 +40,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n…"
+          "out": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -38,0 +40,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\nwould fix review-machine-parallel (add default review.machine_parallel)\n  use the same review.machine_parallel in all workers sharing HOME\ndry run: nothing was written"
         }
       ]
     },

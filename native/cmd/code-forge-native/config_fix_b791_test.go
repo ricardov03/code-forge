@@ -36,6 +36,7 @@ gates:
     invariants: scripts/inv.sh # old
 review:
   close_wait_s: 3 # short
+  machine_parallel: 4
 mvp:
   report_hours: 4
   at_risk_factor: 1.2
@@ -194,6 +195,12 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 		// Keep this audit focused on its legacy shapes; MVP upgrades have
 		// their own missing-key and preservation checks in B845.
 		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
+		// B1184: this audit isolates legacy shapes from additive defaults.
+		// The dedicated review-slot tests cover missing and explicit limits.
+		text = strings.Replace(text, "review: {close_wait_s: 3}", "review: {close_wait_s: 3, machine_parallel: 4}", 1)
+		if strings.Contains(text, "review:\n") {
+			text = strings.Replace(text, "review:\n", "review:\n  machine_parallel: 4\n", 1)
+		}
 		b791Write(t, file, text)
 		code, out, errText := runCaptured(t, "config", "fix")
 		if code != 0 && code != 1 {

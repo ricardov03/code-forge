@@ -17,7 +17,7 @@ func init() {
 			return !set
 		},
 		edit: func(text string) (string, error) {
-			return yamledit.SetOrSplice(text, []string{"review", "machine_parallel"}, float64(4))
+			return yamledit.SetSpliceFirst(text, []string{"review", "machine_parallel"}, float64(4))
 		},
 		expect: func(cfg map[string]any) { r, _ := objAt(cfg, "review"); r["machine_parallel"] = float64(4) },
 		hint:   func(map[string]any) string { return "use the same review.machine_parallel in all workers sharing HOME" },

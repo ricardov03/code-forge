@@ -268,6 +268,11 @@ func TestB549SpawnCoderFactsBackgroundMatchNode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// B1112 intentionally leaves its machine-wide flock file behind.
+			// Keep the full file-list comparison, including that exact path.
+			if tc.name == "bg-reviewer" {
+				want = []byte(strings.Replace(string(want), "home/.code-forge/ledger/repo.jsonl\n", "home/.code-forge/ledger/repo.jsonl\nhome/.code-forge/queue/review/anthropic-00.lock\n", 1))
+			}
 			if got := b549Report(t, w, code, out, errText); got != string(want) {
 				t.Fatalf("%v differs from Node\n--- go\n%s\n--- node\n%s", tc.args, got, want)
 			}
