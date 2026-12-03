@@ -46,6 +46,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Build Go proof bases with tip module inputs and pin offline readonly resolution for both proof tools and stub discovery, including incomplete vendor trees (B1126).
 
 - Preserve both sides with conflict markers when the changelog merge driver refuses; retain working shared drivers and register only a stable installed launcher, with hermetic installation and merge regression tests (B1147).
+- Wait for the gallery’s restored-state readiness marker and check reload restoration on a stable loopback origin while retaining offline and unavailable-storage coverage (B1148).
+
+- Keep Go testdata fixtures available through both sides of signed red-green proof while reverting production sources (B1153).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 
