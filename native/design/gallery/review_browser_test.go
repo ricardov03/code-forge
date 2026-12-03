@@ -63,7 +63,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	// Latest versions, historical comments, signed approvals, stale and rejected states.
 	writeFixture(t, root, "reviews/two.json", `{"items":[{"ref":"home@v2","verdict":"reject","comments":[{"id":"old","text":"Please simplify"}]}]}`)
 	for _, id := range []string{"approved", "stale"} {
-		writeFixture(t, root, "screens/"+id+"/screen.json", `{"versions":[{"file":"v1.html"}]}`)
+		writeFixture(t, root, "screens/"+id+"/screen.json", `{"title":"`+id+`","versions":[{"file":"v1.html","tradeoff":"Other"}]}`)
 		writeFixture(t, root, "screens/"+id+"/v1.html", `<body>Other</body>`)
 	}
 	p, err := Build(root)

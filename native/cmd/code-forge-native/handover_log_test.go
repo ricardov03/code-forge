@@ -116,6 +116,11 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 			t.Errorf("allowlisted verb %q is not a public command", verb)
 		}
 	}
+	for sub := range designSubs {
+		if got, gotSub := handoverCommand([]string{"design", sub}); got != "design" || gotSub != sub {
+			t.Errorf("design subcommand %q recorded as (%q, %q)", sub, got, gotSub)
+		}
+	}
 	for _, tt := range []struct {
 		args      []string
 		verb, sub string
@@ -138,6 +143,10 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 		{[]string{"architect", "apply"}, "architect", "apply"},
 		{[]string{"architect", "rules"}, "architect", "rules"},
 		{[]string{"architect", "docs-check"}, "architect", "docs-check"},
+		{[]string{"design", "review", "import", "/private/customer.json"}, "design", "review"},
+		{[]string{"design", "approve", "private-screen@v1"}, "design", "approve"},
+		{[]string{"design", "my-secret-project-name"}, "design", "unknown"},
+		{[]string{"design", "import"}, "design", "unknown"},
 		{[]string{"memory", "list"}, "memory", "list"},
 		{[]string{"memory", "capture"}, "memory", "capture"},
 		{[]string{"memory", "audit"}, "memory", "audit"},

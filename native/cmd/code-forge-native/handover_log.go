@@ -65,6 +65,7 @@ var handoverCommands = map[string]string{
 	"config":        "fix",
 	"context":       "pack",
 	"decisions":     "list",
+	"design":        "init check status build open review approve",
 	"docs":          "sync path",
 	"doctor":        "",
 	"facts":         "",
