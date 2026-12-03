@@ -69,7 +69,11 @@ func (b *FrozenBatch) Run(deps Deps) (ledger.Object, error) {
 		o.RowExtra.Set("review_session", b.session)
 		return spawn(o)
 	}
-	in := Input{RepoRoot: b.in.RepoRoot, Cfg: b.in.Cfg, WorkDir: b.in.WorkDir}
+	checkRoot := b.in.RepoRoot
+	if b.in.CheckRoot != "" {
+		checkRoot = b.in.CheckRoot
+	}
+	in := Input{RepoRoot: checkRoot, Cfg: b.in.Cfg, WorkDir: b.in.WorkDir}
 	final, err := runOneWith(sessionSpec{lens: "full", role: "reviewer", level: "L2"}, b.packet.Text, b.packet, in, deps, false)
 	if err != nil {
 		return nil, err

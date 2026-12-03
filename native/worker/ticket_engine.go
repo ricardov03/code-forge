@@ -254,7 +254,7 @@ func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map
 	file, _ := t.Get("file").(string)
 	e := blockEntryOf(rec, block, file)
 	facts := FactsFor(e.acceptance, e.tree, cfg, w.secrets())
-	digest, err := contextpack.ReviewDigest(w.RepoRoot, cfg, func(s string) string { return gates.Mask(s, w.secrets()) })
+	digest, err := contextpack.ReviewDigest(contentRoot, cfg, func(s string) string { return gates.Mask(s, w.secrets()) })
 	if err != nil {
 		if _, ok := err.(*contextpack.Error); ok {
 			// reviewWith's mapping of the engine's {status, reason, approved, engine, sessions}

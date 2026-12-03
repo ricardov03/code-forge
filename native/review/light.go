@@ -14,6 +14,8 @@ import (
 
 // LightInput is reviewLightBatch's input.
 type LightInput struct {
+	// CheckRoot supplies live project commands/decisions when diffs live in a sparse frozen export.
+	CheckRoot    string
 	RepoRoot     string
 	Files        []string
 	Base         string // "" = HEAD
@@ -38,7 +40,11 @@ const lightLensTail = "\nReview ALL files below in one round. Findings must name
 // PrepareLight reads every file's diff and assembles the batch packet; a
 // part Go does not port is ErrUnsupported, nothing written.
 func PrepareLight(in LightInput) (*LightBatch, error) {
-	context, err := architectureReviewContext(Input{RepoRoot: in.RepoRoot, Cfg: in.Cfg, FactsExcerpt: in.FactsExcerpt, RulesDigest: in.RulesDigest})
+	checkRoot := in.RepoRoot
+	if in.CheckRoot != "" {
+		checkRoot = in.CheckRoot
+	}
+	context, err := architectureReviewContext(Input{RepoRoot: checkRoot, Cfg: in.Cfg, FactsExcerpt: in.FactsExcerpt, RulesDigest: in.RulesDigest})
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +218,11 @@ func (b *LightBatch) Run(deps Deps) (ledger.Object, error) {
 	if err := os.MkdirAll(b.in.WorkDir, 0o700); err != nil {
 		return nil, err
 	}
-	in := Input{RepoRoot: b.in.RepoRoot, Cfg: b.in.Cfg, WorkDir: b.in.WorkDir}
+	checkRoot := b.in.RepoRoot
+	if b.in.CheckRoot != "" {
+		checkRoot = b.in.CheckRoot
+	}
+	in := Input{RepoRoot: checkRoot, Cfg: b.in.Cfg, WorkDir: b.in.WorkDir}
 	final, err := runOneWith(sessionSpec{lens: lens, role: "reviewer", level: "L2"}, p.Text, p, in, deps, false)
 	if err != nil {
 		return nil, err

@@ -228,7 +228,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 			return nil, true, nil
 		}
 		round = st.round
-		batch, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, snapshot.sha, id)
+		batch, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, CheckRoot: p.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, snapshot.sha, id)
 		if err != nil {
 			return nil, false, err
 		}

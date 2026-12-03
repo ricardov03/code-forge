@@ -195,3 +195,7 @@ source path and hash, S# ids). Trivial/warm packs and block brief pointers carry
 it in both brief and plan modes. Run start also attaches a matching standard
 `plans/<task>.facts.md` or sibling facts sheet for `--task`; stale Specs require
 rebuilding facts. Brief runs without Specs keep their existing checks.
+
+Frozen exports contain reviewed files only. Their hard checks and architecture
+decision validation use the live project root while the source diff stays
+frozen; cache identity includes that current architecture context.

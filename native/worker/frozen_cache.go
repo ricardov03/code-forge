@@ -13,7 +13,7 @@ import (
 // per-file review. All members, unchanged owned context and exact packet policy
 // must match before any member can reuse the approval.
 func (w *TicketRunner) frozenCacheFields(p *frozenPlan, snapshot frozenSnapshot, files []string, hashes, ownedHashes []watchHash) (reviewcache.Fields, bool) {
-	packet, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, strings.Repeat("0", 40), strings.Repeat("0", 24))
+	packet, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: snapshot.root, CheckRoot: p.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, strings.Repeat("0", 40), strings.Repeat("0", 24))
 	if err != nil || !fits || len(hashes) == 0 {
 		return reviewcache.Fields{}, false
 	}
