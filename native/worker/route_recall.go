@@ -110,6 +110,11 @@ func (rw *routeWatch) recallRows(ticket string) []ledger.Object {
 				}
 			}
 		}
+		// B1072 measures judge-confirmed findings, not empty review rounds.
+		// Without a reference set there is no recall evidence to append.
+		if found+missed == 0 {
+			continue
+		}
 		row := ledger.Object{{Key: "event", Value: "review.recall"}, {Key: "ticket", Value: ticket}, {Key: "model", Value: r.model}, {Key: "provider", Value: r.provider}, {Key: "found", Value: float64(found)}, {Key: "missed", Value: float64(missed)}}
 		for _, k := range []string{"block", "file", "content_hash", "section"} {
 			if v := r.extra.Get(k); v != nil {
