@@ -18,6 +18,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockops"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/runstatus"
 	"github.com/ricardov03/code-forge/native/state"
 )
@@ -92,7 +93,11 @@ func blockSnapshot(record ledger.Object) (map[string]any, bool) {
 	if _, ok := blockObject(record.Get("config")).Get("hash").(string); !ok {
 		return nil, true
 	}
-	return statusConfig(record)
+	cfg, ok := statusConfig(record)
+	if ok {
+		cfg = mvp.ReviewConfig(record, cfg)
+	}
+	return cfg, ok
 }
 func blockMap(v any) map[string]any { m, _ := v.(map[string]any); return m }
 

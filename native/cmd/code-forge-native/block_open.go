@@ -258,6 +258,8 @@ func runBlockOpen(args []string) int {
 		return failure(err)
 	}
 	opts := blockopen.Options{Home: home, Run: run, ID: id, Level: level, Kind: blockString(flags["kind"]), Owned: files, Tests: tests, Acceptance: acceptance, Attempt: 1, Floor: "L1", Safe: safe, Decision: decision}
+	opts.PartOf = blockString(flags["part-of"])
+	opts.FeatureParts, _ = flags["feature-parts"].([]string)
 	opts.After, _ = flags["after"].([]string)
 	opts.Shared, _ = flags["shared"].([]string)
 	opts.AllowAPIMismatch = allowAPIMismatch
@@ -442,7 +444,7 @@ func runBlockOpen(args []string) int {
 // blockOpenUsage is Node's verbUsage("open"), with its --acceptance and
 // --brief notes.
 func blockOpenUsage() string {
-	return blockVerbUsage("open", "<id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch]") +
+	return blockVerbUsage("open", "<id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--part-of <feature>] [--feature-parts <ids…>]") +
 		"  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n" +
 		"                       Human checks use {clause, kind: human_check} without tests.\n" +
 		"  --brief <file>       A file inside the repository, not inline text.\n" +

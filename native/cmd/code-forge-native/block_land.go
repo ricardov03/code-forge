@@ -4,11 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
 
+	"github.com/ricardov03/code-forge/native/blockclose"
+	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
@@ -163,6 +167,28 @@ func runBlockLand(args []string) int {
 			return fallback(hLandReadRun)
 		}
 		return fail(err.Error(), 1)
+	}
+	if len(blockObject(record.Get("mvp_features"))) > 0 {
+		if err := mvp.PublishFeatures(home, run); err != nil {
+			return fail(err.Error(), 1)
+		}
+		key, err := blockclose.ReadKey(home, run)
+		if err != nil {
+			return fail(err.Error(), 1)
+		}
+		raw, err := ledger.ReadAllOrdered(filepath.Join(home, ".code-forge", "ledger"), blockString(record.Get("project")))
+		if err != nil {
+			return fail(err.Error(), 1)
+		}
+		rows := []ledger.Object{}
+		for _, r := range raw {
+			rows = append(rows, blockObject(r))
+		}
+		for _, id := range pos {
+			if err := mvp.FeatureReady(record, id, rows, key); err != nil {
+				return fail(err.Error(), 1)
+			}
+		}
 	}
 	if record.Get("lane") != nil {
 		return fail("lane blocks are closed locally and combined; no lane land, push or CI", 1)

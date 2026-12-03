@@ -9,6 +9,11 @@ waits on a second real consumer (plan §10.4, Q17).
 ### Added
 
 - Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
+- Freeze feature-part membership, assemble delivered diffs across worktrees, queue one full review after the last close and hold land for its signed approval (B841).
+
+- Reuse the trivial lane, frozen block-diff review, refuter and two-round fix cap under the immutable MVP profile; preserve high-tier per-file review after reload (B1082).
+
+- Freeze an MVP run strictness profile with L1 light blocks, L2 protected paths and mandatory tests, security and review (B840).
 
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
 - Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).

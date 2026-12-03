@@ -29,10 +29,10 @@ import (
 // Go too (run_reload.go); odd cases keep named hand-overs.
 func init() { routes["run"] = runRun }
 
-const runUsage = "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]\n"
+const runUsage = "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]\n"
 
 var runSubUsage = map[string]string{
-	"start":        "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]\n",
+	"start":        "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]\n",
 	"status":       "usage: code-forge run status --run <id>\n",
 	"reload":       "usage: code-forge run reload --run <id>\n",
 	"end":          "usage: code-forge run end --run <id> [--json]\n",
@@ -309,8 +309,8 @@ func runCheckFlags(sub string, f runFlags, workerPid *float64) error {
 		if sub != "start" || f.reattach || f.add {
 			return &runFail{"--mode is set once, by a new run start (the mode is fixed for the run)", true}
 		}
-		if mode != "plan" && mode != "brief" {
-			return &runFail{"--mode must be one of plan, brief", true}
+		if mode != "plan" && mode != "brief" && mode != "mvp" {
+			return &runFail{"--mode must be one of plan, brief, mvp", true}
 		}
 	}
 	if f.add {

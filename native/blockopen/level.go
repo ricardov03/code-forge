@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/owned"
 	"github.com/ricardov03/code-forge/native/sign"
 )
@@ -21,6 +22,19 @@ var ErrLevelLedger = errors.New("block open: the ledger cannot be read for the r
 func PickLevel(home, run, id string, flags map[string]any, record ledger.Object, cfg map[string]any) (string, string, ledger.Object, error) {
 	if level, ok := flags["level"].(string); ok {
 		return level, "flag", nil, nil
+	}
+	if _, active := mvp.Config(record); active {
+		lines := int64(0)
+		if raw, ok := flags["lines"].(string); ok {
+			var err error
+			lines, err = strconv.ParseInt(raw, 10, 64)
+			if !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(raw) || err != nil || lines > 9007199254740991 {
+				return "", "", nil, refusal("usage", "--lines must be a positive integer")
+			}
+		}
+		files, _ := flags["owned"].([]string)
+		_, level := mvp.Select(record, files, lines, text(flags["kind"]), "L0")
+		return level, "mvp", ledger.Object{{Key: "question", Value: "lane"}, {Key: "answer", Value: level}, {Key: "source", Value: "mvp"}}, nil
 	}
 	if record.Get("mode") == "brief" {
 		lines := int64(0)
