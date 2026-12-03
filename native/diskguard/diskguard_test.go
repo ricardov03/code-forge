@@ -3,6 +3,7 @@ package diskguard
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -45,9 +46,15 @@ func TestB961CheckTrimsAndRefuses(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.free, func(t *testing.T) {
-			t.Setenv(TestFreeEnv, c.free)
+			original := freeBytes
+			t.Cleanup(func() { freeBytes = original })
+			value, err := strconv.ParseUint(c.free, 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			freeBytes = func(string) (uint64, error) { return value * gb, nil }
 			dir, old, fresh := cacheWith(t, now)
-			r, err := Check(t.TempDir(), c.min, func() string { return dir }, now)
+			r, err := Check(filepath.Join(t.TempDir(), "missing"), c.min, func() string { return dir }, now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +84,6 @@ func TestB961CheckTrimsAndRefuses(t *testing.T) {
 		})
 	}
 	// The real file system answers when no test value is set.
-	t.Setenv(TestFreeEnv, "")
 	if free, err := Free(t.TempDir()); err != nil || free == 0 {
 		t.Errorf("Free on the real disk = %d, %v", free, err)
 	}
