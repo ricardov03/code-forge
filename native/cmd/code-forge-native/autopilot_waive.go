@@ -339,6 +339,9 @@ func autopilotWaive(o *runOut, home, runID string, flags autopilotFlags) int {
 	if err != nil {
 		return report(err)
 	}
+	if reason := protectedFindingRefusal(awRows(rows), key, in.block, in.file, in.finding); reason != "" {
+		return report(&roundRefused{reason})
+	}
 	severity := blockstate.Severity(awRows(rows), in.block, in.file, in.finding, key)
 	switch severity {
 	case "not-recorded", "unverified", "unknown":

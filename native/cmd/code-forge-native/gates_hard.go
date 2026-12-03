@@ -6,7 +6,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/ricardov03/code-forge/native/blockstate"
 	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/gates"
 )
 
@@ -59,4 +61,31 @@ func gatesPrecommit(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// Protect category findings by their authenticated evidence, not just gate ids.
+func protectedFindingRefusal(rows []gatecheck.Row, key []byte, block, file, finding string) string {
+	for _, row := range rows {
+		if row["block"] != block || row["file"] != file || !gatecheck.Verified(row, key) {
+			continue
+		}
+		values := []any{}
+		for _, field := range []string{"open", "findings"} {
+			values = append(values, blockstate.Array(row[field])...)
+		}
+		if row["finding"] == finding {
+			values = append(values, map[string]any(row))
+		}
+		for _, raw := range values {
+			f := blockstate.Map(raw)
+			if f["id"] != finding && f["finding"] != finding {
+				continue
+			}
+			switch f["category"] {
+			case "auth", "money", "tenant", "migrations":
+				return "hard gate category " + blockstate.Text(f["category"]) + " cannot be waived; fix the finding"
+			}
+		}
+	}
+	return ""
 }

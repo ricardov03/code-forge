@@ -38,6 +38,16 @@ const lightLensTail = "\nReview ALL files below in one round. Findings must name
 // PrepareLight reads every file's diff and assembles the batch packet; a
 // part Go does not port is ErrUnsupported, nothing written.
 func PrepareLight(in LightInput) (*LightBatch, error) {
+	context, err := architectureReviewContext(Input{RepoRoot: in.RepoRoot, Cfg: in.Cfg, FactsExcerpt: in.FactsExcerpt, RulesDigest: in.RulesDigest})
+	if err != nil {
+		return nil, err
+	}
+	digest, err := architectureBeforeReview(context)
+	if err != nil {
+		return nil, err
+	}
+	in.FactsExcerpt, in.RulesDigest = context.FactsExcerpt, digest
+
 	diffs := []*FileDiff{}
 	for _, f := range in.Files {
 		d, err := ReadFileDiff(in.RepoRoot, f, in.Base)

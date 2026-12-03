@@ -179,3 +179,8 @@ Inspect embedded packs with `code-forge architect packs list` or
 to preview the same optional-package selection as the architecture interview.
 JSON preserves pack order and includes packages, rule files, check categories
 and machine status. An unknown stack prints the available stack names.
+
+Hard checks run before trivial review tickets are queued and before frozen
+block-diff review, including cache eligibility. Close reruns the current hard
+checks even when review approval came from cache. Auth, money, tenant and
+migrations findings cannot be waived through agent or autopilot paths.

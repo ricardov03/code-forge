@@ -270,3 +270,7 @@ use its `A#` ids in architecture findings (`category: architecture`,
 checks are handled by gates. `architect rules --json` lists selected machine and soft rules with their check
 ids; `machine: false` rows are the promotion list. The coder context pack carries
 the same section. UI board/tokens references arrive as `design-source` lines (B837).
+
+Frozen/trivial reviews require the same current architecture hard checks as
+per-file reviews. A review-cache hit does not replace close-time hard checks;
+protected architecture categories cannot be waived by agents or autopilot.

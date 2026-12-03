@@ -833,6 +833,9 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 			if namedSelection == nil {
 				return fmt.Errorf("trivial requires a complete named-test selection")
 			}
+			if err := hardChecks(cwd, map[string]any{"gates": configured}, stderr); err != nil {
+				return err
+			}
 			if err := trivialQueueReviews(cwd, main, o.run, o.block, b); err != nil {
 				return err
 			}

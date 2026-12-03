@@ -226,6 +226,9 @@ func runBlockWaive(args []string) int {
 	if code >= 0 {
 		return code
 	}
+	if reason := protectedFindingRefusal(rows, key, p.id, file, finding); reason != "" {
+		return p.refusal("hard-gate", reason)
+	}
 	severity := blockstate.Severity(rows, p.id, file, finding, key)
 	grant := blockObject(p.record.Get("autopilot"))
 	var active bool
