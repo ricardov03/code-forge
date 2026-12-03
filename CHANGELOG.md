@@ -49,6 +49,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
+
 - Record runnable MVP next/status help and JSON refusal examples, refresh the complete command reference, and correct the phase 2 run flag (B1175).
 - Share heredoc path filtering across Codex transcript modes, exempt help invocations from coder command-prefix rules, deduplicate item events and retain real command and signing-key read violations (B1173).
 - Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).

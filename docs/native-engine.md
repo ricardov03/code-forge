@@ -41,6 +41,8 @@ its open time, and change only that block's owned paths. Every block needs signe
 dispatch and close rows, and each surviving changed file needs a signed approval
 and successful review result for its bytes at that block's last commit. Later
 denials and open findings still block readiness. Deleted files need no review.
+Proof checks reuse block close's tree-aware rules and each block's effective base,
+so signed fixture proofs count while truly unproven files still block readiness (B1177).
 Commits outside this run are accepted only when every changed path is accounted
 for by signed closed-change evidence, as at block close; unowned committed edits
 still refuse readiness (B1155). Readiness does not write state or run tests. The workspace must be the repo root.
