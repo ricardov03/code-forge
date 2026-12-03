@@ -1,0 +1,6 @@
+# Merge into the project config. Default: false. First run:
+# code-forge bench review --cases bench/review --json
+review:
+  adaptive:
+    use_bench: false
+# Enable only after inspecting a recent benchmark for these exact routes.
