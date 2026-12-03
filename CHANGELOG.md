@@ -22,6 +22,15 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes; prove themes with real-time browser polling and an isolated keychain (B1063).
 
+### Fixed
+
+- Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
+- Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).
+
+## [0.31.0] — 2026-12-02
+
+### Added
+
 - Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).
 
 - Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
@@ -66,9 +75,6 @@ waits on a second real consumer (plan §10.4, Q17).
 - Finish a combined lane run with an isolated review of its generated tip, exact-SHA CI and guarded fast-forward of local main; resume without repeating approved review (B1010c).
 
 ### Fixed
-
-- Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
-- Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).
 
 - Carry exact facts/source hashes and S# pointers through trivial packs, block briefs and automatic run mode; reject stale referenced Specs; copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
 
