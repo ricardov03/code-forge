@@ -514,3 +514,5 @@ stack-detected vet until the project config supplies a scoped wrapper.
 An empty scoped gate selection is a passing no-op recorded as `no tests selected
 for <gate>: skipped`; this applies to test files, changed files and test names
 after runner filtering, while explicit full gates retain their full command.
+
+Worker test fixtures must register cleanup before launch, stop and wait for their own workers, and assert none survive under the fixture HOME or binary path even when registry files are absent; a reused run id never grants ownership.

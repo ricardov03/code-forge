@@ -746,6 +746,13 @@ func Spawn(o Opts, deps Deps) (ledger.Object, error) {
 	for i := 0; i < len(steps); i++ {
 		s := steps[i]
 		release := acquire(s.provider, providerLimit(o.Cfg, s.provider))
+		releaseMachine, err := acquireReviewSlot(o, deps, s.provider)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		releaseLocal := release
+		release = func() { releaseMachine(); releaseLocal() }
 		// B40/B41/B48: the provider slot first, then the run-pinned gate
 		releaseGate := func() {}
 		if !o.RunGateClear {

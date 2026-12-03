@@ -1,0 +1,5 @@
+# Merge into each project's config; use the same value in simultaneous runs.
+review:
+  machine_parallel: 4 # Anthropic reviewer/judge sessions across workers sharing HOME
+# Local provider_parallel/provider_concurrency limits can be stricter.
+# Set 1 to serialize reviewers. Flock slots release when their worker exits.

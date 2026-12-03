@@ -31,6 +31,7 @@ import (
 // real compile error fails both attempts).
 func b511BuildNative(t *testing.T) string {
 	t.Helper()
+	t.Setenv("CODE_FORGE_RUN_ID", "")
 	b511Build.once.Do(func() {
 		pkg, err := os.Getwd()
 		if err != nil {
@@ -68,6 +69,7 @@ func b511BuildNative(t *testing.T) string {
 	if b511Build.err != "" {
 		t.Logf("the first build failed and was retried:\n%s", b511Build.err)
 	}
+	b1113FixtureWorkers(t, "", b511Build.path)
 	return b511Build.path
 }
 

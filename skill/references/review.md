@@ -325,3 +325,5 @@ human confirmation and never join the scored set automatically. Only the frozen
 `bench/review/cases.json` is scored. See the drafts README for manual promotion
 and the remaining immediate gate/scan-git writer integration. Raw spawn answers
 pass the normal schema/hunk/output guard before feeding recall observations.
+
+Anthropic reviewer and judge sessions share `review.machine_parallel` flock slots across workers with the same HOME (default 4, range 1–16). Use the same value in concurrent runs; existing local provider limits still apply. Slots release on worker exit.

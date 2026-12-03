@@ -80,12 +80,8 @@ func newStartFixture(t *testing.T, config string) startFixture {
 	t.Cleanup(func() {
 		runReadProcesses, runLaunchTimeout, runWorkerBinary = beforeProcs, beforeTimeout, beforeBinary
 		_ = os.Chdir(here)
-		data, _ := os.ReadFile(f.pids)
-		for _, line := range strings.Fields(string(data)) {
-			if pid, err := strconv.Atoi(line); err == nil && pid > 1 {
-				_ = syscall.Kill(pid, syscall.SIGKILL)
-			}
-		}
+		b1113StopWorkers(t, f.launched(t)...)
+		b1113ReapFixture(t, f.home, fake)
 	})
 	return f
 }
@@ -95,8 +91,10 @@ func (f startFixture) launched(t *testing.T) []int {
 	data, _ := os.ReadFile(f.pids)
 	out := []int{}
 	for _, line := range strings.Fields(string(data)) {
-		pid, _ := strconv.Atoi(line)
-		out = append(out, pid)
+		pid, err := strconv.Atoi(line)
+		if err == nil && pid > 1 {
+			out = append(out, pid)
+		}
 	}
 	return out
 }
