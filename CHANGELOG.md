@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Clarify verified native run-end capture, frozen disabled-memory behavior and idempotent replay through lane combine’s shared capture adapter (B1161).
+
 - Scope ledger draft capture to the triggering run and retain the selected review run on git-revert outcomes, excluding unrelated historical evidence and counts (B1159).
 
 - Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
