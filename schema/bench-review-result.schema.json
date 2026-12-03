@@ -1,0 +1,7 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"https://code-forge.local/schema/bench-review-result.schema.json",
+ "title":"Reviewer benchmark results",
+ "type":"object","additionalProperties":false,"required":["version","run","corpus_sha256","routes"],
+ "properties":{"version":{"const":1},"run":{"type":"string"},"corpus_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"routes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["level","provider","model","cases","tp","fp","fn","unavailable","precision","recall","f1","usd","median_s"],"properties":{"level":{"type":"string"},"provider":{"type":"string"},"model":{"type":"string"},"effort":{"type":"string"},"cases":{"type":"integer","minimum":0},"tp":{"type":"integer","minimum":0},"fp":{"type":"integer","minimum":0},"fn":{"type":"integer","minimum":0},"unavailable":{"type":"integer","minimum":0},"precision":{"type":["number","null"],"minimum":0,"maximum":1},"recall":{"type":["number","null"],"minimum":0,"maximum":1},"f1":{"type":["number","null"],"minimum":0,"maximum":1},"usd":{"type":["number","null"],"minimum":0},"median_s":{"type":["number","null"],"minimum":0},"errors":{"type":"array","items":{"type":"string"}}}}}}
+}

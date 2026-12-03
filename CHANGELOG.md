@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Add `bench review` with frozen-case route comparisons, precision/recall/F1, signed costs and latency, and JSON output (B1074).
+
 - Freeze 24 reviewer benchmark cases with expected findings, clean controls and SHA-256 verification (B1073).
 
 - Record judge-confirmed reviewer misses and associate reverted outcomes with reviewer recall statistics without changing default routing (B1072).
