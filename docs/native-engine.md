@@ -1105,3 +1105,8 @@ schemas and the upgrade fixer support `mvp.report_hours` and `mvp.at_risk_factor
 `mvp release` runs in Go (B848): signed scope/landing and full-gate guards,
 a bounded local smoke check, CHANGELOG generation, atomic local branch/tag
 publication and a signed `mvp.released` row. It never pushes or deploys.
+
+`mvp next` runs in Go (B849): it promotes the released MVP Out list into a
+normal-level phase 2 block plan, preserving ids and dependencies, queues full
+L2 hardening debt reviews and holds single/batch phase 2 land for signed
+exact-snapshot approvals. Promotion and queue retries are idempotent.

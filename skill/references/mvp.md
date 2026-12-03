@@ -67,3 +67,18 @@ smoke command) and `mvp.run_check.timeout` (positive duration, default `2m`).
 The delegate may release. A failing check creates no release commit or tag.
 Success adds a dated CHANGELOG section, a local commit and tag, and signed
 `mvp.released` evidence. Never push or deploy as part of MVP delivery.
+
+## After the MVP
+
+Use `mvp next --run <r> [--json]` after the signed local release. Keep the
+approved full plan unchanged until promotion. The returned `pipeline` preserves
+Out ids and dependencies at normal per-risk levels; `plan` points to the phase 2
+block plan under `.code-forge/mvp-next/<run>/`. The run switches to normal plan
+mode; phase 2 uses a normal grant with the Out ids, not the In-bound MVP grant.
+
+Read `debt`: delivered high-path L1 blocks and unfinished full L2 feature-group
+reviews are queued under their named review-only blocks. Wait for independent
+full L2 approval with `review-file --wait-block <review_block> --run <r>` and
+resolve findings normally. Phase 2 single or batch land stays blocked until all
+exact-snapshot debt reviews pass. A repeated `mvp next` recovers the signed
+pipeline and retries publication. It does not reset the approved clock.

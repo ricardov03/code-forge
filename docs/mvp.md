@@ -177,3 +177,28 @@ publication; retry resumes an exact published tag if final signing was interrupt
 The delegate can release during an active grant. Release never pushes or runs a
 deployment command. Repeating an already signed release refuses. This command
 has no knowledge of code-forge's own npm release workflow.
+
+## After the MVP
+
+Run `code-forge mvp next --run <r> [--json]` after `mvp release`. It keeps the
+working MVP and promotes every approved Out id into phase 2, preserving the
+full plan's `depends_on`, ownership, acceptance, test command and normal level.
+Current high-path rules and built-in protected paths can raise that level to L2;
+the MVP light profile no longer applies. The approved full plan must still match
+its signed SHA. `--json` returns `pipeline`, `plan` and `debt`.
+
+The generated `.code-forge/mvp-next/<run>/pipeline.md` is a block plan for the
+normal planning and block workflow. It does not replace the specialist-skill
+`code-forge.pipeline.yml`. Dependencies on delivered In blocks keep their ids.
+Start a normal phase 2 autopilot grant with the Out ids when using autopilot;
+the existing MVP grant remains bound to its approved In scope.
+
+Promotion queues full L2 reviews for delivered L1 blocks on current high paths
+and feature-part groups without a completed full L2 review. Each debt entry
+names its source and review-only block. Wait with `review-file --wait-block
+<review_block> --run <r>`. Resolve findings through the ordinary review workflow.
+Single and batch `block land` refuse phase 2 work while any debt remains,
+naming the pending sources and review blocks. A status field alone cannot clear
+debt: the guard requires signed full-review outcomes and approvals of the exact
+snapshot bytes. Repeating `mvp next` recovers the same signed promotion and
+retries queue publication without creating new debt or resetting the clock.
