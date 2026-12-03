@@ -57,7 +57,13 @@ func hookAuditDir(root string) (string, error) {
 	return filepath.Join(common, "code-forge-hook"), err
 }
 func runHookVerb(args []string) int {
-	fail := func(code int, message string) int { fmt.Fprintln(safeStderr, "hook: "+message); return code }
+	fail := func(code int, message string) int {
+		fmt.Fprintln(safeStderr, "hook: "+message)
+		if code == 2 && message != strings.TrimSpace(hookUsage) {
+			fmt.Fprint(safeStderr, hookUsage)
+		}
+		return code
+	}
 	if len(args) == 0 {
 		return fail(2, strings.TrimSpace(hookUsage))
 	}

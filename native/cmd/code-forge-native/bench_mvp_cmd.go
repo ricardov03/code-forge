@@ -21,7 +21,11 @@ func init() {
 
 func runBenchMVP(args []string) int {
 	p, bad := cliParseFlags(args, cliSpec{values: []string{"corpus", "id", "driver", "version", "out", "timeout"}, booleans: []string{"list", "help", "json"}})
-	fail := func(s string) int { fmt.Fprintln(os.Stderr, "bench mvp: "+s); return 2 }
+	fail := func(s string) int {
+		fmt.Fprintln(safeStderr, "bench mvp: "+s)
+		fmt.Fprint(safeStderr, benchMVPUsage)
+		return 2
+	}
 	if bad != "" {
 		return fail(bad)
 	}
