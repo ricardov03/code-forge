@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Require consistent signed proof for changed Go tests across all blocks, ignore session telemetry for source tiers, and refuse skipped test gates for blocks owning Go tests (B1124).
+
 - Prove shipped pack templates with Go tests that fail when each asset is reverted or absent; leave unread assets unproven (B1117).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).

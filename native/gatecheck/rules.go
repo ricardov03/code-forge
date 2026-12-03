@@ -1242,13 +1242,17 @@ func Evaluate(in Input) Result {
 			}
 		}
 	}
+	// Gate execution is checked by closeTestGate in block_close.go;
+	// TestB1124SkippedGate covers skipped test steps. This evaluator owns
+	// proof verdicts, independently of gate execution and block identity.
 	for _, f := range in.ProofFiles {
 		if f.Hash == gitx.DeletedHash {
 			continue
 		}
-		high := owned.OwnsFile(in.HighPaths, nil, f.File)
+		goTest := strings.HasSuffix(f.File, "_test.go")
+		high := goTest || owned.OwnsFile(in.HighPaths, nil, f.File)
 		for _, r := range g.mine {
-			if r["file"] == f.File {
+			if r["file"] == f.File && (r["risk"] != nil || r["security_sensitive"] != nil) {
 				risk, _ := r["risk"].(float64)
 				high = high || !g.ok(r) || risk >= 2 || r["security_sensitive"] == true
 			}
@@ -1259,7 +1263,8 @@ func Evaluate(in Input) Result {
 		covered := false
 		for _, r := range g.mine {
 			stub := r["red_kind"] == "stub" && r["runner"] == "go" && r["red"] == "RED" && r["green"] == "GREEN" && (r["classification"] == "new_package" || r["classification"] == "new_api") && len(array(r["stubbed_symbols"])) > 0
-			if r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
+			selected := !goTest || r["runner"] == "go" && strings.SplitN(Text(r["test"]), "::", 2)[0] == f.File
+			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
 		}

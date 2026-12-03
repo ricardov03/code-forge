@@ -229,3 +229,5 @@ Maintainer lane proofs need an open block. Run the lane proof step before close;
 combine-time review cannot create missing signed proof after a block is closed.
 
 Shipped pack assets below a `pack.yml` remain high tier, including test-shaped PHP templates. The Go revert proof includes them as sources and checks each asset alone at base (or absent when newly added). Only an assertion RED and restored-tip GREEN add that asset to `covers`; an unread asset stays unproven. The signed row records `sources` for this check. Go `_test.go` files remain runner tests.
+
+Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID`, missing proof and guard rows do not cover changed tests. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
