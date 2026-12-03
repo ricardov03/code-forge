@@ -93,6 +93,10 @@ printed in `aggregated_output` stay output even if they look like complete `exec
 the same text in an executed `command` still fails, with the original JSONL line number.
 Keep stdout in a separate `<lane>.jsonl` file and stderr in the text log. Human-readable Codex
 logs retain the B1168/B1170 rules; printed command records can still look like execution there.
+JSONL and text command records share the literal heredoc-body skip; code-forge `--help`, `-h`
+and `help <command>` invocations match no `*-from-coder` rule, separate commands stay checked,
+and repeated started/completed commands for one item id count once at the first command-bearing
+line (conflicting commands still get checked); `~/.code-forge/keys` reads remain sensitive (B1173).
 
 `block open` refuses a missing `--owned` or `--tests` entry containing whitespace or a comma outside a `{...}` brace group (exit 2: use spaces, not commas). A glob character does not exempt an outside comma: `src/*,lib` is refused when it is not an existing path. Brace globs like `src/{a,b}`, bracket paths like `app/[id]/page.tsx`, and new plain paths stay allowed under this check. Literal existing file and directory names remain valid.
 

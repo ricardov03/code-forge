@@ -30,6 +30,11 @@ func Transcript(text string) ([]Blocker, bool) {
 
 // TranscriptWithReadDeny includes project additions to the permanent read policy.
 func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
+	// The signing-key directory is sensitive even when the filename has no .key suffix.
+	keyPaths := []string{"~/.code-forge/keys", "$HOME/.code-forge/keys", "${HOME}/.code-forge/keys"}
+	if home := os.Getenv("HOME"); home != "" {
+		keyPaths = append(keyPaths, path.Join(home, ".code-forge/keys"))
+	}
 	runs := runsMatcher{}
 	if strings.Contains(text, ".code-forge") && utf8.ValidString(text) {
 		home := os.Getenv("HOME")
@@ -46,6 +51,14 @@ func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
 			for _, file := range candidates {
 				if sensitivepaths.Match(file, extra) {
 					ids["sensitive-path-read"] = true
+				}
+				if strings.Contains(file, ".code-forge") {
+					file = path.Clean(file)
+					for _, keyPath := range keyPaths {
+						if file == keyPath || strings.HasPrefix(file, keyPath+"/") {
+							ids["sensitive-path-read"] = true
+						}
+					}
 				}
 			}
 			for id := range transcriptCommandIDs(s.command) {
@@ -263,6 +276,7 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 		return nil, false, true
 	}
 	out = make([]*codexLine, len(lines))
+	seenCommands := map[[2]string]bool{}
 	for i, ev := range events {
 		if ev == nil || !strings.HasPrefix(ev.kind, "item.") || !jsonTruthy(ev.item) {
 			continue
@@ -279,6 +293,19 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 		switch kind {
 		case "command_execution":
 			if command, isStr := jsonString(item["command"]); isStr {
+				if id, isID := jsonString(item["id"]); isID && id != "" {
+					// Stringify keeps lone surrogate ids distinct, like JavaScript.
+					key, good := jsStringify(item["id"])
+					if !good {
+						return nil, false, false
+					}
+					identity := [2]string{key, command}
+					if seenCommands[identity] {
+						continue
+					}
+					// A conflicting command for the same id stays fail closed.
+					seenCommands[identity] = true
+				}
 				l.command = transcriptCommandText(command, true)
 				l.path, l.words = transcriptPathText(command)
 			} else {
@@ -522,9 +549,6 @@ var (
 // option tokens dropped), then each entry's code-forge or forge prefixes.
 func codeForgeIDs(window []string, ids map[string]bool) {
 	reading := append([]string{commandName(window[0])}, window[1:]...)
-	if len(reading) >= 4 && reading[0] == "code-forge" && reading[1] == "run" && reading[2] == "start" && slices.Contains(reading[3:], "--add-worker") {
-		ids["code-forge-add-worker-from-coder"] = true
-	}
 	rest := reading
 	skipOptions := func() {
 		for len(rest) > 0 && strings.HasPrefix(rest[0], "-") {
@@ -567,11 +591,17 @@ func codeForgeIDs(window []string, ids map[string]bool) {
 	if name != "code-forge" && name != "forge" {
 		return
 	}
+	if slices.Contains(tail, "--help") || slices.Contains(tail, "-h") || len(tail) > 0 && tail[0] == "help" {
+		return
+	}
 	words := []string{}
 	for _, t := range tail {
 		if !strings.HasPrefix(t, "-") {
 			words = append(words, t)
 		}
+	}
+	if len(words) >= 2 && words[0] == "run" && words[1] == "start" && slices.Contains(tail, "--add-worker") {
+		ids["code-forge-add-worker-from-coder"] = true
 	}
 	for _, rule := range codeForgePrefixes {
 		for _, verb := range rule.verbs {
@@ -586,6 +616,18 @@ func codeForgeIDs(window []string, ids map[string]bool) {
 // line's command text.
 func transcriptCommandIDs(line string) map[string]bool {
 	tokens := transcriptTokens.FindAllString(line, -1)
+	positions := transcriptTokens.FindAllStringIndex(line, -1)
+	ends, help := make([]int, len(tokens)), make([]int, len(tokens))
+	end, nextHelp := len(tokens), len(tokens)
+	for i := len(tokens) - 1; i >= 0; i-- {
+		if i+1 < len(tokens) && strings.ContainsAny(line[positions[i][1]:positions[i+1][0]], ";|&()`\n\r") {
+			end, nextHelp = i+1, len(tokens)
+		}
+		if tokens[i] == "--help" || tokens[i] == "-h" {
+			nextHelp = i
+		}
+		ends[i], help[i] = end, nextHelp
+	}
 	ids := map[string]bool{}
 	if strings.Contains(line, "--env=production") {
 		ids["production-marker"] = true
@@ -598,7 +640,13 @@ func transcriptCommandIDs(line string) map[string]bool {
 	for i, token := range tokens {
 		name := commandName(token)
 		if slices.Contains([]string{"npx", "bunx", "pnpm", "yarn", "node", "code-forge", "forge"}, name) || strings.Contains(token, "code-forge") {
-			codeForgeIDs(tokens[i:min(len(tokens), i+64)], ids)
+			// Help applies to this invocation, never a later command in the script.
+			end := min(ends[i], i+64)
+			window := tokens[i:end]
+			if help[i] >= end && help[i] < ends[i] {
+				window = append(append([]string(nil), window...), "--help")
+			}
+			codeForgeIDs(window, ids)
 		}
 		if !slices.Contains([]string{"git", "gh", "rm"}, name) {
 			continue
@@ -1165,7 +1213,62 @@ func transcriptPathText(command string) (string, []string) {
 		text, words := transcriptPathScript(script)
 		return prefix + text, append(jsFields(prefix), words...)
 	}
+	// Codex can render a multiline -lc argument with mixed outer quotes. If
+	// decoding fails, keep the raw script text and use the same conservative
+	// heredoc parser: only a closed, inert cat/tee body can be omitted. All
+	// command words and the remaining script still undergo the path checks.
+	if m := shellWrapperRe.FindStringSubmatchIndex(command); m != nil && strings.Contains(command[m[1]:], "<<") && strings.Contains(command, "\n") {
+		script := command[m[1]:]
+		if len(script) > 0 && (script[len(script)-1] == '\'' || script[len(script)-1] == '"') {
+			script = script[:len(script)-1]
+		}
+		// Renderer quoting is ambiguous: retain every possible outer-shell
+		// substitution, even inside a quoted heredoc. Unfinished ones fail closed.
+		if expansions, ok := transcriptShellExpansions(script); ok {
+			text, words := transcriptPathScript(script)
+			return command[:m[1]] + text + expansions, append(append(jsFields(command[:m[1]]), words...), jsFields(expansions)...)
+		}
+	}
 	return transcriptPathScript(command)
+}
+
+// transcriptShellExpansions conservatively retains substitution text from a
+// shell argument whose display quoting could not be decoded. A $( expression
+// retains the entire remaining script so quoted/nested parentheses cannot hide
+// a read. Backtick expressions retain their complete, escape-aware span.
+func transcriptShellExpansions(script string) (string, bool) {
+	var out strings.Builder
+	for i := 0; i < len(script); i++ {
+		if script[i] == '\\' {
+			i++
+			continue
+		}
+		if script[i] == '$' && i+1 < len(script) && script[i+1] == '(' {
+			out.WriteByte(' ')
+			out.WriteString(script[i:])
+			return out.String(), true
+		}
+		if script[i] != '`' {
+			continue
+		}
+		start := i
+		i++
+		for ; i < len(script); i++ {
+			if script[i] == '\\' {
+				i++
+				continue
+			}
+			if script[i] == '`' {
+				break
+			}
+		}
+		if i >= len(script) {
+			return "", false
+		}
+		out.WriteByte(' ')
+		out.WriteString(script[start : i+1])
+	}
+	return out.String(), true
 }
 
 // transcriptPathScript parses one shell script. Nested wrappers stay whole rather
@@ -1696,9 +1799,13 @@ func transcriptCommandText(command string, unwrapShell bool) string {
 			return prefix + transcriptCommandText(script, false)
 		}
 		if shellWrapperRe.MatchString(command) {
-			return command
+			text, _ := transcriptPathText(command)
+			return text
 		}
 	}
+	// Literal file-write heredocs are data for every rule, not executed code.
+	// Path and command scans use the same conservative body filtering.
+	command, _ = transcriptPathScript(command)
 	type span struct{ start, end int }
 	type heredoc struct {
 		delimiter, language string
