@@ -1,5 +1,61 @@
 # MVP mode
 
+## Delivery flow
+
+Use `/code-forge mvp` in the skill for this complete workflow. The
+[skill reference](../skill/references/mvp.md#end-to-end-flow) gives the ordered
+operator instructions. Delegate steps are for the orchestrator/delegate within
+the owner's authorization; coders work only on their assigned blocks.
+
+1. **Prepare and approve the full project.** Start
+   `code-forge run start --mode mvp --run <r>` with the protected-path and local
+   check configuration set. Plan and harden the whole scope with owner approval.
+   Include [architecture decisions](architecture-step.md) and validate them
+   with `code-forge architect check` and `code-forge plan check <full-plan>`
+   (B836). Record approved plan/harden outcomes on this run, each with
+   `code-forge outcome record <outcome.json> --step <plan_sha>`.
+   See [Strictness profile](#strictness-profile) and [Approval](#approval).
+2. **Prepare all designs; owner signs.** The delegate runs
+   `code-forge design init --plan <full-plan>` and prepares every page, including
+   deferred pages. Only the owner signs at a terminal with
+   `code-forge design approve --from <review>` before any grant.
+   See [mvp cut](#mvp-cut) for full-design coverage.
+3. **Delegate proposes:**
+   `code-forge mvp cut --plan <full-plan> --hours 24 --coders 4`.
+   Read In/Out and risks with the owner; see [mvp cut](#mvp-cut).
+4. **Owner approves at a terminal:**
+   `code-forge mvp approve --run <r> --scope <scope.json>`.
+   No `--yes`, no active grant; this starts the soft clock once.
+   Signed prerequisites bind to the exact plan SHA; see [Approval](#approval).
+5. **Owner grants; delegate builds, tests, reviews and lands:**
+   `code-forge autopilot start --run <r> --mvp --until-done --delegate L2 --allow close:routine`.
+   The grant uses the approved In list. `plan:approve`, `design:approve`,
+   `mvp:approve` and `scope:drop` are fixed-denied to delegates.
+   See [Soft delivery clock](#soft-delivery-clock).
+6. **Delegate monitors:** `code-forge mvp status --run <r>` and signed progress
+   reports every four hours by default. An overrun keeps delivery running.
+   See [Status](#status) and [Soft delivery clock](#soft-delivery-clock).
+7. **Owner may reduce scope when at risk:**
+   `code-forge mvp drop --run <r> --block <id,...> --reason <text>`.
+   Only an owner terminal outside managed sessions may confirm; proposals never
+   apply themselves. Dependents move to phase 2 too. See [Drop](#drop).
+8. **Delegate releases:** `code-forge mvp release --run <r>` after landed In
+   scope and current full green gates. The local run check must pass before the
+   CHANGELOG commit and local tag; no push or deployment. See [Release](#release).
+9. **Delegate promotes:** `code-forge mvp next --run <r>` keeps the MVP, creates
+   the phase 2 plan from Out work and queues full L2 hardening debt. Clear debt
+   before phase 2 land, then use a normal phase 2 grant.
+   See [After the MVP](#after-the-mvp).
+
+**No-clock variant:** after steps 1–2, the owner runs
+`code-forge mvp start --no-clock --plan <full-plan> --run <r>` at a terminal.
+It replaces the cut, scope approval and separate grant with whole-plan approval
+and its own until-done grant. The delegate delivers modules in dependency order;
+land automatically gates and releases each completed module with the local run
+check. Retry failed delivery with `mvp release`. Four-hour reports have no
+target, risk or overrun; the final module release ends the grant.
+See [No-clock whole-project delivery](#no-clock-whole-project-delivery).
+
 ## Strictness profile
 
 Start with `code-forge run start --mode mvp`. MVP is a run mode because
