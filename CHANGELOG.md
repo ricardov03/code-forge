@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Cache worker ledger views by byte offset and inode, preserving complete-line values and rotation order while avoiding repeated full parses (B1107).
+
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).
 
