@@ -77,10 +77,14 @@ func apfAuto(w io.Writer, home, runID string, in ...apfInput) {
 	if len(in) == 0 {
 		return
 	}
-	results, err := apfRecord(home, runID, in, autopilotNow().Truncate(time.Millisecond))
+	now := autopilotNow().Truncate(time.Millisecond)
+	results, err := apfRecord(home, runID, in, now)
 	if err != nil {
 		fmt.Fprintf(w, "WARN autopilot found (%s): %s\n", in[0].source, blockIOMessage(err))
 		return
+	}
+	if warning := apfNextRelease(home, runID, results, now); warning != "" {
+		fmt.Fprintln(w, warning)
 	}
 	for _, r := range results {
 		fmt.Fprint(w, "autopilot "+apfText(runID, r))
