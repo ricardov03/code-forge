@@ -471,6 +471,9 @@ func (w *TicketRunner) runEngine(p *enginePlan, base func(string, string) ledger
 		}
 	}
 	outcome, err := FixLoopRound(p.ticket, p.request)
+	if err == nil && w.ResolveWarnings != nil {
+		outcome, err = w.ResolveWarnings(p.ticket, p.request, outcome)
+	}
 	if err != nil {
 		if IsUnsupported(err) {
 			return nil, err

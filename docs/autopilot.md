@@ -281,6 +281,9 @@ needs an active run, except for a temporary config change.
 
 ## Found work: backlog by default, customer-breaking joins the run
 
+After a low-risk file exhausts its fix-round cap and its one L3 patch check, the worker asks the existing L3 agent-waiver judge about remaining warnings (B1102). The packet carries the warning and current file content. Agreement records a signed `review.waived` row with `by: agent`; refusal or an unavailable judge records found work in the next-release backlog, leaving that file stopped while the worker continues other tickets. Repeated tickets for the same content reuse that decision. Critical findings stay stopped without a waiver; no open findings means no judge session. Protected paths retain ordinary review. An active autopilot grant is required, and existing owner waiver-acknowledgement settings still apply.
+
+
 Scope is fixed (B921): a problem found while the run works goes to the backlog (the next release)
 by default; only a customer-breaking finding becomes a block of the same run. Record it either way
 with `code-forge autopilot found` (Go engine, B800):
@@ -341,7 +344,7 @@ For each finding the autopilot:
   Each new backlog finding is also one line of the workspace's next-release plan file,
   `.code-forge/next-release.md` (B984): `- [ ] F1 · run <run> · <source> · <day>: <title> — <first
   evidence line>`, with a fingerprint marker so a finding seen again, or found again by a later run,
-  adds no second line. The text output (`plan`) and `--json` (`next_release`) name the file; plan
+  adds no second line. Automatic gate, land, handover and speed intake uses this same persistent backlog step, including fingerprint deduplication (B1089). The text output (`plan`) and `--json` (`next_release`) name the file; plan
   those lines into the next release and tick or remove each once it has a block.
 - queues the customer-breaking rest, up to `autopilot.max_found_blocks` per run (default 10; past it a finding waits
   for the owner): the next free block id of the run (one past the highest of its blocks), a brief

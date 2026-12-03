@@ -47,6 +47,10 @@ func IsUnsupported(err error) bool { return errors.Is(err, ErrUnsupported) }
 
 // TicketRunner holds what createWorker fixes at boot for every ticket.
 type TicketRunner struct {
+	// ResolveWarnings handles low-risk warnings after a stopped L3 patch check.
+	// The host supplies the existing agent-waiver judge and found-work intake.
+	ResolveWarnings func(FixLoopTicket, FixLoopRequest, ledger.Object) (ledger.Object, error)
+
 	// Found is the host's best-effort autopilot intake, scoped to this run.
 	Found    func(block string, entries []ledger.Object)
 	Home     string // the run record and key live under Home/.code-forge/runs

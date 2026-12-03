@@ -59,6 +59,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).
 
 - Skip empty scoped gate selections before command execution and record a clear passing skip in gate results and summaries; preserve explicit full runs (B1092).
+- Resolve warnings after the low-risk cap and L3 patch through the existing agent-waiver judge, persisting refused warnings in the next-release backlog without waiving criticals (B1102).
+
+- Persist automatic found-work intake in the next-release backlog exactly once per fingerprint (B1089).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 - Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).
