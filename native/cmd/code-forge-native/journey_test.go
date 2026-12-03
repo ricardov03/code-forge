@@ -126,9 +126,10 @@ B1 README → reader.
 	if out := cf(tree, "review-file", "--wait-block", "B1", "--run", id, "--max", "30s"); !strings.Contains(out, "approved") {
 		t.Fatalf("review: %s", out)
 	}
-	cf(tree, "gates", "run", "--run", id, "--block", "B1", "--changed")
 	git(tree, "add", "README.md")
 	git(tree, "commit", "-qm", "B1: greet the reader")
+	// Close requires green gates newer than the last owned-file commit.
+	cf(tree, "gates", "run", "--run", id, "--block", "B1", "--changed")
 	cf(tree, "block", "close", "B1", "--run", id)
 	write(".code-forge/report.txt", "TESTS sh journey-check.sh exit=0\n===BLOCK B1 COMPLETE===\n")
 	write(".code-forge/transcript.txt", "")
