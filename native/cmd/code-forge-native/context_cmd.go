@@ -214,14 +214,24 @@ func contextPack(args []string, stderr io.Writer) int {
 	if err != nil {
 		return refuse("this install's executable cannot be found (" + err.Error() + ")")
 	}
-	bin, err := filepath.EvalSymlinks(filepath.Join(pkgroot.FromExecutable(executable), "bin", "code-forge"))
+	assetRoot := pkgroot.FromExecutable(executable)
+	bin, err := filepath.EvalSymlinks(filepath.Join(assetRoot, "bin", "code-forge"))
 	if err != nil {
-		return refuse("this install's bin/code-forge cannot be found (" + contextpack.Errno(err) + "); reinstall code-forge")
+		// Scratch builds have no npm launcher. Keep the actual executable in
+		// the pack and use the source checkout for release metadata. The pack's
+		// built-in rules are compiled into the binary.
+		if checkout := contextCheckoutRoot(executable, root); checkout != "" {
+			bin, assetRoot = executable, checkout
+		} else {
+			return refuse("this install's bin/code-forge cannot be found (" + contextpack.Errno(err) + "); reinstall code-forge")
+		}
+	} else {
+		assetRoot = filepath.Dir(filepath.Dir(bin))
 	}
 	packVersion := version
 	if packVersion == "" || packVersion == "dev" {
 		// A plain go build carries no release version: name the install's.
-		metadata, err := os.ReadFile(filepath.Join(filepath.Dir(bin), "..", "package.json"))
+		metadata, err := os.ReadFile(filepath.Join(assetRoot, "package.json"))
 		var info struct {
 			Version string `json:"version"`
 		}
@@ -285,6 +295,33 @@ func contextPack(args []string, stderr io.Writer) int {
 
 // contextExecutable locates this install; tests point it at a fake package.
 var contextExecutable = os.Executable
+
+// contextCheckoutRoot follows pkgroot's source-checkout rule, with a package
+// identity check so another project's native/go.mod is not install metadata.
+func contextCheckoutRoot(executable, workspace string) string {
+	isCheckout := func(dir string) bool {
+		if !pkgroot.SourceCheckout(dir) {
+			return false
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, "package.json"))
+		var info struct {
+			Name string `json:"name"`
+		}
+		return err == nil && json.Unmarshal(raw, &info) == nil && info.Name == pkgroot.MainName
+	}
+	for dir := filepath.Dir(executable); ; dir = filepath.Dir(dir) {
+		if isCheckout(dir) {
+			return dir
+		}
+		if filepath.Dir(dir) == dir {
+			break
+		}
+	}
+	if isCheckout(workspace) {
+		return workspace
+	}
+	return ""
+}
 
 func contextHas(o ledger.Object, key string) bool {
 	for _, f := range o {

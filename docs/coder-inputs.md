@@ -1,5 +1,11 @@
 # Coder inputs
 
+`context pack` supports scratch-built Go binaries without an installed launcher.
+It names the running binary in the pack and reads version metadata from the
+code-forge source checkout containing that binary, or from the run's repository
+when it is a code-forge checkout. Built-in proof and forbidden rules ship in the
+binary. Installed packages continue to name their `bin/code-forge` launcher.
+
 Claude coder sessions deny Read access to `~/.ssh/**`, `*.pem`, `*.key`, `.env*` (except the exact `.env.example` basename), `~/.aws/**`, `~/.config/gcloud/**`, `~/.docker/config.json`, `~/Library/Keychains/**` and `/Library/Keychains/**`. Rules accompany the fixed command deny list.
 
 Add project paths with `coder.read_deny` (see [example](../examples/coder-inputs.yml)). This additive list accepts `*`, `**` and `?` globs and never replaces defaults. Negation rules are refused. Absolute filesystem paths in project additions are rendered with Claude’s `//` absolute-path syntax. Close flags explicit sensitive-path access attempts in tool calls and shell transcripts as `sensitive-path-read`; tool results and prose inside structured messages do not count.
