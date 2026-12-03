@@ -72,3 +72,5 @@ delegate: `scope:drop` is fixed-denied. The owner confirms all listed transitive
 dependents together. Dropped blocks leave the active planned queue and move to
 Out, phase 2, in the scope JSON/Markdown. One signed `mvp.scope_drop` revision
 records the prior/new scope SHA and reason without restarting the clock.
+Autopilot restart and worker clock ticks read the signed revision chain, so
+dropped blocks stay out of the queue, remaining estimates and drop proposals.

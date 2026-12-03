@@ -175,6 +175,7 @@ autopilot delegates. An owner terminal can drop scope while delivery is active.
 The command updates the approved JSON file and its same-stem Markdown file,
 and signs one `mvp.scope_drop` revision with the prior/new SHA, full revised
 scope, dropped list and reason (default `Dropped by owner`). It preserves the
-original `mvp.approved` row and clock start/target. Status uses signed revisions;
+original `mvp.approved` row and clock start/target. Status, autopilot restart and
+worker clock ticks recover the revised scope from signed revisions;
 editing the scope by hand is not an owner drop. If the queue becomes empty the
 command removes the active grant; the signed drop retains its grant id.

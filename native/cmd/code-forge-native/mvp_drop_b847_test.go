@@ -7,12 +7,14 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/autopilot"
 	"github.com/ricardov03/code-forge/native/humanask"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/worker"
 )
 
 func b847Fixture(t *testing.T) (string, string) {
@@ -239,5 +241,89 @@ func TestB847RevisionChainAndEmptyQueue(t *testing.T) {
 	}
 	if c != 0 || json.Unmarshal([]byte(o), &status) != nil || status.Total != 0 || status.Risk {
 		t.Fatalf("empty status %d %s %s", c, o, e)
+	}
+}
+
+func TestB847RestartUsesSignedDrop(t *testing.T) {
+	home, repo := b847Fixture(t)
+	for _, id := range []string{"B4", "B2"} {
+		if c, o, e := runCaptured(t, "mvp", "drop", "--run", "r-design", "--block", id); c != 0 {
+			t.Fatalf("drop %s: %d %s %s", id, c, o, e)
+		}
+	}
+	if c, o, e := runCaptured(t, "autopilot", "stop", "--run", "r-design"); c != 0 {
+		t.Fatalf("stop %d %s %s", c, o, e)
+	}
+	// Restart must recover from signed history, without the materialized revision.
+	if err := state.UpdateRun(home, "r-design", func(r *ledger.Object) error {
+		r.Delete("mvp_scope")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if c, o, e := runCaptured(t, "autopilot", "start", "--run", "r-design", "--mvp", "--delegate", "L2", "--allow", "close:routine", "--yes"); c != 0 {
+		t.Fatalf("restart after signed drop %d %s %s", c, o, e)
+	}
+	r, err := state.ReadRun(home, "r-design")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, _ := r.Get("autopilot").(ledger.Object)
+	if got := autopilot.Planned(r, g); !reflect.DeepEqual(got, []string{"B1"}) {
+		t.Fatalf("restarted queue %v, want [B1]", got)
+	}
+	a, err := mvp.Approved(home, "r-design", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(repo, "scope.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantScope := b847Scope(t, repo)
+	drops := b844Rows(t, home, "mvp.scope_drop")
+	if !reflect.DeepEqual(a.Scope, wantScope) || len(drops) != 2 || a.ScopeSHA != drops[1]["scope_sha"] {
+		t.Fatalf("restarted approval %+v does not match revised scope %s", a, data)
+	}
+	rows := b844Rows(t, home, "mvp.approved")
+	target, _ := r.Get("autopilot_target").(ledger.Object)
+	if len(rows) != 1 || a.StartedAt != rows[0]["started_at"] || a.Target != rows[0]["target"] || target.Get("target") != a.Target {
+		t.Fatalf("restart changed approval or clock: approval=%+v grant=%v rows=%v", a, g, rows)
+	}
+}
+
+func TestB847WorkerClockUsesSignedDrop(t *testing.T) {
+	home, _ := b847Fixture(t)
+	if c, o, e := runCaptured(t, "mvp", "drop", "--run", "r-design", "--block", "B2"); c != 0 {
+		t.Fatalf("drop %d %s %s", c, o, e)
+	}
+	if err := state.UpdateRun(home, "r-design", func(r *ledger.Object) error {
+		r.Delete("mvp_scope")
+		r.Delete("mvp_clock")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	now := autopilotTestNow.Add(23 * time.Hour)
+	loop := &worker.Loop{Runner: &worker.TicketRunner{Home: home, RunID: "r-design"}, Now: func() time.Time { return now }}
+	if err := loop.ExpiryCheck(); err != nil {
+		t.Fatal(err)
+	}
+	r, err := state.ReadRun(home, "r-design")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock, _ := r.Get("mvp_clock").(ledger.Object)
+	if clock.Get("total") != float64(1) || clock.Get("done") != float64(0) || !reflect.DeepEqual(clock.Get("blocks_left"), []any{"B1"}) || clock.Get("remaining_estimate_hours") != float64(1) || clock.Get("at_risk") != false || !reflect.DeepEqual(clock.Get("proposed_drop"), []any{}) || clock.Get("elapsed_hours") != float64(23) || clock.Get("remaining_hours") != float64(1) {
+		t.Fatalf("worker clock includes dropped scope: %v", clock)
+	}
+	rows := b844Rows(t, home, "mvp.report")
+	if len(rows) != 5 {
+		t.Fatalf("worker reports %d, want 5", len(rows))
+	}
+	for i, row := range rows {
+		if row["interval"] != float64(i+1) || row["total"] != float64(1) || !reflect.DeepEqual(row["blocks_left"], []any{"B1"}) || row["remaining_estimate_hours"] != float64(1) || row["target"] != clock.Get("target") || row["started_at"] != clock.Get("started_at") {
+			t.Fatalf("worker report %d includes dropped scope or changed clock: %v", i+1, row)
+		}
 	}
 }
