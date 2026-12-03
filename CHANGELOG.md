@@ -52,6 +52,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Commit the journey's README change before running gates, with a regression that crosses a whole commit second so close always sees fresh gate evidence (B1188).
+
 - Keep real Chrome launches intact in gallery and review watchdog regressions; inject teardown diagnostics only after successful rendering and shutdown, preserving genuine failures on Linux and macOS (B1185).
 - Guard warm worker ledger reads with deterministic byte and cache-reuse checks instead of a shared-runner wall-clock cutoff, while retaining equality and heap budgets (B1186).
 - Preserve unrelated YAML layout when backfilling `review.machine_parallel`; keep config migration fixtures current and assert reviewer lock files and the actual fixture Git base in parity checks (B1184).
