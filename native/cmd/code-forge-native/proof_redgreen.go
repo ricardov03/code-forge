@@ -40,7 +40,7 @@ import (
 // src/proof/runners.mjs, junit.mjs and xcresult.mjs (proof_runners.go).
 
 var (
-	proofTestPath     = regexp.MustCompile(`(?:^|/)(?:test|tests|__tests__|spec)/|\.(?:test|spec)\.[cm]?[jt]sx?$|Test\.php$`)
+	proofTestPath     = regexp.MustCompile(`(?:^|/)(?:test|tests|testdata|__tests__|spec)/|\.(?:test|spec)\.[cm]?[jt]sx?$|Test\.php$`)
 	proofNodeTestFile = regexp.MustCompile(`\.(?:mjs|cjs|js)$`)
 	proofRegexMeta    = regexp.MustCompile(`[.*+?^${}()|[\]\\]`)
 )
