@@ -785,7 +785,7 @@
         {
           "args": "bench review --help",
           "exit": 0,
-          "out": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n\nOptions:\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
+          "out": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]\n\nOptions:\n  --drafts        List unscored current and legacy drafts\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
         }
       ]
     },

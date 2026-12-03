@@ -77,11 +77,11 @@ func TestB1076WorkerRefreshCapturesAuthenticatedDrafts(t *testing.T) {
 	w := &TicketRunner{RepoRoot: root, RunID: "r", Key: key, ReadRows: func() ([]any, error) { return rows, nil }}
 	cfg := map[string]any{}
 	w.routeBenched(cfg)
-	entries, err := os.ReadDir(filepath.Join(root, "bench", "review", "drafts"))
+	entries, err := os.ReadDir(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "r"))
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("worker draft capture: files=%d err=%v", len(entries), err)
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "bench", "review", "drafts", entries[0].Name()))
+	raw, err := os.ReadFile(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "r", entries[0].Name()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestB1076WorkerRefreshCapturesAuthenticatedDrafts(t *testing.T) {
 		t.Fatalf("wrong authenticated draft: %+v", draft)
 	}
 	w.routeBenched(cfg)
-	again, err := os.ReadDir(filepath.Join(root, "bench", "review", "drafts"))
+	again, err := os.ReadDir(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "r"))
 	if err != nil || len(again) != 1 || again[0].Name() != entries[0].Name() {
 		t.Fatalf("duplicate refresh: %v %v", again, err)
 	}

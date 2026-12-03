@@ -27,7 +27,7 @@ type closeExcludedFile struct{ File, Hash, Rule string }
 func closeExclusions(cfg map[string]any, top string, files []gatecheck.File) (kept []gatecheck.File, excluded []closeExcludedFile, lock []gatecheck.Blocker, rulesOK, lockOK bool) {
 	kept = []gatecheck.File{}
 	for _, f := range files {
-		rule, ok := reviewq.Exclusion(cfg, f.File)
+		rule, ok := reviewq.ExclusionAt(cfg, top, f.File)
 		if !ok {
 			return nil, nil, nil, false, true
 		}

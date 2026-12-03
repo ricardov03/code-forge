@@ -39,6 +39,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
 
 - Accept signed closed work from other runs during lane readiness checks while refusing unowned committed edits, and document the frozen lane block limit (B1155).
+- Apply checkout-aware Go vendor exclusions consistently during block close, review joins, stopped-review requeue and worker watch/ticket handling (B1156).
+
+- Keep escaped-review bench drafts in ignored per-run state, scope worker capture to its run, list current plus legacy candidates with `bench review --drafts`, retain authenticated recall checks, and complete lane block-limit help (B1149).
 
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
 

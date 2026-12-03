@@ -399,7 +399,7 @@ func (w *Watch) watchBody(record any, block string, entry any, cfg map[string]an
 	hashes := []watchHash{}
 	unreadable := false
 	for _, f := range ownedFiles {
-		rule, ok := reviewq.Exclusion(cfg, f)
+		rule, ok := reviewq.ExclusionAt(cfg, root, f)
 		if !ok {
 			return &watchUnported{"review.exclude Go cannot match"}
 		}

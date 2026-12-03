@@ -46,10 +46,18 @@ legacy `review.done`, Go `review.approved`, and Go `review.result` rows with
 and repeated revert scans count once. A revert is an escaped-bug signal, not a
 claim that every change in that file was wrong. Schema failures remain unavailable.
 Recall collection alone does not change adaptive routing.
+Review exclusions in close, requeue and worker paths resolve nested Go vendor
+trees using the checkout root and `vendor/modules.txt`; explicit `review.exclude`
+lists replace the defaults.
 Escaped-review drafts are captured immediately after a failed gate or a newly
 recorded git-revert outcome, without waiting for another review ticket. Historical
 approvals must authenticate against their run signer; drafts stay unscored in
-`bench/review/drafts/` until manually confirmed and promoted.
+`.code-forge/bench/review/drafts/<run>/` until manually confirmed and promoted.
+Worker refreshes capture only their own run. Use `code-forge bench review --drafts
+--run <id> --json` to read that run’s candidates, including existing tracked
+`bench/review/drafts/` files; omit `--run` to list all local candidates. Drafts
+never enter scoring automatically. After confirming a defect, reconstruct and
+freeze its case in `bench/review/cases.json` using the existing corpus contract.
 
 The scored corpus is `bench/review/cases.json`: 24 cases across three difficulty
 levels, including two clean controls, a B1027 closed-book routing recreation,

@@ -1682,7 +1682,7 @@ Takes `--json`; not run here: A full run drives real coders for hours; tests use
 Measure reviewer precision, recall, cost and latency
 
 ```text
-usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]
 ```
 
 #### When to use
@@ -1696,6 +1696,7 @@ Compare configured reviewer routes on frozen cases.
 | `--cases <dir>` | path | not set | Frozen reviewer corpus directory |
 | `--models <a,b>` | list | not set | Comma-separated configured model names |
 | `--run <id>` | string | not set | Run id (r-...). |
+| `--drafts` | bool | off | List unscored drafts; --run filters their source run |
 | `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples
@@ -1711,9 +1712,10 @@ Description:
   Measure reviewer precision, recall, cost and latency
 
 Usage:
-  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]
 
 Options:
+  --drafts        List unscored current and legacy drafts
   --cases <dir>   Frozen reviewer corpus directory
   --models <a,b>  Filter configured reviewer models
   --run <r>       The run id

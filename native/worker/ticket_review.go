@@ -503,7 +503,7 @@ func (w *TicketRunner) exclusion(file string, ticketCfg map[string]any) (string,
 			cfg = inForce
 		}
 	}
-	rule, ok := reviewq.Exclusion(cfg, file)
+	rule, ok := reviewq.ExclusionAt(cfg, w.RepoRoot, file)
 	if !ok {
 		return "", unsupported("review.exclude Go cannot match")
 	}

@@ -519,7 +519,7 @@ func closeLocalJoin(home, run, id, main, top string, predicted ledger.Object, pr
 				continue
 			}
 			out := ledger.Object{{Key: "file", Value: file}, {Key: "ticket", Value: nil}, {Key: "status", Value: "not_queued"}, {Key: "outcome", Value: nil}}
-			rule, supported := reviewq.Exclusion(cfg, file)
+			rule, supported := reviewq.ExclusionAt(cfg, top, file)
 			if !supported {
 				return nil, 1, fmt.Errorf("unsupported review exclusion")
 			}
