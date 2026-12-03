@@ -37,6 +37,12 @@ The orchestrator can add a review worker to an active run with `run start --add-
 
 After the last block closes or stops, workers stop cleanly after `worker.idle_exit_minutes` without run activity (default 15 minutes; `0` disables). An explicit `worker.idle_exit_hours` is the fallback when minutes is absent. The worker removes its heartbeat, stops its internal serve and writes one signed `worker.idle_exit` row when the ledger is writable. Any run ledger row or queued/running ticket resets the clock; checks run at most once a minute. Open blocks, unknown block states and runs still awaiting their first block stay alive. A new `review-file` ticket automatically restarts the worker. `sweep` and full `doctor` retain their legacy hours-based idle classification and process identity checks. When every open branch is merged into its recorded base branch, `status` prints the command to end the active run.
 
+Default review exclusions include Go `vendor/` trees identified by a regular
+`vendor/modules.txt`, including nested modules. A directory name alone does not
+exclude source. An explicit `review.exclude` list replaces these defaults; `[]`
+disables them. Keep explicit entries such as `native/vendor/**` when desired.
+Ownership, proof and other close checks still apply.
+
 ## §2 Depth by risk (adaptive mode)
 
 The topology is decided in one place (`planSessions`). Consensus (§6) runs only when `review.multimodel` is on **and** the file's risk is above `review.single_reviewer_max_risk` (default 1) **and** the block is not a `docs`/`contract` block (`decisions.md` §5) unless `review.multimodel_for_docs` is true (default false). Everything else is adaptive, below. Why: a consensus review of a four-file docs block cost $16.70 — review cost dominates, and a low-risk file gains nothing from a second provider.

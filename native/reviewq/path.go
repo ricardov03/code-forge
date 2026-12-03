@@ -81,11 +81,22 @@ var defaults = []string{"package-lock.json", "npm-shrinkwrap.json", "yarn.lock",
 // Exclusion returns the first rule. Exact exclude rules match only the file,
 // whereas owned exact entries may cover descendants; glob rules share syntax.
 func Exclusion(cfg map[string]any, file string) (string, bool) {
+	return ExclusionAt(cfg, "", file)
+}
+
+// ExclusionAt also recognizes generated Go vendor trees relative to root.
+// A project list replaces all defaults, including vendor detection.
+func ExclusionAt(cfg map[string]any, root, file string) (string, bool) {
+	if root != "" {
+		root = real(root)
+	}
 	rules := []any{}
+	useDefaults := true
 	for _, name := range defaults {
 		rules = append(rules, "**/"+name)
 	}
 	if review, ok := cfg["review"].(map[string]any); ok && review["exclude"] != nil {
+		useDefaults = false
 		var list bool
 		rules, list = review["exclude"].([]any)
 		if !list {
@@ -99,6 +110,22 @@ func Exclusion(cfg map[string]any, file string) (string, bool) {
 		}
 		if rule == file || strings.ContainsAny(rule, "*?{") && owned.OwnsFile([]any{rule}, nil, file) {
 			return rule, true
+		}
+	}
+	if useDefaults && root != "" && Inside(root, file) == nil {
+		parts := strings.Split(file, "/")
+		for i, part := range parts[:len(parts)-1] {
+			if part != "vendor" {
+				continue
+			}
+			dir := strings.Join(parts[:i+1], "/")
+			marker := dir + "/modules.txt"
+			if Inside(root, marker) != nil {
+				continue
+			}
+			if info, err := os.Lstat(filepath.Join(root, marker)); err == nil && info.Mode().IsRegular() {
+				return dir + "/**", true
+			}
 		}
 	}
 	return "", true

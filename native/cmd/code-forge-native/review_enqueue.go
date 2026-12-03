@@ -164,9 +164,13 @@ func reviewEnqueueRecord(home, root, run string) (ledger.Object, bool) {
 	return nil, true
 }
 
-func reviewEnqueueExclusion(home, root, run, file string) (string, bool) {
+func reviewEnqueueExclusion(home, root, run, file string, trees ...string) (string, bool) {
+	tree := root
+	if len(trees) > 0 {
+		tree = trees[0]
+	}
 	if run == "" {
-		return reviewq.Exclusion(nil, file)
+		return reviewq.ExclusionAt(nil, tree, file)
 	}
 	record, ok := reviewEnqueueRecord(home, root, run)
 	if !ok {
@@ -174,14 +178,14 @@ func reviewEnqueueExclusion(home, root, run, file string) (string, bool) {
 	}
 	configState, _ := record.Get("config").(ledger.Object)
 	if _, snapshot := configState.Get("hash").(string); !snapshot {
-		return reviewq.Exclusion(nil, file)
+		return reviewq.ExclusionAt(nil, tree, file)
 	}
 	cfg, ok := statusConfig(record)
 	// A corrupt snapshot disables exclusion; the worker records its refusal.
 	if !ok {
 		return "", true
 	}
-	return reviewq.Exclusion(cfg, file)
+	return reviewq.ExclusionAt(cfg, tree, file)
 }
 
 // reviewFileScope is what the review-file dispatcher already settled: the
@@ -323,7 +327,7 @@ func reviewEnqueueWith(args []string, step *landStep, pre *reviewFileScope) int 
 		return reviewWaitHandover(args, hEnqueueHome)
 	}
 	for _, candidate := range []string{byFile, file} {
-		rule, ok := reviewEnqueueExclusion(home, root, run, candidate)
+		rule, ok := reviewEnqueueExclusion(home, root, run, candidate, top)
 		if !ok {
 			return reviewWaitHandover(args, hEnqueueExclusion)
 		}
