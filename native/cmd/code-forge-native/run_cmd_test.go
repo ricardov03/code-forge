@@ -70,6 +70,8 @@ type runFixture struct {
 func newRunFixture(t *testing.T) runFixture {
 	t.Helper()
 	f := runFixture{home: t.TempDir(), workspace: t.TempDir(), key: bytes.Repeat([]byte{7}, 32)}
+	b1113FixtureWorkers(t, f.home, "")
+	t.Setenv("CODE_FORGE_RUN_ID", "")
 	t.Setenv("HOME", f.home)
 	t.Setenv("CODE_FORGE_NODE", filepath.Join(f.home, "missing-node"))
 	t.Setenv("CODE_FORGE_NO_ERROR_LOG", "1")

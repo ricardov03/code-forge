@@ -8,11 +8,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/ricardov03/code-forge/native/procguard"
 )
@@ -95,6 +92,7 @@ func b553Binary(t *testing.T) string {
 			t.Fatal(err)
 		}
 	}
+	b1113FixtureWorkers(t, "", bin)
 	return bin
 }
 
@@ -194,43 +192,13 @@ func b553Run(t *testing.T, f b553Fix, argv []string, env []string) b553Side {
 	return s
 }
 
-// b553Reap stops the worker a kept run left. The flow cases pass
-// --keep-run: a binary built for a test (B529) may signal only processes
-// that descend from the test, and the run's worker is a session leader
-// whose parent is init, so `run end` could not stop it here.
-//
-// The worker (Go and Node alike) made its lazy root proc-<pid>-<ms> with
-// its first git child, before it set the run root, and removes it only in
-// its own exit path (tmp.mjs releaseLazyRoot, Go childregRelease). So the
-// reap waits for the SIGTERM drain to end, up to b553ReapGrace, and stops
-// polling as soon as the worker is gone. A SIGKILL skips that exit path and
-// leaves the root: B592 saw this on a loaded machine with the former 5 s
-// grace. A worker still alive after the grace is an error of its own.
+// b553Reap also finds workers that already withdrew their announcement.
+// The HOME is private to this fixture, and signals still pass procguard.
+// Shared stop/wait implementation: native/cmd/code-forge-native/fixture_worker_b1113_test.go.
 func b553Reap(t *testing.T, f b553Fix) {
 	t.Helper()
-	runs, _ := filepath.Glob(filepath.Join(f.repo, ".code-forge", "workers", "*.json"))
-	for _, file := range runs {
-		pid, err := strconv.Atoi(strings.SplitN(filepath.Base(file), "-", 2)[0])
-		if err != nil || pid <= 1 {
-			continue
-		}
-		if b511Command(pid) == "" || !strings.Contains(b511Command(pid), "worker") {
-			continue
-		}
-		_ = syscall.Kill(-pid, syscall.SIGTERM)
-		deadline := time.Now().Add(b553ReapGrace)
-		for b511Command(pid) != "" && time.Now().Before(deadline) {
-			time.Sleep(50 * time.Millisecond)
-		}
-		if command := b511Command(pid); command != "" {
-			_ = syscall.Kill(-pid, syscall.SIGKILL)
-			t.Errorf("worker %d (%s) still ran %v after SIGTERM: killed, so its lazy root stays", pid, command, b553ReapGrace)
-		}
-	}
+	b1113ReapFixture(t, f.home, "")
 }
-
-// b553ReapGrace bounds the wait for a worker's SIGTERM drain (B592).
-const b553ReapGrace = 30 * time.Second
 
 func b553Go(t *testing.T, bin string, mode string, args []string, extra ...string) (b553Fix, b553Side) {
 	t.Helper()

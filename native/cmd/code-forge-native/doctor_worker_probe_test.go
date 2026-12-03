@@ -75,11 +75,8 @@ func newB524Fixture(t *testing.T, mode string) *b524Fixture {
 	runLaunchTimeout = 60 * time.Second
 	t.Cleanup(func() {
 		runWorkerBinary, runLaunchTimeout, dwpStopWait, dwpVerify = beforeBinary, beforeTimeout, beforeStop, beforeVerify
-		for _, pid := range f.launched() {
-			if pid > 1 {
-				_ = syscall.Kill(pid, syscall.SIGKILL)
-			}
-		}
+		b1113StopWorkers(t, f.launched()...)
+		b1113ReapFixture(t, f.home, "")
 	})
 	return f
 }

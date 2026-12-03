@@ -497,3 +497,5 @@ For this repository, `types` uses `cf-gotest --vet {changed_files}`: selected Go
 packages only, no full-module vet. `--vet` without files refuses; a selection
 without Go files does nothing. Customer `init` defaults are unchanged: retain
 stack-detected vet until the project config supplies a scoped wrapper.
+
+Worker test fixtures must register cleanup before launch, stop and wait for their own workers, and assert none survive under the fixture HOME or binary path even when registry files are absent; a reused run id never grants ownership.

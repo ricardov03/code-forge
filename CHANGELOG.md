@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Reap test fixture workers by private HOME or exact test binary even after registry withdrawal, with guarded identity checks, shutdown waits, unrelated-worker coverage and direct regressions for each modified fixture helper (B1113).
+
 - Bound Anthropic reviewer and judge fan-out across workers sharing HOME with crash-safe flock slots and `review.machine_parallel` (default 4) (B1112).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).

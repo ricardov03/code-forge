@@ -102,11 +102,8 @@ func b525Setup(t *testing.T, c b525Case, version string) *b525Env {
 	b552SealApps(t)
 	t.Cleanup(func() {
 		runWorkerBinary, runLaunchTimeout, doctorJevOpts, runReadProcesses = beforeBinary, beforeTimeout, beforeJev, beforeProcs
-		for _, pid := range e.launched() {
-			if pid > 1 {
-				_ = syscall.Kill(pid, syscall.SIGKILL) // only the fake workers this test started
-			}
-		}
+		b1113StopWorkers(t, e.launched()...)
+		b1113ReapFixture(t, e.home, "")
 	})
 	return e
 }

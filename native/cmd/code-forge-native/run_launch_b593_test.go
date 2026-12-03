@@ -44,11 +44,7 @@ func TestB593StrictUndecidedLaunchReapsChild(t *testing.T) {
 	runLaunchTimeout, runLaunchKillWait = b891LaunchBound, b891LaunchBound
 	t.Cleanup(func() {
 		runLaunchTimeout, runLaunchKillWait = beforeTimeout, beforeKillWait
-		for _, pid := range e.launched() {
-			if pid > 1 {
-				_ = syscall.Kill(pid, syscall.SIGKILL) // only the fake worker this test started
-			}
-		}
+		b1113StopWorkers(t, e.launched()...)
 	})
 	for i := 0; i < 5; i++ {
 		_ = os.Remove(e.pids)
