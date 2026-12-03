@@ -1,6 +1,7 @@
 package gallery
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -21,7 +22,7 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-func reviewChrome(t *testing.T) context.Context {
+func reviewChrome(t *testing.T) (context.Context, func()) {
 	t.Helper()
 	chrome := ""
 	for _, name := range []string{os.Getenv("CHROME_BIN"), "google-chrome", "chromium", "chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"} {
@@ -36,7 +37,10 @@ func reviewChrome(t *testing.T) context.Context {
 		}
 		t.Skip("Chrome binary unavailable: offline review UI checks skipped")
 	}
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"))
+	var chromeOutput bytes.Buffer
+	var cmd *exec.Cmd
+	resultPresent := false
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"), chromedp.CombinedOutput(&chromeOutput), chromedp.ModifyCmdFunc(func(c *exec.Cmd) { cmd = c }))
 	alloc, stop := chromedp.NewExecAllocator(context.Background(), opts...)
 	ctx, cancel := chromedp.NewContext(alloc)
 	browserCtx := ctx
@@ -51,11 +55,14 @@ func reviewChrome(t *testing.T) context.Context {
 		done()
 		cancel()
 		stop()
-		if err != nil {
-			t.Errorf("close review browser: %v", err)
+		note, exitErr := browserExitDecision(browserProcessState(cmd), chromeOutput.String(), resultPresent && !t.Failed(), err)
+		if exitErr != nil {
+			t.Errorf("close review browser: %v", exitErr)
+		} else if note != "" {
+			t.Log(note)
 		}
 	})
-	return ctx
+	return ctx, func() { resultPresent = true }
 }
 func reviewEval(t *testing.T, ctx context.Context, script string) {
 	t.Helper()
@@ -84,7 +91,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := reviewChrome(t)
+	ctx, rendered := reviewChrome(t)
 	download := t.TempDir()
 	done := make(chan struct{}, 1)
 	chromedp.ListenBrowser(ctx, func(ev any) {
@@ -251,4 +258,5 @@ func TestGalleryReviewBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	reviewEval(t, ctx, `check(JSON.parse($('#export-text').value).items[0].verdict==='approve','clipboard fallback without storage')`)
+	rendered()
 }
