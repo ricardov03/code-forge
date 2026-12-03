@@ -44,7 +44,7 @@ func AnswersChange(root, file string, base *string, current, workDir string, rnd
 	if !utf8.ValidString(shown) {
 		return "", "", unsupported("the answering file's base text is not UTF-8")
 	}
-	diff, err := fixHunkDiff(file, shown, current, workDir, Deps{Rand: rnd})
+	diff, err := fixHunkDiff(file, shown, loopContent{raw: current, text: current}, workDir, Deps{Rand: rnd})
 	if err != nil {
 		return "", "", err
 	}

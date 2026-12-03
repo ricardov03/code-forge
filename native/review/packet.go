@@ -485,8 +485,8 @@ func gitOK(root string, env []string, ok []int, args ...string) (string, int, bo
 }
 
 // ReadFileDiff is Node's readFileDiff, with the related file names and the
-// called-symbol definitions (B537); ErrUnsupported for a diff or file that
-// is not UTF-8.
+// called-symbol definitions (B537). Non-UTF-8 text is rendered with escaped
+// bytes; binary files remain unsupported.
 func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 	if err := AssertPacketPath(repoRoot, file); err != nil {
 		return nil, err
@@ -530,9 +530,11 @@ func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 	if !ok {
 		return nil, &PacketError{"git", fmt.Sprintf("git diff failed for %s (exit %d)", file, code)}
 	}
-	if !utf8.ValidString(diffText) {
-		return nil, unsupported("the diff is not UTF-8")
+	diffView, err := reviewText(diffText)
+	if err != nil {
+		return nil, err
 	}
+	diffText = diffView.text
 	var content *string
 	if onDisk {
 		data, err := gitx.ReadRegularFileNoFollow(repoRoot, file)
@@ -540,12 +542,23 @@ func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 			return nil, asPacketError(err)
 		}
 		if data != nil {
-			if !utf8.Valid(data) {
-				return nil, unsupported("the file is not UTF-8")
+			view, err := reviewText(string(data))
+			if err != nil {
+				return nil, err
 			}
-			s := string(data)
+			s := view.text
+			if diffView.escaped && !view.escaped {
+				s = escapeReviewBytes(view.raw)
+			}
+			if view.escaped && !diffView.escaped {
+				diffText = escapeReviewBytes(diffText)
+				diffView.escaped = true
+			}
 			content = &s
 		}
+	}
+	if diffView.escaped && diffText != "" {
+		diffText = nonUTF8Notice + "\n" + diffText
 	}
 	readFile := func(rel string) *string {
 		if IsSecretLike(rel) {

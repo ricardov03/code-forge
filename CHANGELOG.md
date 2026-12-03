@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).
+
 - Recognize public MVP commands in handover logs, document feature-part flags and align command usage regression expectations with MVP mode (B1164).
 - Clarify verified native run-end capture, frozen disabled-memory behavior and idempotent replay through lane combine’s shared capture adapter (B1161).
 

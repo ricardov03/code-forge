@@ -68,6 +68,13 @@ each skip is named on stderr:
 
 No file left means `nothing to review` and exit 0. Nothing is started.
 
+Non-UTF-8 text is reviewed normally. Its packet includes an encoding notice and
+shows each invalid byte as a hex escape such as `\xff`; literal backslashes are
+doubled so they cannot be confused with escaped bytes. Valid Unicode and line
+numbers are preserved. The signed verdict hashes the real file bytes, and the
+fix loop preserves those bytes across rechecks. UTF-8 packets are unchanged;
+binary exclusions and packet size budgets still apply.
+
 A file you name with `--files` must have a change against `--base` in this tree (git lists it in
 `git diff --name-only <base>` or as untracked). If one does not, `review` prints
 `review: not reviewed: these files have no change against --base <sha> in this tree: <files>` and
