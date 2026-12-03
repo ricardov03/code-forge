@@ -466,3 +466,6 @@ through any block-kind selection.
 
 Memory selection is refreshed before warm-pack reuse. A lesson or memory config
 change invalidates the pack; reused packs still contribute to `memory audit`.
+
+Repeated papercuts become memory lessons only after the recorded fix block
+closes. Keep the FOUND evidence and fix text so capture can retain provenance.

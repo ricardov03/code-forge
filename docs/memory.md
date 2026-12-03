@@ -33,3 +33,7 @@ Aging keeps only hashed event counters in `aged.jsonl`; old ledger replay cannot
 Warm context packs include the memory configuration and lesson-store identity in
 invalidation. Reusing verified pack bytes still records memory usage for audit;
 immediate replay of the same publication remains deduplicated.
+
+Repeated FOUND papercuts retain their evidence and fix-block provenance (run,
+block and fingerprint). Capture waits for that fix block to close; closing the
+reporting block or merely observing a repeated problem does not confirm a fix.

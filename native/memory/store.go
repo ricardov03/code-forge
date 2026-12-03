@@ -18,7 +18,14 @@ import (
 
 // Lesson is one short, portable JSONL record. Handwritten records are protected
 // from automated aging; context.lessons is separate and is never written here.
+type Provenance struct {
+	Run         string `json:"run"`
+	Block       string `json:"block"`
+	Fingerprint string `json:"fingerprint"`
+}
+
 type Lesson struct {
+	Provenance  []Provenance   `json:"provenance,omitempty"`
 	Generated   bool           `json:"generated,omitempty"`
 	Occurrences map[string]int `json:"occurrences,omitempty"`
 	ID          string         `json:"id"`

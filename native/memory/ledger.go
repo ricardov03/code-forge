@@ -129,7 +129,7 @@ func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
 					papercut = true
 				}
 			}
-			if !papercut || number(row["seen"]) < 2 || text(row["fix"]) == "" || text(row["evidence"]) == "" {
+			if !papercut || base.Block == "" || number(row["seen"]) < 2 || text(row["fix"]) == "" || text(row["evidence"]) == "" {
 				continue
 			}
 			e := base

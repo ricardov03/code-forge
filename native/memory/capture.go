@@ -70,6 +70,18 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			if seen <= l.Occurrences[eventID] {
 				continue
 			}
+			if e.Kind == "papercut" {
+				p := Provenance{Run: e.Run, Block: e.Block, Fingerprint: e.Key}
+				found := false
+				for _, old := range l.Provenance {
+					if old == p {
+						found = true
+					}
+				}
+				if !found {
+					l.Provenance = append(l.Provenance, p)
+				}
+			}
 			l.Hits += seen - l.Occurrences[eventID]
 			l.Occurrences[eventID] = seen
 			l.Files = cleanList(append(l.Files, e.Files...))

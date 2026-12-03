@@ -562,7 +562,7 @@ func apfRecord(home, runID string, inputs []apfInput, now time.Time) ([]apfResul
 
 func apfRow(entry ledger.Object, duplicate bool, now time.Time) ledger.Object {
 	row := ledger.Object{{Key: "event", Value: "autopilot.found"}}
-	for _, k := range []string{"finding", "fingerprint", "source", "title", "labels", "severity", "from_block", "block", "state", "reason", "seen"} {
+	for _, k := range []string{"finding", "fingerprint", "source", "title", "evidence", "labels", "severity", "from_block", "block", "state", "reason", "seen"} {
 		row = append(row, ledger.Field{Key: k, Value: entry.Get(k)})
 	}
 	if fix := entry.Get("fix"); fix != nil {
