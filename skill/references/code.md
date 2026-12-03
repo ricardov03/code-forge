@@ -504,3 +504,7 @@ For this repository, `types` uses `cf-gotest --vet {changed_files}`: selected Go
 packages only, no full-module vet. `--vet` without files refuses; a selection
 without Go files does nothing. Customer `init` defaults are unchanged: retain
 stack-detected vet until the project config supplies a scoped wrapper.
+
+An empty scoped gate selection is a passing no-op recorded as `no tests selected
+for <gate>: skipped`; this applies to test files, changed files and test names
+after runner filtering, while explicit full gates retain their full command.

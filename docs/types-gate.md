@@ -7,5 +7,15 @@ changed-file placeholder.
 
 For this repository, `go -C native run ./cmd/cf-gotest --vet {changed_files}`
 vets only packages named by selected Go paths. A block with a changed Go source
-and no test file therefore still runs vet for that package. Empty vet selections
-continue to refuse rather than silently running all packages or passing.
+and no test file therefore still runs vet for that package.
+
+A scoped gate with no selected inputs passes without starting its command and
+records `no tests selected for <gate>: skipped` in its result and gate summary.
+This includes empty `{test_files}`, empty `{changed_files}`, files excluded by
+the runner's language filter, and an empty named-test selection. If a command
+uses both placeholders, either can supply its selected inputs. The check uses
+the resolved selection without another Git query or filesystem walk.
+
+An explicit `gates run --full` or full gate scope retains the configured full
+command. Running `cf-gotest --vet` directly without files still refuses; the gate
+runner skips an empty scoped selection before launching that helper.

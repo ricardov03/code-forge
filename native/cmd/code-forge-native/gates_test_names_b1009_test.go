@@ -181,11 +181,12 @@ func TestB1009NoNamesRunsFailingDeclaredTest(t *testing.T) {
 	}
 }
 
-func TestB1009NoNamesWithoutWrapperFilesFailsLoudly(t *testing.T) {
+func TestB1009NoNamesWithoutWrapperFilesSkips(t *testing.T) {
+	t.Setenv("CODE_FORGE_RUN_ID", "")
 	base := map[string]string{"go.mod": b1009Base["go.mod"], "a/a.go": "package a\n"}
 	f := newB667GateFixtureOn(t, base, nil, map[string]*string{"a/a.go": b667Body("package a\nvar X = 1\n")})
 	script := filepath.Join(t.TempDir(), "go")
-	b667WriteFile(t, script, "#!/bin/sh\nexit 0\n")
+	b667WriteFile(t, script, "#!/bin/sh\nprintf 'unexpected wrapper\\n' >> \"$B667_GO_LOG\"\nexit 0\n")
 	if err := os.Chmod(script, 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +194,8 @@ func TestB1009NoNamesWithoutWrapperFilesFailsLoudly(t *testing.T) {
 	data, _ := json.Marshal(cfg)
 	b667WriteFile(t, filepath.Join(f.repo, ".code-forge.yml"), string(data))
 	code, out := b1009Gate(t, f)
-	if code != 1 || !strings.Contains(out, "no Go test names or test files selected") {
-		t.Fatalf("empty wrapper selection silently passed: exit %d %s", code, out)
+	if code != 0 || !strings.Contains(out, "no tests selected for test: skipped") || len(b667Calls(t, f.log)) != 0 {
+		t.Fatalf("empty wrapper selection did not skip clearly: exit %d %s", code, out)
 	}
 }
 

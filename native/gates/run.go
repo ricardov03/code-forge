@@ -177,6 +177,17 @@ func prepare(p Plan, s Scope) ([]planned, error) {
 			}
 		}
 		runner := RunnerFiles(c.Argv, files)
+		// Empty placeholders must not turn a scoped command into its full
+		// invocation. Use only the already-resolved inputs, after filtering.
+		if scoped && s.Kind != "full" &&
+			(!Has(c.Argv, "{test_files}") || len(runner) == 0) &&
+			(!Has(c.Argv, "{changed_files}") || len(s.Changed) == 0) {
+			cs := s
+			cs.Files = runner
+			item.c, item.reason, item.scope = nil, "no_tests_selected", cs.Fields(true)
+			out = append(out, item)
+			continue
+		}
 		item.argv = []string{}
 		for _, a := range c.Argv {
 			switch a {
@@ -204,9 +215,7 @@ func prepare(p Plan, s Scope) ([]planned, error) {
 		}
 		if scoped {
 			cs := s
-			if Has(c.Argv, "{test_files}") && len(files) > 0 && len(runner) == 0 {
-				cs = Scope{Kind: "full", Reason: "runner-filter"}
-			} else if s.Kind != "full" && Has(c.Argv, "{test_files}") {
+			if s.Kind != "full" && Has(c.Argv, "{test_files}") {
 				cs.Files = runner
 			}
 			item.scope = cs.Fields(true)
@@ -323,8 +332,14 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 		}
 		r := ledger.Object{{Key: "gate", Value: item.name}, {Key: "duration_ms", Value: 0}, {Key: "argv", Value: nil}, {Key: "skipped", Value: true}, {Key: "ok", Value: true}, {Key: "code", Value: nil}, {Key: "stdout", Value: ""}, {Key: "stderr", Value: ""}}
 		if item.c == nil {
+			merge(&r, item.scope)
 			if item.reason != "" {
 				r.Set("reason", item.reason)
+			}
+			if item.reason == "no_tests_selected" {
+				message := "no tests selected for " + item.name + ": skipped"
+				r.Set("message", message)
+				r.Set("stdout", message+"\n")
 			}
 			slots[index] = r
 			continue
