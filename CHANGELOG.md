@@ -17,8 +17,8 @@ waits on a second real consumer (plan §10.4, Q17).
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes; prove themes with real-time browser polling and an isolated keychain (B1063).
 - Ship three frozen offline MVP briefs with hidden behavioural acceptance for persistent tasks, an authenticated notes API and exact-cent CSV reports; validate each against correct and broken fixtures (B1070).
 
-- Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding and versioned release results (B1069).
-- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines, next-run bypass reporting and generated command references, summaries and recorded help examples (B1077).
+- Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding, versioned release results, recognized benchmark handover commands and consistent usage errors (B1069).
+- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines, next-run bypass reporting, generated command references, summaries and recorded help examples, recognized hook handover commands and usage on invalid flags (B1077).
 
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
 
