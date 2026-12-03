@@ -357,6 +357,19 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 			return refusal.code
 		}
 	}
+	// Bind caller evidence to the selected file's measured bytes, including
+	// when the label selects one test case or measurement uses an export.
+	testHash := ""
+	if rg.hook != nil && rg.hook.runner.adapter == "go" {
+		var err error
+		testHash, err = gitx.ContentHash(workDir, rg.file)
+		if err != nil {
+			return fail(err)
+		}
+		if testHash == gitx.DeletedHash {
+			return fail(fmt.Errorf("selected test file %s is missing", rg.file))
+		}
+	}
 	result, err := rg.redGreen(workDir, stderr)
 	if err != nil {
 		return fail(err)
@@ -404,15 +417,18 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	// only when a runner really ran: its adapter, the bounded failed test
 	// names and the env variable names (row and JSON alike)
 	var runnerFields ledger.Object
+	if proven && testHash != "" && (redKind == "assertion" || redKind == "stub") {
+		runnerFields = append(runnerFields, ledger.Field{Key: "test_hash", Value: testHash})
+	}
 	if rg.hook != nil {
 		failedTests := []string{}
 		if result.runnerRed != nil {
 			failedTests = result.runnerRed.failedTests
 		}
-		runnerFields = ledger.Object{
+		runnerFields = append(runnerFields, ledger.Object{
 			{Key: "runner", Value: rg.hook.runner.adapter}, {Key: "failed_tests", Value: proofList(failedTests)},
 			{Key: "env_keys", Value: proofList(rg.hook.runner.envKeys())},
-		}
+		}...)
 		if result.runnerRed != nil {
 			r := result.runnerRed
 			if len(r.stubbedSymbols) > 0 {

@@ -294,7 +294,10 @@ function is covered only when at least one other `_test.go` in the same package
 references its declarations and every such caller has signed, proven Go
 assertion, stub or repair RED→GREEN evidence in the same run at its current
 hash. Assertion/stub rows must bind the selected test with `test_hash`; repair
-rows use `repair_tip_test_hash` and retain their base checks. Helper coverage
+rows use `repair_tip_test_hash` and retain their base checks. Proven Go
+assertion/stub rows emit `test_hash` in signed evidence and JSON as the SHA-256
+of the measured selected file, including `::TestName` selections. Legacy rows
+without this hash retain their verdict and cannot cover helpers. Helper coverage
 does not chain through other helpers. Missing callers remain `unproven` and
 are named in the refusal; an unused helper remains unproven. Files declaring
 tests keep the direct-proof requirement.
