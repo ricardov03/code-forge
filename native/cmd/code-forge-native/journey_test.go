@@ -40,6 +40,10 @@ func TestB1071Journey(t *testing.T) {
 		t.Helper()
 		return strings.TrimSpace(run(dir, nil, "git", append([]string{"-c", "user.name=Journey", "-c", "user.email=journey@example.invalid", "-c", "commit.gpgsign=false"}, args...)...))
 	}
+	// Land creates commits in child worktrees; per-command -c identity above
+	// does not reach those git children when global configuration is disabled.
+	git(f.repo, "config", "--local", "user.name", "Journey")
+	git(f.repo, "config", "--local", "user.email", "journey@example.invalid")
 	cf := func(dir string, args ...string) string { t.Helper(); return run(dir, nil, binary, args...) }
 	// Keep the task small: one document, one shell assertion, one local merge.
 	write(".gitignore", ".code-forge/\n")
