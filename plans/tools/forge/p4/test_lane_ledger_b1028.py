@@ -80,12 +80,14 @@ class TestB1028LaneLedger(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())["ok"], expected == 0)
 
     def test_latest_verdict(self):
-        for status in ["reviewed", "refused", "excluded", "stopped", "unavailable", "stale"]:
+        for status in ["reviewed", "refused", "excluded", "stopped"]:
             with self.subTest(status=status):
                 refusal = dict(self.result(), status=status)
                 self.check([self.result(True), refusal], 1)
+        for status in ["unavailable", "stale"]:
+            self.check([self.result(True), dict(self.result(), status=status)], 0)
         self.check([self.result(), self.result(True)], 0)
-        self.check([self.result(True), dict(self.result(), content_hash="older-content")], 1)
+        self.check([self.result(True), dict(self.result(), content_hash="older-content")], 0)
         self.check([self.result(True), self.row("review.result", status="answers", approved=False)], 0)
         self.check([self.result(True), dict(self.result(), run="other-run")], 0)
         self.check([self.result(True), dict(self.result(), block="B2")], 0)

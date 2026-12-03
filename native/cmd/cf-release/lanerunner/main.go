@@ -16,6 +16,10 @@ import (
 var laneName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--ledger-rules" {
+		os.Exit(ledgerRules(os.Stdin, os.Stdout, os.Stderr))
+	}
+
 	root, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -51,9 +55,22 @@ func runLane(args []string, root string, stderr io.Writer) int {
 		return fail(err)
 	}
 	fmt.Fprintln(log, "lane worktree:", selected)
-	cmd := exec.Command("codex", "exec", "-s", "danger-full-access", "-m", "gpt-6.1-sol", "-c", "model_reasoning_effort=high", "-C", selected, "-o", filepath.Join(out, lane+".last.md"), "-")
+	// Close already accepts --transcript. Preserve pure Codex JSONL separately
+	// from setup/diagnostics so its scanner sees commands, not quoted prompts.
+	transcriptPath := filepath.Join(out, lane+".jsonl")
+	transcript, err := os.Create(transcriptPath)
+	if err != nil {
+		return fail(err)
+	}
+	defer transcript.Close()
+	quotedPath := "'" + strings.ReplaceAll(transcriptPath, "'", "'\"'\"'") + "'"
+	prompt = append(prompt, []byte("\n\nLane coder transcript: "+transcriptPath+
+		"\nFor every block close (including retries), pass --transcript "+quotedPath+
+		". This is the live Codex command transcript accepted by close; keep it intact.\n")...)
+	cmd := exec.Command("codex", "exec", "--json", "-s", "danger-full-access", "-m", "gpt-6.1-sol", "-c", "model_reasoning_effort=high", "-C", selected, "-o", filepath.Join(out, lane+".last.md"), "-")
 	cmd.Stdin = strings.NewReader(string(prompt))
-	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = root, laneChildEnv(), log, log
+	cmd.Dir, cmd.Env = root, append(laneChildEnv(), "CODE_FORGE_TRANSCRIPT="+transcriptPath)
+	cmd.Stdout, cmd.Stderr = io.MultiWriter(transcript, log), log
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintln(log, "codex:", err)
 		var exit *exec.ExitError
@@ -75,7 +92,7 @@ func laneAbs(root, path string) string {
 // Parent CLI run ids and Git hook repository selectors must not leak into a
 // child lane, including the git commands that register its worktree.
 func laneChildEnv() []string {
-	drop := map[string]bool{"CODE_FORGE_RUN_ID": true, "GIT_DIR": true, "GIT_WORK_TREE": true, "GIT_INDEX_FILE": true, "GIT_PREFIX": true, "GIT_OBJECT_DIRECTORY": true, "GIT_COMMON_DIR": true, "GIT_ALTERNATE_OBJECT_DIRECTORIES": true, "GIT_IMPLICIT_WORK_TREE": true, "GIT_TERMINAL_PROMPT": true}
+	drop := map[string]bool{"CODE_FORGE_RUN_ID": true, "CODE_FORGE_TRANSCRIPT": true, "GIT_DIR": true, "GIT_WORK_TREE": true, "GIT_INDEX_FILE": true, "GIT_PREFIX": true, "GIT_OBJECT_DIRECTORY": true, "GIT_COMMON_DIR": true, "GIT_ALTERNATE_OBJECT_DIRECTORIES": true, "GIT_IMPLICIT_WORK_TREE": true, "GIT_TERMINAL_PROMPT": true}
 	var env []string
 	for _, e := range os.Environ() {
 		k, _, _ := strings.Cut(e, "=")

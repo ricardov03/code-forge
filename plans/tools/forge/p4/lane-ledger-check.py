@@ -9,7 +9,7 @@ the project from ~/.code-forge/runs/<id>.json; every ledger file when that is mi
   open      the block is in the run, and its opened_at is before the block's first commit
   owned     every file the block's commits change is one of its owned_files
   approved  every file the block's commits change (still present at the block's last commit) has a
-            latest non-answers review.result of that run, block and file with approved:true
+            latest terminal review.result of that run, block, file and content with approved:true
             for its content at that commit
             (content_hash = sha256 of the file bytes), or every open finding is answered
             at matching reviewed-file and answering-file hashes in that commit
@@ -24,6 +24,7 @@ import datetime
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -43,56 +44,25 @@ def when(text):
     return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-def owned_braces(pattern):
-    """Expand the registry's nested {a,b} alternatives."""
-    start = pattern.find("{")
-    if start < 0:
-        return [pattern]
-    depth, bounds = 0, [start]
-    for i in range(start, len(pattern)):
-        if pattern[i] == "{":
-            depth += 1
-        elif pattern[i] == "}":
-            depth -= 1
-            if depth == 0:
-                bounds.append(i)
-                return [expanded for a, b in zip(bounds, bounds[1:])
-                        for expanded in owned_braces(pattern[:start] + pattern[a + 1:b] + pattern[i + 1:])]
-        elif pattern[i] == "," and depth == 1:
-            bounds.append(i)
-    return [pattern]
+def native_path_rules(blocks, commits, config):
+    """Use the exact owned/reviewq packages linked by close and review-file."""
+    root = Path(__file__).resolve().parents[4]
+    request = {"blocks": blocks, "files": {
+        bid: sorted({f for _, _, files in history for f in files})
+        for bid, history in commits.items()}, "config": config}
+    result = subprocess.run(["go", "-C", str(root / "native"), "run",
+                             "./cmd/cf-release/lanerunner", "--ledger-rules"],
+                            input=json.dumps(request), capture_output=True, text=True)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "native path rules failed")
+    return json.loads(result.stdout)
 
 
-def owns_file(entry, file):
-    """B1140: native/owned rules, including directory descendants and globs.
-
-    Only *, ? and { introduce globs; [] stays literal. ** spans path
-    segments, while * and ? stay inside one segment. Exact recorded files
-    never gain directory ownership.
-    """
-    def units(text):
-        raw = text.encode("utf-16-le", errors="surrogatepass")
-        return "".join(chr(int.from_bytes(raw[i:i + 2], "little")) for i in range(0, len(raw), 2))
-
-    def match(parts, pattern):
-        if not pattern:
-            return not parts
-        if pattern[0] == "**":
-            return any(match(parts[i:], pattern[1:]) for i in range(len(parts) + 1))
-        regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in units(pattern[0]))
-        return bool(parts and re.fullmatch(regex, units(parts[0]), re.DOTALL) and match(parts[1:], pattern[1:]))
-
-    kinds = entry.get("owned_kinds") or {}
-    for path in entry.get("owned_files") or []:
-        if not isinstance(path, str) or not path:
-            continue
-        if not any(c in path for c in "*?{"):
-            root = path.rstrip("/")
-            if root and (file == root or kinds.get(path) != "file" and file.startswith(root + "/")):
-                return True
-        elif any(match(file.split("/"), pattern.split("/")) for pattern in owned_braces(path)):
-            return True
-    return False
+def reviewed_result(row):
+    """Match gatecheck.NeverReviewed: ticket outcomes are not file verdicts."""
+    return (row.get("event") == "review.result"
+            and row.get("status") not in {"answers", "stale", "unavailable"}
+            and not (row.get("status") == "refused" and row.get("reason") == "other-run"))
 
 
 def cap_superseded(rows, at, digest):
@@ -137,7 +107,7 @@ def answered_approval(rows, block, file, digest, hash_at):
         return False
     # Answers tickets record resolutions, not replacement file verdicts.
     result_at = max((i for i, r in enumerate(mine)
-                     if r.get("event") == "review.result" and r.get("status") != "answers"), default=-1)
+                     if reviewed_result(r) and r.get("content_hash") == digest), default=-1)
     if result_at < 0:
         return False
     result = mine[result_at]
@@ -225,12 +195,19 @@ def main(argv):
     # `run status` does not print the project; the run file holds it
     home = os.path.join(os.environ.get("HOME", ""), ".code-forge")
     project = record.get("project")
-    if not project:
-        try:
-            with open(os.path.join(home, "runs", run + ".json"), encoding="utf-8") as fh:
-                project = json.load(fh).get("project")
-        except (OSError, ValueError, AttributeError):
-            project = None
+    config = record.get("config", {})
+    try:
+        with open(os.path.join(home, "runs", run + ".json"), encoding="utf-8") as fh:
+            stored = json.load(fh)
+            project = project or stored.get("project")
+            config = stored.get("config", config)
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        path_rules = native_path_rules(blocks, commits, config)
+    except (OSError, ValueError) as err:
+        print(f"lane-ledger-check: cannot apply native path rules: {err}", file=sys.stderr)
+        return 1
     ledger_dir = os.path.join(home, "ledger")
     latest = {}
     review_rows = []
@@ -254,10 +231,10 @@ def main(argv):
                 if not isinstance(row, dict) or row.get("run") != run:
                     continue
                 review_rows.append(row)
-                if row.get("event") == "review.result" and row.get("status") != "answers":
+                if reviewed_result(row):
                     bid, file = row.get("block"), row.get("file")
                     if isinstance(bid, str) and isinstance(file, str):
-                        latest[bid, file] = row
+                        latest[bid, file, row.get("content_hash")] = row
 
     report, ok = [], not noid
     for bid in order:
@@ -273,7 +250,7 @@ def main(argv):
             if not opened or when(opened) >= when(first_at):
                 problems.append(f"open: opened_at {opened} is not before the first commit {first_sha[:12]} at {first_at}")
             for f in changed:
-                if not owns_file(entry, f):
+                if not path_rules[bid][f]["owned"]:
                     problems.append(f"owned: {f} is changed by the block but not owned")
             if entry.get("status") != "closed":
                 problems.append(f"closed: status is {entry.get('status')!r}")
@@ -286,12 +263,14 @@ def main(argv):
                     hashes[file] = None
             return hashes[file]
         for f in changed:
+            if path_rules[bid][f]["excluded"]:
+                continue
             try:
                 data = git(lane, "show", f"{last_sha}:{f}", raw=True)
             except subprocess.CalledProcessError:
                 continue  # deleted by the block: nothing to review
             digest = hashlib.sha256(data).hexdigest()
-            verdict = latest.get((bid, f), {})
+            verdict = latest.get((bid, f, digest), {})
             approved = verdict.get("approved") is True and verdict.get("content_hash") == digest
             if not approved and not answered_approval(review_rows, bid, f, digest, hash_at):
                 problems.append(f"approved: {f} has no approved review of its content at {last_sha[:12]} ({digest[:12]})")
