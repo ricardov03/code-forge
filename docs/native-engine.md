@@ -830,13 +830,19 @@ See [Releasing](releasing.md).
 B995 adds a built-in Go runner to `code-forge proof red-green <block> --run <r> --test
 <file_test.go[::TestName]>`. It runs only the file's top-level tests (or one exact function),
 using the nearest in-worktree module and `go test -count=1 -trimpath -p 2 -json` with an anchored
-name filter. Assertion failures are RED; build failures, panics, skipped/missing tests and
+name filter. Assertion failures are RED; unresolved build failures, panics, skipped/missing tests and
 process failures are RED_INVALID; GREEN requires every selected test to pass. Other `_test.go`
 files stay at tip during source reversion. Each step has a disposable HOME inside the proof
 worktree, clean Git config and `GOTOOLCHAIN=local`; test children do not inherit
 `CODE_FORGE_RUN_ID`. The CLI retains its normal HOME. B827's signed proof row now supports
 `runner: go`, `failed_tests` and environment key names without values. See
-[proof runners](../skill/references/proof.md) for selection.
+[proof runners](../skill/references/proof.md) for selection. B1103 shares Go result
+classification and zero-value API stub construction with `cf-redgreen`. After
+the real base fails to build, declarations added by the tip can be stubbed;
+the test must fail by assertion on those stubs and pass on tip. A stub pass is
+`RED_INVALID` ("test passes without the code"). Signed rows record `red_kind: stub`,
+`classification: new_package|new_api` and `stubbed_symbols`; close accepts that
+complete evidence. Remaining compile errors and panics stay invalid.
 
 A lane can also prove all new Go functions against a commit with the maintainer tool
 `native/cmd/cf-redgreen` (not shipped):
@@ -848,7 +854,8 @@ go -C native run ./cmd/cf-redgreen --base <sha> [--out <file>] <test files...>
 The new tests are the `Test` functions a file has now and did not have at `<sha>`. The tool
 extracts `<sha>`'s copy of the Go module into a temp folder with `git archive` (the repository
 and its worktrees are not touched), puts the current test files in and runs only the new tests:
-each must fail by assertion there (a build error or a panic is `RED_INVALID`), then pass in the
+each must fail by assertion there (or on the zero-value stubs described above;
+an unresolved build error or a panic is `RED_INVALID`), then pass in the
 working tree. Verdicts: `PROVEN` and `NO_NEW_TESTS` exit 0; `NOT_RED`, `RED_INVALID` and
 `NOT_GREEN` exit 1. Every test file you name goes into the base copy, so a changed helper file the
 new tests call is there too. `--out <file>` writes the result as JSON to the file you name (keep it

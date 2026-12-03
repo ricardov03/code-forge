@@ -25,6 +25,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/owned"
 	"github.com/ricardov03/code-forge/native/proof"
+	"github.com/ricardov03/code-forge/native/redgreen"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
@@ -349,6 +350,10 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	if result.mechanism == "revert" {
 		coverList = []string{}
 		seen := map[string]bool{}
+		if rg.hook != nil && rg.hook.runner.adapter == "go" && result.proven {
+			coverList = append(coverList, rg.file)
+			seen[rg.file] = true
+		}
 		for _, s := range rg.sources {
 			p := posixNormalize(s)
 			if !seen[p] {
@@ -379,6 +384,15 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		runnerFields = ledger.Object{
 			{Key: "runner", Value: rg.hook.runner.adapter}, {Key: "failed_tests", Value: proofList(failedTests)},
 			{Key: "env_keys", Value: proofList(rg.hook.runner.envKeys())},
+		}
+		if result.runnerRed != nil {
+			r := result.runnerRed
+			if len(r.stubbedSymbols) > 0 {
+				runnerFields = append(runnerFields, ledger.Field{Key: "classification", Value: r.stubClassification}, ledger.Field{Key: "stubbed_symbols", Value: proofList(r.stubbedSymbols)})
+			}
+			if r.stubError != "" {
+				runnerFields = append(runnerFields, ledger.Field{Key: "stub_error", Value: r.stubError})
+			}
 		}
 	}
 	if result.guard {
@@ -523,6 +537,26 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			r, err := rg.hook.red(workDir, env, rg.timeout)
 			if err != nil {
 				return nil, err
+			}
+			if mechanism == "revert" && rg.hook.runner.adapter == "go" && r.kind == "compile" {
+				module := rg.hook.runner.goModule
+				pkg, relErr := filepath.Rel(filepath.Join(workDir, module), filepath.Dir(filepath.Join(workDir, rg.file)))
+				if relErr != nil {
+					return nil, relErr
+				}
+				stubs, stubErr := redgreen.Prepare(filepath.Join(workDir, module), filepath.Join(rg.dir, module), "./"+filepath.ToSlash(pkg))
+				if stubErr != nil {
+					r.stubError = stubErr.Error()
+				} else {
+					defer stubs.Cleanup()
+					step, stepErr := rg.hook.goStep(workDir, env, rg.timeout)
+					if stepErr != nil {
+						return nil, stepErr
+					}
+					stubRed := prGoRedWithStubs(step, true)
+					r = &stubRed
+					r.stubClassification, r.stubbedSymbols = stubs.Classification, stubs.Symbols
+				}
 			}
 			runnerRed = r
 			return &proofRedParse{verdict: r.verdict, kind: r.kind, failed: r.failed}, nil

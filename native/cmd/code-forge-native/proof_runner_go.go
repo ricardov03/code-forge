@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bufio"
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,6 +13,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/ricardov03/code-forge/native/redgreen"
 )
 
 // prGoRunner is a built-in fallback, not a configurable adapter: explicit
@@ -131,61 +131,38 @@ func (h *prHook) goStep(cwd string, env map[string]string, timeout time.Duration
 // fail = assertion; panic, build failure, absent/skipped tests = invalid.
 // Do not parse failure messages as assertions or accept exit 0 without tests.
 func prGoRead(run *proofExecResult, names []string) prReport {
-	report := prReport{}
-	outcome := map[string]string{}
-	scanner := bufio.NewScanner(strings.NewReader(run.stdout))
-	scanner.Buffer(make([]byte, 64*1024), proofMaxBuffer)
-	for scanner.Scan() {
-		var ev struct{ Action, Test, Output string }
-		if json.Unmarshal(scanner.Bytes(), &ev) != nil {
-			report.unreadable = "compile"
-			continue
-		}
-		if ev.Action == "build-fail" || strings.Contains(ev.Output, "[build failed]") || strings.Contains(ev.Output, "[setup failed]") {
-			report.unreadable = "compile"
-		}
-		if strings.HasPrefix(ev.Output, "panic: ") || strings.HasPrefix(ev.Output, "fatal error: ") {
-			report.unreadable = "fatal"
-		}
-		if slices.Contains(names, ev.Test) && (ev.Action == "pass" || ev.Action == "fail" || ev.Action == "skip") {
-			outcome[ev.Test] = ev.Action
-		}
-	}
-	if scanner.Err() != nil || run.err != "" || run.overflow {
-		report.unreadable = "error"
-	}
-	if strings.TrimSpace(run.stderr) != "" && report.unreadable == "" {
-		report.unreadable = "compile"
-	}
+	r := redgreen.Read(run.stdout, run.stderr, names, run.err != "" || run.overflow)
+	report := prReport{unreadable: r.Invalid}
 	for _, name := range names {
-		status := outcome[name]
-		switch status {
+		switch r.Outcomes[name] {
 		case "pass":
 			report.tests = append(report.tests, prTest{id: name, status: "passed"})
 		case "fail":
 			report.tests = append(report.tests, prTest{id: name, status: "failed", kind: "assertion"})
-		default:
-			if report.unreadable == "" {
-				report.unreadable = "error"
-			}
 		}
 	}
 	return report
 }
 
-func prGoRed(s *prStep) prRed {
+func prGoRed(s *prStep) prRed { return prGoRedWithStubs(s, false) }
+
+func prGoRedWithStubs(s *prStep, stub bool) prRed {
 	report := s.reports[0]
 	failed, names, ids := prFailures(report.tests, true)
-	out := prRed{verdict: "RED_INVALID", kind: "error", failed: failed, failedTests: names, failedIDs: ids}
-	switch {
-	case s.run.timedOut || s.run.signal != "":
-		out.kind = "fatal"
-	case report.unreadable != "":
-		out.kind = report.unreadable
-	case prExitedClean(s.run):
-		out.verdict, out.kind = "NOT_RED", "none"
-	case len(names) > 0:
-		out.verdict, out.kind = "RED", "assertion"
+	out := prRed{failed: failed, failedTests: names, failedIDs: ids}
+	r := redgreen.Result{Outcomes: map[string]string{}, Invalid: report.unreadable}
+	all := []string{}
+	for _, test := range report.tests {
+		all = append(all, test.id)
+		if test.status == "failed" {
+			r.Outcomes[test.id] = "fail"
+		} else {
+			r.Outcomes[test.id] = "pass"
+		}
 	}
+	if s.run.timedOut || s.run.signal != "" {
+		r.Invalid = "fatal"
+	}
+	out.verdict, out.kind = r.Verdict(all, prExitedClean(s.run), stub)
 	return out
 }
