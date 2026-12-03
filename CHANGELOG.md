@@ -9,6 +9,8 @@ waits on a second real consumer (plan §10.4, Q17).
 ### Added
 
 - Document `/code-forge mvp` from full-project planning and owner approvals through timed or no-clock autopilot, progress reports, local release and phase 2 L2 debt (B851).
+- Prove test fixture fixes with signed base-helper assertion failures and tip passes; reject compile-only failures, stale hashes and unrelated fixture coverage (B1174).
+
 - Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue; recover the revised scope on autopilot restart and worker clock ticks (B847).
 
 - Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
@@ -47,12 +49,23 @@ waits on a second real consumer (plan §10.4, Q17).
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
 
 ### Fixed
+
+- Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
+
+- Record runnable MVP next/status help and JSON refusal examples, refresh the complete command reference, and correct the phase 2 run flag (B1175).
+- Share heredoc path filtering across Codex transcript modes, exempt help invocations from coder command-prefix rules, deduplicate item events and retain real command and signing-key read violations (B1173).
 - Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).
 
 - Decode shell wrappers before scanning transcript paths so literal file-write heredocs do not trigger sensitive reads; retain real input paths and executable bodies (B1170).
 
 - Sign the selected Go test file’s content hash on assertion and stub proof rows so helper-only tests can inherit current caller coverage; legacy and stale hashes remain uncovered (B1167).
 - Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).
+
+- Skip empty scoped gate selections before command execution and record a clear passing skip in gate results and summaries; preserve explicit full runs (B1092).
+- Resolve warnings after the low-risk cap and L3 patch through the existing agent-waiver judge, persisting refused warnings in the next-release backlog without waiving criticals (B1102).
+
+- Persist automatic found-work intake in the next-release backlog exactly once per fingerprint (B1089).
+- Accept Chrome's teardown watchdog after a successful rendered gallery or review proof and graceful cancellation, while retaining failures for missing results and other crashes (B1172).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 - Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).

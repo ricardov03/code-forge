@@ -93,6 +93,10 @@ printed in `aggregated_output` stay output even if they look like complete `exec
 the same text in an executed `command` still fails, with the original JSONL line number.
 Keep stdout in a separate `<lane>.jsonl` file and stderr in the text log. Human-readable Codex
 logs retain the B1168/B1170 rules; printed command records can still look like execution there.
+JSONL and text command records share the literal heredoc-body skip; code-forge `--help`, `-h`
+and `help <command>` invocations match no `*-from-coder` rule, separate commands stay checked,
+and repeated started/completed commands for one item id count once at the first command-bearing
+line (conflicting commands still get checked); `~/.code-forge/keys` reads remain sensitive (B1173).
 
 `block open` refuses a missing `--owned` or `--tests` entry containing whitespace or a comma outside a `{...}` brace group (exit 2: use spaces, not commas). A glob character does not exempt an outside comma: `src/*,lib` is refused when it is not an existing path. Brace globs like `src/{a,b}`, bracket paths like `app/[id]/page.tsx`, and new plain paths stay allowed under this check. Literal existing file and directory names remain valid.
 
@@ -197,6 +201,8 @@ wait budget. Completed findings stop it. An exhausted wait stops at `join` with 
 and prints a `next:` land command with a larger `--max`, preserving the report and transcript.
 
 ### §5.1 Go gates, land, rebase, heal and the machine queue (0.22.0)
+
+For test infrastructure changes, `proof red-green` can sign `red_kind: fixture`: modified test files revert to base while added tests stay, assertion RED and tip GREEN prove only the selected tests and called fixture helpers; close verifies current hashes and compile failures never count as RED (B1174).
 
 **Changed-test selection (B404, B427).** `forge gates run --run <r> --block <id> --changed` stays
 in Go and never runs the full suite. It selects the block's `--tests`, its owned and stem-paired
@@ -504,3 +510,7 @@ For this repository, `types` uses `cf-gotest --vet {changed_files}`: selected Go
 packages only, no full-module vet. `--vet` without files refuses; a selection
 without Go files does nothing. Customer `init` defaults are unchanged: retain
 stack-detected vet until the project config supplies a scoped wrapper.
+
+An empty scoped gate selection is a passing no-op recorded as `no tests selected
+for <gate>: skipped`; this applies to test files, changed files and test names
+after runner filtering, while explicit full gates retain their full command.

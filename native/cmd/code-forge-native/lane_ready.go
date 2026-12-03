@@ -222,7 +222,13 @@ func laneVerify(home, run string) (*laneVerified, error) {
 		// B1140: close rules need the whole committed block. A late finding
 		// in another file can be resolved by its repaired, approved content;
 		// answers likewise need both the reviewed and answering file hashes.
-		checked := gatecheck.Evaluate(gatecheck.Input{Run: run, Block: b.id, Files: files, ProofFiles: files, Rows: rows, Key: key, ResultFiles: gatecheck.LoadResultFiles(top, run, b.id, rows, key)})
+		// Use close's base-aware proof rules against the clean committed tree,
+		// including fixture proofs bound to this block's effective base.
+		base := blockString(b.entry.Get("base_sha"))
+		if tree := blockObject(b.entry.Get("worktree")); tree.Get("base_sha") != nil {
+			base = blockString(tree.Get("base_sha"))
+		}
+		checked := gatecheck.EvaluateTree(top, base, gatecheck.Input{Run: run, Block: b.id, Files: files, ProofFiles: files, Rows: rows, Key: key, ResultFiles: gatecheck.LoadResultFiles(top, run, b.id, rows, key)})
 		if checked.Unknown {
 			return nil, fmt.Errorf("block %s: committed-content review evidence could not be evaluated", b.id)
 		}

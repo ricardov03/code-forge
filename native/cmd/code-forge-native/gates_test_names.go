@@ -332,6 +332,12 @@ func gatesNamesRun(ctx context.Context, p gates.Plan, s *gatesNamedSelection, cw
 		return results, all, err
 	}
 	test := ledger.Object{{Key: "gate", Value: "test"}, {Key: "ok", Value: all}, {Key: "skipped", Value: len(s.Packages) == 0 || !all}, {Key: "duration_ms", Value: int64(0)}, {Key: "stdout", Value: ""}, {Key: "stderr", Value: ""}}
+	if all && len(s.Packages) == 0 {
+		message := "no tests selected for test: skipped"
+		test.Set("reason", "no_tests_selected")
+		test.Set("message", message)
+		test.Set("stdout", message+"\n")
+	}
 	if !all {
 		test.Set("reason", "pre_gate_failed")
 		failed := []string{}

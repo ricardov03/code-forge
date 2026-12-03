@@ -21,6 +21,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/childreg"
 	"github.com/ricardov03/code-forge/native/filelock"
+	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -59,6 +60,8 @@ type proofRG struct {
 	baseValue                                               any
 	argv, sources                                           []string
 	packSources                                             []string
+	fixtureSources                                          []string
+	fixture                                                 bool
 	setup                                                   [][]string
 	linkDirs, copyUntracked                                 []string
 	exp                                                     *proofExported
@@ -235,6 +238,19 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 				}
 			}
 		}
+		// Fixture RED restores EVERY modified test file, including a selected
+		// file that existed at base. Only ADDED test files stay at tip (B1174).
+		// A newly added test function in a modified file may therefore be
+		// missing at base; the Go classifier must reject that as invalid RED.
+		if mechanism != "assertion-deletion" && rg.hook != nil && rg.hook.runner.adapter == "go" && strings.HasSuffix(f, "_test.go") && hash != gitx.DeletedHash {
+			original, err := proofReadBaseFiles(rg.dir, rg.base, []string{f})
+			if err != nil {
+				return proofRGFail(err)
+			}
+			if original[f] != nil {
+				rg.fixtureSources = append(rg.fixtureSources, f)
+			}
+		}
 		packAsset := rg.hook != nil && rg.hook.runner.adapter == "go" && proofPackAsset(rg.dir, f)
 		if mechanism != "assertion-deletion" && f != file && (packAsset || !proofTestPath.MatchString(f) && !strings.HasSuffix(f, "_test.go") && !prRunnerCovers(rg.runners, f)) {
 			if packAsset {
@@ -375,14 +391,14 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		return fail(err)
 	}
 	packCoverage := map[string]bool{}
-	if result.proven && result.mechanism == "revert" && result.red.kind != "repair" {
+	if result.proven && result.mechanism == "revert" && result.red.kind != "repair" && result.red.kind != "fixture" {
 		packCoverage, err = rg.provenPackAssets(workDir)
 		if err != nil {
 			return fail(err)
 		}
 	}
 	coverList := []string{rg.file}
-	if result.mechanism == "revert" && (result.red == nil || result.red.kind != "repair") {
+	if result.mechanism == "revert" && (result.red == nil || result.red.kind != "repair" && result.red.kind != "fixture") {
 		coverList = []string{}
 		seen := map[string]bool{}
 		if rg.hook != nil && rg.hook.runner.adapter == "go" && result.proven {
@@ -401,6 +417,14 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		}
 		gitx.SortStrings(coverList)
 	}
+	if result.proven && result.red.kind == "fixture" {
+		coverList, err = gatecheck.FixtureCoverage(workDir, rg.file, rg.fixtureSources)
+		if err != nil {
+			return fail(err)
+		}
+		coverList = append(coverList, rg.file)
+		gitx.SortStrings(coverList)
+	}
 	var redVerdict, redKind, failed any
 	if result.red != nil {
 		redVerdict, redKind, failed = result.red.verdict, result.red.kind, result.red.failed
@@ -417,7 +441,7 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	// only when a runner really ran: its adapter, the bounded failed test
 	// names and the env variable names (row and JSON alike)
 	var runnerFields ledger.Object
-	if proven && testHash != "" && (redKind == "assertion" || redKind == "stub") {
+	if proven && testHash != "" && (redKind == "assertion" || redKind == "stub" || redKind == "fixture") {
 		runnerFields = append(runnerFields, ledger.Field{Key: "test_hash", Value: testHash})
 	}
 	if rg.hook != nil {
@@ -443,6 +467,21 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		fields.Set("guard", true)
 	}
 	fields = append(fields, runnerFields...)
+	if proven && redKind == "fixture" {
+		hashes := ledger.Object{}
+		for _, file := range rg.fixtureSources {
+			hash, err := gitx.ContentHash(workDir, file)
+			if err != nil {
+				return fail(err)
+			}
+			hashes.Set(file, hash)
+		}
+		sha, err := proofGit(rg.dir, nil, "", "rev-parse", rg.base+"^{commit}")
+		if err != nil {
+			return fail(err)
+		}
+		result.repair = ledger.Object{{Key: "fixture_base_sha", Value: strings.TrimSpace(sha)}, {Key: "fixture_hashes", Value: hashes}}
+	}
 	fields = append(fields, result.repair...)
 	if result.setup {
 		fields = append(fields, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
@@ -590,7 +629,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			if err != nil {
 				return nil, err
 			}
-			if mechanism == "revert" && rg.hook.runner.adapter == "go" && r.kind == "compile" {
+			if mechanism == "revert" && rg.hook.runner.adapter == "go" && r.kind == "compile" && !rg.fixture {
 				module := rg.hook.runner.goModule
 				pkg, relErr := filepath.Rel(filepath.Join(workDir, module), filepath.Dir(filepath.Join(workDir, rg.file)))
 				if relErr != nil {
@@ -620,7 +659,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		return nil, err
 	}
 	var repair ledger.Object
-	if mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" {
+	if mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && !rg.fixture {
 		baseline, evidence, err := rg.repairRed(workDir, env)
 		if err != nil {
 			return nil, err
@@ -630,6 +669,14 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			red = &proofRedParse{verdict: baseline.verdict, kind: baseline.kind, failed: baseline.failed}
 			repair = evidence
 		}
+	}
+	if !rg.fixture && mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && slices.ContainsFunc(rg.fixtureSources, func(file string) bool { return file != rg.file }) {
+		fixture := *rg
+		fixture.fixture, fixture.sources, fixture.setup = true, rg.fixtureSources, nil
+		return fixture.redGreen(workDir, stderr)
+	}
+	if rg.fixture && red.verdict == "RED" && red.kind == "assertion" {
+		red.kind, runnerRed.kind = "fixture", "fixture"
 	}
 	guard := rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
 	if guard {

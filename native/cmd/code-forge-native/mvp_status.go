@@ -13,7 +13,7 @@ const mvpStatusUsage = "usage: code-forge mvp status --run <r> [--json]\n"
 func init() {
 	mvpSubs["status"] = runMVPStatus
 	helpCommands = append(helpCommands, helpEntry{name: "mvp status", summary: "Show MVP clock, progress, risk and ETA in one screen", options: []helpOption{{"--run <r>", "MVP run"}, {"--json", "Print the same status facts as JSON"}}})
-	helpRefs["mvp status"] = helpRef{when: "Read elapsed versus target hours, done versus In blocks, burn line, risk, ETA and estimate source from a signed MVP approval.", related: []string{"mvp approve", "autopilot status"}, flags: map[string]string{"--run": "Run with signed mvp.approved evidence.", "--json": "Print status fields including elapsed_hours, target_hours, done, total, expected_done, at_risk, eta and estimate_source."}, examples: []helpRefExample{helpRefEx("none", "mvp status --help")}}
+	helpRefs["mvp status"] = helpRef{when: "Read elapsed versus target hours, done versus In blocks, burn line, risk, ETA and estimate source from a signed MVP approval.", related: []string{"mvp approve", "autopilot status"}, flags: map[string]string{"--run": "Run with signed mvp.approved evidence.", "--json": "Print status fields including elapsed_hours, target_hours, done, total, expected_done, at_risk, eta and estimate_source."}, exits: map[int]string{1: "Run is unavailable or has no signed MVP approval."}, examples: []helpRefExample{helpRefEx("none", "mvp status --help"), helpRefEx("run", "mvp status --run {run} --json")}}
 }
 
 func runMVPStatus(args []string) int {

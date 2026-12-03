@@ -756,9 +756,6 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 			} else {
 				scope = gatesChangedSelect(cwd, b, listed, changed, goOnly)
 				scope.Files = gatesRunnerFiles(p.Commands["test"].Argv, scope.Files)
-				if namedMode && len(scope.Files) == 0 {
-					return fmt.Errorf("no Go test names or test files selected for block %s; declare its test files or acceptance tests; no gate was run", o.block)
-				}
 			}
 			changedScope = &scope
 		}
@@ -880,6 +877,11 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 				r := result.(ledger.Object)
 				if r.Get("gate") == "test" {
 					gatesAdd(&r, scope.Fields(true))
+					if emptySelection || goScoped && len(scope.Files) == 0 {
+						message := "no tests selected for test: skipped"
+						r.Set("message", message)
+						r.Set("stdout", message+"\n")
+					}
 					if goScoped {
 						gpkFields(&r, scope)
 					}
@@ -972,7 +974,7 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		if r.Get("flaky") != nil {
 			summary.Set("flaky", r.Get("flaky"))
 		}
-		for _, key := range []string{"full_stamp", "reused", "reuse_reason", "tests_only", "test_names"} {
+		for _, key := range []string{"full_stamp", "reused", "reuse_reason", "tests_only", "test_names", "message"} {
 			if value := r.Get(key); value != nil {
 				summary.Set(key, value)
 			}

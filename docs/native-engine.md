@@ -41,6 +41,8 @@ its open time, and change only that block's owned paths. Every block needs signe
 dispatch and close rows, and each surviving changed file needs a signed approval
 and successful review result for its bytes at that block's last commit. Later
 denials and open findings still block readiness. Deleted files need no review.
+Proof checks reuse block close's tree-aware rules and each block's effective base,
+so signed fixture proofs count while truly unproven files still block readiness (B1177).
 Commits outside this run are accepted only when every changed path is accounted
 for by signed closed-change evidence, as at block close; unowned committed edits
 still refuse readiness (B1155). Readiness does not write state or run tests. The workspace must be the repo root.
@@ -402,6 +404,13 @@ even when they print a complete forbidden `exec` record or a sensitive path. Ori
 line numbers are retained. Save pure `codex exec --json` stdout separately as `<lane>.jsonl` so
 unrecognized diagnostics cannot force a fallback to plain-text scanning. Human-readable logs retain
 the B1168/B1170 rules and cannot reliably distinguish printed command records from executed ones.
+Since B1173, JSONL and text command records share the conservative heredoc path parser, including
+Codex's mixed-quote multiline rendering; literal file-write bodies are skipped while shell
+substitutions, input paths and subsequent reads remain checked. A code-forge invocation carrying
+`--help` or `-h`, or using `help <command>`, matches no coder-only command-prefix rule; a separate
+invocation in the same script is checked independently. Repeated started/completed commands for
+one item id are checked once at their first command-bearing line (conflicting commands still
+get checked). Reads of `~/.code-forge/keys` and its contents are sensitive even without a `.key` suffix.
 Since B628, a log that is only the final result object of `claude -p --output-format json` (every
 non-empty line a JSON object with `type` `result` and a text `result`) is read as a Claude result
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the
@@ -870,6 +879,20 @@ the test must fail by assertion on those stubs and pass on tip. A stub pass is
 `RED_INVALID` ("test passes without the code"). Signed rows record `red_kind: stub`,
 `classification: new_package|new_api` and `stubbed_symbols`; close accepts that
 complete evidence. Remaining compile errors and panics stay invalid.
+
+B1174 adds signed `red_kind: fixture` evidence when ordinary source reversion
+passes: the runner restores every owned modified `_test.go` file to the block base,
+keeps added test files, and runs the same selected regression tests. This includes
+restoring the selected file when it existed at base: a new or renamed function in
+a modified file may disappear and must then be classified invalid. The selected
+file is kept only when the file itself was added. `TestB1174FixtureProof` covers
+this boundary as `modified-selected`; preserving a modified selected file would
+violate the all-modified-files rule. Only an
+assertion failure followed by tip GREEN proves the fixture; compile failures remain
+invalid and a passing base fixture remains GUARD. Close checks the selected test
+hash, base commit and all reverted fixture hashes, and covers only reverted helper
+files referenced by that test file in the same package, using B1165's caller rule.
+Unrelated fixtures and production files receive no fixture coverage.
 
 A lane can also prove all new Go functions against a commit with the maintainer tool
 `native/cmd/cf-redgreen` (not shipped):
