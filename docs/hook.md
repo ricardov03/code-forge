@@ -1,0 +1,48 @@
+# Pre-commit review
+
+Install from the repository checkout, outside a block worktree:
+
+```sh
+code-forge hook install
+```
+
+The executable `pre-commit` hook runs `code-forge review --staged --max 60`.
+It uses the current project's configured reviewers, lenses and budgets through
+the normal review flow. It reviews an isolated local snapshot of the index;
+unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
+state are excluded from review, like ordinary discovered review. A finding, unavailable reviewer or timeout refuses
+the commit. `hook install --max 120` changes the review wait to 120 seconds.
+An outer deadline also bounds the review process startup and cleanup
+(review wait plus 10 seconds); local snapshot git operations each have a
+30-second deadline.
+The hook pins the installing binary's absolute path; reinstall after moving it.
+
+An exact approved index/base/config/lens/intent match uses the authenticated
+B1048 pass cache before starting a worker or model. The cached path has no
+model spend. Changed staged bytes, base, configuration, lenses or acceptance
+invalidate that pass. `review.cache: false` disables reuse. The normal review
+cache also remains active inside the review flow. Failed reviews are never
+cached. This cache is a same-user boundary, like the normal review cache.
+
+Block worktrees already require reviews at their block gate. The hook exits
+before launching code-forge when the checkout has the block guard marker or
+uses the default `forge/` block branch prefix. `review --staged` also skips
+those checkouts. Install refuses from a block worktree.
+
+A foreign pre-commit hook is preserved unless `--force` explicitly replaces
+it. Replacement does not chain or back it up. Reinstalling a code-forge hook
+is safe. The install respects Git's effective `core.hooksPath`.
+
+`git commit --no-verify` can bypass any Git pre-commit hook. At the next
+`run start`, commits since the previous run (or hook installation) without a
+review receipt are listed by full SHA in the binnacle's Found section. Git
+does not record `--no-verify`, so the wording also covers a hook that was
+removed or not run. Reviewed parent/index pairs and commits recorded in block-branch reflogs
+are excluded. Expired or missing reflogs are conservative: a block commit
+without a receipt may also be listed. The audit checkpoint advances after
+a successful audit. The receipt and checkpoint live in the git common
+directory; the approval cache lives in `.code-forge/review-cache`.
+
+You can run `code-forge review --staged` directly, including `--json`,
+`--intent`, `--acceptance`, or `--max`. It cannot be combined with `--base`,
+`--files`, `--run`, or `--keep-run`. A repository needs an initial commit.
