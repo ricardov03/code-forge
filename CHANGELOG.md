@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding and versioned release results (B1069).
+
 ### Fixed
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
