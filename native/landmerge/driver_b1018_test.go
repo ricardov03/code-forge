@@ -39,8 +39,8 @@ func TestB1018MergeDriverDuplicateBlocks(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "duplicate block B998") {
 					t.Fatalf("merge err=%v", err)
 				}
-				if string(got) != head+tc.ours {
-					t.Fatalf("failed merge overwrote ours: %s", got)
+				if !strings.Contains(string(got), "<<<<<<<") || !strings.Contains(string(got), tc.ours) || !strings.Contains(string(got), tc.theirs) {
+					t.Fatalf("failed merge lost conflict content: %s", got)
 				}
 			} else {
 				if err != nil {

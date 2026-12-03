@@ -26,7 +26,7 @@ const landRefusal = "land: not a command on its own; code-forge block land lands
 // `git merge` (a wave combine) keeps one heading per kind like a land does.
 const landMergeDriverUsage = "usage: code-forge land merge-driver <base> <ours> <theirs> [<path>]\n" +
 	"  Git merge driver for merge=union files: union merge, then one ### heading per kind in CHANGELOG.md.\n" +
-	"  run start and block land set it (git config merge.union.driver) when CHANGELOG.md is merge=union.\n"
+	"  run start and block land install a stable launcher when unset or unusable; working drivers are kept.\n  Refusals leave conflict markers with both sides in <ours>.\n"
 
 // B990b: run start and block land set merge.union.driver to this binary's
 // merge-driver (landmerge.EnsureUnionDriver) so a plain git merge in the

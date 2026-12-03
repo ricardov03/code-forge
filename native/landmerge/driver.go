@@ -2,11 +2,11 @@ package landmerge
 
 import (
 	"fmt"
-	"github.com/ricardov03/code-forge/native/releasecheck"
 	"os"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/releasecheck"
 )
 
 // B990: B813 folds repeated CHANGELOG `### Kind` headings in the merges and
@@ -36,9 +36,30 @@ func MergeDriver(base, ours, theirs, name string) error {
 	if err != nil {
 		return err
 	}
+	theirsText, err := os.ReadFile(theirs)
+	if err != nil {
+		return err
+	}
+	// A nonzero driver status leaves %A available for manual resolution. Never
+	// leave only OURS there: git add would silently discard the other branch.
+	refuse := func(cause error) error {
+		markers := "<<<<<<< ours\n" + string(before)
+		if !strings.HasSuffix(markers, "\n") {
+			markers += "\n"
+		}
+		markers += "=======\n" + string(theirsText)
+		if !strings.HasSuffix(markers, "\n") {
+			markers += "\n"
+		}
+		markers += ">>>>>>> theirs\n"
+		if err := os.WriteFile(ours, []byte(markers), info.Mode().Perm()); err != nil {
+			return fmt.Errorf("%w; writing conflict markers: %v", cause, err)
+		}
+		return cause
+	}
 	merged, err := gitx.Run("", "merge-file", "-p", "--union", "--", ours, base, theirs)
 	if err != nil {
-		return fmt.Errorf("git merge-file --union: %v", err)
+		return refuse(fmt.Errorf("git merge-file --union: %v", err))
 	}
 	if name == "" {
 		name = ours
@@ -46,20 +67,16 @@ func MergeDriver(base, ours, theirs, name string) error {
 	if isChangelog(name) {
 		baseText, readErr := os.ReadFile(base)
 		if readErr != nil {
-			return readErr
-		}
-		theirsText, readErr := os.ReadFile(theirs)
-		if readErr != nil {
-			return readErr
+			return refuse(readErr)
 		}
 		if sectioned, handled, mergeErr := mergeReleaseBoundary(string(baseText), string(before), string(theirsText)); mergeErr != nil {
-			return mergeErr
+			return refuse(mergeErr)
 		} else if handled {
 			merged = sectioned
 		}
 		merged = FoldChangelog(merged, string(before))
 		if faults := releasecheck.ChangelogBlockDuplicates(merged); len(faults) > 0 {
-			return fmt.Errorf("%s", strings.Join(faults, "; "))
+			return refuse(fmt.Errorf("%s", strings.Join(faults, "; ")))
 		}
 	}
 	return os.WriteFile(ours, []byte(merged), info.Mode().Perm())

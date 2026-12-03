@@ -1,10 +1,16 @@
 package landmerge
 
 import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/pkgroot"
 )
 
 // B990b: code-forge sets merge.union.driver itself instead of a manual
@@ -28,11 +34,9 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// EnsureUnionDriver sets merge.union.driver in the repository at dir to
-// UnionDriverLine(exe) when its CHANGELOG.md has the merge=union attribute,
-// the binary is a code-forge one (never a go test binary) and the current
-// value is unset or one code-forge wrote. A driver of the owner's own is
-// kept. changed is true when it wrote the line.
+// EnsureUnionDriver installs a stable launcher only when the driver is unset
+// or a recognized code-forge command no longer runs. Unknown owner commands
+// are preserved without executing them. Linked worktrees share this setting.
 func EnsureUnionDriver(dir, exe string) (changed bool, err error) {
 	base := filepath.Base(exe)
 	if exe == "" || !filepath.IsAbs(exe) || !strings.HasPrefix(base, "code-forge") || strings.HasSuffix(base, ".test") {
@@ -42,17 +46,84 @@ func EnsureUnionDriver(dir, exe string) (changed bool, err error) {
 	if err != nil || strings.TrimSpace(attr) != "CHANGELOG.md: merge: union" {
 		return false, nil
 	}
-	want := UnionDriverLine(exe)
 	current, _ := gitx.Run(dir, "config", "--local", "--get", "merge.union.driver")
 	current = strings.TrimRight(current, "\n")
-	if current == want {
+	if current != "" {
+		binary, known := unionDriverExecutable(current)
+		if !known || unionDriverRuns(binary) {
+			return false, nil
+		}
+	}
+	installed := unionDriverInstall(exe)
+	if installed == "" {
 		return false, nil
 	}
-	if current != "" && !strings.Contains(current, unionDriverMark) {
-		return false, nil
-	}
-	if _, err := gitx.Run(dir, "config", "--local", "merge.union.driver", want); err != nil {
+	if _, err := gitx.Run(dir, "config", "--local", "merge.union.driver", UnionDriverLine(installed)); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// Recognize only our generated line or the documented simple manual command.
+// Never evaluate a configured shell command to test it.
+func unionDriverExecutable(line string) (string, bool) {
+	prefix, _, ok := strings.Cut(line, " "+unionDriverMark)
+	if !ok {
+		return "", false
+	}
+	binary := prefix
+	if strings.HasPrefix(prefix, "'") && strings.HasSuffix(prefix, "'") {
+		binary = strings.ReplaceAll(prefix[1:len(prefix)-1], `'\''`, "'")
+		if shellQuote(binary) != prefix {
+			return "", false
+		}
+	} else if strings.ContainsAny(prefix, " \t\n;|&$`\\\"") {
+		return "", false
+	}
+	if !strings.HasPrefix(filepath.Base(binary), "code-forge") {
+		return "", false
+	}
+	return binary, line == UnionDriverLine(binary) || line == prefix+" "+unionDriverMark
+}
+
+func unionDriverRuns(binary string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, binary, "land", "merge-driver", "--help")
+	cmd.Env = gitx.ChildEnv()
+	return cmd.Run() == nil
+}
+
+// Published installs have package metadata and bin/code-forge. Resolve the
+// launcher's symlinks so npm upgrades keep the same stable entry point. A dev
+// checkout or arbitrary scratch binary is never registered, even on PATH.
+func unionDriverInstall(exe string) string {
+	candidates := []string{}
+	if path, err := exec.LookPath("code-forge"); err == nil {
+		candidates = append(candidates, path)
+	}
+	candidates = append(candidates, filepath.Join(pkgroot.FromExecutable(exe), "bin", "code-forge"), exe)
+	for _, candidate := range candidates {
+		real, err := filepath.EvalSymlinks(candidate)
+		if err != nil || filepath.Base(real) != "code-forge" || filepath.Base(filepath.Dir(real)) != "bin" {
+			continue
+		}
+		root := filepath.Dir(filepath.Dir(real))
+		parts := "/" + filepath.ToSlash(real) + "/"
+		if strings.Contains(parts, "/worktrees/") || strings.Contains(parts, "/scratch/") || strings.Contains(parts, "/scratchpad/") || pkgroot.SourceCheckout(root) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, "package.json"))
+		var metadata struct{ Name string }
+		if err != nil || json.Unmarshal(data, &metadata) != nil || metadata.Name != pkgroot.MainName {
+			continue
+		}
+		if unionDriverRuns(real) {
+			return real
+		}
+	}
+	return ""
 }

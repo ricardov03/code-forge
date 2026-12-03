@@ -30,17 +30,23 @@ Union can still leave two `### Added` headings in `[Unreleased]` when each side 
 in a different place. code-forge's own merges and replays (`block land`, batch rebase,
 `block rebase`) fold them into one (B813). For merges you make with plain git, such as combining
 lane branches with `git merge --no-ff`, code-forge is the union driver (B990). `run start` and
-`block land` set it in the clone's shared `.git/config` (every linked worktree uses it) when
-`CHANGELOG.md` has `merge=union` (B990b), so there is no manual step:
+`block land` install it in the clone's shared `.git/config` (every linked worktree uses it)
+when `CHANGELOG.md` has `merge=union` and a stable npm-installed `bin/code-forge`
+launcher is available (B990b, B1147):
 
 ```sh
-git config merge.union.driver   # code-forge's driver with fallback for missing/older binaries
+git config merge.union.driver   # inspect the shared driver
 ```
 
-The line names the binary that set it and falls back to git's own union merge when that binary is
-gone, unusable, or returns the usage status of an older binary (126/127/2). A real driver refusal (exit 1) is preserved with its diagnostic, so a duplicate block entry cannot fall through to plain union (B1018). A driver of your own is kept;
-the older manual line is replaced. It merges like git's union driver and then folds a `CHANGELOG.md`'s repeated `###` headings into the
-first one of each kind, every line kept; other `merge=union` files get the plain union result.
+A working configured command is kept, including an owner's wrapper or an older manual
+line. A recognized code-forge command is replaced only when its binary is missing or
+cannot run the merge-driver help command. Worktree builds and scratch binaries are never
+registered. Without a usable installed launcher, setup leaves the setting alone.
+The installed line falls back to git's union merge for a missing, unusable or older
+binary (126/127/2). A real refusal (exit 1) keeps its diagnostic and writes conflict
+markers containing both complete sides into `%A`, so manual resolution cannot silently
+lose the other branch (B1018, B1147). Successful changelog merges fold repeated `###`
+headings into the first one of each kind; other `merge=union` files get the plain union result.
 
 Every `[Unreleased]` entry must sit under a `### <Type>` heading, and each type has one heading:
 `npm run release` refuses a section with an entry before its first `###` heading or a `###` type
