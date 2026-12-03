@@ -179,3 +179,32 @@ original `mvp.approved` row and clock start/target. Status, autopilot restart an
 worker clock ticks recover the revised scope from signed revisions;
 editing the scope by hand is not an owner drop. If the queue becomes empty the
 command removes the active grant; the signed drop retains its grant id.
+
+## Release
+
+Configure `mvp.release.tag` (default `mvp-1.0.0`) and `mvp.run_check.command`
+before starting the run. The check is a shell command in the project root that
+exits zero when the application runs locally. `mvp.run_check.timeout` is a
+positive Go duration (default `2m`). The empty default command refuses release;
+set a real local smoke check for your project. The run's frozen configuration
+supplies these settings.
+
+Run `code-forge mvp release --run <r> [--json]` after every approved In block
+has landed in this repository's history and one full gate run is green for the
+current content and gate configuration. Partial, skipped, flaky and stale test
+runs cannot authorize release. A reopened block must land again. Use a clean
+branch with a local Git author identity and an unused tag name.
+
+The local check runs first, with a timeout; a failing check creates no release
+commit or tag and leaves the CHANGELOG untouched. A successful check must leave
+the repository clean and HEAD unchanged. Release then adds a dated CHANGELOG
+section listing each In block and its landed commit subject, preserves existing
+sections, commits only that file and atomically creates the local tag with the
+branch update. It signs one `mvp.released` row with the scope hash, commit, tag
+and block ids. A signed `mvp.release_intent` binds the prepared commit before
+publication; retry resumes an exact published tag if final signing was interrupted.
+`--json` prints `tag`, `commit` and `blocks`.
+
+The delegate can release during an active grant. Release never pushes or runs a
+deployment command. Repeating an already signed release refuses. This command
+has no knowledge of code-forge's own npm release workflow.

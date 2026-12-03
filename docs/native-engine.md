@@ -1114,3 +1114,7 @@ from signed MVP approval and current block state (B846).
 owner terminal confirmation, transitive dependent preview, signed scope-drop
 revision, phase 2 scope artifacts and removal from the active autopilot queue.
 `scope:drop` is fixed-denied to delegates.
+
+`mvp release` runs in Go (B848): signed scope/landing and full-gate guards,
+a bounded local smoke check, CHANGELOG generation, atomic local branch/tag
+publication and a signed `mvp.released` row. It never pushes or deploys.

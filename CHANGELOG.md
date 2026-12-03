@@ -11,6 +11,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue; recover the revised scope on autopilot restart and worker clock ticks (B847).
 
 - Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
+- Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).
 
 - Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).
 - Approve exact MVP scopes once at an owner terminal, bind signed prerequisites and clock fields, and refuse changed autopilot scope (B844).

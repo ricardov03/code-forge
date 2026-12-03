@@ -74,3 +74,13 @@ Out, phase 2, in the scope JSON/Markdown. One signed `mvp.scope_drop` revision
 records the prior/new scope SHA and reason without restarting the clock.
 Autopilot restart and worker clock ticks read the signed revision chain, so
 dropped blocks stay out of the queue, remaining estimates and drop proposals.
+
+## Release
+
+After all approved In blocks land, obtain a full green gate run on current
+content, then run `mvp release --run <r> [--json]`. Configure the run's
+`mvp.release.tag` (default `mvp-1.0.0`), `mvp.run_check.command` (required local
+smoke command) and `mvp.run_check.timeout` (positive duration, default `2m`).
+The delegate may release. A failing check creates no release commit or tag.
+Success adds a dated CHANGELOG section, a local commit and tag, and signed
+`mvp.released` evidence. Never push or deploy as part of MVP delivery.

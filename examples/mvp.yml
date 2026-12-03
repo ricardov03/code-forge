@@ -16,3 +16,9 @@ levels:
 mvp:
   report_hours: 4
   at_risk_factor: 1.2
+  release:
+    tag: mvp-1.0.0
+  run_check:
+    # Replace with your app's local smoke command. It must exit when verified.
+    command: ""
+    timeout: 2m
