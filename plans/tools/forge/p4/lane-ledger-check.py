@@ -9,7 +9,7 @@ the project from ~/.code-forge/runs/<id>.json; every ledger file when that is mi
   open      the block is in the run, and its opened_at is before the block's first commit
   owned     every file the block's commits change is one of its owned_files
   approved  every file the block's commits change (still present at the block's last commit) has a
-            latest non-answers review.result of that run, block and file with approved:true
+            latest terminal review.result of that run, block, file and content with approved:true
             for its content at that commit
             (content_hash = sha256 of the file bytes), or every open finding is answered
             at matching reviewed-file and answering-file hashes in that commit
@@ -95,6 +95,13 @@ def owns_file(entry, file):
     return False
 
 
+def reviewed_result(row):
+    """Match gatecheck.NeverReviewed: ticket outcomes are not file verdicts."""
+    return (row.get("event") == "review.result"
+            and row.get("status") not in {"answers", "stale", "unavailable"}
+            and not (row.get("status") == "refused" and row.get("reason") == "other-run"))
+
+
 def cap_superseded(rows, at, digest):
     """Mirror native/gatecheck/rules.go superseded (signature checks stay native).
 
@@ -137,7 +144,7 @@ def answered_approval(rows, block, file, digest, hash_at):
         return False
     # Answers tickets record resolutions, not replacement file verdicts.
     result_at = max((i for i, r in enumerate(mine)
-                     if r.get("event") == "review.result" and r.get("status") != "answers"), default=-1)
+                     if reviewed_result(r) and r.get("content_hash") == digest), default=-1)
     if result_at < 0:
         return False
     result = mine[result_at]
@@ -254,10 +261,10 @@ def main(argv):
                 if not isinstance(row, dict) or row.get("run") != run:
                     continue
                 review_rows.append(row)
-                if row.get("event") == "review.result" and row.get("status") != "answers":
+                if reviewed_result(row):
                     bid, file = row.get("block"), row.get("file")
                     if isinstance(bid, str) and isinstance(file, str):
-                        latest[bid, file] = row
+                        latest[bid, file, row.get("content_hash")] = row
 
     report, ok = [], not noid
     for bid in order:
@@ -291,7 +298,7 @@ def main(argv):
             except subprocess.CalledProcessError:
                 continue  # deleted by the block: nothing to review
             digest = hashlib.sha256(data).hexdigest()
-            verdict = latest.get((bid, f), {})
+            verdict = latest.get((bid, f, digest), {})
             approved = verdict.get("approved") is True and verdict.get("content_hash") == digest
             if not approved and not answered_approval(review_rows, bid, f, digest, hash_at):
                 problems.append(f"approved: {f} has no approved review of its content at {last_sha[:12]} ({digest[:12]})")

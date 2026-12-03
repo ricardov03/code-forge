@@ -988,8 +988,10 @@ the first unlanded block; a branch changed by the user is left alone.
 
 The maintainer `plans/tools/forge/p4/lane-ledger-check.py` tool accepts a findings
 review resolved through answers as well as an ordinary approved result (B1024).
-It uses the latest non-answers `review.result` for each run, block and file;
-a later refusal or verdict at another content hash invalidates an older approval.
+It uses the latest terminal `review.result` for each run, block, file and committed
+content hash (B1139). A later real refusal at that hash invalidates an older
+approval; a verdict for different content does not. `answers`, `stale`,
+`unavailable`, and `refused` with reason `other-run` are not file verdicts.
 An answers ticket records resolutions without replacing that file verdict.
 Ledger rotations are read in numeric order, followed by the current file (B1028).
 Every open finding needs a `review.answered` row after that verdict for the same

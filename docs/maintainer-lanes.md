@@ -44,3 +44,11 @@ the usual invocation keeps scanning every 30 seconds. The MAX cap counts live
 lanes during build and setup as well as running Codex processes, without counting
 a helper and its Codex child twice.
 The runner header contains the prompt template contract.
+
+The legacy `lane-ledger-check.py` checker selects the latest terminal verdict for
+exactly the committed content hash (B1139). `answers`, `stale`, `unavailable`,
+and `refused` with reason `other-run` are ticket outcomes, so they cannot replace
+an approval or grant one. A later real findings/refusal verdict at that hash
+still refuses the file until resolved. Native close verifies signed evidence.
+Run these Python behavior fixtures through the repository gates with
+`GOMAXPROCS=4 go -C native run ./cmd/cf-gotest native/cmd/cf-release/lanerunner/b1139_test.go`.
