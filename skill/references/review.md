@@ -54,6 +54,10 @@ The topology is decided in one place (`planSessions`). Consensus (§6) runs only
 
 ## §3 Isolation and the packet
 
+Non-UTF-8 text carries an encoding notice with invalid bytes shown as `\xHH`
+and literal backslashes doubled; the verdict signs the real content hash, while
+UTF-8 packets, binary exclusions and packet budgets keep their usual behavior.
+
 The review engine, fix-loop recheck and worker send `## paired` after `## context`
 and before moved code and the diff, using the block's owned changed peers plus its explicit
 `test_files` (`block open --tests`), even when their stems differ. Missing or unreadable pairs

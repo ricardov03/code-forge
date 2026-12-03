@@ -11,7 +11,6 @@ package review
 import (
 	"os"
 	"path/filepath"
-	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -300,73 +299,68 @@ func CheckLoopInput(state ledger.Object, kind string, deps LoopDeps) error {
 
 // CheckLoop reports ErrUnsupported for a round Go does not run: a kind other
 // than full, recheck or patch_check, a level or escalation.stop_at Node's
-// levelIndex throws on, a file whose text is not UTF-8 (Node decodes it
-// lossily), or a recheck part not ported (planRecheck). spawns: the round
+// levelIndex throws on, a binary file, or a recheck part not ported
+// (planRecheck). spawns: the round
 // runs a review or recheck session. It writes no row and no state.
 func CheckLoop(state ledger.Object, kind string, deps LoopDeps) (spawns bool, err error) {
-	if err := checkLoopBase(state, kind, deps); err != nil {
+	content, err := checkLoopBase(state, kind, deps)
+	if err != nil {
 		return false, err
 	}
 	if kind == "full" {
 		return true, nil
 	}
-	plan, err := planRecheck(state, kind, deps, true)
+	plan, err := planRecheck(state, kind, deps, true, content)
 	if err != nil {
 		return false, err
 	}
 	return plan.spawns(), nil
 }
 
-func checkLoopBase(state ledger.Object, kind string, deps LoopDeps) error {
+func checkLoopBase(state ledger.Object, kind string, deps LoopDeps) (loopContent, error) {
 	if kind != "full" && kind != "recheck" && kind != "patch_check" {
-		return unsupported("a " + kind + " round is not ported")
+		return loopContent{}, unsupported("a " + kind + " round is not ported")
 	}
 	if _, ok := state.Get("open").([]any); !ok {
-		return unsupported("a review state with no open list")
+		return loopContent{}, unsupported("a review state with no open list")
 	}
 	if _, ok := state.Get("late").([]any); !ok && kind != "full" {
-		return unsupported("a review state with no late list")
+		return loopContent{}, unsupported("a review state with no late list")
 	}
 	level, _ := state.Get("level").(string)
 	if levelIndex(level) < 0 {
-		return unsupported("a review state with an unknown level")
+		return loopContent{}, unsupported("a review state with an unknown level")
 	}
 	if levelIndex(settingsFor(deps.Cfg, deps.ExtraRounds).stopAt) < 0 {
-		return unsupported("escalation.stop_at is not a level")
+		return loopContent{}, unsupported("escalation.stop_at is not a level")
 	}
 	file, _ := state.Get("file").(string)
 	if err := AssertPacketPath(deps.RepoRoot, file); err != nil {
-		return unsupported("the packet path check refuses")
+		return loopContent{}, unsupported("the packet path check refuses")
 	}
 	data, err := os.ReadFile(filepath.Join(deps.RepoRoot, file))
 	if err != nil && !os.IsNotExist(err) {
-		return unsupported("the reviewed file is unreadable")
+		return loopContent{}, unsupported("the reviewed file is unreadable")
 	}
-	if !utf8.Valid(data) {
-		return unsupported("the reviewed file is not UTF-8")
-	}
-	return nil
+	return reviewText(string(data))
 }
 
 // RunRound is fixloop.mjs runRound for kind `full`, with deps.Jev and no S2
 // rule (the worker passes none). It mutates and returns state; an error
 // is a throw (the caller's `unavailable` with next: retry).
 func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, error) {
-	if err := checkLoopBase(state, kind, deps); err != nil {
+	content, err := checkLoopBase(state, kind, deps)
+	if err != nil {
 		return state, err
 	}
 	if kind != "full" {
-		return runRecheck(state, deps, kind)
+		return runRecheck(state, deps, kind, content)
 	}
 	s := loopSettingsFor(deps)
 	file := state.Get("file").(string)
 	hash, err := gitx.ContentHash(deps.RepoRoot, file)
 	if err != nil {
 		return state, err
-	}
-	content := ""
-	if data, err := os.ReadFile(filepath.Join(deps.RepoRoot, file)); err == nil {
-		content = string(data)
 	}
 	openBefore := len(state.Get("open").([]any))
 	draft := state.Clone()
@@ -414,7 +408,7 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 	if heavyRound(fixNow, s.warnThreshold) {
 		draft.Set("warn_rounds_at_level", float64(num(draft, "warn_rounds_at_level")+1))
 	}
-	draft.Set("reviewed_content", content)
+	saveReviewedContent(&draft, content)
 	if len(history) > 0 {
 		draft.Set("finding_history", history)
 	}

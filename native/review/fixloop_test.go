@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -103,7 +104,7 @@ func TestRunRoundFullMatchesNode(t *testing.T) {
 
 func TestRunRoundRefusesBeforeReview(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
-	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte{0xff, 0xfe}, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "a.go"), []byte{0, 0xff, 0xfe}, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "b.go"), []byte("ok\n"), 0o644); err != nil {
@@ -117,7 +118,7 @@ func TestRunRoundRefusesBeforeReview(t *testing.T) {
 		"patch_check with no work dir": {"b.go", "L2", "patch_check", nil},
 		"bad level":                    {"b.go", "L9", "full", nil},
 		"bad stop_at":                  {"b.go", "L2", "full", map[string]any{"escalation": map[string]any{"stop_at": "top"}}},
-		"not utf-8":                    {"a.go", "L2", "full", nil},
+		"binary":                       {"a.go", "L2", "full", nil},
 		"glob in name":                 {"b*.go", "L2", "full", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -174,5 +175,27 @@ func TestBudgetRowsAndRulesRiskMatchNode(t *testing.T) {
 		if got != tc.Get("risk").(float64) {
 			t.Fatalf("%s: risk %v, Node %v", js(t, tc), got, tc.Get("risk"))
 		}
+	}
+}
+
+func TestB1166BinaryAndBudget(t *testing.T) {
+	repo := buildRepo(t, fixture{Commit: map[string]string{"sample.txt": "old\n"}, After: map[string]string{"sample.txt": "binary\x00\xff\n"}})
+	if _, err := ReadFileDiff(repo, "sample.txt", ""); !IsUnsupported(err) {
+		t.Fatalf("NUL file must remain unsupported: %v", err)
+	}
+	ran := false
+	_, err := RunRound(NewFileState("sample.txt", "L2", false), LoopDeps{RepoRoot: repo, Review: func() (ledger.Object, error) { ran = true; return nil, nil }}, "full")
+	if !IsUnsupported(err) || ran {
+		t.Fatalf("NUL file reached reviewer: ran=%v err=%v", ran, err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "sample.txt"), []byte(strings.Repeat("x", 20000)+"\xff\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := baseCfg()
+	cfg["review"] = map[string]any{"budgets": map[string]any{"quick_in": 100, "full_in": 100}}
+	in := Input{RepoRoot: repo, File: "sample.txt", WorkDir: t.TempDir(), Cfg: cfg}
+	result, err := File(in, Deps{Spawn: func(SpawnOpts) (ledger.Object, error) { t.Fatal("oversize packet reached provider"); return nil, nil }})
+	if err != nil || result.Get("status") != "split_required" {
+		t.Fatalf("size budget must still apply: result=%v err=%v", result, err)
 	}
 }

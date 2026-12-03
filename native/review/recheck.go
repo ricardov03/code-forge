@@ -83,7 +83,7 @@ func openFindingsText(open []any) string {
 
 // fixHunkDiff is fixloop.mjs fixHunkDiff: `git diff --no-index` between the
 // content reviewed last round and the current content, named `file`.
-func fixHunkDiff(file, previous, current, workDir string, deps Deps) (*FileDiff, error) {
+func fixHunkDiff(file, previous string, current loopContent, workDir string, deps Deps) (*FileDiff, error) {
 	if err := os.MkdirAll(workDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -98,7 +98,7 @@ func fixHunkDiff(file, previous, current, workDir string, deps Deps) (*FileDiff,
 	if err := os.WriteFile(before, []byte(previous), 0o600); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(after, []byte(current), 0o600); err != nil {
+	if err := os.WriteFile(after, []byte(current.raw), 0o600); err != nil {
 		return nil, err
 	}
 	out, code, ok := gitOK(workDir, gitx.ChildEnv(), []int{1}, "diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "-U3", "--", before, after)
@@ -115,8 +115,24 @@ func fixHunkDiff(file, previous, current, workDir string, deps Deps) (*FileDiff,
 	if body != "" {
 		diffText = "--- a/" + file + "\n+++ b/" + file + "\n" + body
 	}
+	view, err := reviewText(diffText)
+	if err != nil {
+		return nil, err
+	}
+	diffText = view.text
+	content := current.text
+	if view.escaped || current.escaped {
+		if !view.escaped {
+			diffText = escapeReviewBytes(diffText)
+		}
+		if !current.escaped {
+			content = escapeReviewBytes(content)
+		}
+		if diffText != "" {
+			diffText = nonUTF8Notice + "\n" + diffText
+		}
+	}
 	hunks, plus, minus := ParseDiff(diffText)
-	content := current
 	return &FileDiff{File: file, Kind: "tracked", DiffText: diffText, Content: &content, Hunks: hunks, PlusCount: plus, MinusCount: minus}, nil
 }
 
@@ -205,7 +221,7 @@ func idKey(v any) string {
 // planRecheck is runRound up to the recheck session: the fix hunks and the
 // whole packet. dry: the dry pass (no seam randomness, the work dir it made
 // is removed again). ErrUnsupported for a part not ported.
-func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool) (*recheckPlan, error) {
+func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool, current loopContent) (*recheckPlan, error) {
 	scopeFile := section(deps.Cfg, "review")["recheck_scope"] == "file"
 	if deps.Input.WorkDir == "" {
 		return nil, unsupported("a recheck with no work dir")
@@ -218,15 +234,16 @@ func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool) (*re
 	default:
 		return nil, unsupported("a review state whose reviewed_content is not a string")
 	}
+	previous, err := previousReviewedContent(state, previous)
+	if err != nil {
+		return nil, err
+	}
 	file := state.Get("file").(string)
 	hash, err := gitx.ContentHash(deps.RepoRoot, file)
 	if err != nil {
 		return nil, err
 	}
-	content := ""
-	if data, err := os.ReadFile(filepath.Join(deps.RepoRoot, file)); err == nil {
-		content = string(data)
-	}
+	content := current.raw
 	p := &recheckPlan{rel: file, content: content, hash: hash}
 	session := deps.Session
 	if dry {
@@ -242,7 +259,7 @@ func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool) (*re
 			}
 			return nil, unsupported("a recheck_scope file diff that fails to read (" + err.Error() + ")")
 		}
-	} else if p.diff, err = fixHunkDiff(file, previous, content, deps.Input.WorkDir, session); err != nil {
+	} else if p.diff, err = fixHunkDiff(file, previous, current, deps.Input.WorkDir, session); err != nil {
 		return nil, err
 	}
 	// the peers' diffs, read once for the evidence and the moves (Node's
@@ -259,8 +276,8 @@ func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool) (*re
 	} else {
 		p.extra = packExtraDiffs(nil, 0)
 	}
-	reviewed, isString := state.Get("reviewed_content").(string)
-	if kind == "recheck" && ((isString && reviewed == content) || len(p.diff.Hunks) == 0) && len(p.extra.files) == 0 {
+	_, isString := state.Get("reviewed_content").(string)
+	if kind == "recheck" && ((isString && previous == content) || len(p.diff.Hunks) == 0) && len(p.extra.files) == 0 {
 		p.noFixHunks = true
 		return p, nil
 	}
@@ -490,13 +507,13 @@ func stopBeforeRound(state ledger.Object, deps LoopDeps, kind, file, contentHash
 func addAny(a, b any) any { return addTokens(a, b) }
 
 // runRecheck is runRound's recheck / patch_check branch.
-func runRecheck(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, error) {
+func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopContent) (ledger.Object, error) {
 	s := loopSettingsFor(deps)
 	late := "sweep"
 	if section(deps.Cfg, "review")["late_findings"] == "block" {
 		late = "block"
 	}
-	plan, err := planRecheck(state, kind, deps, false)
+	plan, err := planRecheck(state, kind, deps, false, content)
 	if err != nil {
 		return state, err
 	}
@@ -701,7 +718,7 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string) (ledger.Object,
 		draft.Set("rounds_at_level", 0.0)
 		draft.Set("warn_rounds_at_level", 0.0)
 	}
-	draft.Set("reviewed_content", plan.content)
+	saveReviewedContent(&draft, content)
 	if len(history.items) > 0 || len(roundFindings.items) > 0 {
 		all := history
 		for _, k := range roundFindings.items {
