@@ -575,12 +575,15 @@ func (r prReport) readable() bool { return r.unreadable == "" && !r.noReport }
 
 // prRed is JUnitRedParse.
 type prRed struct {
-	verdict, kind string
-	failed        any
-	failedTests   []string
-	failedIDs     []string
-	names         []string // swift: the report files RED read
-	swift         bool
+	verdict, kind      string
+	failed             any
+	failedTests        []string
+	failedIDs          []string
+	names              []string // swift: the report files RED read
+	swift              bool
+	stubClassification string
+	stubbedSymbols     []string
+	stubError          string
 }
 
 var (

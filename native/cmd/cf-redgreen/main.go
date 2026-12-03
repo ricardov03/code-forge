@@ -16,7 +16,6 @@ package main
 
 import (
 	"archive/tar"
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -32,6 +31,7 @@ import (
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/gates"
+	"github.com/ricardov03/code-forge/native/redgreen"
 )
 
 func main() {
@@ -40,11 +40,15 @@ func main() {
 
 // redgreenTest is one new test and its two outcomes ("pass", "fail", "panic", "build", "none").
 type redgreenTest struct {
-	Name    string `json:"name"`
-	File    string `json:"file"`
-	Package string `json:"package"`
-	Base    string `json:"base"`
-	Tip     string `json:"tip"`
+	Name           string   `json:"name"`
+	File           string   `json:"file"`
+	Package        string   `json:"package"`
+	Base           string   `json:"base"`
+	Tip            string   `json:"tip"`
+	RedKind        string   `json:"red_kind,omitempty"`
+	Classification string   `json:"classification,omitempty"`
+	StubbedSymbols []string `json:"stubbed_symbols,omitempty"`
+	StubError      string   `json:"stub_error,omitempty"`
 }
 
 type redgreenResult struct {
@@ -69,7 +73,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	for _, t := range result.Tests {
-		fmt.Fprintf(stdout, "%s (%s): base %s, tip %s\n", t.Name, t.Package, t.Base, t.Tip)
+		fmt.Fprintf(stdout, "%s (%s): base %s, tip %s", t.Name, t.Package, t.Base, t.Tip)
+		if t.RedKind != "" {
+			fmt.Fprintf(stdout, " [%s %s: %s]", t.RedKind, t.Classification, strings.Join(t.StubbedSymbols, ", "))
+		}
+		fmt.Fprintln(stdout)
 	}
 	line := "cf-redgreen: " + result.Verdict
 	if result.Detail != "" {
@@ -242,11 +250,34 @@ func redgreenProve(base string, files []string) (*redgreenResult, error) {
 		for _, i := range groups[k] {
 			names = append(names, result.Tests[i].Name)
 		}
-		onBase := redgreenGoTest(baseModule, k.pkg, names)
-		onTip := redgreenGoTest(filepath.Join(top, k.module), k.pkg, names)
+		baseResult, baseClean := redgreenGoResult(baseModule, k.pkg, names)
+		var stubs *redgreen.Stubs
+		stubError := ""
+		if baseResult.Invalid == "compile" {
+			if prepared, err := redgreen.Prepare(baseModule, filepath.Join(top, k.module), k.pkg); err == nil {
+				stubs = prepared
+				baseResult, baseClean = redgreenGoResult(baseModule, k.pkg, names)
+				stubs.Cleanup()
+			} else {
+				stubError = err.Error()
+			}
+		}
+		tipResult, _ := redgreenGoResult(filepath.Join(top, k.module), k.pkg, names)
 		for _, i := range groups[k] {
-			result.Tests[i].Base = onBase[result.Tests[i].Name]
-			result.Tests[i].Tip = onTip[result.Tests[i].Name]
+			t := &result.Tests[i]
+			t.Base = redgreenOutcome(baseResult, t.Name)
+			t.Tip = redgreenOutcome(tipResult, t.Name)
+			t.StubError = stubError
+			verdict, kind := baseResult.Verdict([]string{t.Name}, baseClean, stubs != nil)
+			if stubs != nil {
+				t.RedKind, t.Classification, t.StubbedSymbols = kind, stubs.Classification, stubs.Symbols
+				if verdict == "RED_INVALID" && kind == "test passes without the code" {
+					t.Base = "test passes without the code"
+				}
+			}
+			if verdict != "RED" && t.Base == "fail" {
+				t.Base = kind
+			}
 		}
 	}
 	result.Verdict = "PROVEN"
@@ -372,56 +403,54 @@ func redgreenExtract(top, base, module, dest string) error {
 
 // redgreenGoTest runs only names in pkg of the module at dir and gives each name's outcome:
 // "pass", "fail" (an assertion), "panic", "build" (the package did not build) or "none".
-func redgreenGoTest(dir, pkg string, names []string) map[string]string {
+func redgreenGoResult(dir, pkg string, names []string) (redgreen.Result, bool) {
 	cmd := exec.Command("go", "test", "-count=1", "-trimpath", "-p", "2", "-json", "-run", "^("+strings.Join(names, "|")+")$", pkg)
 	cmd.Dir = dir
 	env, cleanup, err := gates.CleanTestEnv(os.Environ())
 	if err != nil {
-		out := map[string]string{}
-		for _, name := range names {
-			out[name] = "build"
-		}
-		return out
+		return redgreen.Result{Invalid: "error"}, false
 	}
 	defer cleanup()
-	cmd.Env = env
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	_ = cmd.Run()
-	outcome := map[string]string{}
-	panicked := map[string]bool{}
-	building := false
-	scanner := bufio.NewScanner(&out)
-	scanner.Buffer(make([]byte, 1<<20), 1<<24)
-	for scanner.Scan() {
-		var ev struct{ Action, Test, Output string }
-		if json.Unmarshal(scanner.Bytes(), &ev) != nil {
-			building = true // plain text from the build (compile errors)
-			continue
-		}
-		if ev.Action == "build-fail" || strings.Contains(ev.Output, "[build failed]") || strings.Contains(ev.Output, "[setup failed]") {
-			building = true
-		}
-		root := strings.SplitN(ev.Test, "/", 2)[0]
-		if root == "" {
-			continue
-		}
-		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
-			panicked[root] = true
-		}
-		if (ev.Action == "pass" || ev.Action == "fail") && !strings.Contains(ev.Test, "/") {
-			outcome[root] = ev.Action
+	// Keep the disposable HOME inside this proof tree, and never propagate the
+	// enclosing run identity into a test that starts another CLI.
+	if err := os.MkdirAll(filepath.Join(dir, ".code-forge"), 0700); err != nil {
+		return redgreen.Result{Invalid: "error"}, false
+	}
+	home, err := os.MkdirTemp(filepath.Join(dir, ".code-forge"), "redgreen-home-")
+	if err != nil {
+		return redgreen.Result{Invalid: "error"}, false
+	}
+	defer os.RemoveAll(home)
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "HOME=") && !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") {
+			cmd.Env = append(cmd.Env, kv)
 		}
 	}
+	cmd.Env = append(cmd.Env, "HOME="+home)
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
+	err = cmd.Run()
+	_, exited := err.(*exec.ExitError)
+	return redgreen.Read(out.String(), stderr.String(), names, err != nil && !exited), err == nil
+}
+
+func redgreenOutcome(r redgreen.Result, name string) string {
+	switch r.Invalid {
+	case "compile":
+		return "build"
+	case "fatal":
+		return "panic"
+	case "error":
+		return "none"
+	}
+	return r.Outcomes[name]
+}
+
+func redgreenGoTest(dir, pkg string, names []string) map[string]string {
+	r, _ := redgreenGoResult(dir, pkg, names)
+	out := map[string]string{}
 	for _, name := range names {
-		switch {
-		case outcome[name] == "fail" && panicked[name]:
-			outcome[name] = "panic"
-		case outcome[name] == "" && building:
-			outcome[name] = "build"
-		case outcome[name] == "":
-			outcome[name] = "none"
-		}
+		out[name] = redgreenOutcome(r, name)
 	}
-	return outcome
+	return out
 }
