@@ -219,7 +219,7 @@ Read these rows of the full `doctor`:
 | `solo` | whether Solo is present; with `engine: auto` that decides between `solo` and `harness` |
 | provider probes | each CLI exists, its flags work, one tiny call per role succeeds, closed-book sessions see no project file |
 | `ping=skipped(402)` | a provider with no balance. A warning, not a failure |
-| isolation | the closed-book reviewer saw no project file. An openai L2 fails it without running (see [above](#codex-and-closed-book-roles)) |
+| isolation | the effective review route saw no project file. Doctor uses dispatch routing for a zero-line connectivity ticket, including `review.routes`; the reviewer ping names its provider/model. An effective OpenAI reviewer fails without the open-book opt-in (see [above](#codex-and-closed-book-roles)). |
 | `review state` | only when an active run has review state files missing under `<code-forge home>/runs/<run>/review-state/` (default `~/.code-forge`) and not still at the old temp location (those are moved on their next load): how many the ledger can rebuild and how many are lost (those need `block reopen`, which you run in your own terminal: it asks for a yes; the orchestrator's `--yes` path needs cited evidence and a fresh judge's agreement), with up to 10 blocks and files. When the run's `tmp.root` is not absolute, the row says the old temp location could not be checked instead. A warning, not a failure |
 | `signer: same-user boundary only` | always printed. Signed rows are not a sandbox |
 

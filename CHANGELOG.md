@@ -26,6 +26,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Resolve doctor reviewer pings and isolation checks through the configured review dispatch route instead of the coder L2 model (B1157).
+
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
 
 - Use native close ownership and review-file exclusions in the maintainer lane ledger checker, including directory-owned paths and generated lockfiles (B1127).

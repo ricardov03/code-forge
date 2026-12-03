@@ -230,6 +230,35 @@ func (w *TicketRunner) ledgerLines() ([][]byte, error) {
 	return lines, nil
 }
 
+// ReviewProbeConfig resolves a zero-line connectivity ticket through the same
+// routing policy as dispatch, without ticket history or ledger writes.
+func ReviewProbeConfig(cfg map[string]any) (map[string]any, error) {
+	r, err := resolveReviewRouting(cfg, 0, false, defaultSessionTimeoutS, func() ([]any, error) { return nil, nil }, "", "", time.Now())
+	return r.cfg, err
+}
+
+type reviewRoutingReadError struct{ err error }
+
+func (e *reviewRoutingReadError) Error() string { return e.err.Error() }
+
+func resolveReviewRouting(cfg map[string]any, lines int, deleted bool, timeoutS float64, readRows func() ([]any, error), id, run string, now time.Time) (routed, error) {
+	adaptive, _ := obj(reviewOf(cfg)["adaptive"])
+	levels, _ := obj(cfg["levels"])
+	l2, _ := obj(levels["L2"])
+	if (adaptive != nil && adaptive["enabled"] == false) || !truthy(l2["model"]) {
+		return explicitRoutes(cfg, lines, deleted, timeoutS)
+	}
+	rows, err := readRows()
+	if err != nil {
+		var ne *nodeIOError
+		if errors.As(err, &ne) {
+			return routed{}, &reviewRoutingReadError{&StepError{Step: "routing", Name: "Error", Message: ne.message}}
+		}
+		return routed{}, &reviewRoutingReadError{err}
+	}
+	return adaptiveRoutes(cfg, lines, deleted, timeoutS, rows, id, run, now)
+}
+
 // reviewWith is loop.mjs reviewWith up to the engine call, plus the engine
 // refusals Go serves. base(status, reason) is reviewOne's outcome shape.
 func (w *TicketRunner) reviewWith(id string, t ledger.Object, cfg map[string]any, contentRoot string, data []byte, base func(string, string) ledger.Object) (ledger.Object, error) {
@@ -238,24 +267,10 @@ func (w *TicketRunner) reviewWith(id string, t ledger.Object, cfg map[string]any
 		timeoutS = v.(float64)
 	}
 	lines, deleted := countLines(data), data == nil
-	var r routed
-	var err error
-	adaptive, _ := obj(reviewOf(cfg)["adaptive"])
-	levels, _ := obj(cfg["levels"])
-	l2, _ := obj(levels["L2"])
-	if (adaptive != nil && adaptive["enabled"] == false) || !truthy(l2["model"]) {
-		r, err = explicitRoutes(cfg, lines, deleted, timeoutS)
-	} else {
-		var rows []any
-		if rows, err = w.readRows(); err != nil {
-			// B90: a failure the routing step names ends worker-error with its text
-			var ne *nodeIOError
-			if errors.As(err, &ne) {
-				return nil, &StepError{Step: "routing", Name: "Error", Message: ne.message}
-			}
-			return nil, err
-		}
-		r, err = adaptiveRoutes(cfg, lines, deleted, timeoutS, rows, id, w.RunID, w.now())
+	r, err := resolveReviewRouting(cfg, lines, deleted, timeoutS, w.readRows, id, w.RunID, w.now())
+	var readErr *reviewRoutingReadError
+	if errors.As(err, &readErr) {
+		return nil, readErr.err
 	}
 	if errors.Is(err, errRouteInvalid) {
 		return base("unavailable", "route-invalid"), nil
