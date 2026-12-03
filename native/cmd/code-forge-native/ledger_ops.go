@@ -324,23 +324,33 @@ func ledgerCIOutcome(args []string, slug string, failed func(string) ledgerResul
 	return ledgerResult{out: "recorded outcome for PR #" + ledgerJSString(pr) + ": " + ci + "\n"}
 }
 
-// ledgerCaptureReviewDrafts authenticates historical evidence before calling the
-// shared draft collector. fresh is the row just successfully appended by this
-// command; ordinary gate failures and git-scan outcomes need not be signed.
+// ledgerCaptureReviewDrafts authenticates only the triggering run before calling
+// the shared draft collector. fresh is the row just successfully appended; nil
+// selects the terminal ledger row. Never infer a run from unrelated shell state.
 func ledgerCaptureReviewDrafts(root, dir, slug string, fresh ledger.Object) error {
 	rows, err := ledger.ReadAllRows(dir, slug)
 	if err != nil {
 		return err
 	}
+	trigger := fresh
+	if trigger == nil && len(rows) > 0 {
+		if row, ok := rows[len(rows)-1].(map[string]any); ok {
+			trigger = ledger.ObjectFromMap(row)
+		}
+	}
+	run, _ := trigger.Get("run").(string)
+	if run == "" {
+		return nil // Unattributed legacy outcomes cannot authorize historical replay.
+	}
 	trusted := []any{}
+	freshTrusted := false
 	for _, raw := range rows {
 		row, ok := raw.(map[string]any)
-		if !ok {
+		if !ok || row["run"] != run {
 			continue
 		}
 		switch row["event"] {
 		case "review.approved", "gate.red", "gate.done", "review.reverted":
-			run, _ := row["run"].(string)
 			mac, _ := row["mac"].(string)
 			if run == "" || len(mac) != 64 {
 				continue
@@ -350,16 +360,25 @@ func ledgerCaptureReviewDrafts(root, dir, slug string, fresh ledger.Object) erro
 				continue
 			}
 			want, _ := expected.Get("mac").(string)
-			if subtle.ConstantTimeCompare([]byte(mac), []byte(want)) == 1 {
-				trusted = append(trusted, row)
+			if subtle.ConstantTimeCompare([]byte(mac), []byte(want)) != 1 {
+				continue
 			}
 		case "outcome":
-			if row["outcome"] == "reverted" && row["outcome_source"] == "git" {
-				trusted = append(trusted, row)
+			if row["outcome"] != "reverted" || row["outcome_source"] != "git" {
+				continue
 			}
+		default:
+			continue
+		}
+		trusted = append(trusted, row)
+		// The caller may retain its unsigned row while AppendObject or
+		// WriteSigned stamps the stored copy. Match its event identity.
+		if fresh != nil && row["event"] == fresh.Get("event") && row["ts"] == fresh.Get("ts") && row["block"] == fresh.Get("block") && row["gate"] == fresh.Get("gate") && row["file"] == fresh.Get("file") && row["commit"] == fresh.Get("commit") {
+			freshTrusted = true
 		}
 	}
-	if fresh != nil {
+	// Unsigned gate rows need the successful caller append as authority.
+	if fresh != nil && !freshTrusted {
 		trusted = append(trusted, fresh.Map())
 	}
 	_, err = reviewbench.CaptureDrafts(root, trusted)
@@ -370,6 +389,7 @@ func ledgerCaptureReviewDrafts(root, dir, slug string, fresh ledger.Object) erro
 
 type ledgerReview struct {
 	ms       int64
+	run      string
 	block    any
 	hasBlock bool
 }
@@ -588,7 +608,8 @@ func ledgerScanGit(args []string, slug string, failed func(string) ledgerResult)
 		if !parsed {
 			return ledgerHandedOver(hLedgerJsValue)
 		}
-		review := ledgerReview{ms: ms}
+		run, _ := row["run"].(string)
+		review := ledgerReview{ms: ms, run: run}
 		if block := row["block"]; ledgerTruthy(block) {
 			switch block.(type) {
 			case map[string]any, []any:
@@ -761,6 +782,9 @@ func ledgerScanGit(args []string, slug string, failed func(string) ledgerResult)
 					{Key: "commit", Value: c.hash}, {Key: "subject", Value: c.subject},
 					{Key: "committed_at", Value: c.committedAt},
 				}
+				if review.run != "" {
+					row.Set("run", review.run)
+				}
 				if review.hasBlock {
 					row = append(row, ledger.Field{Key: "block", Value: review.block})
 				}
@@ -788,11 +812,11 @@ func ledgerScanGit(args []string, slug string, failed func(string) ledgerResult)
 		if already[key] {
 			continue
 		}
-		_, err := ledger.AppendObject(dir, slug, row, ledger.DefaultRotateAtBytes)
+		appended, err := ledger.AppendObject(dir, slug, row, ledger.DefaultRotateAtBytes)
 		if err != nil {
 			return ledgerHandedOver(hLedgerRowsFormat) // Node dedupes rows already written
 		}
-		if err := ledgerCaptureReviewDrafts(root, dir, slug, nil); err != nil {
+		if err := ledgerCaptureReviewDrafts(root, dir, slug, appended); err != nil {
 			fmt.Fprintf(safeStderr, "ledger outcome: warning: reviewer drafts: %s\n", err)
 		}
 		already[key] = true
