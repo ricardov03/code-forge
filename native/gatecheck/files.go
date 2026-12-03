@@ -138,9 +138,9 @@ func FileSet(top, base, prefix, id string, block ledger.Object, rows []Row, chan
 			}
 			if hash == gitx.DeletedHash {
 				if listed, err := gitx.Run(top, "ls-tree", "--name-only", "-z", base, "--", f); err == nil && listed == "" {
-					if history, err := gitx.Run(top, "log", "--format=%H", base+"..HEAD", "--", f); err == nil && strings.TrimSpace(history) != "" {
-						continue
-					}
+					// A discarded review iteration has no final content to
+					// approve, even when it was never committed.
+					continue
 				}
 			}
 			files = append(files, File{f, hash})

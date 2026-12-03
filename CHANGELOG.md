@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Omit discarded reviewed paths absent from both block base and final tree, including never-committed fixture iterations, while retaining review requirements for real deletions (B1154).
+
 - Accept signed whole-file Go GUARD→GREEN for fixture-helper cleanup changes only when a separate owned test proves assertion RED→GREEN; keep new and changed tests strict (B1152).
 
 - Preserve changed source files independently of related-test fallback so source-only blocks run scoped types checks and vet every touched Go package (B1138).

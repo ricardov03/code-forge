@@ -46,3 +46,5 @@ A late finding is resolved by a later signed `review.approved` row for the curre
 For an unproven `_test.go` file, close names its exact command: `code-forge proof red-green <block> --run <run> --test <file>`. It uses the missing file even when the block’s test metadata is absent or lists another test first.
 
 The cleanup callback must be empty or contain exactly one call to a local function, identical to a call already present outside cleanup. This permits registering an existing fixture reaper while refusing new assertion-helper calls.
+
+Close omits reviewed paths absent from both the block base and final working tree, including discarded fixtures that were never committed. A file present at base still needs deletion review; a surviving fixture still needs approval for its final content. If the base cannot be read, close retains the path for checking (B1154).
