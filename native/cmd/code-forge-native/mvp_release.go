@@ -18,7 +18,7 @@ const mvpReleaseUsage = "usage: code-forge mvp release --run <r> [--json]\n"
 func init() {
 	mvpSubs["release"] = runMVPRelease
 	helpCommands = append(helpCommands, helpEntry{name: "mvp release", summary: "Release landed MVP scope locally after full gates and a run check", options: []helpOption{{"--run <r>", "Active MVP run"}, {"--json", "Print the local tag, commit and blocks as JSON"}}})
-	helpRefs["mvp release"] = helpRef{when: "Deliver the approved MVP locally after every In block has landed and a current full gate is green.", related: []string{"mvp approve", "gates run"}, flags: map[string]string{"--run": "Active run with signed MVP scope and landing evidence.", "--json": "Print the local release tag, commit and block ids."}, examples: []helpRefExample{helpRefEx("none", "mvp release --help")}, noJSONRun: "Needs approved landed scope, current full green gates and configured mvp.run_check.command; creates a local commit and tag only."}
+	helpRefs["mvp release"] = helpRef{when: "Deliver the approved MVP locally after every In block has landed and a current full gate is green.", related: []string{"mvp approve", "gates run"}, flags: map[string]string{"--run": "Active run with signed MVP scope and landing evidence.", "--json": "Print the local release tag, commit and block ids."}, examples: []helpRefExample{helpRefEx("none", "mvp release --help"), helpRefEx("mvp", "mvp release --run {run} --json")}}
 }
 func runMVPRelease(args []string) int {
 	fail := func(err error) int { fmt.Fprintln(safeStderr, "mvp release:", err); return 1 }

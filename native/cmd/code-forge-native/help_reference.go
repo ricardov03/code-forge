@@ -36,8 +36,9 @@ type helpRefExample struct {
 // config and no run), outside (a git repo with no config),
 // start (the step that starts the run), run (a live run), open (the step that
 // opens block B1), block (B1 open), apstart (the step that starts a grant),
-// autopilot (a live grant), stop (grant and block stopped), end (the run ends).
-var helpRefStates = []string{"design", "none", "outside", "start", "run", "open", "block", "apstart", "autopilot", "stop", "end"}
+// autopilot (a live grant), stop (grant and block stopped), end (the run ends),
+// mvp (isolated signed MVP fixtures, including owner terminal confirmations).
+var helpRefStates = []string{"design", "none", "outside", "start", "run", "open", "block", "apstart", "autopilot", "stop", "end", "mvp"}
 
 // helpRef is the reference part of one command.
 type helpRef struct {
