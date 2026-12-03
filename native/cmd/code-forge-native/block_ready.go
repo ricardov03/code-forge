@@ -120,6 +120,7 @@ func runBlockReady(args []string) int {
 	if err != nil {
 		return p.fallback()
 	}
+	p.record, changed = blockclose.AccountedRecord(p.home, p.run, top, base, p.record, changed)
 	files, reviewed, err := gatecheck.FileSet(top, base, prefix, p.id, entry, rows, changed)
 	if err != nil {
 		return p.fallback()
@@ -236,6 +237,7 @@ func runBlockReady(args []string) int {
 			blockers = append(blockers, gatecheck.Blocker{Code: "close-not-routine", Detail: problem})
 		}
 	}
+	current, _ = blockclose.AccountedRecord(p.home, p.run, top, base, current, nil)
 	orphans, ok := current.Get("orphans").([]any)
 	if !ok {
 		return p.fallback()

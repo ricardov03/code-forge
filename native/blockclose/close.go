@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/gatecheck"
+	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
@@ -138,13 +140,41 @@ func Close(home, run, id string, closeRows []ledger.Object) (Result, error) {
 // block.awaiting_human_check; nil keeps today's awaiting_human_check.
 type Deferral func(record, block ledger.Object) ledger.Object
 
+var ownershipSHA = regexp.MustCompile(`^[0-9a-f]{40,64}$`)
+
 const deferredStatus = "closed_deferred_human" // humancheck.DeferredStatus
 
 // CloseDeferring is Close with a deferral decision for human checks.
 func CloseDeferring(home, run, id string, closeRows []ledger.Object, deferral Deferral) (Result, error) {
 	result := Result{OK: true, Status: "closed"}
-	err := state.UpdateBlock(home, run, id, func(record, block *ledger.Object) ([]ledger.Object, error) {
+	snapshot, err := state.ReadRun(home, run)
+	if err != nil {
+		return Result{}, err
+	}
+	entry := object(object(snapshot.Get("blocks")).Get(id))
+	top, base := text(snapshot.Get("workspace")), text(entry.Get("base_sha"))
+	if wt := object(entry.Get("worktree")); wt != nil {
+		top, base = text(wt.Get("path")), text(wt.Get("base_sha"))
+	}
+	// ClosedChanges fails closed: unreadable/missing evidence returns no
+	// accounted files. Never infer accounting from an empty filtered list.
+	orphans, _ := snapshot.Get("orphans").([]any)
+	files := []string{}
+	for _, v := range orphans {
+		files = append(files, text(v))
+	}
+	accounted := gatecheck.ClosedChanges(home, top, base, run, snapshot, files)
+	closeRow := ledger.Object{{Key: "event", Value: "block.close"}, {Key: "block", Value: id}, {Key: "status", Value: "complete"}}
+	status, statusErr := gitx.Run(top, "status", "--porcelain", "--untracked-files=normal")
+	if commit, err := gitx.Run(top, "rev-parse", "--verify", "HEAD"); err == nil && ownershipSHA.MatchString(strings.TrimSpace(commit)) && statusErr == nil && status == "" {
+		closeRow.Set("commit", strings.TrimSpace(commit))
+		closeRow.Set("base_sha", base)
+		closeRow.Set("owned_files", entry.Get("owned_files"))
+		closeRow.Set("owned_kinds", entry.Get("owned_kinds"))
+	}
+	err = state.UpdateBlock(home, run, id, func(record, block *ledger.Object) ([]ledger.Object, error) {
 		orphans, _ := record.Get("orphans").([]any)
+		orphans = slices.DeleteFunc(slices.Clone(orphans), func(v any) bool { return accounted[text(v)] })
 		if len(orphans) > 0 {
 			files := []string{}
 			result = Result{Status: "open", Blockers: []gatecheck.Blocker{}}
@@ -177,7 +207,7 @@ func CloseDeferring(home, run, id string, closeRows []ledger.Object, deferral De
 			}
 		}
 		block.Set("status", result.Status)
-		rows := append(slices.Clone(closeRows), ledger.Object{{Key: "event", Value: "block.close"}, {Key: "block", Value: id}, {Key: "status", Value: "complete"}})
+		rows := append(slices.Clone(closeRows), closeRow)
 		if deferred != nil {
 			rows = append(rows, deferred)
 		} else if count > 0 {

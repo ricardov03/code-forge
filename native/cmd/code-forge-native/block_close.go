@@ -448,6 +448,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 	if err != nil {
 		return fallback(hCloseChangedFiles)
 	}
+	record, changed = blockclose.AccountedRecord(home, run, top, base, record, changed)
 	files, reviewed, err := gatecheck.FileSet(top, base, prefix, id, entry, rows, changed)
 	if err != nil {
 		return fallback(hCloseFileSet)
