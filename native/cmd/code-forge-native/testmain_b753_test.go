@@ -23,6 +23,12 @@ func TestMain(m *testing.M) {
 	// B924: no test (nor a child it starts) makes a real RAM disk; the
 	// ram_tmp tests clear this and use a fake Mac.
 	_ = os.Setenv("CODE_FORGE_RAM_TMP", "off")
+	// B1109: fake coder fixtures must not wait on the host's swap pressure.
+	// Queue behaviour tests explicitly pass an empty switch to enable it;
+	// preserve that opt-in, as well as a parent's configured queue policy.
+	if _, set := os.LookupEnv("CODE_FORGE_TEST_QUEUE"); !set {
+		_ = os.Setenv("CODE_FORGE_TEST_QUEUE", "off")
+	}
 	os.Exit(b753Main(m))
 }
 
