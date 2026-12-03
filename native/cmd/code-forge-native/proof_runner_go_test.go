@@ -112,7 +112,11 @@ func TestValue(t *testing.T) {
 				t.Fatalf("env keys: %s", out)
 			}
 			rows := b827Rows(t, home, repo)
-			if len(rows) != 1 || !strings.Contains(rows[0], `"runner":"go"`) || !strings.Contains(rows[0], `"covers":["lib/value.go"]`) {
+			wantCovers := `"covers":["lib/value.go"]`
+			if c.proven {
+				wantCovers = `"covers":["lib/value.go","lib/value_test.go"]`
+			}
+			if len(rows) != 1 || !strings.Contains(rows[0], `"runner":"go"`) || !strings.Contains(rows[0], wantCovers) {
 				t.Fatalf("proof row %v", rows)
 			}
 			for _, key := range []string{"runner", "red", "red_kind", "green", "proven", "failed_tests", "env_keys"} {

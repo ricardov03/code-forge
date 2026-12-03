@@ -349,6 +349,10 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	if result.mechanism == "revert" {
 		coverList = []string{}
 		seen := map[string]bool{}
+		if rg.hook != nil && rg.hook.runner.adapter == "go" && result.proven {
+			coverList = append(coverList, rg.file)
+			seen[rg.file] = true
+		}
 		for _, s := range rg.sources {
 			p := posixNormalize(s)
 			if !seen[p] {
