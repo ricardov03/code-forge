@@ -43,6 +43,58 @@ def when(text):
     return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
+def owned_braces(pattern):
+    """Expand the registry's nested {a,b} alternatives."""
+    start = pattern.find("{")
+    if start < 0:
+        return [pattern]
+    depth, bounds = 0, [start]
+    for i in range(start, len(pattern)):
+        if pattern[i] == "{":
+            depth += 1
+        elif pattern[i] == "}":
+            depth -= 1
+            if depth == 0:
+                bounds.append(i)
+                return [expanded for a, b in zip(bounds, bounds[1:])
+                        for expanded in owned_braces(pattern[:start] + pattern[a + 1:b] + pattern[i + 1:])]
+        elif pattern[i] == "," and depth == 1:
+            bounds.append(i)
+    return [pattern]
+
+
+def owns_file(entry, file):
+    """B1140: native/owned rules, including directory descendants and globs.
+
+    Only *, ? and { introduce globs; [] stays literal. ** spans path
+    segments, while * and ? stay inside one segment. Exact recorded files
+    never gain directory ownership.
+    """
+    def units(text):
+        raw = text.encode("utf-16-le", errors="surrogatepass")
+        return "".join(chr(int.from_bytes(raw[i:i + 2], "little")) for i in range(0, len(raw), 2))
+
+    def match(parts, pattern):
+        if not pattern:
+            return not parts
+        if pattern[0] == "**":
+            return any(match(parts[i:], pattern[1:]) for i in range(len(parts) + 1))
+        regex = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in units(pattern[0]))
+        return bool(parts and re.fullmatch(regex, units(parts[0]), re.DOTALL) and match(parts[1:], pattern[1:]))
+
+    kinds = entry.get("owned_kinds") or {}
+    for path in entry.get("owned_files") or []:
+        if not isinstance(path, str) or not path:
+            continue
+        if not any(c in path for c in "*?{"):
+            root = path.rstrip("/")
+            if root and (file == root or kinds.get(path) != "file" and file.startswith(root + "/")):
+                return True
+        elif any(match(file.split("/"), pattern.split("/")) for pattern in owned_braces(path)):
+            return True
+    return False
+
+
 def cap_superseded(rows, at, digest):
     """Mirror native/gatecheck/rules.go superseded (signature checks stay native).
 
@@ -220,9 +272,8 @@ def main(argv):
             opened = entry.get("opened_at")
             if not opened or when(opened) >= when(first_at):
                 problems.append(f"open: opened_at {opened} is not before the first commit {first_sha[:12]} at {first_at}")
-            owned = set(entry.get("owned_files") or [])
             for f in changed:
-                if f not in owned:
+                if not owns_file(entry, f):
                     problems.append(f"owned: {f} is changed by the block but not owned")
             if entry.get("status") != "closed":
                 problems.append(f"closed: status is {entry.get('status')!r}")

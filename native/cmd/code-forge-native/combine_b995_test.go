@@ -45,7 +45,8 @@ func TestB995LaneReviewGoProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("sh", script, repo, base)
+	// B1121 moved signed proof to the explicit pre-close lane step.
+	cmd := exec.Command("sh", script, repo, base, "--proof-only", "--block", "B995")
 	cmd.Env = append(os.Environ(), "CODE_FORGE="+fake, "CODE_FORGE_PROOF_RUN=r-lane", "C31_CALLS="+log)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("lane proof: %s %v", out, err)

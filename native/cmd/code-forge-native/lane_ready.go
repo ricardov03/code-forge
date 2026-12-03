@@ -175,6 +175,7 @@ func laneVerify(home, run string) (*laneVerified, error) {
 		if !dispatched || !closed {
 			return nil, fmt.Errorf("block %s needs signed dispatch and close evidence", b.id)
 		}
+		files := []gatecheck.File{}
 		for _, file := range b.files {
 			exists, err := gitx.Run(top, "ls-tree", "--name-only", b.last, "--", file)
 			if err != nil {
@@ -188,22 +189,17 @@ func laneVerify(home, run string) (*laneVerified, error) {
 				return nil, err
 			}
 			hash := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
-			approved, result := false, false
-			for _, row := range rows {
-				if row["block"] != b.id || row["file"] != file || row["content_hash"] != hash {
-					continue
-				}
-				switch row["event"] {
-				case "review.approved":
-					approved = gatecheck.Verified(row, key)
-				case "review.result":
-					result = gatecheck.Verified(row, key) && row["approved"] == true
-				}
-			}
-			checked := gatecheck.Check(run, b.id, []gatecheck.File{{File: file, Hash: hash}}, rows, key, nil, nil, false)
-			if !approved || !result || checked.Unknown || len(checked.Blockers) > 0 {
-				return nil, fmt.Errorf("block %s: %s needs approved signed review of committed content", b.id, file)
-			}
+			files = append(files, gatecheck.File{File: file, Hash: hash})
+		}
+		// B1140: close rules need the whole committed block. A late finding
+		// in another file can be resolved by its repaired, approved content;
+		// answers likewise need both the reviewed and answering file hashes.
+		checked := gatecheck.Evaluate(gatecheck.Input{Run: run, Block: b.id, Files: files, ProofFiles: files, Rows: rows, Key: key, ResultFiles: gatecheck.LoadResultFiles(top, run, b.id, rows, key)})
+		if checked.Unknown {
+			return nil, fmt.Errorf("block %s: committed-content review evidence could not be evaluated", b.id)
+		}
+		if len(checked.Blockers) > 0 {
+			return nil, fmt.Errorf("block %s: %s", b.id, gatecheck.Reason(checked.Blockers))
 		}
 	}
 	return lane, nil

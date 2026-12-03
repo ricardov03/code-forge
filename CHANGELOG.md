@@ -49,6 +49,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Freeze 24 reviewer benchmark cases with expected findings, clean controls and SHA-256 verification (B1073).
 
 - Record judge-confirmed reviewer misses and associate reverted outcomes with reviewer recall statistics without changing default routing (B1072).
+- Apply block-close review rulings to lane readiness using all committed file hashes, including repaired late findings, and report the actual blocker (B1140).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).

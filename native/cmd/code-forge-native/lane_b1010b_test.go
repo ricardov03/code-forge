@@ -73,6 +73,8 @@ func b1010bLane(t *testing.T) (startFixture, string, string) {
 	})
 	for _, row := range []ledger.Object{
 		{{Key: "event", Value: "dispatch"}, {Key: "block", Value: "B1"}},
+		// B1124/B1121: a closed Go test block carries signed pre-close proof.
+		{{Key: "event", Value: "proof"}, {Key: "block", Value: "B1"}, {Key: "step", Value: "red-green"}, {Key: "runner", Value: "go"}, {Key: "test", Value: "feature_test.go"}, {Key: "red_kind", Value: "assertion"}, {Key: "red", Value: "RED"}, {Key: "green", Value: "GREEN"}, {Key: "proven", Value: true}, {Key: "covers", Value: []any{"feature_test.go"}}},
 		// Close precedes the coder's final commit by design. Prove that a
 		// signed close predating the commit is accepted for approved bytes.
 		{{Key: "event", Value: "block.close"}, {Key: "block", Value: "B1"}, {Key: "ts", Value: "2001-01-01T00:00:00.000Z"}},
@@ -149,11 +151,11 @@ func TestB1010bReadyRefusesUnsafeLanes(t *testing.T) {
 				if err := os.WriteFile(file, data, 0600); err != nil {
 					t.Fatal(err)
 				}
-				want = "review"
+				want = "unsigned feature_test.go"
 			case "denied":
 				body := b1010bRead(t, filepath.Join(f.repo, "feature_test.go"))
 				b1010bApprove(t, f, "feature_test.go", string(body), false)
-				want = "review"
+				want = "not_approved feature_test.go"
 			default:
 				name, body, message := "feature_test.go", "package fixture\n", "B1: changed after review"
 				if kind == "oversize" {
@@ -227,6 +229,7 @@ func TestB1010bCombineMergesAndTests(t *testing.T) {
 	})
 	for _, row := range []ledger.Object{
 		{{Key: "event", Value: "dispatch"}, {Key: "block", Value: "B2"}},
+		{{Key: "event", Value: "proof"}, {Key: "block", Value: "B2"}, {Key: "step", Value: "red-green"}, {Key: "runner", Value: "go"}, {Key: "test", Value: "second_test.go"}, {Key: "red_kind", Value: "assertion"}, {Key: "red", Value: "RED"}, {Key: "green", Value: "GREEN"}, {Key: "proven", Value: true}, {Key: "covers", Value: []any{"second_test.go"}}},
 		{{Key: "event", Value: "block.close"}, {Key: "block", Value: "B2"}},
 		{{Key: "event", Value: "review.approved"}, {Key: "block", Value: "B2"}, {Key: "file", Value: "second_test.go"}, {Key: "content_hash", Value: fmt.Sprintf("%x", sha256.Sum256([]byte(secondBody)))}},
 		{{Key: "event", Value: "review.result"}, {Key: "block", Value: "B2"}, {Key: "file", Value: "second_test.go"}, {Key: "content_hash", Value: fmt.Sprintf("%x", sha256.Sum256([]byte(secondBody)))}, {Key: "approved", Value: true}, {Key: "open", Value: []any{}}},
