@@ -72,8 +72,14 @@ F010 consumes `design status --json`'s `allApproved` boolean for the full
 `design.json.scope`. Empty scope, missing approvals, stale hashes or check
 problems keep it false. `mvp cut` synchronizes scope from the full plan and
 refuses `mvp_design_not_approved` until it is true, including for deferred pages.
-Private skill adapters are B1068. Safari's offline preview and dark-mode check remains an owner
-manual check. Whether shared files remain allowed is pending owner confirmation.
+Private skill adapters are B1068.
+
+Owner decisions (2026-12-03): screens may link shared `design/tokens/` and
+`design/assets/` files, and the approval lock hashes every linked file, so a token
+or asset change shows a stale approval for each screen that uses it. The gallery
+was checked offline in Safari, including dark mode, and is approved as a
+wireframe review tool: it is complete for reviewing and approving screens, but
+its final visual presentation (UI/UX) is planned work after 1.0.0 (B1187).
 
 See the [command reference](reference/commands.md), [outcomes](outcomes.md),
 [pipelines](pipelines.md), [coder workflow](../skill/references/code.md),

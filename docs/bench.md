@@ -167,3 +167,12 @@ the command creates and ends a benchmark run without starting a worker;
 `--run <id>` records into an existing run of the same workspace and project.
 Release calibration command: `code-forge bench review --cases bench/review --json`.
 A real full corpus run is a release step; offline tests use fake reviewer CLIs.
+
+Benchmark results can steer adaptive review routing, but only when you opt in.
+`review.adaptive.use_bench` defaults to `false`. With `true`, a route's measured
+score (availability × (1 − waived share) ÷ median seconds) is multiplied by the
+latest completed benchmark recall for the same provider, model, effort and level.
+Only results with a valid signature from their source run, at most 14 days old
+and inside `review.adaptive.window_days`, count; unavailable cases are left out.
+A route with no usable benchmark data keeps its score. Measurement floors,
+exploration, explicit pins and closed-book eligibility still apply.

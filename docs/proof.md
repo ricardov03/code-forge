@@ -1,3 +1,5 @@
+# Red-green proof
+
 
 The native Go runner accepts `_test.go` files and `::TestName` filters.
 Both `proof red-green` and the maintainer's `cf-redgreen --base <sha>` first run

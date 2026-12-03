@@ -264,13 +264,27 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    `release.max_blocks` − 3 (default 8) it prints an info line; at `release.max_blocks` or more it
    prints `RELEASE NOW: …` (the autopilot stop report and binnacle show the same line).
 2. The known-fixes test above when the release fixes reported errors.
-3. Complete [the docs block](#the-docs-block), commit its stamp last, and land it on `main`.
-4. `npm run release -- <bump> --dry-run`, and read the README and CHANGELOG diffs.
-5. `npm run release -- <bump>`.
-6. `npm publish dist/npm/<target>` for each of the four targets, then `npm publish`, then
+3. Complete [the docs block](#the-docs-block) and land it on `main`. Its pre-release review
+   covers every surface, and each one must match the shipped behaviour:
+   - `CHANGELOG.md`: every user-visible block has one line under `## [Unreleased]`, grouped
+     under one `### Added`, `### Changed` or `### Fixed` each; a short headline paragraph
+     may come before the first `###` (it is not copied to the site).
+   - `README.md`: features, quick start, key commands and the release story.
+   - `docs/**`: every new or changed command, flag and config key, plus the docs index
+     (`docs/README.md`); `sh scripts/cf-release.sh regen-docs --check` passes.
+   - `skill/SKILL.md`, `skill/references/` and `skill/templates/`: new commands, flows and rules.
+   - The site: the marketing pages from the docs brief, reviewed in the site checkout.
+     `npm run release:site` publishes them after `npm publish`, never before.
+   - A major release: the committed `docs/audits/audit-<version>.md` ([below](#major-release-run-the-full-audit)).
+4. Commit the stamp last: `npm run docs-block -- stamp`, then commit `docs/release-docs.json`.
+5. Push `main` and wait for green main CI on that stamp commit (`release check` refuses
+   otherwise). A docs-only fix after the stamp needs green CI on the new HEAD again.
+6. `npm run release -- <bump> --dry-run` passes, and read the README and CHANGELOG diffs.
+7. `npm run release -- <bump>`.
+8. `npm publish dist/npm/<target>` for each of the four targets, then `npm publish`, then
    `npm run release:site` to update the website.
-7. `git push origin main --follow-tags`; merge and push the site's release branch using the printed commands.
-8. Comment the fixed version on each issue, and close it when all its items are done.
+9. `git push origin main --follow-tags`; merge and push the site's release branch using the printed commands.
+10. Comment the fixed version on each issue, and close it when all its items are done.
 
 ## What it does, in order
 

@@ -48,6 +48,8 @@ Acceptance clauses are numbered `(1) … · (2) …` (or separated by `;`); `for
 
 Split rule: `cases = 2 × clauses`, `lines = 26 × cases` (floor 1 200 greenfield, 500 amendment); above `budget.block_cases` or `budget.block_lines` the block is split here. A glob in `owned_files` never contains `[ ] ( ) ! + @`.
 
+MVP plans (`/code-forge mvp`, `references/mvp.md`) may add the optional columns `story`, `activity`, `moscow` (Must, Should, Could, Won't) and `page` (a kebab-case design screen id); `forge plan check` accepts them. Defaults: story = block id, activity = `General`, moscow = `Should`. `mvp cut` refuses a plan without `page` ids (`design_scope_missing`), and `design init --plan <this file>` fills the design scope from them.
+
 ## §3 Caller map
 
 | mechanism | shipped by | called by |

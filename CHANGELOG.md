@@ -1,180 +1,132 @@
 # Changelog
 
 All notable changes to `@codedology/code-forge` are recorded here. Format loosely follows
-[Keep a Changelog](https://keepachangelog.com/); versions follow semver ahead of a 1.0.0 that
-waits on a second real consumer (plan §10.4, Q17).
+[Keep a Changelog](https://keepachangelog.com/); versions follow semver.
 
 ## [Unreleased]
 
+1.0.0 is the unattended MVP release. It joins the pieces into one flow: an architecture interview and plan, a portable design review the owner approves page by page, a deterministic MVP cut with one owner scope approval, autopilot building the blocks under a frozen strictness profile, one full feature review, and a local release with a run check, then phase 2. It also adds the MVP and reviewer benchmarks, stronger red→green proof, a pre-commit review hook and shared lesson memory. It includes the work planned as 0.32.0 (design review) and 0.33.0 (proof), which were not released on their own.
+
 ### Added
 
+- Document `/code-forge mvp` from full-project planning and owner approvals through timed or no-clock autopilot, progress reports, local release and phase 2 L2 debt (B851).
+- Freeze an MVP run strictness profile with L1 light blocks, L2 protected paths and mandatory tests, security and review (B840).
+- Estimate MVP blocks from a bounded lines-based default, switching after five closed project blocks to measured ledger pace (B842).
+- Propose deterministic MVP cuts with dependency closure, bounded Must effort, walking-skeleton risks, portable scope JSON and an extensible native command family (B843).
+- Fill design scope from every full-plan page and refuse MVP cuts until all designs have current owner approval (B1078).
+- Approve exact MVP scopes once at an owner terminal, bind signed prerequisites and clock fields, and refuse changed autopilot scope (B844).
+- Freeze feature-part membership, assemble delivered diffs across worktrees, queue one full review after the last close and hold land for its signed approval (B841).
+- Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).
+- Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
+- Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue; recover the revised scope on autopilot restart and worker clock ticks (B847).
+- Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).
+- Promote released MVP Out work into a normal phase 2 block plan, queue full L2 hardening debt and block phase 2 land until exact-snapshot reviews pass (B849).
+- Approve whole-plan no-clock MVP scope, enforce module order at block open/land, automatically release landed modules with signed evidence, report progress without a target, and keep the grant active until final delivery (B850).
+- Reuse the trivial lane, frozen block-diff review, refuter and two-round fix cap under the immutable MVP profile; preserve high-tier per-file review after reload (B1082).
 - Record signed success examples for every MVP verb and publish success JSON shapes for cut, status, release and next (B1176).
 
-- Document `/code-forge mvp` from full-project planning and owner approvals through timed or no-clock autopilot, progress reports, local release and phase 2 L2 debt (B851).
-- Prove test fixture fixes with signed base-helper assertion failures and tip passes; reject compile-only failures, stale hashes and unrelated fixture coverage (B1174).
-
-- Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue; recover the revised scope on autopilot restart and worker clock ticks (B847).
-
-- Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
-- Approve whole-plan no-clock MVP scope, enforce module order at block open/land, automatically release landed modules with signed evidence, report progress without a target, and keep the grant active until final delivery (B850).
-- Promote released MVP Out work into a normal phase 2 block plan, queue full L2 hardening debt and block phase 2 land until exact-snapshot reviews pass (B849).
-
-- Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).
-
-- Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).
-- Approve exact MVP scopes once at an owner terminal, bind signed prerequisites and clock fields, and refuse changed autopilot scope (B844).
-- Fill design scope from every full-plan page and refuse MVP cuts until all designs have current owner approval (B1078).
-
-- Propose deterministic MVP cuts with dependency closure, bounded Must effort, walking-skeleton risks, portable scope JSON and an extensible native command family (B843).
-
-- Estimate MVP blocks from a bounded lines-based default, switching after five closed project blocks to measured ledger pace (B842).
-
-- Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
-- Freeze feature-part membership, assemble delivered diffs across worktrees, queue one full review after the last close and hold land for its signed approval (B841).
-
-- Reuse the trivial lane, frozen block-diff review, refuter and two-round fix cap under the immutable MVP profile; preserve high-tier per-file review after reload (B1082).
-
-- Freeze an MVP run strictness profile with L1 light blocks, L2 protected paths and mandatory tests, security and review (B840).
-
-- Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
-- Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
-- Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
 - Initialize a portable design tree without overwriting files; discover versioned screens and directions with strict JSON contracts (B1061).
-- Import validated design review sessions from files or stdin into append-only review files, with comments, intents and terminal signing instructions (B1065).
-- Review offline design grids, versions and comparisons with keyboard actions, resilient drafts and portable review JSON exports (B1064).
+- Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes; prove themes with real-time browser polling and an isolated keychain (B1063).
-- Ship three frozen offline MVP briefs with hidden behavioural acceptance for persistent tasks, an authenticated notes API and exact-cent CSV reports; validate each against correct and broken fixtures (B1070).
+- Review offline design grids, versions and comparisons with keyboard actions, resilient drafts and portable review JSON exports (B1064).
+- Import validated design review sessions from files or stdin into append-only review files, with comments, intents and terminal signing instructions (B1065).
+- Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
+- Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
 
 - Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding, versioned release results, recognized benchmark handover commands and consistent usage errors (B1069).
-- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines, next-run bypass reporting, generated command references, summaries and recorded help examples, recognized hook handover commands and usage on invalid flags (B1077).
+- Ship three frozen offline MVP briefs with hidden behavioural acceptance for persistent tasks, an authenticated notes API and exact-cent CSV reports; validate each against correct and broken fixtures (B1070).
+- Record judge-confirmed reviewer misses and associate reverted outcomes with reviewer recall statistics without changing default routing (B1072).
+- Freeze 24 reviewer benchmark cases with expected findings, clean controls and SHA-256 verification (B1073).
+- Add `bench review` with frozen-case route comparisons, precision/recall/F1, signed costs and latency, and JSON output, with regenerated command references and help pins (B1074).
+- Add opt-in benchmark recall scoring with authenticated recent route data and preserve existing scores when data is absent (B1075).
+- Capture escaped-review case drafts during worker history refreshes, keep drafts unscored, and validate raw spawn answers for recall collection (B1076).
 
+- Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
+- Prove Go expectation repairs with signed base-test assertion failures and tip passes, restrict repair coverage to the selected test file, and refuse build failures, missing tests and passing bases (B1163).
+- Prove test fixture fixes with signed base-helper assertion failures and tip passes; reject compile-only failures, stale hashes and unrelated fixture coverage (B1174).
+
+- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines, next-run bypass reporting, generated command references, summaries and recorded help examples, recognized hook handover commands and usage on invalid flags (B1077).
+- Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
+- Share lesson memory across linked Git worktrees, capture final lessons on run end, and explain each capture candidate’s disposition in JSON (B1132).
+- Capture confirmed lessons from every successfully tested lane merge into the integration memory store, reusing signed-event verification and idempotent event counters (B1158).
+
+- Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
+- Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
+- Bound Anthropic reviewer and judge fan-out across workers sharing HOME with crash-safe flock slots and `review.machine_parallel` (default 4) (B1112).
+- Exit idle workers for runs that never opened a block; let external coders extend the deadline by touching the run temp root’s `coder.heartbeat` (B1137).
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
+
+### Changed
+
+- Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).
+- Resolve doctor reviewer pings and isolation checks through the configured review dispatch route instead of the coder L2 model (B1157).
+- Skip model review for generated Go vendor trees identified by vendor/modules.txt, including nested modules, while preserving explicit exclusion lists (B1128).
+- Apply checkout-aware Go vendor exclusions consistently during block close, review joins, stopped-review requeue and worker watch/ticket handling (B1156).
+- Skip empty scoped gate selections before command execution and record a clear passing skip in gate results and summaries; preserve explicit full runs (B1092).
+- Resolve warnings after the low-risk cap and L3 patch through the existing agent-waiver judge, persisting refused warnings in the next-release backlog without waiving criticals (B1102).
+- Require consistent signed proof for changed Go tests across all blocks, ignore session telemetry for source tiers, and refuse skipped test gates for blocks owning Go tests (B1124).
+- Give each queued new run its own Git worktree and branch from the declared base; reserve symlink reuse for explicit same-run continuations and log setup refusals before Codex starts (B1122).
+- Serialize queued compiles under swap/compressor pressure, admit coders only after pressure clears, queue direct Go proof/test helpers, and vet only selected packages in this repository (B1109).
+- Build each cf-redgreen package side once, prepare zero-value base stubs before compiling, and run selected names from those binaries without duplicate vet or selected-package export builds (B1111).
+- Cache worker ledger views by byte offset and inode, preserving complete-line values and rotation order while avoiding repeated full parses (B1107).
+- Retain only the requested run in worker ledger views for run-local review decisions while keeping complete history for routing and history consumers (B1135).
+- Read historical and rotated ledger shapes entirely in Go for reports, preserving found and waste while counting unknown rows in one warning (B1134).
+- Build context packs from scratch Go binaries using checkout metadata without requiring an installed launcher (B1144).
 
 ### Fixed
 
 - Commit the journey's README change before running gates, with a regression that crosses a whole commit second so close always sees fresh gate evidence (B1188).
-
 - Keep real Chrome launches intact in gallery and review watchdog regressions; inject teardown diagnostics only after successful rendering and shutdown, preserving genuine failures on Linux and macOS (B1185).
 - Guard warm worker ledger reads with deterministic byte and cache-reuse checks instead of a shared-runner wall-clock cutoff, while retaining equality and heap budgets (B1186).
 - Preserve unrelated YAML layout when backfilling `review.machine_parallel`; keep config migration fixtures current and assert reviewer lock files and the actual fixture Git base in parity checks (B1184).
-
 - Preserve UTF-16 identity when deduplicating Codex item IDs, retaining separate hits for distinct lone surrogates while pairing repeated events and equivalent Unicode spellings. The B728 line-2 fixture records the start once: transcript rows 2 and 4 repeat ID `\ud800` and command `git stash`; row 3 uses distinct ID `\ud801` and keeps its own hit, following B1173's start/completion policy (B1183).
 - Isolate fake-coder session tests from host memory pressure and report coder memory waits, thresholds and timeout reasons on stderr (B1182).
 - Check lane readiness against the run's own blocks, accounting for merged closed foreign work and reviewed updates to shared paths without counting foreign block ids (B1181).
-
 - Accept automatic merges of files from multiple signed closed blocks without claiming them for the closing run; retain checks for later edits and unsigned merge resolutions (B1180).
-
 - Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
 - Transcript scanning distinguishes Python source/prose, membership needles and replacement data inside decoded `zsh -lc` heredocs, including escaped `.env` fixture text, while retaining real sensitive-path reads (B1178).
 - Preserve optional MVP release configuration during upgrades, recognize public MVP handover commands, keep command summaries concise and align regressions with MVP flags, delegate scope and binary review contracts (B1179).
-
 - Record runnable MVP next/status help and JSON refusal examples, refresh the complete command reference, and correct the phase 2 run flag (B1175).
 - Share heredoc path filtering across Codex transcript modes, exempt help invocations from coder command-prefix rules, deduplicate item events and retain real command and signing-key read violations (B1173).
 - Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).
-
 - Decode shell wrappers before scanning transcript paths so literal file-write heredocs do not trigger sensitive reads; retain real input paths and executable bodies (B1170).
-
 - Sign the selected Go test file’s content hash on assertion and stub proof rows so helper-only tests can inherit current caller coverage; legacy and stale hashes remain uncovered (B1167).
 - Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).
-
-- Skip empty scoped gate selections before command execution and record a clear passing skip in gate results and summaries; preserve explicit full runs (B1092).
-- Resolve warnings after the low-risk cap and L3 patch through the existing agent-waiver judge, persisting refused warnings in the next-release backlog without waiving criticals (B1102).
-
 - Persist automatic found-work intake in the next-release backlog exactly once per fingerprint (B1089).
 - Accept Chrome's teardown watchdog after a successful rendered gallery or review proof and graceful cancellation, while retaining failures for missing results and other crashes (B1172).
 - Isolate shared hook and journey test repositories from host free disk and keep fake disk probes in test code, with deterministic low-disk guard regressions (B1169).
 - Reap test fixture workers by private HOME or exact test binary even after registry withdrawal, with guarded identity checks, shutdown waits, unrelated-worker coverage and direct regressions for each modified fixture helper (B1113).
-
-- Bound Anthropic reviewer and judge fan-out across workers sharing HOME with crash-safe flock slots and `review.machine_parallel` (default 4) (B1112).
-
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 - Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).
-
 - Recognize public MVP commands in handover logs, document feature-part flags and align command usage regression expectations with MVP mode (B1164).
 - Clarify verified native run-end capture, frozen disabled-memory behavior and idempotent replay through lane combine’s shared capture adapter (B1161).
-
 - Scope ledger draft capture to the triggering run and retain the selected review run on git-revert outcomes, excluding unrelated historical evidence and counts (B1159).
 - Append continuation coder transcripts across queue-name changes and close retries, retaining earlier commands for the block-close scanner (B1160).
-
-- Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
-
 - Accept signed closed work from other runs during lane readiness checks while refusing unowned committed edits, and document the frozen lane block limit (B1155).
-- Apply checkout-aware Go vendor exclusions consistently during block close, review joins, stopped-review requeue and worker watch/ticket handling (B1156).
-
 - Keep escaped-review bench drafts in ignored per-run state, scope worker capture to its run, list current plus legacy candidates with `bench review --drafts`, retain authenticated recall checks, and complete lane block-limit help (B1149).
-- Capture confirmed lessons from every successfully tested lane merge into the integration memory store, reusing signed-event verification and idempotent event counters (B1158).
-
-- Resolve doctor reviewer pings and isolation checks through the configured review dispatch route instead of the coder L2 model (B1157).
-- Prove Go expectation repairs with signed base-test assertion failures and tip passes, restrict repair coverage to the selected test file, and refuse build failures, missing tests and passing bases (B1163).
 - Restore report directory errors to `scandir`, retain strict close parity with additive provenance fields, and align project-init tests with preserved user preferences (B1162).
-
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
-
 - Use native close ownership and review-file exclusions in the maintainer lane ledger checker, including directory-owned paths and generated lockfiles (B1127).
-
 - Preserve committed-content approvals across stale, unavailable and answers ticket outcomes in the maintainer lane ledger check (B1139).
 - Cancel queued review tickets newly excluded by a successful config reload, report their count, and preserve running reviews and other runs (B1129).
-
-- Skip model review for generated Go vendor trees identified by vendor/modules.txt, including nested modules, while preserving explicit exclusion lists (B1128).
 - Share the hook review timeout default between installation, help and command-reference metadata (B1145).
-
-- Build context packs from scratch Go binaries using checkout metadata without requiring an installed launcher (B1144).
-
-- Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).
 - Include approved Go review results and approval rows in git-revert scans so modern runs record escaped reviewer misses, preserving legacy rows and repeat-scan deduplication (B1142).
-
 - Capture escaped-review drafts immediately after failed gates and git-revert outcomes using authenticated approval history, without requiring another review ticket (B1141).
 - Omit discarded reviewed paths absent from both block base and final tree, including never-committed fixture iterations, while retaining review requirements for real deletions (B1154).
-
 - Accept signed whole-file Go GUARD→GREEN for fixture-helper cleanup changes only when a separate owned test proves assertion RED→GREEN; keep new and changed tests strict (B1152).
-
 - Preserve changed source files independently of related-test fallback so source-only blocks run scoped types checks and vet every touched Go package (B1138).
-
 - Account for committed files owned by another run’s signed closed block and imported tagged releases in close and preview ownership checks, while refusing dirty and unowned edits (B1125).
 - Build Go proof bases with tip module inputs and pin offline readonly resolution for both proof tools and stub discovery, including incomplete vendor trees (B1126).
-
 - Preserve both sides with conflict markers when the changelog merge driver refuses; retain working shared drivers and register only a stable installed launcher, with hermetic installation and merge regression tests (B1147).
 - Wait for the gallery’s restored-state readiness marker and check reload restoration on a stable loopback origin while retaining offline and unavailable-storage coverage (B1148).
-
 - Keep Go testdata fixtures available through both sides of signed red-green proof while reverting production sources (B1153).
 - Use the worker’s minutes-first idle timeout in sweep, including the fifteen-minute default, explicit zero and the exact idle deadline (B1136).
-
-- Exit idle workers for runs that never opened a block; let external coders extend the deadline by touching the run temp root’s `coder.heartbeat` (B1137).
-
 - Cancel busy reviewer jobs and stop their process groups on worker SIGTERM/SIGINT; register review fixture worker cleanup before launching children (B1130).
-- Read historical and rotated ledger shapes entirely in Go for reports, preserving found and waste while counting unknown rows in one warning (B1134).
-- Retain only the requested run in worker ledger views for run-local review decisions while keeping complete history for routing and history consumers (B1135).
-
-- Share lesson memory across linked Git worktrees, capture final lessons on run end, and explain each capture candidate’s disposition in JSON (B1132).
-
-- Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
-
-- Cache worker ledger views by byte offset and inode, preserving complete-line values and rotation order while avoiding repeated full parses (B1107).
-- Build each cf-redgreen package side once, prepare zero-value base stubs before compiling, and run selected names from those binaries without duplicate vet or selected-package export builds (B1111).
-
-- Serialize queued compiles under swap/compressor pressure, admit coders only after pressure clears, queue direct Go proof/test helpers, and vet only selected packages in this repository (B1109).
 - Collect lane proof after commit and before close, keep combine reviews from rerunning closed-block proof, and name each missing Go test’s exact proof command (B1121).
-
 - Resolve late findings on repaired content through a later signed approval of the current bytes, while retaining unchanged or unreviewed findings as close blockers (B1116).
-
-- Require consistent signed proof for changed Go tests across all blocks, ignore session telemetry for source tiers, and refuse skipped test gates for blocks owning Go tests (B1124).
-
 - Prove shipped pack templates with Go tests that fail when each asset is reverted or absent; leave unread assets unproven (B1117).
-- Give each queued new run its own Git worktree and branch from the declared base; reserve symlink reuse for explicit same-run continuations and log setup refusals before Codex starts (B1122).
-
 - Check every merged parent’s new Unreleased entries and fail the combine on lost changelog lines, accepting rewording under the same block id (B1119).
-- Capture escaped-review case drafts during worker history refreshes, keep drafts unscored, and validate raw spawn answers for recall collection (B1076).
-
-- Add opt-in benchmark recall scoring with authenticated recent route data and preserve existing scores when data is absent (B1075).
-
-- Add `bench review` with frozen-case route comparisons, precision/recall/F1, signed costs and latency, and JSON output, with regenerated command references and help pins (B1074).
-
-- Freeze 24 reviewer benchmark cases with expected findings, clean controls and SHA-256 verification (B1073).
-
-- Record judge-confirmed reviewer misses and associate reverted outcomes with reviewer recall statistics without changing default routing (B1072).
 - Apply block-close review rulings to lane readiness using all committed file hashes, including repaired late findings, and report the actual blocker (B1140).
-
-- Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).
 
 ## [0.31.0] — 2026-12-02

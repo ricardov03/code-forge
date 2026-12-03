@@ -319,11 +319,14 @@ evidence. Existing measurement floors, exploration, explicit pins and B1027
 closed-book eligibility remain in force. An explicit opt-in survives init and
 config fix; the fixer backfills only an existing adaptive mapping.
 
-Escaped-review drafts are written under `bench/review/drafts/` at the worker's
-next routing-history refresh. They retain approval and failure evidence for
-human confirmation and never join the scored set automatically. Only the frozen
-`bench/review/cases.json` is scored. See the drafts README for manual promotion
-and the remaining immediate gate/scan-git writer integration. Raw spawn answers
+Escaped-review drafts are written to the ignored per-run folder
+`.code-forge/bench/review/drafts/<run>/` right after a failed gate or a newly
+recorded git-revert outcome, and at the worker's routing-history refresh for its
+own run. They retain approval and failure evidence for human confirmation and
+never join the scored set automatically. `code-forge bench review --drafts
+[--run <id>] --json` lists them, plus legacy tracked `bench/review/drafts/`
+files. Only the frozen `bench/review/cases.json` is scored; promote a confirmed
+defect by freezing it there by hand. Raw spawn answers
 pass the normal schema/hunk/output guard before feeding recall observations.
 
 Anthropic reviewer and judge sessions share `review.machine_parallel` flock slots across workers with the same HOME (default 4, range 1–16). Use the same value in concurrent runs; existing local provider limits still apply. Slots release on worker exit.

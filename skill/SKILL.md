@@ -112,6 +112,11 @@ Red→green means an assertion failure on old code, then a pass on new code; no 
 |---|---|
 | a command's flags, exit codes or `--json` keys | `docs/reference/commands.json` in the package (`forge docs path` prints the docs folder; one entry per command: usage, flags, examples, exit codes, `json`, related). Never guess a flag or a key |
 | timed MVP or no-clock whole-project delivery, owner checkpoints, local release and phase 2 | `references/mvp.md` |
+| portable designs: `design init/check/status/build/open`, review import, owner-only `design approve`, the offline gallery | `references/design.md`, `references/design-gallery.md` |
+| a new project's architecture interview, stack packs and foundations | `references/architect.md`, `references/packs.md` |
+| `bench mvp` (frozen MVP briefs, hidden acceptance) and `bench review` (reviewer precision/recall) | `references/bench.md` |
+| the trivial lane, its warm pack and quick gates, the 1-in-10 audit | `references/trivial.md`, `references/trivial-gates.md`, `references/trivial-audits.md` |
+| human commits outside blocks: `hook install`, staged review, changelog check | `references/review.md` (the B1077 hook paragraph), `docs/hook.md` |
 | decomposing, forecasting, `plan check` | `references/plan.md`, `templates/plan.md`, `templates/facts-sheet.md` |
 | the author loop and the tranche gate | `references/harden.md` |
 | briefing a coder, the block gate, the PR contract, Definition of Done | `references/code.md`, `templates/coder-brief.md`, `templates/block-record.md` |

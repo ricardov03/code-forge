@@ -4,12 +4,52 @@ A CLI and Agent Skill for cross-model, parallel, evidence-gated feature delivery
 
 Latest: 0.31.0 - see [CHANGELOG.md](CHANGELOG.md)
 
-Review full-scope HTML designs offline, import feedback, and sign exact screen versions in the owner terminal with [`code-forge design`](docs/design.md).
+## 1.0.0: the unattended MVP
 
-Use `/code-forge mvp` for [end-to-end MVP delivery](docs/mvp.md#delivery-flow):
-plan, harden, architecture and owner design/scope approvals, until-done autopilot,
-four-hour reports, local release with a run check, then phase 2 and L2 debt.
-The same flow supports whole-project delivery with `mvp start --no-clock`.
+Give code-forge a brief and it takes the project to a released MVP with two kinds of owner
+sign-off: the designs and the scope. Run `/code-forge mvp` ([delivery flow](docs/mvp.md#delivery-flow)):
+
+1. **Brief and architecture.** `code-forge architect` records the stack interview and its
+   decisions; [stack packs](docs/architecture-packs.md) supply packages, rules and checks.
+   The brief's exact strings become numbered specs that every block cites.
+2. **Plan.** The full-project plan is checked and hardened. Each story names its activity,
+   MoSCoW priority and design `page`.
+3. **Design review.** `code-forge design init --plan <plan>` lists every page as portable
+   HTML in `design/`. Screens may link shared `design/tokens/` and `design/assets/`; the
+   approval lock hashes every linked file, so a changed token marks each screen that uses it
+   as stale. Review offline in the gallery (`design build`, `design open`), import the
+   feedback, and sign exact screen versions with the owner-only `design approve`. The gallery
+   is an approved wireframe review tool; its final visual design comes after 1.0.0.
+   See [design](docs/design.md).
+4. **MVP cut and one approval.** `code-forge mvp cut` proposes a dependency-closed scope that
+   fits the time box; the owner approves it once with `mvp approve`. Only the owner can drop
+   scope (`mvp drop`).
+5. **Blocks under autopilot.** Blocks run under a frozen MVP strictness profile (L1 light
+   blocks, L2 for protected paths, tests, security and review always on). `mvp status` shows
+   the clock, burn line, risk and ETA; reports arrive every four hours, and an overrun keeps
+   the work going. When the last block of a feature closes, one full feature review runs before land.
+6. **Proof and release.** Every changed Go test carries signed red→green proof.
+   `mvp release` tags a local release with full-gate evidence and a bounded run check;
+   `mvp next` turns the deferred work into phase 2 with its L2 hardening debt.
+
+`mvp start --no-clock` runs the same flow for a whole project with no time box.
+
+Also new in 1.0.0:
+
+- [Benchmarks](docs/bench.md): `bench mvp` runs frozen MVP briefs against hidden acceptance
+  tests; `bench review` measures reviewer precision, recall, cost and latency on 24 frozen
+  cases. Adaptive review routing can opt in to the recall scores (`review.adaptive.use_bench`).
+- [Proof](docs/proof.md): new Go APIs are proven against zero-value base stubs, and fixture and
+  expectation repairs need signed assertion failures.
+- [Pre-commit review](docs/hook.md): `code-forge hook install` reviews your own staged commits
+  and refuses duplicate changelog entries.
+- [Project memory](docs/memory.md): lessons are captured from runs and lane merges, shared
+  across linked worktrees, and checked with `memory audit`.
+- Workers leave on their own after `worker.idle_exit_minutes`, and Anthropic reviewer fan-out
+  is bounded across workers by `review.machine_parallel`.
+
+No measured MVP benchmark results are published yet; the first real-model run is recorded
+in `bench/results/`.
 
 ## The problem
 
@@ -167,6 +207,13 @@ default. See [the workflow](docs/how-it-works.md) and [concepts](docs/concepts.m
 | `code-forge run start\|status\|reload\|end` | Manage a run and inspect its spend |
 | `code-forge block open\|close\|stop` | Track owned work and enforce its acceptance gates; `close --landed <sha>` reconciles a block commit (including a merge) already integrated into `main` or a separate combine worktree |
 | `code-forge review-file` | Enqueue a file review or wait for its ticket |
+| `code-forge mvp cut\|approve\|status\|drop\|release\|next\|start` | Deliver an MVP: propose a scope, approve it once (owner), follow the clock, drop scope (owner), release locally, start phase 2, or run with no clock |
+| `code-forge design init\|check\|status\|build\|open\|review import\|approve` | Review every page as portable HTML in an offline gallery and sign exact screen versions (approve is owner-only) |
+| `code-forge architect` | Record the stack interview and decisions; `architect packs\|check\|apply\|rules\|docs-check` |
+| `code-forge bench mvp\|review` | Measure unattended MVP delivery on frozen briefs, or reviewer precision and recall |
+| `code-forge hook install` | Review staged changes and check changelog entries before each human commit |
+| `code-forge memory list\|capture\|audit` | Inspect, capture and audit project lessons |
+| `code-forge lane start\|pin\|ready\|combine` | Run short Go tasks in clean lane branches and combine them |
 | `code-forge proof tier\|red-green` | Choose proof strength and prove a test fails before the fix |
 | `code-forge gates detect\|run` | Discover and run project checks; CLI flag changes also select B801 help-reference checks in this repository |
 | `code-forge keys list\|set\|test\|remove` | Manage key references without printing secrets |

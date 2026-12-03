@@ -23,6 +23,48 @@ disagree, the verb is right: each verb prints its own usage line when its argume
 New to the tool? Start with [step-by-step.md](step-by-step.md), then do 5. Keep 2 open as a glossary. Only want reviews? Read 4,
 then 5a. Going away while a run goes on? Read 5b. One small task, no plan? Read 5c.
 
+## The unattended MVP flow (1.0.0)
+
+1.0.0 joins the pieces into one flow: brief → architecture interview → plan → design review →
+MVP cut → one owner scope approval → autopilot builds the blocks → one full feature review →
+local release with a run check → phase 2. Read the pages in this order:
+
+| Page | Read it when you want to… |
+|---|---|
+| [mvp.md](mvp.md) | run `/code-forge mvp`: estimates, `mvp cut`, the owner-only `mvp approve` and `mvp drop`, the soft clock and four-hour reports, `mvp status`, `mvp release`, `mvp next` (phase 2 with L2 debt) and the no-clock `mvp start` |
+| [architecture-step.md](architecture-step.md) | record the stack interview with `code-forge architect`, check decisions, preview and apply foundations |
+| [architecture-packs.md](architecture-packs.md) | see what a stack pack holds (packages, rules, checks) and how the shipped Laravel pack is selected |
+| [spec-by-reference.md](spec-by-reference.md) | keep the brief's exact strings as numbered `S#` specs that plans and coder briefs cite |
+| [plan-regressions.md](plan-regressions.md) | declare the prior behaviour of a command, flag or endpoint a plan changes |
+| [design.md](design.md) | review every page as portable HTML: `design init/check/status/build/open`, `design review import`, the owner-only `design approve`, shared tokens and assets under a hash lock, and the offline gallery (approved as a wireframe; its final look comes after 1.0.0) |
+| [memory.md](memory.md) | turn on or off the local lesson memory and use `memory list`, `memory capture` and `memory audit` |
+| [bench.md](bench.md) | measure an unattended MVP with `bench mvp` (frozen briefs, hidden acceptance) and reviewers with `bench review` (precision, recall, cost, latency) |
+| [hook.md](hook.md) | review your own staged commits before they land with `hook install` |
+
+## Feature pages
+
+| Page | What it covers |
+|---|---|
+| [proof.md](proof.md) | red→green proof: signed rows, Go test proof, new APIs against zero-value base stubs, fixture and expectation-repair proofs |
+| [trivial-blocks.md](trivial-blocks.md), [trivial-gates.md](trivial-gates.md), [trivial-audits.md](trivial-audits.md) | the trivial lane: tiny risk-zero blocks, a warm pack and quick gates, a hashed 1-in-10 full audit |
+| [low-risk-review.md](low-risk-review.md) | one review of the frozen block diff, two fix rounds then the L3 patch, for low-risk blocks only |
+| [review-cache.md](review-cache.md) | reuse of approved reviews for identical content |
+| [passive-review.md](passive-review.md) | the opt-in structural tier for notes and plans |
+| [coder-inputs.md](coder-inputs.md) | what coders receive: context pack, skills, sensitive-path read denies |
+| [types-gate.md](types-gate.md) | how `{changed_files}` feeds types gates and vet |
+| [close-ownership.md](close-ownership.md) | how close accounts for files from other runs' closed blocks and imported releases |
+| [report-found.md](report-found.md), [report-waste.md](report-waste.md) | found work and waste in `code-forge report` |
+| [portable-deadlines.md](portable-deadlines.md) | built-in deadline flags on macOS and Linux |
+| [machine-admission.md](machine-admission.md) | memory-pressure admission for compiles, proofs and coders |
+| [worker-ledger-cache.md](worker-ledger-cache.md) | how workers cache ledger reads between tickets |
+| [journey.md](journey.md) | the offline brief-to-land journey test that runs in CI |
+
+Maintainer pages (developing code-forge itself): [testing.md](testing.md),
+[speed-baseline.md](speed-baseline.md), [proof-speed.md](proof-speed.md),
+[maintainer-lanes.md](maintainer-lanes.md), [maintainer-combine.md](maintainer-combine.md),
+[ci-macos.md](ci-macos.md), [codex-transcript-identity.md](codex-transcript-identity.md),
+[b1169-disk-fixtures.md](b1169-disk-fixtures.md).
+
 ## Reference pages (already in the repo)
 
 | Page | What it is |
