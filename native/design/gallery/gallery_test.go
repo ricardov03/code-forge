@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/url"
 	"os"
 	"os/exec"
@@ -15,6 +14,8 @@ import (
 
 	"testing"
 	"time"
+
+	"github.com/chromedp/chromedp"
 )
 
 func fixture(t *testing.T) string {
@@ -101,7 +102,7 @@ func TestGalleryContainedResourcesAndLock(t *testing.T) {
 			home = x
 		}
 	}
-	if len(home.Versions) != 2 || !home.Versions[1].Approved {
+	if len(home.Versions) != 2 || !home.Versions[1].Approved || home.Versions[1].Stale {
 		t.Fatal("valid lock not reflected")
 	}
 	writeFixture(t, root, "screens/home/v2.html", "<body>changed</body>")
@@ -210,22 +211,31 @@ func browserProof(t *testing.T, p, script string) map[string]any {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--headless=new", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND", "--user-data-dir="+t.TempDir(), "--virtual-time-budget=6000", "--dump-dom", (&url.URL{Scheme: "file", Path: testPage}).String())
 	var chromeErr bytes.Buffer
-	cmd.Stderr = &chromeErr
-	out, e := cmd.Output()
-	if e != nil {
-		t.Fatalf("headless Chrome: %v: %s", e, chromeErr.String())
+	var cmd *exec.Cmd
+	// Match the review browser's isolated defaults, including use-mock-keychain:
+	// native keychain teardown hits Chrome's watchdog with a fresh macOS HOME.
+	// Real-time polling also lets iframe messages finish before the proof timer;
+	// --virtual-time-budget can exhaust that timer before the frames respond.
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(path), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND"), chromedp.CombinedOutput(&chromeErr), chromedp.ModifyCmdFunc(func(c *exec.Cmd) { cmd = c }))
+	alloc, stop := chromedp.NewExecAllocator(ctx, opts...)
+	defer stop()
+	ctx, closeBrowser := chromedp.NewContext(alloc)
+	defer closeBrowser()
+	var payload string
+	if e = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: testPage}).String()), chromedp.Poll(`document.querySelector('#browser-proof')?.textContent.length > 0`, nil), chromedp.Text("#browser-proof", &payload)); e != nil {
+		t.Fatalf("headless Chrome: %v", e)
 	}
-	marker := []byte(`<output id="browser-proof">`)
-	start := bytes.Index(out, marker)
-	if start < 0 {
-		t.Fatal("Chrome did not render test output")
+	if e = chromedp.Cancel(ctx); e != nil {
+		t.Fatalf("Chrome shutdown: %v", e)
 	}
-	payload := out[start+len(marker):]
-	end := bytes.Index(payload, []byte("</output>"))
+	// chromedp's allocator waits for Chrome but discards cmd.Wait's error.
+	// Require an actual successful process exit as well as a rendered result.
+	if cmd == nil || cmd.ProcessState == nil || !cmd.ProcessState.Success() {
+		t.Fatalf("Chrome did not exit successfully: %v: %s", cmd, chromeErr.String())
+	}
 	var result map[string]any
-	if end < 0 || json.Unmarshal([]byte(html.UnescapeString(string(payload[:end]))), &result) != nil {
+	if json.Unmarshal([]byte(payload), &result) != nil {
 		t.Fatalf("no browser result: %s", payload[:min(len(payload), 400)])
 	}
 	if result["error"] != nil {

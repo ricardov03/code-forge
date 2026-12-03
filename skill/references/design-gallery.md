@@ -26,9 +26,12 @@ Browser checks run the built page from `file://` in Chrome or a Chrome headless
 shell (`CHROME_BIN` may select it). Per the lane owner's test contract, a machine
 without a Chrome binary skips with a clear message; Ubuntu CI supplies Chrome.
 A skip is not release proof. Set `GALLERY_REQUIRE_CHROME=1` for a release proof
-run to fail if Chrome is missing. The local B1063 proof ran successfully with the
-installed Chrome headless shell, including real dark token colours and the
-Canvas fallback. Normal developer runs retain the required clear skip.
+run to fail if Chrome is missing. B1063 uses chromedp real-time polling for
+iframe theme messages, including real dark token colours and the Canvas
+fallback, and requires Chrome to exit successfully. Its isolated mock keychain
+avoids native keychain teardown hanging under a fresh macOS test HOME; real-time
+polling avoids virtual time exhausting the theme timer before iframe replies.
+Normal developer runs retain the required clear skip.
 
 Review UI (B1064): filter the latest-version grid by status or group; signed
 approvals alone count toward the scope bar. Open a card for version tabs,
