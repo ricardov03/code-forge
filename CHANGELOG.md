@@ -8,9 +8,25 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
-- Wire lane Go tests into native red→green proof and sign explicit guard rows for already-green regressions (B995).
+- Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).
 
-- Route `architect packs list` and `show` with stable JSON and interview-answer selection (B832).
+- Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
+
+- Ship the Laravel stack pack with verified dependency facts, short rules, PHPStan baseline refusal and foundations check templates (B833).
+
+- Validate short architecture decision files with `architect check`, including stable ids and supersession links (B830).
+
+- Record the architecture interview from terminal or YAML answers; append revised decisions without deleting history (B831).
+
+- Register stack documentation MCPs, require a live answering foundations gate and direct coders to current library APIs (B1056).
+
+- Check plan decision citations and pinned forbid patterns; facts verify accepted decision ids against the project architecture source (B836).
+
+- Refuse uncited, missing and altered S# specs in plan check; keep quoted brief tables and headings out of plan structure (B1055).
+
+- Wire lane Go tests into native red→green proof and sign explicit guard rows for already-green regressions; prove Go test files or exact Test functions with a built-in isolated runner and signed red-green evidence, distinguishing assertions from build failures and panics (B995).
+
+- Route `architect packs list` and `show` with stable JSON and interview-answer selection; add embedded stack pack validation, ordered flag selection and deterministic JSON APIs for architecture foundations (B832).
 
 - Hash-sample one in ten trivial blocks for a signed full audit after wave promotion; escaped findings disable the live project lane and appear in the binnacle (B1043).
 
@@ -37,17 +53,17 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
-- Carry exact facts/source hashes and S# pointers through trivial packs, block briefs and automatic run mode; reject stale referenced Specs (B1054).
+- Carry exact facts/source hashes and S# pointers through trivial packs, block briefs and automatic run mode; reject stale referenced Specs; copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
 
-- Bind review-cache context to accepted architecture decisions and retain nullable decision annotations through frozen review/refutation (B837).
+- Bind review-cache context to accepted architecture decisions and retain nullable decision annotations through frozen review/refutation; carry accepted decisions and soft architecture rules into coder/reviewer context, validate finding decision ids and list rule promotion status; keep review decision annotations optional and nullable across providers while rejecting malformed and unknown ids (B837).
 
-- Run architecture hard checks on trivial and frozen review paths and refuse protected-category agent/autopilot finding waivers (B835).
+- Run architecture hard checks on trivial and frozen review paths and refuse protected-category agent/autopilot finding waivers; enforce architecture machine checks at close, land and before review, with `gates precommit` and non-waivable protected categories (B835).
 
-- Share accepted interview decision mapping across pack selection, including PrimeVue and both mobile/API flags (B834).
+- Share accepted interview decision mapping across pack selection, including PrimeVue and both mobile/API flags; apply accepted architecture decisions as ordered install commands, rules, hard checks and one foundations pipeline block (B834).
 
-- Capture repeated confirmed papercuts from FOUND intake with fix-block, run and fingerprint provenance and replay-safe counts (B1058).
+- Capture repeated confirmed papercuts from FOUND intake with fix-block, run and fingerprint provenance and replay-safe counts; capture confirmed review, gate, waiver, flaky-test and repeated papercut lessons from signed local events, deduplicating replays (B1058).
 
-- Invalidate warm context packs when memory lessons or configuration change and retain audit usage on reuse (B1059).
+- Invalidate warm context packs when memory lessons or configuration change and retain audit usage on reuse; rank per-block memory lessons with BM25 and glob matches under a 40-line budget, preserving hand-written priority and the context-pack cap (B1059).
 
 - A spend threshold warns only when something was spent and the spend reaches the exact threshold amount; a tiny budget no longer warns at zero spend (B1097).
 - Native parity goldens now carry the wave b changes: the reviewer found[] lens and schema text (B1036), the coder read-deny args (B1032) and the found/waste report export files (B1038/B1039) (B1096).

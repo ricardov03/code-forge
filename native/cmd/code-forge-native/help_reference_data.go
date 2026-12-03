@@ -183,8 +183,9 @@ var helpRefs = map[string]helpRef{
 		flags:    map[string]string{"--answers": "YAML interview answers; required without a terminal.", "--update": "Append revised decisions and mark old rows superseded."},
 	},
 	"architect packs": {
+		when:     "Inspect embedded recommendations and preview interview selections before applying foundations.",
 		related:  []string{"architect", "architect apply"},
-		examples: []helpRefExample{helpRefEx("none", "architect packs list --json"), helpRefEx("none", "architect packs show laravel --json")},
+		examples: []helpRefExample{helpRefEx("none", "architect packs list"), helpRefEx("none", "architect packs show laravel --json")},
 		flags:    map[string]string{"--answers": "Interview YAML; only accepted selections enable optional packages."},
 	},
 	"architect check": {

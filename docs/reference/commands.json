@@ -9,7 +9,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs",
+      "usage": "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  packs       Inspect embedded stack packs\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs",
       "flags": [
         {
           "name": "--answers",
@@ -75,6 +75,87 @@
       "related": [
         "architect check",
         "plan check"
+      ]
+    },
+    {
+      "name": "architect packs",
+      "purpose": "List embedded packs or show selected packages, rules and checks.",
+      "when": "Inspect embedded recommendations and preview interview selections before applying foundations.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge architect packs list | show <stack> [--answers <yaml>] [--json]",
+      "flags": [
+        {
+          "name": "--answers",
+          "value": "<yaml>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Interview YAML; only accepted selections enable optional packages."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge architect packs list",
+          "exit": 0,
+          "output": "laravel"
+        },
+        {
+          "command": "code-forge architect packs show laravel --json",
+          "exit": 0,
+          "output": "{\n  \"stack\": \"laravel\",\n  \"packages\": [\n    {\n      \"name\": \"laravel/boost\",\n      \"manager\": \"composer\",\n      \"dev\": true,\n      \"when\": \"always\",\n      \"install\": \"composer require laravel/boost --dev\",\n      \"enable\": [\n        \"php artisan boost:install\"\n      ],\n      \"post_update\": [\n        \"php artisan boost:update\"\n      ],\n…"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "several",
+        "keys": [
+          {
+            "key": "stack",
+            "type": "string"
+          },
+          {
+            "key": "packages",
+            "type": "array"
+          },
+          {
+            "key": "rules",
+            "type": "array"
+          },
+          {
+            "key": "checks",
+            "type": "array"
+          },
+          {
+            "key": "templates",
+            "type": "array"
+          }
+        ]
+      },
+      "related": [
+        "architect",
+        "architect apply"
       ]
     },
     {
@@ -418,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":143,\"checks\":286,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",

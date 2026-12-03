@@ -20,6 +20,9 @@ func TestB1058FoundFixBlockMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(before) })
+	if err := state.UpdateRun(f.home, "r-ctx", func(r *ledger.Object) error { r.Set("status", "active"); return nil }); err != nil {
+		t.Fatal(err)
+	}
 	input := apfInput{source: "coder", title: "repeat help gap", evidence: "help.go:12", fix: "Document exact usage", labels: []string{"papercut"}, severity: apfSevBreaking, from: "B99"}
 	var block string
 	for i := 0; i < 2; i++ {

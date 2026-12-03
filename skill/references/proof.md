@@ -211,3 +211,6 @@ measures orchestration overhead; real-model quality needs separate evidence.
 
 For Go, pass `--test path/file_test.go` (optionally `::TestName`). An already
 green regression produces a signed guard, distinct from proven fix coverage.
+
+Maintainer lane proofs need an open block. Run the lane proof step before close;
+combine-time review cannot create missing signed proof after a block is closed.

@@ -109,6 +109,46 @@
         ]
       }
     },
+    "architect packs": {
+      "examples": [
+        {
+          "args": "architect packs list",
+          "exit": 0,
+          "out": "laravel"
+        },
+        {
+          "args": "architect packs show laravel --json",
+          "exit": 0,
+          "out": "{\n  \"stack\": \"laravel\",\n  \"packages\": [\n    {\n      \"name\": \"laravel/boost\",\n      \"manager\": \"composer\",\n      \"dev\": true,\n      \"when\": \"always\",\n      \"install\": \"composer require laravel/boost --dev\",\n      \"enable\": [\n        \"php artisan boost:install\"\n      ],\n      \"post_update\": [\n        \"php artisan boost:update\"\n      ],\n…"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "several",
+        "keys": [
+          {
+            "key": "stack",
+            "type": "string"
+          },
+          {
+            "key": "packages",
+            "type": "array"
+          },
+          {
+            "key": "rules",
+            "type": "array"
+          },
+          {
+            "key": "checks",
+            "type": "array"
+          },
+          {
+            "key": "templates",
+            "type": "array"
+          }
+        ]
+      }
+    },
     "architect rules": {
       "examples": [
         {
@@ -150,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":143,\"checks\":286,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",

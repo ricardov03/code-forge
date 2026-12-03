@@ -3,6 +3,7 @@
   {"name":"architect apply","summary":"Prepare architecture foundations","owner":false,"group":"architect"},
   {"name":"architect check","summary":"Validate architecture decisions","owner":false,"group":"architect"},
   {"name":"architect docs-check","summary":"Verify the selected live documentation MCP answers","owner":false,"group":"architect"},
+  {"name":"architect packs","summary":"List embedded packs or show selected packages, rules and checks","owner":false,"group":"architect"},
   {"name":"architect rules","summary":"List architecture rule status and promotion candidates","owner":false,"group":"architect"},
   {"name":"audit","summary":"Audit every command before a major release","owner":false,"group":"audit"},
   {"name":"audit commands","summary":"Run every command in a throwaway HOME and write the audit report","owner":false,"group":"audit"},

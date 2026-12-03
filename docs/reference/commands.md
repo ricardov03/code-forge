@@ -59,6 +59,7 @@ Record architecture decisions
 ```text
 usage: code-forge architect [--answers <yaml>] [--update] [--json]
 Available commands:
+  packs       Inspect embedded stack packs
   check       Validate architecture decisions
   apply       Prepare architecture foundations
   rules       List architecture rules
@@ -112,6 +113,87 @@ Prints one JSON line: an object with these keys.
 
 - [`architect check`](#architect-check)
 - [`plan check`](#plan-check)
+
+### architect packs
+
+List embedded packs or show selected packages, rules and checks
+
+```text
+usage: code-forge architect packs list | show <stack> [--answers <yaml>] [--json]
+```
+
+#### When to use
+
+Inspect embedded recommendations and preview interview selections before applying foundations.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--answers <yaml>` | string | not set | Interview YAML; only accepted selections enable optional packages. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge architect packs list
+```
+
+Exit 0. Output:
+
+```text
+laravel
+```
+
+```sh
+code-forge architect packs show laravel --json
+```
+
+Exit 0. Output:
+
+```text
+{
+  "stack": "laravel",
+  "packages": [
+    {
+      "name": "laravel/boost",
+      "manager": "composer",
+      "dev": true,
+      "when": "always",
+      "install": "composer require laravel/boost --dev",
+      "enable": [
+        "php artisan boost:install"
+      ],
+      "post_update": [
+        "php artisan boost:update"
+      ],
+…
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints JSON over several lines (pretty-printed): an object with these keys.
+
+| Key | Type |
+|---|---|
+| `stack` | string |
+| `packages` | array |
+| `rules` | array |
+| `checks` | array |
+| `templates` | array |
+
+#### Related
+
+- [`architect`](#architect)
+- [`architect apply`](#architect-apply)
 
 ### architect check
 
@@ -417,7 +499,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":143,"checks":286,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":144,"checks":288,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
