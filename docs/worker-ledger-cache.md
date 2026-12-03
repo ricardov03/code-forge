@@ -30,8 +30,12 @@ filtered by the same run-only helpers, preserving test and embedding behavior.
 
 The regression fixture generates 40,000 rows at test time and checks full-read
 equality, less than 120 MB heap after garbage collection following twenty ticket
-cycles, and less than 20 ms for a warm pair of ticket reads. No large fixture is
-shipped in the repository.
+cycles, and zero additional ledger bytes read during warm ticket cycles. Cached
+row and ordered-object identities must survive both warm reads and an append;
+the append must advance both views while reading exactly the new tail bytes.
+These deterministic checks catch full-history rereads, including cache rebuilds,
+without depending on shared-runner scheduling. Warm read timings are logged for
+diagnosis only (B1186). No large fixture is shipped in the repository.
 
 B1135 adds a generated five-run / 60,000-row fixture: twenty run-only read cycles
 retain 12,000 rows and stay below the same 120 MiB heap bound. Run-view values
