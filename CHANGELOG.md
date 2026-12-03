@@ -8,6 +8,13 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
+
+
+- Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
+
+- Initialize a portable design tree without overwriting files; discover versioned screens and directions with strict JSON contracts (B1061).
+
 - Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).
 
 - Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
