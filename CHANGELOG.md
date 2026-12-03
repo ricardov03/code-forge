@@ -12,6 +12,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
 - Approve whole-plan no-clock MVP scope, enforce module order at block open/land, automatically release landed modules with signed evidence, report progress without a target, and keep the grant active until final delivery (B850).
+- Promote released MVP Out work into a normal phase 2 block plan, queue full L2 hardening debt and block phase 2 land until exact-snapshot reviews pass (B849).
 
 - Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).
 

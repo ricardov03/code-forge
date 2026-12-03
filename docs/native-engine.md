@@ -1133,3 +1133,8 @@ local publication helpers, with module-specific signed evidence and final grant
 completion. Block open and land enforce release ordering; successful module
 landings run full gates and local delivery. Clock refresh publishes target-free
 reports, and closing all blocks preserves the grant until the final release.
+
+`mvp next` runs in Go (B849): it promotes the released MVP Out list into a
+normal-level phase 2 block plan, preserving ids and dependencies, queues full
+L2 hardening debt reviews and holds single/batch phase 2 land for signed
+exact-snapshot approvals. Promotion and queue retries are idempotent.
