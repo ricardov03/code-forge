@@ -27,7 +27,7 @@ func TestB1138SourceOnlyVet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("native/go.mod", "module fixture\n\ngo 1.23\n")
+	write("native/go.mod", "module fixture\n\ngo 1.22\n")
 	write("native/calc/calc.go", "package calc\nfunc Value() int { return 1 }\n")
 	write("native/unrelated/bad.go", "deliberately invalid unrelated Go source\n")
 	file := "native/calc/calc.go"

@@ -325,7 +325,7 @@ func (w *TicketRunner) routeBenched(cfg map[string]any) map[string]any {
 // writeRouteOutcomes writes the ticket's bench rows against the streaks the
 // ledger holds now.
 func (w *TicketRunner) writeRouteOutcomes(id string, watch *routeWatch, write func(ledger.Object) error) {
- rows, err := w.readRunRows()
+	rows, err := w.readRunRows()
 	if err != nil {
 		return
 	}
