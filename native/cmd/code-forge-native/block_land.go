@@ -168,6 +168,11 @@ func runBlockLand(args []string) int {
 		}
 		return fail(err.Error(), 1)
 	}
+	for _, id := range pos {
+		if err := mvp.NoClockReady(home, run, record, id); err != nil {
+			return fail(err.Error(), 1)
+		}
+	}
 	if len(blockObject(record.Get("mvp_features"))) > 0 {
 		if err := mvp.PublishFeatures(home, run); err != nil {
 			return fail(err.Error(), 1)
@@ -207,7 +212,7 @@ func runBlockLand(args []string) int {
 	}
 	// B430: a heal retry of a failed push: every block landed, push only.
 	if done, code := landPushOnly(flags, home, run, record, pos); done {
-		return code
+		return mvpNoClockAfterLand(home, run, code)
 	}
 	// B961: no land on a full disk (a merge gate builds and tests).
 	if workspace := blockString(record.Get("workspace")); workspace != "" {
@@ -227,7 +232,7 @@ func runBlockLand(args []string) int {
 			}
 			seen[id] = true
 		}
-		return landBatch(flags, home, run, pos)
+		return mvpNoClockAfterLand(home, run, landBatch(flags, home, run, pos))
 	}
 	id := pos[0]
 	value := blockObject(record.Get("blocks")).Get(id)
@@ -235,7 +240,7 @@ func runBlockLand(args []string) int {
 	if value != nil && entry == nil {
 		return fallback(hLandEntryShape)
 	}
-	return landExecuteWithReason(args, flags, home, run, id, record, entry, fallback)
+	return mvpNoClockAfterLand(home, run, landExecuteWithReason(args, flags, home, run, id, record, entry, fallback))
 }
 
 // blockLandUsage is Node's verbUsage("land").

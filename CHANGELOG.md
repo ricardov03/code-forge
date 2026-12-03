@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Approve whole-plan no-clock MVP scope, enforce module order at block open/land, automatically release landed modules with signed evidence, report progress without a target, and keep the grant active until final delivery (B850).
+
 - Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).
 
 - Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).

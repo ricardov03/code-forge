@@ -20,6 +20,7 @@ import (
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/state"
 	"github.com/ricardov03/code-forge/native/worktree"
 )
@@ -127,6 +128,9 @@ func runBlockOpen(args []string) int {
 	}
 	record, err := state.ReadRun(home, run)
 	if err != nil {
+		return failure(err)
+	}
+	if err := mvp.NoClockReady(home, run, record, id); err != nil {
 		return failure(err)
 	}
 	safe := func(r ledger.Object) bool {

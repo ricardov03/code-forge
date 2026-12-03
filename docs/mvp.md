@@ -177,3 +177,36 @@ publication; retry resumes an exact published tag if final signing was interrupt
 The delegate can release during an active grant. Release never pushes or runs a
 deployment command. Repeating an already signed release refuses. This command
 has no knowledge of code-forge's own npm release workflow.
+
+## No-clock whole-project delivery
+
+The owner runs `code-forge mvp start --no-clock --plan plans/full.md --run <r>`
+at a terminal after the same signed plan, hardening, architecture and full-design
+approvals used by `mvp approve`. Confirm the displayed whole-plan hash and module
+order once. There is no `--yes` option. Approval refuses under an active grant,
+without a terminal, or when prerequisites change during confirmation.
+
+Every plan block is included, including Could and Won't stories: no time cut is
+made. The plan's `activity` column defines modules (missing activity uses
+`General`). Modules and their blocks follow dependency order, preserving plan
+order where dependencies permit. Missing dependencies, duplicate block ids,
+block cycles and dependencies that cycle between whole modules refuse before
+approval. The scope is saved in `.code-forge/mvp/no-clock-scope.json`; keep that
+file and the approved plan unchanged throughout delivery.
+
+Start creates an until-done grant for the whole scope without a target or hard
+deadline. Block open and land refuse blocks from later modules until the current
+module is released. After the last block of a module lands, block land runs the
+full gates and releases that module automatically. Use `mvp release --run <r>`
+to retry delivery after correcting a failed gate or local check. Each release runs the configured local
+smoke check and publishes only that module's CHANGELOG entry, local commit and
+tag. Tags append `-module-1`, `-module-2`, and so on to `mvp.release.tag`. Signed
+`mvp.released` rows identify the module and its block ids; a later module waits
+for its predecessor's local release. Closing every block keeps the grant active;
+the final module release ends it.
+Interrupted approval and final completion recover from signed evidence without
+resetting the start time or duplicating releases.
+
+Four-hour progress reports use elapsed time and delivered block counts, with no
+target, scope-at-risk or overrun event. No-clock mode uses the existing report
+interval and local release settings; it adds no configuration keys.

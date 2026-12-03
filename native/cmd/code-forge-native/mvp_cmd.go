@@ -26,6 +26,11 @@ func runMVP(args []string) int {
 		return 0
 	}
 	if len(args) > 0 {
+		if args[0] == "release" {
+			if code, handled := mvpNoClockRelease(args[1:]); handled {
+				return code
+			}
+		}
 		if fn := mvpSubs[args[0]]; fn != nil {
 			return fn(args[1:])
 		}

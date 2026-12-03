@@ -67,3 +67,20 @@ smoke command) and `mvp.run_check.timeout` (positive duration, default `2m`).
 The delegate may release. A failing check creates no release commit or tag.
 Success adds a dated CHANGELOG section, a local commit and tag, and signed
 `mvp.released` evidence. Never push or deploy as part of MVP delivery.
+
+## No clock
+
+Have the owner run `mvp start --no-clock --plan <full-plan> --run <r>` at a
+terminal after the same signed prerequisites as scope approval. Confirm the
+whole-plan hash and module order once; the delegate cannot approve it. All
+blocks enter scope, including Could/Won't. Activities form whole modules in
+dependency order; cross-module cycles refuse. Preserve the approved plan and
+`.code-forge/mvp/no-clock-scope.json`. Start grants until-done for the entire
+scope without a target or deadline. Deliver one module before proceeding to the
+next: block open and land enforce this order. The last block's land runs full
+gates and releases the module with the configured local run check. Retry a failed
+delivery with `mvp release` after fixing the gate or local check.
+Module tags append `-module-N`; signed release evidence names the module and
+blocks. Closing all blocks keeps the grant active until the final module release.
+Progress reports remain every
+four hours without risk or overrun alerts. No extra configuration is needed.
