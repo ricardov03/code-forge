@@ -6,7 +6,16 @@ Install from the repository checkout, outside a block worktree:
 code-forge hook install
 ```
 
-The executable `pre-commit` hook runs `code-forge review --staged --max 60`.
+The executable `pre-commit` hook first runs `code-forge hook check-changelog`.
+It checks the staged `CHANGELOG.md` for repeated block IDs in `[Unreleased]`,
+including IDs repeated across `### Added` and `### Fixed`. A duplicate refuses
+before review, naming both line numbers. Merge the second entry's text into the
+first entry under its original heading, remove the second entry, then run
+`git add CHANGELOG.md` and retry. The check leaves the index and worktree intact;
+unstaged edits and released history are excluded. Partial commits use Git's
+temporary index for the intended commit (B1151).
+
+The hook then runs `code-forge review --staged --max 60`.
 It uses the current project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
@@ -26,8 +35,8 @@ invalidate that pass. `review.cache: false` disables reuse. The normal review
 cache also remains active inside the review flow. Failed reviews are never
 cached. This cache is a same-user boundary, like the normal review cache.
 
-Block worktrees already require reviews at their block gate. The hook exits
-before launching code-forge when the checkout has the block guard marker or
+Block worktrees already require reviews at their block gate. After the changelog
+check, the hook skips review when the checkout has the block guard marker or
 uses the default `forge/` block branch prefix. `review --staged` also skips
 those checkouts. Install refuses from a block worktree.
 

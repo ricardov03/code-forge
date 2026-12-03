@@ -41,7 +41,9 @@ its open time, and change only that block's owned paths. Every block needs signe
 dispatch and close rows, and each surviving changed file needs a signed approval
 and successful review result for its bytes at that block's last commit. Later
 denials and open findings still block readiness. Deleted files need no review.
-Readiness does not write state or run tests. The workspace must be the repo root.
+Commits outside this run are accepted only when every changed path is accounted
+for by signed closed-change evidence, as at block close; unowned committed edits
+still refuse readiness (B1155). Readiness does not write state or run tests. The workspace must be the repo root.
 
 Start an ordinary active run on a separate clean integration branch in the same
 repository, then run `code-forge lane combine --run <integration-run> <lane-run>...`.

@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":158,\"checks\":316,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":159,\"checks\":318,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -6080,13 +6080,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]\n       code-forge hook check-changelog",
       "flags": [],
       "examples": [
         {
           "command": "code-forge hook --help",
           "exit": 0,
-          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nAvailable commands:\n  hook install  Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -6110,13 +6110,48 @@
       ]
     },
     {
+      "name": "hook check-changelog",
+      "purpose": "Check staged changelog block entries.",
+      "when": "Refuse duplicate block entries in the staged Unreleased changelog before commit, including block worktrees.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge hook check-changelog",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge hook check-changelog --help",
+          "exit": 0,
+          "output": "Description:\n  Check staged changelog block entries\n\nUsage:\n  usage: code-forge hook check-changelog\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook install"
+      ]
+    },
+    {
       "name": "hook install",
       "purpose": "Install staged review before human commits.",
       "when": "Install from the repository checkout; foreign hooks require explicit replacement.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]\n       code-forge hook check-changelog",
       "flags": [
         {
           "name": "--force",
@@ -6137,7 +6172,7 @@
         {
           "command": "code-forge hook install --help",
           "exit": 0,
-          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nOptions:\n  --force          Replace a foreign pre-commit hook\n  --max <seconds>  Review wait in seconds (default 60)\n  -h, --help       Show this help"
+          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nOptions:\n  --force          Replace a foreign pre-commit hook\n  --max <seconds>  Review wait in seconds (default 60)\n  -h, --help       Show this help"
         }
       ],
       "exit_codes": [

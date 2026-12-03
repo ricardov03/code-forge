@@ -286,11 +286,15 @@ Architecture decisions form part of review-cache identity. Preserve a finding's
 
 <!-- B1077 -->
 For human commits outside block worktrees, `code-forge hook install` installs
-an executable pre-commit that runs `code-forge review --staged`. It uses the
+an executable pre-commit that checks staged `CHANGELOG.md` block IDs with
+`code-forge hook check-changelog` before running `code-forge review --staged`.
+Duplicate `[Unreleased]` entries refuse with both line numbers and the fix: merge
+the second entry into the first under its original heading, remove the duplicate,
+and `git add CHANGELOG.md`. It preserves staged and unstaged bytes (B1151). It uses the
 normal reviewers, lenses, budgets and authenticated pass cache; findings,
 unavailability and timeout refuse the commit. A matching cached pass starts
-no model. Foreign hooks require explicit `--force` replacement. Blocks skip
-this hook and keep their own review gate. The next `run start` lists commits
+no model. Foreign hooks require explicit `--force` replacement. Blocks run the changelog check, skip
+staged review and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
 See `docs/hook.md` for scope, deadlines and the same-user cache boundary.
 
