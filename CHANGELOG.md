@@ -40,6 +40,7 @@ waits on a second real consumer (plan §10.4, Q17).
 ### Fixed
 
 - Sign the selected Go test file’s content hash on assertion and stub proof rows so helper-only tests can inherit current caller coverage; legacy and stale hashes remain uncovered (B1167).
+- Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 - Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).

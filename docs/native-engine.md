@@ -391,6 +391,10 @@ Go also decides the git, gh, rm and code-forge launcher rules (`npx`, `./bin/cod
 a `forge/r-…` branch name no longer hands over.
 Since B466, Go also reads Codex `exec --json` logs and decides the `code-forge-reviews-write` rule
 (writes into `.code-forge/reviews` or a `.code-forge/queue/*.done` file) with Node's hits.
+Since B1168, Go recognizes human-readable Codex exec banners and scans only the `exec` command
+records, including multiline shell commands. Prompt text, assistant prose and tool output do not
+produce rule breaks; hits retain the first command line's original number. Claude JSONL and
+unstructured plain-text scanning are unchanged. Prefer Codex `--json` for unambiguous boundaries.
 Since B628, a log that is only the final result object of `claude -p --output-format json` (every
 non-empty line a JSON object with `type` `result` and a text `result`) is read as a Claude result
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the

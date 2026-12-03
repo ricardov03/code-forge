@@ -18,7 +18,7 @@ import (
 
 var transcriptTokens = regexp.MustCompile(">>?|[^" + jsSpaceClass + "'\"`;|&(),{}\\[\\]>]+")
 
-// Transcript handles the plain-text grep, Claude Code JSONL logs and Codex exec --json logs with
+// Transcript handles the plain-text grep, Claude Code JSONL logs and Codex exec text/JSON logs with
 // Node's list order and hit rules: the git/gh/rm rules, the production marker,
 // code-forge-runs-access (Node after B415, B416), code-forge-reviews-write (B466) and the
 // code-forge launcher verbs and flags a coder may not run. Text whose tokens Go could split
@@ -78,7 +78,7 @@ type transcriptScan struct {
 }
 
 // transcriptLines walks the transcript in Node's scanTranscript line modes (plain text with its
-// unescaped variant, Claude Code JSONL, Codex exec --json) and hands each scanned line's texts to
+// unescaped variant, Claude Code JSONL, Codex exec text/JSON) and hands each scanned line's texts to
 // fn. false: text Go cannot read or split exactly like Node.
 func transcriptLines(text string, fn func(lineNo int, scans []transcriptScan)) bool {
 	if !utf8.ValidString(text) {
@@ -98,7 +98,7 @@ func transcriptLines(text string, fn func(lineNo int, scans []transcriptScan)) b
 			return false
 		}
 		if !isCodex {
-			codex = nil
+			codex = codexExecLines(lines)
 			// Plain text is split on JavaScript whitespace (jsSpaceClass,
 			// jsSpaceAt; B590).
 		}
