@@ -26,34 +26,9 @@ func (g *gate) helperProof(top, base string, f File) (bool, string) {
 	if err != nil {
 		return false, ""
 	}
-	names, methods := map[string]bool{}, map[string]bool{}
-	for _, decl := range tree.Decls {
-		switch d := decl.(type) {
-		case *ast.FuncDecl:
-			for _, prefix := range []string{"Test", "Benchmark", "Fuzz", "Example"} {
-				if strings.HasPrefix(d.Name.Name, prefix) {
-					return false, ""
-				}
-			}
-			if d.Recv == nil {
-				names[d.Name.Name] = true
-			} else {
-				methods[d.Name.Name] = true
-			}
-		case *ast.GenDecl:
-			for _, spec := range d.Specs {
-				switch s := spec.(type) {
-				case *ast.TypeSpec:
-					names[s.Name.Name] = true
-				case *ast.ValueSpec:
-					for _, id := range s.Names {
-						if id.Name != "_" {
-							names[id.Name] = true
-						}
-					}
-				}
-			}
-		}
+	names, methods, ok := helperDeclarations(tree, false)
+	if !ok {
+		return false, ""
 	}
 	current, err := gitx.ContentHash(top, f.File)
 	if err != nil || current != f.Hash {
@@ -82,16 +57,7 @@ func (g *gate) helperProof(top, base string, f File) (bool, string) {
 		if other.Name.Name != tree.Name.Name {
 			continue
 		}
-		references := slices.ContainsFunc(other.Unresolved, func(id *ast.Ident) bool { return names[id.Name] })
-		// Selector method names are conservative: unresolved receiver types never
-		// cause a potentially dependent file to disappear from the required set.
-		ast.Inspect(other, func(node ast.Node) bool {
-			if sel, ok := node.(*ast.SelectorExpr); ok && methods[sel.Sel.Name] {
-				references = true
-			}
-			return true
-		})
-		if !references {
+		if !helperReferences(other, names, methods) {
 			continue
 		}
 		callers++
@@ -114,6 +80,12 @@ func (g *gate) helperCallerProof(top, base string, f File) bool {
 		if r["event"] != "proof" || r["step"] != "red-green" || r["runner"] != "go" || r["proven"] != true || r["red"] != "RED" || r["green"] != "GREEN" || !g.ok(r) || strings.SplitN(Text(r["test"]), "::", 2)[0] != f.File || !slices.Contains(array(r["covers"]), any(f.File)) {
 			continue
 		}
+		if r["red_kind"] == "fixture" {
+			if fixtureProof(r, f, top, base) {
+				return true
+			}
+			continue
+		}
 		if r["red_kind"] == "repair" {
 			// Another block in this run may have proved the caller at its own base.
 			if repairProof(r, f, top, Text(r["repair_base_sha"])) {
@@ -130,4 +102,91 @@ func (g *gate) helperCallerProof(top, base string, f File) bool {
 		}
 	}
 	return false
+}
+
+// Share the helper declaration/caller rule with fixture proof. Fixture files may
+// also contain existing tests; those are never helper declarations.
+func helperDeclarations(tree *ast.File, allowTests bool) (map[string]bool, map[string]bool, bool) {
+	names, methods := map[string]bool{}, map[string]bool{}
+	for _, decl := range tree.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			test := false
+			for _, prefix := range []string{"Test", "Benchmark", "Fuzz", "Example"} {
+				test = test || strings.HasPrefix(d.Name.Name, prefix)
+			}
+			if test {
+				if !allowTests {
+					return nil, nil, false
+				}
+				continue
+			}
+			if d.Recv == nil {
+				names[d.Name.Name] = true
+			} else {
+				methods[d.Name.Name] = true
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					names[s.Name.Name] = true
+				case *ast.ValueSpec:
+					for _, id := range s.Names {
+						if id.Name != "_" {
+							names[id.Name] = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return names, methods, true
+}
+
+func helperReferences(tree *ast.File, names, methods map[string]bool) bool {
+	references := slices.ContainsFunc(tree.Unresolved, func(id *ast.Ident) bool { return names[id.Name] })
+	// Keep B1165's conservative selector rule for unresolved receiver types.
+	ast.Inspect(tree, func(node ast.Node) bool {
+		if sel, ok := node.(*ast.SelectorExpr); ok && methods[sel.Sel.Name] {
+			references = true
+		}
+		return true
+	})
+	return references
+}
+
+// FixtureCoverage uses the same package and unresolved-reference rule as
+// helper-only proof. Merely reverting an unrelated fixture gives no coverage.
+func FixtureCoverage(top, caller string, fixtures []string) ([]string, error) {
+	read := func(file string) (*ast.File, error) {
+		data, err := gitx.ReadRegularFileNoFollow(top, file)
+		if err != nil {
+			return nil, err
+		}
+		return parser.ParseFile(token.NewFileSet(), file, data, 0)
+	}
+	selected, err := read(caller)
+	if err != nil {
+		return nil, err
+	}
+	covered := []string{}
+	for _, file := range fixtures {
+		if file == caller || filepath.Dir(file) != filepath.Dir(caller) {
+			continue
+		}
+		tree, err := read(file)
+		if err != nil {
+			return nil, err
+		}
+		if tree.Name.Name != selected.Name.Name {
+			continue
+		}
+		names, methods, _ := helperDeclarations(tree, true)
+		if helperReferences(selected, names, methods) {
+			covered = append(covered, file)
+		}
+	}
+	return covered, nil
 }
