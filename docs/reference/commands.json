@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":152,\"checks\":304,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":157,\"checks\":314,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -2107,6 +2107,210 @@
         "autopilot found",
         "autopilot binnacle",
         "block land"
+      ]
+    },
+    {
+      "name": "bench",
+      "purpose": "Run frozen benchmarks.",
+      "when": "List benchmark subcommands.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge bench <mvp|review> [options]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge bench --help",
+          "exit": 0,
+          "output": "Description:\n  Run frozen benchmarks\n\nUsage:\n  usage: code-forge bench <mvp|review> [options]\n\nAvailable commands:\n  bench mvp     Run the frozen MVP benchmark through a trusted driver\n  bench review  Measure reviewer precision, recall, cost and latency\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "bench mvp",
+        "bench review"
+      ]
+    },
+    {
+      "name": "bench mvp",
+      "purpose": "Run the frozen MVP benchmark through a trusted driver.",
+      "when": "Measure a release on frozen MVP briefs with hidden acceptance.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]",
+      "flags": [
+        {
+          "name": "--corpus",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Frozen MVP corpus directory"
+        },
+        {
+          "name": "--id",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "One brief id"
+        },
+        {
+          "name": "--list",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "List brief ids"
+        },
+        {
+          "name": "--driver",
+          "value": "<executable>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Absolute path of the trusted driver"
+        },
+        {
+          "name": "--version",
+          "value": "<version>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Release version"
+        },
+        {
+          "name": "--out",
+          "value": "bench/results/<version>.json",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Result JSON path"
+        },
+        {
+          "name": "--timeout",
+          "value": "24h",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Coding deadline"
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge bench mvp --help",
+          "exit": 0,
+          "output": "Description:\n  Run the frozen MVP benchmark through a trusted driver\n\nUsage:\n  usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]\n\nOptions:\n  --corpus <dir>         Frozen MVP corpus directory\n  --id <id>              Run one brief\n  --list                 List the frozen briefs\n  --driver <executable>  Trusted workflow driver\n  --version <version>    Release version for the result file\n  --out <file>           Result file (never replaced)\n  --timeout <duration>   Coding deadline per attempt\n  --json                 Print one JSON line instead of text\n…"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "none",
+        "lines": "one",
+        "keys": [],
+        "note": "not run here: A full run drives real coders for hours; tests use a scripted driver."
+      },
+      "related": [
+        "bench",
+        "bench review"
+      ]
+    },
+    {
+      "name": "bench review",
+      "purpose": "Measure reviewer precision, recall, cost and latency.",
+      "when": "Compare configured reviewer routes on frozen cases.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]",
+      "flags": [
+        {
+          "name": "--cases",
+          "value": "<dir>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "Frozen reviewer corpus directory"
+        },
+        {
+          "name": "--models",
+          "value": "<a,b>",
+          "type": "list",
+          "default": "not set",
+          "meaning": "Comma-separated configured model names"
+        },
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge bench review --help",
+          "exit": 0,
+          "output": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n\nOptions:\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "none",
+        "lines": "one",
+        "keys": [],
+        "note": "not run here: A full run calls real reviewer CLIs; use fake CLIs for offline tests."
+      },
+      "related": [
+        "bench",
+        "review"
       ]
     },
     {
@@ -5870,6 +6074,93 @@
       ]
     },
     {
+      "name": "hook",
+      "purpose": "Manage local commit review hooks.",
+      "when": "Set up optional review for commits made outside block worktrees.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge hook --help",
+          "exit": 0,
+          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nAvailable commands:\n  hook install  Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook install",
+        "review"
+      ]
+    },
+    {
+      "name": "hook install",
+      "purpose": "Install staged review before human commits.",
+      "when": "Install from the repository checkout; foreign hooks require explicit replacement.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "flags": [
+        {
+          "name": "--force",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Replace a foreign pre-commit hook without chaining or backing it up."
+        },
+        {
+          "name": "--max",
+          "value": "<seconds>",
+          "type": "number",
+          "default": "not set",
+          "meaning": "Review wait in seconds; default 60. Timeout refuses the commit."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge hook install --help",
+          "exit": 0,
+          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nOptions:\n  --force          Replace a foreign pre-commit hook\n  --max <seconds>  Review wait in seconds (default 60)\n  -h, --help       Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook",
+        "review"
+      ]
+    },
+    {
       "name": "init",
       "purpose": "Set up code-forge in this project.",
       "when": "Once per project: write .code-forge.yml and install the skill.",
@@ -9153,8 +9444,15 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge review [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]",
+      "usage": "usage: code-forge review [--staged] [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]",
       "flags": [
+        {
+          "name": "--staged",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Review an isolated snapshot of the index, with no unstaged file edits; skip block worktrees."
+        },
         {
           "name": "--base",
           "value": "<ref>",

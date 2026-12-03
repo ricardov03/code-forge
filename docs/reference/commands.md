@@ -6,6 +6,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [audit](#audit)
 - [author](#author)
 - [autopilot](#autopilot)
+- [bench](#bench)
 - [block](#block)
 - [ci](#ci)
 - [cloud-coder](#cloud-coder)
@@ -19,6 +20,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [gates](#gates)
 - [heal](#heal)
 - [help](#help)
+- [hook](#hook)
 - [init](#init)
 - [jev](#jev)
 - [keys](#keys)
@@ -500,7 +502,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":152,"checks":304,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":157,"checks":314,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -1552,6 +1554,188 @@ Prints one JSON line: an object with these keys.
 - [`autopilot found`](#autopilot-found)
 - [`autopilot binnacle`](#autopilot-binnacle)
 - [`block land`](#block-land)
+
+## bench
+
+Run frozen benchmarks
+
+```text
+usage: code-forge bench <mvp|review> [options]
+```
+
+#### When to use
+
+List benchmark subcommands.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge bench --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Run frozen benchmarks
+
+Usage:
+  usage: code-forge bench <mvp|review> [options]
+
+Available commands:
+  bench mvp     Run the frozen MVP benchmark through a trusted driver
+  bench review  Measure reviewer precision, recall, cost and latency
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`bench mvp`](#bench-mvp)
+- [`bench review`](#bench-review)
+
+### bench mvp
+
+Run the frozen MVP benchmark through a trusted driver
+
+```text
+usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]
+```
+
+#### When to use
+
+Measure a release on frozen MVP briefs with hidden acceptance.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--corpus` | bool | off | Frozen MVP corpus directory |
+| `--id <id>` | string | not set | One brief id |
+| `--list` | bool | off | List brief ids |
+| `--driver <executable>` | string | not set | Absolute path of the trusted driver |
+| `--version <version>` | string | not set | Release version |
+| `--out bench/results/<version>.json` | string | not set | Result JSON path |
+| `--timeout 24h` | string | not set | Coding deadline |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge bench mvp --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Run the frozen MVP benchmark through a trusted driver
+
+Usage:
+  usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]
+
+Options:
+  --corpus <dir>         Frozen MVP corpus directory
+  --id <id>              Run one brief
+  --list                 List the frozen briefs
+  --driver <executable>  Trusted workflow driver
+  --version <version>    Release version for the result file
+  --out <file>           Result file (never replaced)
+  --timeout <duration>   Coding deadline per attempt
+  --json                 Print one JSON line instead of text
+…
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: A full run drives real coders for hours; tests use a scripted driver.
+
+#### Related
+
+- [`bench`](#bench)
+- [`bench review`](#bench-review)
+
+### bench review
+
+Measure reviewer precision, recall, cost and latency
+
+```text
+usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+```
+
+#### When to use
+
+Compare configured reviewer routes on frozen cases.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--cases <dir>` | path | not set | Frozen reviewer corpus directory |
+| `--models <a,b>` | list | not set | Comma-separated configured model names |
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge bench review --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Measure reviewer precision, recall, cost and latency
+
+Usage:
+  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+
+Options:
+  --cases <dir>   Frozen reviewer corpus directory
+  --models <a,b>  Filter configured reviewer models
+  --run <r>       The run id
+  --json          Print one JSON line instead of text
+  -h, --help      Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: A full run calls real reviewer CLIs; use fake CLIs for offline tests.
+
+#### Related
+
+- [`bench`](#bench)
+- [`review`](#review)
 
 ## block
 
@@ -4587,6 +4771,110 @@ Prints one JSON line: an array of objects with these keys.
 - [`version`](#version)
 - [`doctor`](#doctor)
 
+## hook
+
+Manage local commit review hooks
+
+```text
+usage: code-forge hook install [--force] [--max <seconds>]
+```
+
+#### When to use
+
+Set up optional review for commits made outside block worktrees.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge hook --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Manage local commit review hooks
+
+Usage:
+  usage: code-forge hook install [--force] [--max <seconds>]
+
+Available commands:
+  hook install  Install staged review before human commits
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook install`](#hook-install)
+- [`review`](#review)
+
+### hook install
+
+Install staged review before human commits
+
+```text
+usage: code-forge hook install [--force] [--max <seconds>]
+```
+
+#### When to use
+
+Install from the repository checkout; foreign hooks require explicit replacement.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
+| `--max <seconds>` | number | not set | Review wait in seconds; default 60. Timeout refuses the commit. |
+
+#### Examples
+
+```sh
+code-forge hook install --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Install staged review before human commits
+
+Usage:
+  usage: code-forge hook install [--force] [--max <seconds>]
+
+Options:
+  --force          Replace a foreign pre-commit hook
+  --max <seconds>  Review wait in seconds (default 60)
+  -h, --help       Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook`](#hook)
+- [`review`](#review)
+
 ## init
 
 Set up code-forge in this project
@@ -7480,7 +7768,7 @@ Exit 0. Output:
 Review changed files against intent or acceptance
 
 ```text
-usage: code-forge review [--base <ref>] [--files <path…>] [--acceptance <file> | --intent "<text>"] [--run <id>] [--max <seconds>] [--json] [--keep-run]
+usage: code-forge review [--staged] [--base <ref>] [--files <path…>] [--acceptance <file> | --intent "<text>"] [--run <id>] [--max <seconds>] [--json] [--keep-run]
 ```
 
 #### When to use
@@ -7491,6 +7779,7 @@ Review a change outside a run, against a base and an intent or acceptance file.
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
+| `--staged` | bool | off | Review an isolated snapshot of the index, with no unstaged file edits; skip block worktrees. |
 | `--base <ref>` | string | not set | Base commit or ref to compare against. |
 | `--files <path…>` | list | not set | Files to review (default: the changed files). |
 | `--acceptance <file>` | path | not set | Acceptance file: a JSON or YAML list of {clause, tests}. |

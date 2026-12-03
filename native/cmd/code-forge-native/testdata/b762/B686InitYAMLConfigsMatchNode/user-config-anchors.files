@@ -76,6 +76,8 @@ memory:
   enabled: true
   budget_lines: 40
   age_after_runs: 20
+worker:
+  idle_exit_minutes: 15
 
 home:
 .code-forge drwxr-xr-x

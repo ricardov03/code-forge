@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":152,\"checks\":304,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":157,\"checks\":314,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -759,6 +759,33 @@
           "args": "autopilot waive --run {run} --block B1 --file src/a.txt --finding F1 --severity nit --reason r --decision d-missing",
           "exit": 1,
           "out": "autopilot waive: refused — finding F1 in src/a.txt has no verifiable recorded severity (not-recorded); critical findings are never delegated"
+        }
+      ]
+    },
+    "bench": {
+      "examples": [
+        {
+          "args": "bench --help",
+          "exit": 0,
+          "out": "Description:\n  Run frozen benchmarks\n\nUsage:\n  usage: code-forge bench <mvp|review> [options]\n\nAvailable commands:\n  bench mvp     Run the frozen MVP benchmark through a trusted driver\n  bench review  Measure reviewer precision, recall, cost and latency\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "bench mvp": {
+      "examples": [
+        {
+          "args": "bench mvp --help",
+          "exit": 0,
+          "out": "Description:\n  Run the frozen MVP benchmark through a trusted driver\n\nUsage:\n  usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]\n\nOptions:\n  --corpus <dir>         Frozen MVP corpus directory\n  --id <id>              Run one brief\n  --list                 List the frozen briefs\n  --driver <executable>  Trusted workflow driver\n  --version <version>    Release version for the result file\n  --out <file>           Result file (never replaced)\n  --timeout <duration>   Coding deadline per attempt\n  --json                 Print one JSON line instead of text\n…"
+        }
+      ]
+    },
+    "bench review": {
+      "examples": [
+        {
+          "args": "bench review --help",
+          "exit": 0,
+          "out": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n\nOptions:\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
         }
       ]
     },
@@ -1896,6 +1923,24 @@
           }
         ]
       }
+    },
+    "hook": {
+      "examples": [
+        {
+          "args": "hook --help",
+          "exit": 0,
+          "out": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nAvailable commands:\n  hook install  Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "hook install": {
+      "examples": [
+        {
+          "args": "hook install --help",
+          "exit": 0,
+          "out": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nOptions:\n  --force          Replace a foreign pre-commit hook\n  --max <seconds>  Review wait in seconds (default 60)\n  -h, --help       Show this help"
+        }
+      ]
     },
     "init": {
       "examples": [
