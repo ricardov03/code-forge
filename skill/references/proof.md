@@ -227,3 +227,5 @@ green regression produces a signed guard, distinct from proven fix coverage.
 
 Maintainer lane proofs need an open block. Run the lane proof step before close;
 combine-time review cannot create missing signed proof after a block is closed.
+
+Shipped pack assets below a `pack.yml` remain high tier, including test-shaped PHP templates. The Go revert proof includes them as sources and checks each asset alone at base (or absent when newly added). Only an assertion RED and restored-tip GREEN add that asset to `covers`; an unread asset stays unproven. The signed row records `sources` for this check. Go `_test.go` files remain runner tests.

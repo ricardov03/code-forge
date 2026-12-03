@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,6 +58,7 @@ type proofRG struct {
 	dir, base, tree                                         string
 	baseValue                                               any
 	argv, sources                                           []string
+	packSources                                             []string
 	setup                                                   [][]string
 	linkDirs, copyUntracked                                 []string
 	exp                                                     *proofExported
@@ -225,7 +227,11 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 				}
 			}
 		}
-		if mechanism != "assertion-deletion" && f != file && !proofTestPath.MatchString(f) && !strings.HasSuffix(f, "_test.go") && !prRunnerCovers(rg.runners, f) {
+		packAsset := rg.hook != nil && rg.hook.runner.adapter == "go" && proofPackAsset(rg.dir, f)
+		if mechanism != "assertion-deletion" && f != file && (packAsset || !proofTestPath.MatchString(f) && !strings.HasSuffix(f, "_test.go") && !prRunnerCovers(rg.runners, f)) {
+			if packAsset {
+				rg.packSources = append(rg.packSources, f)
+			}
 			rg.sources = append(rg.sources, f)
 		}
 	}
@@ -346,6 +352,13 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	packCoverage := map[string]bool{}
+	if result.proven && result.mechanism == "revert" {
+		packCoverage, err = rg.provenPackAssets(workDir)
+		if err != nil {
+			return fail(err)
+		}
+	}
 	coverList := []string{rg.file}
 	if result.mechanism == "revert" {
 		coverList = []string{}
@@ -355,6 +368,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 			seen[rg.file] = true
 		}
 		for _, s := range rg.sources {
+			if slices.Contains(rg.packSources, s) && !packCoverage[s] {
+				continue
+			}
 			p := posixNormalize(s)
 			if !seen[p] {
 				seen[p] = true
@@ -372,6 +388,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "step", Value: "red-green"}, {Key: "test", Value: rg.label}, {Key: "mechanism", Value: result.mechanism},
 		{Key: "red_kind", Value: redKind}, {Key: "red", Value: redVerdict}, {Key: "green", Value: result.green},
 		{Key: "proven", Value: proven}, {Key: "failed", Value: failed}, {Key: "covers", Value: proofList(coverList)},
+	}
+	if len(rg.packSources) > 0 {
+		fields = append(fields, ledger.Field{Key: "sources", Value: proofList(rg.sources)})
 	}
 	// only when a runner really ran: its adapter, the bounded failed test
 	// names and the env variable names (row and JSON alike)
