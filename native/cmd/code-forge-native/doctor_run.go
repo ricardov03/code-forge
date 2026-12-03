@@ -219,11 +219,37 @@ func prepareDoctorRun(args []string, cwd, home string, rows []doctorRow, cfg map
 			missing[provider] = true
 		}
 	}
+	reviewCtx, routeOK := doctorReviewContext(doctorProbeCtx{cfg: cfg})
+	reviewCfg := reviewCtx.cfg
+	if !routeOK {
+		return handover(hDoctorRunIsolation)
+	}
+	for _, provider := range doctorConfiguredProviders(reviewCfg) {
+		if !missing[provider] {
+			// Routed providers can be absent from the coder level ladder.
+			found := false
+			for _, existing := range providers {
+				found = found || existing == provider
+			}
+			if !found {
+				providers = append(providers, provider)
+				cli := doctorCLINames[provider]
+				if cli == "" {
+					clis = append(clis, drunCli{rows: []doctorRow{{"cli." + provider, "FAIL", provider, "no CLI mapping for this provider"}}})
+					missing[provider] = true
+					continue
+				}
+				rowsFound, path, present := doctorProbeCliFind(cli, cli, pathEnv)
+				clis = append(clis, drunCli{rows: rowsFound, cli: cli, path: path})
+				missing[provider] = !present
+			}
+		}
+	}
 	plan := doctorProbeCtx{cfg: cfg, cwd: cwd, environ: os.Environ(), planOnly: true}
 	if _, ok := doctorPingRoles(plan, missing); !ok {
 		return handover(hDoctorRunPing)
 	}
-	reviewer, isString := drunProvider(cfg, "L2")
+	reviewer, isString := drunProvider(reviewCfg, "L2")
 	skipIsolation := isString && missing[reviewer]
 	if !skipIsolation {
 		if _, ok := doctorProbeIsolation(plan); !ok {

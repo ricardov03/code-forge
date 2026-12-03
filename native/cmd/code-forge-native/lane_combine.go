@@ -13,6 +13,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/landmerge"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/memory"
 	"github.com/ricardov03/code-forge/native/proof"
 	"github.com/ricardov03/code-forge/native/state"
 )
@@ -53,6 +54,7 @@ func laneCombine(home, run string, ids []string) error {
 		}
 		original = strings.TrimSpace(original)
 		lanes := []*laneVerified{}
+		captures := []*laneVerified{}
 		seen := map[string]bool{}
 		common, err := gitx.Run(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
 		if err != nil {
@@ -74,14 +76,22 @@ func laneCombine(home, run string, ids []string) error {
 			if _, err := gitx.Run(top, "merge-base", "--is-ancestor", lane.base, original); err != nil {
 				return fmt.Errorf("lane %s base is not in the combine history", id)
 			}
+			captures = append(captures, lane)
 			if _, err := gitx.Run(top, "merge-base", "--is-ancestor", lane.head, original); err == nil {
-				return fmt.Errorf("lane %s is already combined", id)
+				continue // A retry only replays idempotent capture for this lane.
 			}
 			lanes = append(lanes, lane)
 		}
 		cfg, err := config.Load(top)
 		if err != nil {
 			return err
+		}
+		if len(lanes) == 0 {
+			if err := laneCaptureMergedMemory(cfg, top, home, captures); err != nil {
+				return err
+			}
+			fmt.Fprintln(safeStdout, "lanes already combined; memory capture complete")
+			return nil
 		}
 		commands := landRegenerateCommands(cfg)
 		auto := landmerge.FromConfig(cfg)
@@ -182,9 +192,26 @@ func laneCombine(home, run string, ids []string) error {
 		if _, err := state.WriteSigned(home, run, ledger.Object{{Key: "event", Value: "lane.combine"}, {Key: "lanes", Value: ids}, {Key: "base", Value: original}, {Key: "head", Value: final}}); err != nil {
 			return err
 		}
+		if err := laneCaptureMergedMemory(cfg, top, home, captures); err != nil {
+			return err
+		}
 		fmt.Fprintf(safeStdout, "combined %d lane(s) at %s; next: code-forge lane combine --finish --run %s\n", len(lanes), final, run)
 		return nil
 	})
+}
+
+// Capture only after the integration fast-forward succeeds. Already merged
+// lane retries use the same path, so a capture error can be repaired and retried.
+func laneCaptureMergedMemory(cfg map[string]any, root, home string, lanes []*laneVerified) error {
+	if !memory.Enabled(cfg) {
+		return nil
+	}
+	for _, lane := range lanes {
+		if _, err := memory.CaptureRunInto(lane.workspace, root, home, lane.run, autopilotRedact); err != nil {
+			return fmt.Errorf("lane %s is merged but memory capture failed: %w; rerun lane combine with the same lane ids after fixing capture", lane.run, err)
+		}
+	}
+	return nil
 }
 
 func laneCombinedTests(cwd, run string, b *laneVerifiedBlock) (landResult, error) {

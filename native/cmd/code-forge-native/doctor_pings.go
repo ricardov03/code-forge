@@ -21,6 +21,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/session"
+	"github.com/ricardov03/code-forge/native/worker"
 )
 
 // doctorProbeCtx is probes.mjs ProbeCtx.
@@ -220,6 +221,20 @@ func doctorReasonText(r session.ProbeResult) string {
 
 type doctorPing struct{ role, level, id string }
 
+// doctorReviewContext uses dispatch routing for a zero-line connectivity ticket.
+// Only the reviewer gets the routed config: other role pings retain their levels.
+func doctorReviewContext(c doctorProbeCtx) (doctorProbeCtx, bool) {
+	if review, _ := c.cfg["review"].(map[string]any); review["routes"] == nil {
+		return c, true
+	}
+	cfg, err := worker.ReviewProbeConfig(c.cfg)
+	if err != nil {
+		return c, false
+	}
+	c.cfg = cfg
+	return c, true
+}
+
 // doctorPingRoles is pingRoles(ctx, missingProviders).
 func doctorPingRoles(c doctorProbeCtx, missing map[string]bool) ([]doctorRow, bool) {
 	pings := []doctorPing{{"facts", "L0", "ping.facts"}, {"coder", "L1", "ping.coder"}, {"reviewer", "L2", "ping.reviewer"}, {"s2", "L3", "ping.s2"}}
@@ -234,14 +249,23 @@ func doctorPingRoles(c doctorProbeCtx, missing map[string]bool) ([]doctorRow, bo
 		label  string
 		skip   string // a row detail without a session
 		status string
+		ctx    doctorProbeCtx
 	}
 	var plan []planned
 	for _, p := range pings {
-		l, ok := doctorProbeLevel(c.cfg, p.level)
+		pc := c
+		if p.role == "reviewer" {
+			var ok bool
+			pc, ok = doctorReviewContext(c)
+			if !ok {
+				return nil, false
+			}
+		}
+		l, ok := doctorProbeLevel(pc.cfg, p.level)
 		if !ok {
 			return nil, false
 		}
-		name, ok := doctorLevelName(c.cfg, l)
+		name, ok := doctorLevelName(pc.cfg, l)
 		if !ok {
 			return nil, false
 		}
@@ -249,17 +273,17 @@ func doctorPingRoles(c doctorProbeCtx, missing map[string]bool) ([]doctorRow, bo
 		if p.role == "delegate" {
 			label = "ping delegate " + p.level + " (" + name + ")"
 		}
-		pl := planned{doctorPing: p, label: label}
-		provider, _ := doctorLevelProvider(c.cfg, l)
-		resolved, _, _, resolves := session.ProbeLevel(c.cfg, p.level)
+		pl := planned{doctorPing: p, label: label, ctx: pc}
+		provider, _ := doctorLevelProvider(pc.cfg, l)
+		resolved, _, _, resolves := session.ProbeLevel(pc.cfg, p.level)
 		if !resolves {
 			resolved = ""
 		}
 		if ps, isString := provider.(string); isString && missing[ps] {
 			pl.skip, pl.status = "ping=skipped(cli-missing)", "FAIL"
-		} else if session.ProbeClosedBookRefused(resolved, p.role, c.openBook()) {
+		} else if session.ProbeClosedBookRefused(resolved, p.role, pc.openBook()) {
 			pl.skip, pl.status = codexClosedBookRefusal, "FAIL"
-		} else if session.ProbeCheck(c.cfg, p.level, p.role) != nil {
+		} else if session.ProbeCheck(pc.cfg, p.level, p.role) != nil {
 			return nil, false // a Codex session: not ported
 		}
 		plan = append(plan, pl)
@@ -286,7 +310,7 @@ func doctorPingRoles(c doctorProbeCtx, missing map[string]bool) ([]doctorRow, bo
 			}
 			cwd = repo
 		}
-		res, err := doctorProbeSession(c, p.role, p.level, prompt, schema, cwd)
+		res, err := doctorProbeSession(p.ctx, p.role, p.level, prompt, schema, cwd)
 		if err != nil {
 			return c.fail(err)
 		}
@@ -326,6 +350,11 @@ func doctorProjectDocLine(cwd string) (file, line string, ok bool) {
 
 // doctorProbeIsolation is probeIsolation(ctx).
 func doctorProbeIsolation(c doctorProbeCtx) ([]doctorRow, bool) {
+	var routed bool
+	c, routed = doctorReviewContext(c)
+	if !routed {
+		return nil, false
+	}
 	if _, ok := doctorProbeLevel(c.cfg, "L2"); !ok {
 		return nil, false
 	}

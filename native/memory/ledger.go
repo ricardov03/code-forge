@@ -53,12 +53,26 @@ func stringsOf(v any) []string {
 // B1037's autopilot.found snapshots are consumed by shape, without depending
 // on the papercut producer. Callers must check Enabled before invoking it.
 func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
-	report, err := CaptureRunReport(root, home, run, mask)
+	return CaptureRunInto(root, root, home, run, mask)
+}
+
+// CaptureRunInto verifies evidence in the run's source workspace and captures it
+// in the destination store. The caller must authorize that destination (combine
+// verifies that both workspaces belong to the same repository). Source workspace
+// and signed review payload checks remain identical to CaptureRun.
+func CaptureRunInto(root, destination, home, run string, mask func(string) string) (int, error) {
+	report, err := CaptureRunReportInto(root, destination, home, run, mask)
 	return report.Captured, err
 }
 
 // CaptureRunReport explains the disposition of every trusted candidate.
 func CaptureRunReport(root, home, run string, mask func(string) string) (CaptureReport, error) {
+	return CaptureRunReportInto(root, root, home, run, mask)
+}
+
+// CaptureRunReportInto is CaptureRunReport with a separate destination store
+// (see CaptureRunInto).
+func CaptureRunReportInto(root, destination, home, run string, mask func(string) string) (CaptureReport, error) {
 	rows, key, err := runRows(root, home, run)
 	if err != nil {
 		return CaptureReport{}, err
@@ -212,7 +226,7 @@ func CaptureRunReport(root, home, run string, mask func(string) string) (Capture
 		}
 		events = append(events, e)
 	}
-	return Open(root).captureReport(events)
+	return Open(destination).captureReport(events)
 }
 func runRows(root, home, run string) ([]map[string]any, []byte, error) {
 	if !runName.MatchString(run) {
