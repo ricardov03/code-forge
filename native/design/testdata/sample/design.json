@@ -1,0 +1,13 @@
+{
+  "name": "Fixture",
+  "scope": [
+    "login"
+  ],
+  "groups": [
+    "auth"
+  ],
+  "widths": [
+    390,
+    1440
+  ]
+}
