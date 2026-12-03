@@ -29,6 +29,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Use native close ownership and review-file exclusions in the maintainer lane ledger checker, including directory-owned paths and generated lockfiles (B1127).
 
 - Preserve committed-content approvals across stale, unavailable and answers ticket outcomes in the maintainer lane ledger check (B1139).
+- Cancel queued review tickets newly excluded by a successful config reload, report their count, and preserve running reviews and other runs (B1129).
+
+- Skip model review for generated Go vendor trees identified by vendor/modules.txt, including nested modules, while preserving explicit exclusion lists (B1128).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 
