@@ -211,7 +211,7 @@ func runBlockReady(args []string) int {
 	if externalReview {
 		gateInput.Files, gateInput.ProofFiles = []gatecheck.File{}, files
 	}
-	gate := gatecheck.Evaluate(gateInput)
+	gate := gatecheck.EvaluateTree(top, base, gateInput)
 	if gate.Unknown {
 		return p.fallback()
 	}

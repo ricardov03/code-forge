@@ -583,7 +583,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		// files; the files still prove the block changed something.
 		gateInput.Files, gateInput.ProofFiles = []gatecheck.File{}, files
 	}
-	gate := gatecheck.Evaluate(gateInput)
+	gate := gatecheck.EvaluateTree(top, base, gateInput)
 	if gate.Unknown {
 		return fallback(hCloseGatesFormat)
 	}
@@ -605,7 +605,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			return fallback(hCloseDecide)
 		}
 		gateInput.Rows = rows
-		gate = gatecheck.Evaluate(gateInput)
+		gate = gatecheck.EvaluateTree(top, base, gateInput)
 		if gate.Unknown {
 			return fallback(hCloseGatesFormat)
 		}

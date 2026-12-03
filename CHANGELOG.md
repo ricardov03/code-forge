@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Accept signed whole-file Go GUARD→GREEN for fixture-helper cleanup changes only when a separate owned test proves assertion RED→GREEN; keep new and changed tests strict (B1152).
+
 - Preserve changed source files independently of related-test fallback so source-only blocks run scoped types checks and vet every touched Go package (B1138).
 
 - Account for committed files owned by another run’s signed closed block and imported tagged releases in close and preview ownership checks, while refusing dirty and unowned edits (B1125).
