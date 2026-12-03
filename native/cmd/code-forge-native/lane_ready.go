@@ -120,32 +120,28 @@ func laneVerify(home, run string) (*laneVerified, error) {
 			foreignFiles = append(foreignFiles, file)
 		}
 	}
-	accounted := gatecheck.ClosedChanges(home, top, lane.base, run, record, foreignFiles)
+	// Include this run's signed closes too: a block can be reviewed and
+	// closed at a merge snapshot after its last block-labelled commit.
+	accounted := gatecheck.ClosedChanges(home, top, lane.base, "", record, foreignFiles)
 	byID := map[string]*laneVerifiedBlock{}
+	type foreignCommit struct{ sha, subject, changed string }
+	foreign := []foreignCommit{}
 	for _, line := range strings.Split(strings.TrimSpace(commits), "\n") {
 		fields := strings.SplitN(line, "\t", 3)
 		if len(fields) != 3 {
 			return nil, fmt.Errorf("lane has no block commits")
 		}
-		changed, err := gitx.Run(top, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", fields[0])
+		changed, err := gitx.Run(top, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", fields[0]+"^1", fields[0])
 		if err != nil {
 			return nil, err
 		}
 		match := laneCommitID.FindStringSubmatch(fields[2])
-		// Foreign commits never count toward this run's block limit. Each
-		// path must still match committed signed closed work at HEAD.
+		// Only this run's block list defines its blocks. Validate imported
+		// paths after collecting the run's own committed work, since a shared
+		// file may have a later reviewed update here (as at block close).
 		if match == nil || blocks.Get(match[1]) == nil {
-			files := strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00")
-			trusted := changed != ""
-			for _, file := range files {
-				trusted = trusted && accounted[file]
-			}
-			if trusted {
-				continue
-			}
-		}
-		if match == nil {
-			return nil, fmt.Errorf("commit %s has no block id", fields[0])
+			foreign = append(foreign, foreignCommit{fields[0], fields[2], changed})
+			continue
 		}
 		id := match[1]
 		entry := blockObject(blocks.Get(id))
@@ -187,6 +183,36 @@ func laneVerify(home, run string) (*laneVerified, error) {
 	if len(byID) != len(blocks) {
 		return nil, fmt.Errorf("every lane block must have a commit")
 	}
+	// A path actually changed by an own block is checked by that block's
+	// signed reviews below. Bind it to the final tree too: a foreign edit
+	// after the last own commit must not hide behind earlier own work.
+	ownFiles := map[string]bool{}
+	for _, b := range lane.blocks {
+		for _, file := range b.files {
+			_, err := gitx.Run(top, "diff", "--quiet", b.last, lane.head, "--", ":(literal)"+file)
+			if err == nil {
+				ownFiles[file] = true
+			}
+		}
+	}
+	for _, commit := range foreign {
+		if commit.changed == "" {
+			parents, err := gitx.Run(top, "rev-list", "--parents", "-n", "1", commit.sha)
+			if err == nil && len(strings.Fields(parents)) > 2 {
+				continue // A merge with no first-parent delta imports no paths.
+			}
+			return nil, fmt.Errorf("commit %s has no block changes", commit.sha)
+		}
+		for _, file := range strings.Split(strings.TrimSuffix(commit.changed, "\x00"), "\x00") {
+			if accounted[file] || ownFiles[file] {
+				continue
+			}
+			if laneCommitID.FindStringSubmatch(commit.subject) == nil {
+				return nil, fmt.Errorf("commit %s has no block id", commit.sha)
+			}
+			return nil, fmt.Errorf("foreign commit %s has unowned change %s", commit.sha, file)
+		}
+	}
 	for _, b := range lane.blocks {
 		dispatched, closed := false, false
 		for _, row := range rows {
@@ -198,6 +224,13 @@ func laneVerify(home, run string) (*laneVerified, error) {
 			}
 			if row["event"] == "block.close" && gatecheck.Verified(row, key) {
 				closed = true
+				if commit := blockString(row["commit"]); commit != "" {
+					_, after := gitx.Run(top, "merge-base", "--is-ancestor", b.last, commit)
+					_, before := gitx.Run(top, "merge-base", "--is-ancestor", commit, lane.head)
+					if after == nil && before == nil {
+						b.last = commit
+					}
+				}
 			}
 		}
 		if !dispatched || !closed {

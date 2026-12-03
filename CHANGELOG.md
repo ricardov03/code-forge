@@ -50,6 +50,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Check lane readiness against the run's own blocks, accounting for merged closed foreign work and reviewed updates to shared paths without counting foreign block ids (B1181).
+
 - Accept automatic merges of files from multiple signed closed blocks without claiming them for the closing run; retain checks for later edits and unsigned merge resolutions (B1180).
 
 - Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
