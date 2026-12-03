@@ -158,7 +158,7 @@ func TestB718CloseQueueMatchesNode(t *testing.T) {
 			}
 			want, err := os.ReadFile(golden)
 			f.must(err)
-			if got != string(want) {
+			if got != b718WithProvenance(string(want)) {
 				t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, want)
 			}
 		})
@@ -181,4 +181,17 @@ func TestB718CloseDryRunBadTicket(t *testing.T) {
 	if r.code != 1 || !strings.Contains(r.stdout, want) || len(f.ledgerLines()) != before {
 		t.Fatalf("exit %d, stdout %s, stderr %s; want %s", r.code, r.stdout, r.stderr, want)
 	}
+}
+
+// b718WithProvenance adds the Go close provenance fields to the recorded
+// block.close row. The two invalid-UTF-8 goldens keep their Node bytes
+// because the review worker cannot review non-UTF-8 files (B1166); the
+// other b718 goldens already carry the fields, so this is a no-op for them.
+func b718WithProvenance(recorded string) string {
+	const closePrefix = `{"run":"r-b684","event":"block.close","block":"B1","status":"complete",`
+	const provenance = `"commit":"<SHA>","base_sha":"<SHA>","owned_files":["sample.mjs"],"owned_kinds":null,`
+	if strings.Contains(recorded, closePrefix+provenance) || !strings.Contains(recorded, `"worktree": {`) {
+		return recorded
+	}
+	return strings.Replace(recorded, "\n"+closePrefix, "\n"+closePrefix+provenance, 1)
 }

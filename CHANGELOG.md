@@ -52,6 +52,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Resolve doctor reviewer pings and isolation checks through the configured review dispatch route instead of the coder L2 model (B1157).
 - Prove Go expectation repairs with signed base-test assertion failures and tip passes, restrict repair coverage to the selected test file, and refuse build failures, missing tests and passing bases (B1163).
+- Restore report directory errors to `scandir`, retain strict close parity with additive provenance fields, and align project-init tests with preserved user preferences (B1162).
 
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
 

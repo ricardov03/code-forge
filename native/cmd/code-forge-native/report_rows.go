@@ -29,6 +29,12 @@ var reportRowKinds = func() map[string]bool {
 func reportReadRows(dir, slug string) ([]ledger.Object, map[string]int, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		// ReadDir may fail while opening the directory. Preserve the listing
+		// operation so report's Node-compatible error names it scandir.
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			err = &os.PathError{Op: "scandir", Path: pe.Path, Err: pe.Err}
+		}
 		return nil, nil, err
 	}
 	type rotation struct {

@@ -219,8 +219,11 @@ func TestB527InitSetupRunsInGo(t *testing.T) {
 	if err := json.Unmarshal([]byte(side.stdout), &body); err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(body["wrote"]) != "[<CWD>/.code-forge.yml <HOME>/.code-forge/config.yml]" {
+	if fmt.Sprint(body["wrote"]) != "[<CWD>/.code-forge.yml]" {
 		t.Fatalf("wrote: %v", body["wrote"])
+	}
+	if strings.Contains(side.files, ".code-forge/config.yml") {
+		t.Fatalf("project init created user config: %s", side.files)
 	}
 }
 
