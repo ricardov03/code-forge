@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ricardov03/code-forge/native/jsonx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sensitivepaths"
 )
@@ -293,12 +294,10 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 		switch kind {
 		case "command_execution":
 			if command, isStr := jsonString(item["command"]); isStr {
-				if id, isID := jsonString(item["id"]); isID && id != "" {
-					// Stringify keeps lone surrogate ids distinct, like JavaScript.
-					key, good := jsStringify(item["id"])
-					if !good {
-						return nil, false, false
-					}
+				// jsonx preserves UTF-16 identity, including lone surrogates;
+				// encoding/json would collapse distinct IDs into U+FFFD.
+				id, err := jsonx.Parse(string(item["id"]))
+				if key, isID := id.(string); err == nil && isID && key != "" {
 					identity := [2]string{key, command}
 					if seenCommands[identity] {
 						continue
