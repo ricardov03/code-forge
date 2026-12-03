@@ -209,7 +209,13 @@ func Open(o Options) (result Result, err error) {
 		return result, err
 	}
 	if _, active := mvp.Config(before); active {
-		kind, level = mvp.Select(before, o.Owned, int64Number(o.Lines), o.Kind, o.Level)
+		speedKind, speedLevel := mvp.SpeedKind(before, o.Owned, int64Number(o.Lines), o.Kind, o.Level, object(o.Decision).Get("source") == "mvp", acceptance)
+		kind, level = mvp.Select(before, o.Owned, int64Number(o.Lines), speedKind, speedLevel)
+		o.Kind, o.Level = kind, level
+		if o.Decision != nil && o.Decision.Get("source") == "mvp" {
+			o.Decision = o.Decision.Clone()
+			o.Decision.Set("answer", level)
+		}
 		tested := len(o.Tests) > 0
 		for _, c := range acceptance {
 			ts, _ := object(c).Get("tests").([]any)

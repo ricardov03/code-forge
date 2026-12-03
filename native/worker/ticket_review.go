@@ -21,6 +21,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/canon"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/reviewq"
 
 	"crypto/sha256"
@@ -99,7 +100,7 @@ func (w *TicketRunner) configFor(id string, retry bool) (cfg map[string]any, bad
 	if err != nil {
 		return nil, false, unsupported("config snapshot form")
 	}
-	return m, false, nil
+	return mvp.ReviewConfig(rec, m), false, nil
 }
 
 // plainMap is o as a plain map (JSON.parse's view), a lone surrogate kept
@@ -546,5 +547,5 @@ func (w *TicketRunner) configInForce(data []byte) (map[string]any, bool, error) 
 	if err != nil {
 		return nil, false, unsupported("config snapshot form")
 	}
-	return m, false, nil
+	return mvp.ReviewConfig(rec, m), false, nil
 }

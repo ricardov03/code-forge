@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Reuse the trivial lane, frozen block-diff review, refuter and two-round fix cap under the immutable MVP profile; preserve high-tier per-file review after reload (B1082).
+
 - Freeze an MVP run strictness profile with L1 light blocks, L2 protected paths and mandatory tests, security and review (B840).
 
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).

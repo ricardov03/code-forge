@@ -41,7 +41,7 @@ func Select(record ledger.Object, files []string, lines int64, kind, level strin
 	paths, _ := high.([]any)
 	full := len(files) == 0 || len(files) > 5 || lines > 200 || lines < 1
 	for _, file := range files {
-		if strings.ContainsAny(file, "*?[]") || strings.HasSuffix(file, "/") || protected(file) || owned.OwnsFile(paths, nil, file) {
+		if strings.ContainsAny(file, "*?[]{}") || owned.PathKind(text(record.Get("workspace")), file) == "dir" || strings.HasSuffix(file, "/") || protected(file) || owned.OwnsFile(paths, nil, file) {
 			full = true
 		}
 		// Cover a directory owned without a trailing slash as well.
@@ -56,6 +56,9 @@ func Select(record ledger.Object, files []string, lines int64, kind, level strin
 			level = "L2"
 		}
 		return "code", level
+	}
+	if kind == "trivial" && level == "L0" {
+		return kind, level
 	}
 	if level < "L1" {
 		level = "L1"
@@ -79,3 +82,5 @@ func protected(file string) bool {
 	}
 	return false
 }
+
+func text(v any) string { s, _ := v.(string); return s }

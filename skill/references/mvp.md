@@ -8,3 +8,10 @@ floors before starting. Let `block open` choose the level or request a higher on
 Always provide tests, run gates and obtain independent review. No hand mutations.
 `run reload` does not replace the profile; a different profile requires a new run.
 This mode does not sign owner approvals or start a delivery clock.
+
+For automatic levels, tiny risk-zero changes reuse the trivial lane (L0,
+≤2 files, ≤40 lines, one named behavior test plus regressions). An explicit
+higher level is preserved; the live trivial audit stop still applies. Low-risk
+light changes reuse frozen block-diff review, the refuter and max two fix rounds
+then an L3 patch. High-tier ownership stays per-file. Do not bypass these
+existing risk, audit, named-test or security checks to meet the clock.
