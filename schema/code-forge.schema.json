@@ -13,7 +13,14 @@
       "additionalProperties": false,
       "properties": {
         "report_hours": {"type": "number", "exclusiveMinimum": 0, "default": 4},
-        "at_risk_factor": {"type": "number", "exclusiveMinimum": 0, "default": 1.2}
+        "at_risk_factor": {"type": "number", "exclusiveMinimum": 0, "default": 1.2},
+        "release": {"type": "object", "additionalProperties": false, "properties": {
+          "tag": {"type": "string", "minLength": 1, "default": "mvp-1.0.0", "description": "Local MVP release tag; never pushed."}
+        }},
+        "run_check": {"type": "object", "additionalProperties": false, "properties": {
+          "command": {"type": "string", "default": "", "description": "Shell command that exits successfully when the app runs locally. Configure before release; empty refuses."},
+          "timeout": {"type": "string", "minLength": 1, "default": "2m", "description": "Positive Go duration bounding the local run check."}
+        }}
       }
     },
     "lane": {"type": "object", "additionalProperties": false, "properties": {"max_blocks": {"type": "integer", "minimum": 1, "default": 2, "description": "Maximum distinct blocks frozen at lane start; --max-blocks overrides this value."}}},

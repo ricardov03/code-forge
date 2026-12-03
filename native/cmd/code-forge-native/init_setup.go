@@ -1024,7 +1024,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"memory", []key{{[]string{"enabled"}, true}, {[]string{"budget_lines"}, float64(40)}, {[]string{"age_after_runs"}, float64(20)}}},
 		{"worker", []key{{[]string{"idle_exit_minutes"}, float64(15)}}},
 		{"lane", []key{{[]string{"max_blocks"}, float64(2)}}},
-		{"mvp", []key{{[]string{"report_hours"}, initMVPDefaults().Get("report_hours")}, {[]string{"at_risk_factor"}, initMVPDefaults().Get("at_risk_factor")}}},
+		{"mvp", []key{{[]string{"report_hours"}, initMVPDefaults().Get("report_hours")}, {[]string{"at_risk_factor"}, initMVPDefaults().Get("at_risk_factor")}, {[]string{"release", "tag"}, "mvp-1.0.0"}, {[]string{"run_check", "command"}, ""}, {[]string{"run_check", "timeout"}, "2m"}}},
 	}
 	out := ledger.Object{}
 	for _, sec := range sections {

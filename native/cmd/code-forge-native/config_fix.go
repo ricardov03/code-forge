@@ -101,7 +101,7 @@ var cfxRules = append([]cfxRule{
 			return "to run " + strconv.Quote(config.MaskSecrets(script)) + " as a gate, add it to gates.custom as {name, argv}"
 		},
 	},
-}, append(cfxArchitectureRules(), cfxMVPClockRules()...)...)
+}, append(cfxArchitectureRules(), append(cfxMVPClockRules(), cfxMVPReleaseRules()...)...)...)
 
 // Each new MVP key has a separate additive upgrade rule; existing values stay.
 func cfxMVPClockRules() []cfxRule {

@@ -1101,3 +1101,7 @@ MVP soft delivery clocks run in Go (B845): `autopilot start --target`, signed
 `mvp.overrun` rows. Block-close publication refreshes the burn line; worker ticks
 refresh clock state and binnacle files without a status read. Config init,
 schemas and the upgrade fixer support `mvp.report_hours` and `mvp.at_risk_factor`.
+
+`mvp release` runs in Go (B848): signed scope/landing and full-gate guards,
+a bounded local smoke check, CHANGELOG generation, atomic local branch/tag
+publication and a signed `mvp.released` row. It never pushes or deploys.

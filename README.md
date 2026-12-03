@@ -6,6 +6,10 @@ Latest: 0.31.0 - see [CHANGELOG.md](CHANGELOG.md)
 
 Review full-scope HTML designs offline, import feedback, and sign exact screen versions in the owner terminal with [`code-forge design`](docs/design.md).
 
+For local MVP delivery, [MVP mode](docs/mvp.md#release) includes
+`code-forge mvp release --run <r>`: landed scope, full green gates, a local run
+check, CHANGELOG, commit and local tag.
+
 ## The problem
 
 An agent can write code quickly, but you still have to decide what to build and how to check it.

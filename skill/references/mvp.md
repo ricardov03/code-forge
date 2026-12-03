@@ -57,3 +57,13 @@ on this run; architecture must pass and the current full design must have its
 signed owner outcome. Use `autopilot start --mvp --until-done` for the approved
 In list. Current scope bytes must match the signed SHA. Never approve or trim
 scope as the delegate; `mvp:approve` is a fixed deny scope.
+
+## Release
+
+After all approved In blocks land, obtain a full green gate run on current
+content, then run `mvp release --run <r> [--json]`. Configure the run's
+`mvp.release.tag` (default `mvp-1.0.0`), `mvp.run_check.command` (required local
+smoke command) and `mvp.run_check.timeout` (positive duration, default `2m`).
+The delegate may release. A failing check creates no release commit or tag.
+Success adds a dated CHANGELOG section, a local commit and tag, and signed
+`mvp.released` evidence. Never push or deploy as part of MVP delivery.
