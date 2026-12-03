@@ -1,10 +1,15 @@
 package worker
 
-import "github.com/ricardov03/code-forge/native/ledger"
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/ricardov03/code-forge/native/ledger"
+)
 
 // LaneCompleted is positive evidence that the last block has closed or stopped.
-// Empty runs and unreadable/unknown block states are not evidence that a coder
-// has left: a coder can still be preparing the first block outside this process.
+// Unknown block states are not evidence that a coder has left. A run with no
+// blocks uses the separate coder heartbeat contract below.
 func LaneCompleted(record ledger.Object) bool {
 	blocks, ok := record.Get("blocks").(ledger.Object)
 	if !ok || len(blocks) == 0 {
@@ -25,8 +30,8 @@ func LaneCompleted(record ledger.Object) bool {
 }
 
 // NewLaneIdle uses the existing activity clock, signed exit row and Worker.Stop
-// lifecycle (which stops the worker's internal serve). A closed lane is the
-// authoritative completion signal; no external coder PID guesses are needed.
+// lifecycle (which stops the worker's internal serve). Completed lanes and
+// never-started runs can exit; open or unknown block states stay alive.
 func NewLaneIdle(runner *TicketRunner) *Idle {
 	return &Idle{
 		RepoRoot: runner.RepoRoot,
@@ -43,11 +48,33 @@ func NewLaneIdle(runner *TicketRunner) *Idle {
 			if err != nil {
 				return 0, err
 			}
-			if !LaneCompleted(record) {
+			if !LaneCompleted(record) && !laneNeverStarted(record) {
 				return 0, nil
 			}
 			return IdleExitMinutes(cfg) / 60, nil
 		},
+		ActivityAt: func(record ledger.Object) (float64, error) {
+			if !laneNeverStarted(record) || runner.RunRootDir == "" {
+				return 0, nil
+			}
+			info, err := os.Stat(filepath.Join(runner.RunRootDir, "coder.heartbeat"))
+			if os.IsNotExist(err) {
+				return 0, nil
+			}
+			if err != nil {
+				return 0, err
+			}
+			return msOf(info.ModTime()), nil
+		},
 		Record: runner.RunRecord, Row: runner.Ledger, Identity: runner.Worker,
 	}
+}
+
+// An absent or empty block map means no block has opened; malformed maps do not.
+func laneNeverStarted(record ledger.Object) bool {
+	if record.Get("blocks") == nil {
+		return true
+	}
+	blocks, ok := record.Get("blocks").(ledger.Object)
+	return ok && len(blocks) == 0
 }

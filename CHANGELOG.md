@@ -49,6 +49,11 @@ waits on a second real consumer (plan §10.4, Q17).
 - Wait for the gallery’s restored-state readiness marker and check reload restoration on a stable loopback origin while retaining offline and unavailable-storage coverage (B1148).
 
 - Keep Go testdata fixtures available through both sides of signed red-green proof while reverting production sources (B1153).
+- Use the worker’s minutes-first idle timeout in sweep, including the fifteen-minute default, explicit zero and the exact idle deadline (B1136).
+
+- Exit idle workers for runs that never opened a block; let external coders extend the deadline by touching the run temp root’s `coder.heartbeat` (B1137).
+
+- Cancel busy reviewer jobs and stop their process groups on worker SIGTERM/SIGINT; register review fixture worker cleanup before launching children (B1130).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

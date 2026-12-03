@@ -1090,14 +1090,26 @@ start time its pin recorded, and `workers` lists each pin with `pid`, `alive` an
 print `run <r>: no live worker; fix: code-forge run start --add-worker --run <r>` on stderr and
 `doctor` shows the same text as a `run-worker` WARN row.
 
+SIGTERM or SIGINT stops a serving worker, cancels its running reviewer sessions,
+and terminates their process groups (TERM, then KILL after two seconds). The worker
+releases ticket locks and its announcement and records a signed `worker.exit` with
+reason `signal`; stopping does not consume an unavailable review ticket.
+
 After the last block closes or stops, the worker and its internal serve exit after
 `worker.idle_exit_minutes` without run activity (default 15; `0` disables). Explicit
 `worker.idle_exit_hours` remains the fallback when minutes is absent. Queued or
-running tickets and new run ledger rows defer exit. Open blocks, unknown block
-states and a run still awaiting its first block keep the worker alive. Each idle
-exit writes one signed `worker.idle_exit` row and removes the heartbeat;
+running tickets and new run ledger rows defer exit. Open blocks and unknown block
+states keep the worker alive. A run with no blocks also exits after the idle
+interval. While preparing its first block, an external coder can keep it alive
+by touching `<run temp root>/coder.heartbeat` more often than the idle interval.
+The worker uses the file's modification time as run activity; missing or stale
+heartbeats allow exit. The run temp root is `<tmp.root>/<run>` when configured, otherwise
+`$CODE_FORGE_TMP_ROOT/<run>` when that variable is absolute, or the OS temp
+folder's `code-forge/<run>`. No new flag or config key is required. Each idle
+exit writes one signed `worker.idle_exit` row and removes its worker heartbeat;
 `review-file` automatically starts a replacement worker for the next ticket.
-`sweep` and `doctor` retain their legacy hours-based idle classification, and
+`sweep` uses the same minutes-first timeout resolver and idle deadline; full
+`doctor` retains its legacy hours-based idle classification, and
 `status` hints when all open branches are merged so you can end the run.
 
 1. **Tools first.** The project's gates on that file. Red ⇒ `tools_red` back to the coder, no model review.

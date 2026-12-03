@@ -139,6 +139,7 @@ func b553Fixture(t *testing.T, mode string) b553Fix {
 	write(filepath.Join(f.repo, "src", "a.txt"), "hello\nWORLD\nthree\n", 0o644)
 	write(filepath.Join(f.repo, "src", "b.txt"), "one\ntwo\n", 0o644)
 	write(filepath.Join(f.repo, ".env"), "API_KEY=x\n", 0o644)
+	t.Cleanup(func() { b553Reap(t, f) })
 	return f
 }
 
