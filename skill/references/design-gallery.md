@@ -29,3 +29,21 @@ A skip is not release proof. Set `GALLERY_REQUIRE_CHROME=1` for a release proof
 run to fail if Chrome is missing. The local B1063 proof ran successfully with the
 installed Chrome headless shell, including real dark token colours and the
 Canvas fallback. Normal developer runs retain the required clear skip.
+
+Review UI (B1064): filter the latest-version grid by status or group; signed
+approvals alone count toward the scope bar. Open a card for version tabs,
+tradeoffs and answered comments. Choose Phone 390, Tablet 768, Desktop 1440 or
+Fit. Select two to four versions or directions to compare; Sync scroll is optional.
+
+Shortcuts: `j`/`k` next/previous, `a` mark approve intent, `r` reject (reason
+required), `c` comment (optional location), `1`/`2`/`3`/`0` widths, `d` dark,
+`s` compare, `e` copy review, `?` help. Typing in fields keeps these keys literal.
+Drafts use localStorage when available. Enter a reviewer name, then Copy review
+or Download review. If clipboard access fails, copy the JSON from the dialog.
+Storage failure never prevents review or export. Exports use the shared
+`code-forge.design-review` version 1 contract, ready for terminal import/signing;
+no browser action writes an approval lock. Deep links accept
+`#screen=home&v=2&w=390&theme=dark`.
+
+B1064 browser tests use chromedp v0.10.0 and file fixtures only. Until the combine
+refreshes native/vendor, use `GOFLAGS='-trimpath -mod=mod'` for Go commands.
