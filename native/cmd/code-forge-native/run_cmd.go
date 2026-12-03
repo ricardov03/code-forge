@@ -68,11 +68,12 @@ var (
 )
 
 type runFlags struct {
-	values   map[string]string
-	laneBase string // lane start only; frozen in the run, never a config override
-	reattach bool
-	add      bool
-	json     bool // B633: run end --json
+	values        map[string]string
+	laneMaxBlocks string
+	laneBase      string // lane start only; frozen in the run, never a config override
+	reattach      bool
+	add           bool
+	json          bool // B633: run end --json
 }
 
 // runParseFlags is parseFlags (src/state/cli-args.mjs) for the run spec.

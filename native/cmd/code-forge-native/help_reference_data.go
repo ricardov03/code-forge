@@ -618,10 +618,15 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "lane --help")},
 	},
 	"lane start": {
-		when:     "In a clean lane branch at the newest combine tip: pin the base and start a brief run with at most two blocks, named Go gates and no lane landing.",
+		when:     "In a clean lane branch at the newest combine tip: pin the base and start a brief run with a frozen block limit (lane.max_blocks defaults to 2; --max-blocks overrides), named Go gates and no lane landing.",
 		flags:    map[string]string{"--base": "The newest combine tip (main when no combine is open); HEAD must equal this commit.", "--cwd": "The existing clean lane checkout; blocks use proof.isolation: export."},
 		related:  []string{"run status", "block open", "block close", "block land"},
 		examples: []helpRefExample{helpRefEx("none", "lane start --help")},
+	},
+	"lane pin": {
+		when:     "Convert an existing run-start run into a pinned lane after checking HEAD and every block base descend from the supplied commit. Existing blocks raise the frozen limit as needed; readiness still requires signed close and review evidence.",
+		related:  []string{"lane start", "lane ready", "run start"},
+		examples: []helpRefExample{helpRefEx("none", "lane pin --help")},
 	},
 	"lane ready": {
 		when:     "After committing and closing a lane's blocks: verify signed reviews of committed bytes, ownership, timing, clean history and the 5 MB limit.",

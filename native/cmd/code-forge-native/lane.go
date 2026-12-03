@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/blockopen"
@@ -16,12 +17,16 @@ import (
 // policy in the run, rather than temporarily rewriting the owner's config.
 func init() { routes["lane"] = runLane }
 
-const laneStartUsage = "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>]\n"
+const laneStartUsage = "usage: code-forge lane start --base <combine-tip> [--cwd <dir>] [--run <id>] [--max-blocks <n>] [--engine <e>] [--worker-pid <pid>]\n"
 const laneReadyUsage = "usage: code-forge lane ready --run <lane-run> [--json]\n"
 const laneCombineUsage = "usage: code-forge lane combine --run <combine-run> <lane-run>...\n       code-forge lane combine --finish --run <combine-run>\n"
-const laneUsage = laneStartUsage + laneReadyUsage + laneCombineUsage
+const lanePinUsage = "usage: code-forge lane pin --run <id> --base <sha>\n"
+const laneUsage = laneStartUsage + lanePinUsage + laneReadyUsage + laneCombineUsage
 
 func runLane(args []string) int {
+	if len(args) > 0 && args[0] == "pin" {
+		return runLanePin(args[1:])
+	}
 	if len(args) > 0 && (args[0] == "ready" || args[0] == "combine") {
 		return runLaneIntegration(args)
 	}
@@ -43,11 +48,11 @@ func runLane(args []string) int {
 	}
 	// Only start's flags are accepted; positional garbage and run modes never
 	// reach runParseFlags (which intentionally ignores positionals for run).
-	base, forwarded := "", []string{}
+	base, maxBlocks, forwarded := "", "", []string{}
 	seen := map[string]bool{}
 	for i := 1; i < len(args); i++ {
 		name, value, inline := strings.Cut(strings.TrimPrefix(args[i], "--"), "=")
-		if !strings.HasPrefix(args[i], "--") || !strings.Contains(" base cwd run engine worker-pid ", " "+name+" ") || name == "" {
+		if !strings.HasPrefix(args[i], "--") || !strings.Contains(" base cwd run engine worker-pid max-blocks ", " "+name+" ") || name == "" {
 			return fail("unknown argument " + args[i])
 		}
 		if seen[name] {
@@ -64,7 +69,13 @@ func runLane(args []string) int {
 		if value == "" {
 			return fail("--" + name + " needs a value")
 		}
-		if name == "base" {
+		if name == "max-blocks" {
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 {
+				return fail("--max-blocks must be a positive integer")
+			}
+			maxBlocks = value
+		} else if name == "base" {
 			base = value
 		} else {
 			forwarded = append(forwarded, "--"+name, value)
@@ -83,6 +94,7 @@ func runLane(args []string) int {
 	}
 	flags.values["mode"] = "brief"
 	flags.laneBase = base
+	flags.laneMaxBlocks = maxBlocks
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fail(err.Error())

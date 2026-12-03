@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
+
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
 - Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
 - Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).

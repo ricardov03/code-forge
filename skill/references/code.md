@@ -3,8 +3,7 @@
 **Fast lanes (B1010a).** For a short Go task in an existing clean lane branch,
 `forge lane start --cwd . --base <combine-tip> --run <id>` pins the tip supplied
 by the integrator (main when no combine is open) and starts a brief run. Use
-`proof.isolation: export`. The run holds at most two distinct blocks, stopped or
-closed included. Review each block, commit it, run `forge proof red-green <id>
+`proof.isolation: export`. The run defaults to `lane.max_blocks: 2`, overridden by `--max-blocks <n>`; stopped and closed blocks consume slots. `forge lane pin --run <id> --base <sha>` converts an existing run after checking HEAD and every block base descend from that commit, accommodating its existing block count. Review each block, commit it, run `forge proof red-green <id>
 --run <r> --test <each new or changed _test.go>` while it is open, run the changed
 gates, then `forge block close <id> --run <r>`. Proof is after commit and before
 close. Open the next

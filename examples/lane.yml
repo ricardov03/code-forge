@@ -1,0 +1,4 @@
+# A lane freezes this maximum at start; --max-blocks overrides it.
+lane:
+  max_blocks: 2
+# To pin an existing run: code-forge lane pin --run <id> --base <sha>

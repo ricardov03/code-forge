@@ -10,10 +10,15 @@ or main when no combine is open; the command does not discover the integrator's
 branch. HEAD must equal that commit in a clean branch other than main/master.
 Use an existing lane checkout and `proof.isolation: export`; the command records
 the resolved base and branch in `run.lane` and signs `lane.start`, without editing
-configuration. This is a run policy, not a new configuration key.
+configuration. The frozen block limit defaults to `lane.max_blocks: 2`; `--max-blocks <n>` overrides it with a positive integer.
+
+`code-forge lane pin --run <id> --base <sha>` pins an existing run-start run.
+HEAD and every recorded block base must descend from the supplied base; refusal
+names the offending block. The limit accommodates all existing blocks, including
+lanes with three or more. Pinning preserves signed review and close requirements.
 
 Open, review and close blocks with the usual commands and run id. A lane allows
-at most two distinct blocks, including closed or stopped blocks. Each new block
+the recorded maximum number of distinct blocks, including closed or stopped blocks. Each new block
 uses current lane HEAD, which must descend from the pinned combine tip and remain
 on the recorded branch; an explicit block base must equal HEAD. Commit the first
 block before opening the second. Keep the lane on its original history for combine.
@@ -30,7 +35,7 @@ lookup: the supplied combine tip is the integrator's trust boundary, and the
 second block builds on the first local commit without needing lane CI.
 
 `code-forge lane ready --run <lane-run> [--json]` checks a clean checkout on the
-recorded branch, ancestry from the pinned base, one or two closed blocks, and new
+recorded branch, ancestry from the pinned base, one to the recorded maximum closed blocks, and new
 blobs no larger than 5 MB. Every commit must name its block (`B123: ...`), follow
 its open time, and change only that block's owned paths. Every block needs signed
 dispatch and close rows, and each surviving changed file needs a signed approval

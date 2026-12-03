@@ -8,12 +8,12 @@ import (
 
 // w1b combine (owner rule: a new config key goes into the default config):
 // init writes land.require_main_ci (B962), autopilot.step_budgets margin and
-// min_samples (B950) and release.max_blocks (B951) with their defaults, and
+// min_samples (B950), release.max_blocks (B951), and lane.max_blocks (B1133) with their defaults, and
 // keeps values a config already sets.
 func TestW1bInitWritesNewLaneKeys(t *testing.T) {
 	side := b527Go(t, []string{"--no-interaction", "--skip-doctor", "--no-jev"}, nil)
 	want := "\nland:\n  require_main_ci: false\n  regenerate: []\nautopilot:\n  step_budgets:\n    margin: 0.5\n    min_samples: 5\nrelease:\n  max_blocks: 8\n"
-	if cfg := b939Config(t, side); !strings.Contains(cfg, want) {
+	if cfg := b939Config(t, side); !strings.Contains(cfg, want) || !strings.Contains(cfg, "\nlane:\n  max_blocks: 2\n") {
 		t.Fatalf("the new config lacks the land, autopilot and release defaults:\n%s", cfg)
 	}
 	side = b527Go(t, []string{"--no-interaction", "--skip-doctor", "--no-jev"}, b527Files(map[string]string{
@@ -25,7 +25,7 @@ func TestW1bInitWritesNewLaneKeys(t *testing.T) {
 			t.Fatalf("init lost %q:\n%s", kept, cfg)
 		}
 	}
-	if strings.Count(cfg, "require_main_ci:") != 1 || strings.Count(cfg, "margin:") != 1 || strings.Count(cfg, "max_blocks:") != 1 {
+	if strings.Count(cfg, "require_main_ci:") != 1 || strings.Count(cfg, "margin:") != 1 || strings.Count(cfg, "max_blocks:") != 2 || strings.Count(cfg, "\nrelease:\n  max_blocks:") != 1 || strings.Count(cfg, "\nlane:\n  max_blocks:") != 1 {
 		t.Fatalf("init wrote a key twice:\n%s", cfg)
 	}
 }
