@@ -80,8 +80,12 @@ func laneVerify(home, run string) (*laneVerified, error) {
 		return nil, fmt.Errorf("lane size exceeds %d MB: %s", landBigFileDefaultMB, big[0].path)
 	}
 	blocks := blockObject(record.Get("blocks"))
-	if len(blocks) < 1 || len(blocks) > 2 {
-		return nil, fmt.Errorf("lane must contain one or two closed blocks")
+	limit, err := laneBlockLimit(policy.Get("max_blocks"))
+	if err != nil {
+		return nil, err
+	}
+	if len(blocks) < 1 || len(blocks) > limit {
+		return nil, fmt.Errorf("lane must contain 1 to %d closed blocks", limit)
 	}
 	values, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), blockString(record.Get("project")))
 	if err != nil {

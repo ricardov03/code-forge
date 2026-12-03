@@ -516,8 +516,19 @@ func laneOpenBase(record ledger.Object, o Options) (string, error) {
 		return "", refusal("lane-policy", "lane base and branch are required")
 	}
 	blocks := object(record.Get("blocks"))
-	if blocks.Get(o.ID) == nil && len(blocks) >= 2 {
-		return "", refusal("lane-size", "a lane has at most two blocks; finish this lane and start another from the newest combine tip")
+	limit := float64(2)
+	if v := lane.Get("max_blocks"); v != nil {
+		n, ok := v.(float64)
+		if !ok || n < 1 || n != float64(int(n)) {
+			return "", refusal("lane-policy", "lane.max_blocks must be a positive integer")
+		}
+		limit = n
+	}
+	if blocks.Get(o.ID) == nil && float64(len(blocks)) >= limit {
+		if limit == 2 {
+			return "", refusal("lane-size", "a lane has at most two blocks; finish this lane and start another from the newest combine tip")
+		}
+		return "", refusal("lane-size", fmt.Sprintf("a lane has at most %g blocks; finish this lane and start another from the newest combine tip", limit))
 	}
 	if o.Settings != nil {
 		return "", refusal("lane-worktree", "lane blocks use the lane checkout; use proof.isolation: export before lane start")

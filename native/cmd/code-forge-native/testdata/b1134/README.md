@@ -1,0 +1,7 @@
+# B1134 ledger shape inventory
+
+Read-only inventory on 2026-12-03 of code-forge.jsonl and rotations .1.jsonl/.2.jsonl: 61 event kinds, 494 distinct recursive object key/type shapes. Values are synthetic; arrays contain no copied values. One review.state row carries a synthetic surrogate escape to reproduce the decoder refusal. No real row contents, paths, timestamps, prompts, tokens or signatures are copied.
+
+Kinds: autopilot.found, block.acceptance_amended, block.awaiting_human_check, block.claim, block.close, block.human_pass, block.rebase, block.stop, context.pack, decision, dispatch, facts.built, gate.cancelled, gate.deferred, gate.done, gate.red, gate.review_excluded, gate.review_waived_all, gate.transcript_missing, land.batch, land.timing, lane.start, proof, review.answered, review.approved, review.budget, review.cap, review.late_finding, review.over_budget, review.plan, review.reopened, review.repeat, review.result, review.round, review.route, review.schema_fallback, review.schema_invalid, review.session_timeout, review.stale_finding, review.state, review.triage, review.unavailable, review.unsupported, review.waived, rule_break.accepted, run.end, run.mode, run.mode_auto, run.reload, run.start, session, step.over_budget, watch.held, watch.skipped, worker.add, worker.down, worker.exit, worker.idle_exit, worker.reattach, worker.replaced, worktree.created.
+
+The fixture chunks live under `test/` so source-revert proof retains test inputs on both sides.

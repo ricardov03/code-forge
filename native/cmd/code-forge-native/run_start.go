@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -592,6 +593,18 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		if flags.laneBase != "" {
 			var err error
 			lane, err = laneStartPolicy(workspace, flags.laneBase)
+			if err == nil {
+				limit := blockObject(cfg.Get("lane")).Get("max_blocks")
+				if flags.laneMaxBlocks != "" {
+					n, _ := strconv.Atoi(flags.laneMaxBlocks)
+					limit = float64(n)
+				}
+				var n int
+				n, err = laneBlockLimit(limit)
+				if err == nil {
+					lane.Set("max_blocks", float64(n))
+				}
+			}
 			if err != nil {
 				return runReport(o, "start", &runFail{err.Error(), false})
 			}
@@ -682,7 +695,7 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		rows := []ledger.Object{{{Key: "event", Value: "run.start"}, {Key: "engine", Value: engine}, {Key: "worker_pinned", Value: worker != nil}}}
 		if lane != nil {
 			record.Set("lane", lane)
-			rows = append(rows, ledger.Object{{Key: "event", Value: "lane.start"}, {Key: "base", Value: lane.Get("base")}, {Key: "branch", Value: lane.Get("branch")}, {Key: "max_blocks", Value: 2}})
+			rows = append(rows, ledger.Object{{Key: "event", Value: "lane.start"}, {Key: "base", Value: lane.Get("base")}, {Key: "branch", Value: lane.Get("branch")}, {Key: "max_blocks", Value: lane.Get("max_blocks")}})
 		}
 		if brief {
 			rows = append(rows, ledger.Object{{Key: "event", Value: "run.mode"}, {Key: "mode", Value: "brief"}, {Key: "plan", Value: "none"}})
@@ -733,7 +746,7 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			line += " (auto: " + runString(choice.Get("reason")) + ")"
 		}
 		if lane != nil {
-			line += " · lane " + blockString(lane.Get("base"))[:12] + " (max 2 blocks; combine only)"
+			line += fmt.Sprintf(" · lane %s (max %v blocks; combine only)", blockString(lane.Get("base"))[:12], lane.Get("max_blocks"))
 		}
 		if runTruthy(pinned) {
 			pin, _ := pinned.(ledger.Object)

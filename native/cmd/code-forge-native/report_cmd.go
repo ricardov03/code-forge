@@ -1,13 +1,9 @@
 package main
 
-// B456: `code-forge report --slug <slug> [--json] [--export <dir>]` in Go, byte-equal to
-// src/cli/report.mjs + src/ledger/{report,spend,prices,outside-review,export}.mjs. Go serves a
-// ledger whose rows hold the value types code-forge writes; a row shape where JavaScript
-// coercion would decide the bytes (a non-string block or run, a null row, an hour-24 timestamp,
-// a lone surrogate, a number past the double range) keeps the Node hand-over.
+// B1134: report reads current and rotated ledgers entirely in Go. Unknown
+// row kinds are counted and skipped; historical value shapes never hand over.
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,7 +18,6 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/ledger"
 )
@@ -50,20 +45,11 @@ var reportPaceColumns = [][2]string{
 }
 
 var (
-	reportSlugPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
-	reportKnownLedger  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(?:\.\d+)?\.jsonl$`)
-	reportKnownSuffix  = regexp.MustCompile(`(?:\.\d+)?\.jsonl$`)
-	reportTimestamp    = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:Z|([+-])(\d{2}):(\d{2}))$`)
-	reportLoneSurrogat = regexp.MustCompile(`\\u[dD][89a-fA-F][0-9a-fA-F]{2}`)
+	reportSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	reportKnownLedger = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(?:\.\d+)?\.jsonl$`)
+	reportKnownSuffix = regexp.MustCompile(`(?:\.\d+)?\.jsonl$`)
+	reportTimestamp   = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:Z|([+-])(\d{2}):(\d{2}))$`)
 )
-
-// reportProtoNames are Object.prototype properties: a price or role lookup by one of these
-// reaches a function in JavaScript instead of a missing key.
-var reportProtoNames = map[string]bool{
-	"constructor": true, "hasOwnProperty": true, "isPrototypeOf": true, "propertyIsEnumerable": true,
-	"toLocaleString": true, "toString": true, "valueOf": true, "__proto__": true,
-	"__defineGetter__": true, "__defineSetter__": true, "__lookupGetter__": true, "__lookupSetter__": true,
-}
 
 var reportPrices = map[string]map[string]float64{
 	"anthropic": {"L0": 0.001, "L1": 0.003, "L2": 0.015, "L3": 0.03},
@@ -216,8 +202,8 @@ func rpLessUTF16(a, b string) bool {
 }
 
 // rpTimestamp is report.mjs's timestamp()/paceTimestamp(): the parsed ms of a full ISO
-// timestamp with a real calendar date, or ok=false. sure=false marks an hour of 24, which V8
-// reads as the next day; Go keeps the hand-over there.
+// timestamp with a real calendar date, or ok=false. Hour 24 with zero
+// minutes, seconds and fraction represents the following day.
 func rpTimestamp(v any) (ms float64, ok, sure bool) {
 	s, isStr := v.(string)
 	if !isStr {
@@ -229,10 +215,10 @@ func rpTimestamp(v any) (ms float64, ok, sure bool) {
 	}
 	atoi := func(t string) int { n, _ := strconv.Atoi(t); return n }
 	year, month, day, hour, minute, second := atoi(m[1]), atoi(m[2]), atoi(m[3]), atoi(m[4]), atoi(m[5]), atoi(m[6])
-	if hour == 24 {
-		return 0, false, false
+	if hour == 24 && (minute != 0 || second != 0 || strings.Trim(m[7], "0") != "") {
+		return 0, false, true
 	}
-	if month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59 {
+	if month < 1 || month > 12 || day < 1 || hour > 24 || minute > 59 || second > 59 {
 		return 0, false, true
 	}
 	offset := 0
@@ -257,177 +243,6 @@ func rpTimestamp(v any) (ms float64, ok, sure bool) {
 	}
 	total := t.UnixMilli() + int64(hour)*3600000 + int64(minute)*60000 + int64(second)*1000 + int64(frac) - int64(offset)*60000
 	return float64(total), true, true
-}
-
-// reportRows reads every ledger row like readAllRows + parseLines. ok=false hands over;
-// failed (B744) is Node's thrown I/O error text (a readdir or readFile failure).
-func reportRows(dir, slug string) (rows []ledger.Object, ok bool, failed string) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, false, rpIOMessage(err, "scandir")
-	}
-	pattern := regexp.MustCompile(`^` + regexp.QuoteMeta(slug) + `\.(\d+)\.jsonl$`)
-	type rotation struct {
-		name string
-		n    float64
-	}
-	rotated := []rotation{}
-	for _, entry := range entries {
-		match := pattern.FindStringSubmatch(entry.Name())
-		if match == nil {
-			continue
-		}
-		if len(match[1]) > 15 {
-			return nil, false, ""
-		}
-		n, _ := strconv.ParseFloat(match[1], 64)
-		rotated = append(rotated, rotation{entry.Name(), n})
-	}
-	sort.SliceStable(rotated, func(i, j int) bool { return rotated[i].n < rotated[j].n })
-	names := []string{}
-	for _, r := range rotated {
-		names = append(names, r.name)
-	}
-	names = append(names, slug+".jsonl")
-	rows = []ledger.Object{}
-	for _, name := range names {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			if failed := rpIOMessage(err, ""); failed != "" {
-				return nil, false, failed
-			}
-			return nil, false, ""
-		}
-		if !utf8.Valid(data) {
-			return nil, false, ""
-		}
-		lines := []string{}
-		for _, line := range strings.Split(string(data), "\n") {
-			if line != "" {
-				lines = append(lines, line)
-			}
-		}
-		for i, line := range lines {
-			if reportLoneSurrogat.MatchString(line) {
-				return nil, false, ""
-			}
-			obj, err := ledger.DecodeObject([]byte(line))
-			if err == nil {
-				rows = append(rows, obj)
-				continue
-			}
-			if !json.Valid([]byte(line)) {
-				if i == len(lines)-1 {
-					continue
-				}
-				return nil, false, ""
-			}
-			var value any
-			if json.Unmarshal([]byte(line), &value) != nil || value == nil {
-				return nil, false, ""
-			}
-			// a number, string, boolean or array row has none of the named properties
-			rows = append(rows, ledger.Object{})
-		}
-	}
-	return rows, true, ""
-}
-
-// reportSafe holds the row shapes whose JavaScript reading Go reproduces exactly.
-func reportSafe(rows []ledger.Object) bool {
-	strOrNull := func(v any) bool { _, ok := v.(string); return ok || rpNullish(v) }
-	numOrNull := func(v any) bool { _, ok := v.(float64); return ok || rpNullish(v) }
-	countKey := func(v any) bool {
-		switch x := v.(type) {
-		case rpUndef, nil, bool, float64:
-			return true
-		case string:
-			return x != "__proto__"
-		}
-		return false
-	}
-	for _, row := range rows {
-		if !strOrNull(rpGet(row, "run")) || !strOrNull(rpGet(row, "block")) {
-			return false
-		}
-		for _, key := range []string{"role", "provider", "level", "lane"} {
-			if !strOrNull(rpGet(row, key)) {
-				return false
-			}
-		}
-		if p, ok := rpGet(row, "provider").(string); ok && reportProtoNames[p] {
-			return false
-		}
-		if r, ok := rpGet(row, "role").(string); ok && reportProtoNames[r] {
-			return false
-		}
-		for _, key := range []string{"ts", "queued_at", "started_at"} {
-			if _, _, sure := rpTimestamp(rpGet(row, key)); !sure {
-				return false
-			}
-		}
-		event, _ := rpGet(row, "event").(string)
-		switch event {
-		case "review.plan":
-			step := rpGet(row, "degrade_step")
-			if !strOrNull(rpGet(row, "file")) || !(strOrNull(step) || numOrNull(step)) {
-				return false
-			}
-			if s, ok := step.(string); ok && s == "__proto__" {
-				return false
-			}
-		case "outcome":
-			if !strOrNull(rpGet(row, "file")) {
-				return false
-			}
-		case "review.done":
-			if !strOrNull(rpGet(row, "file")) || !countKey(rpGet(row, "context_mode")) || !numOrNull(rpGet(row, "round")) {
-				return false
-			}
-			switch f := rpGet(row, "findings_by_severity").(type) {
-			case rpUndef, nil:
-			case ledger.Object:
-				for _, field := range f {
-					if _, ok := field.Value.(float64); !ok || field.Key == "__proto__" {
-						return false
-					}
-				}
-			default:
-				return false
-			}
-		case "review.unavailable":
-			if !countKey(rpGet(row, "reason")) {
-				return false
-			}
-		case "decision":
-			if !countKey(rpGet(row, "question")) {
-				return false
-			}
-		case "proof":
-			if !numOrNull(rpGet(row, "duration_ms")) {
-				return false
-			}
-		case "outcome.recorded":
-			if !strOrNull(rpGet(row, "skill")) || !strOrNull(rpGet(row, "status")) || !strOrNull(rpGet(row, "step")) ||
-				!numOrNull(rpGet(row, "cost_usd")) || !numOrNull(rpGet(row, "minutes")) {
-				return false
-			}
-		case "gate.done":
-			switch rpGet(row, "repeats").(type) {
-			case rpUndef, nil, ledger.Object:
-			default:
-				return false
-			}
-		case "block.awaiting_human_check":
-			if _, ok := rpGet(row, "block").(string); !ok {
-				return false
-			}
-		}
-	}
-	return true
 }
 
 type reportSpend struct {
@@ -1290,7 +1105,9 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 		})
 		for _, field := range ordered {
 			n, _ := findings.Get(field.Key).(float64)
-			findings.Set(field.Key, n+field.Value.(float64))
+			if value, ok := field.Value.(float64); ok {
+				findings.Set(field.Key, n+value)
+			}
 		}
 	}
 	s.Set("review_depth_and_findings", ledger.Object{
@@ -1414,7 +1231,9 @@ func rpBuild(rows []ledger.Object) reportBuilt {
 			key := rpTemplate(rpOrDefault(rpGet(r, "run"), "")) + "\x00" + rpTemplate(rpGet(r, "block"))
 			event, _ := rpGet(r, "event").(string)
 			if event == "block.awaiting_human_check" {
-				waiting[key] = rpGet(r, "block").(string)
+				if block, ok := rpGet(r, "block").(string); ok && block != "" {
+					waiting[key] = block
+				}
 			}
 			if event == "block.human_pass" || event == "block.stop" || event == "dispatch" {
 				delete(waiting, key)
@@ -1730,8 +1549,7 @@ func rpFail(message string, code int) reportRun {
 	return func(_, stderr io.Writer) int { fmt.Fprint(stderr, message); return code }
 }
 
-// reportDecide returns the Go run for a case Go serves, or nil to hand over. It reads the
-// ledger but writes nothing.
+// reportDecide reads the ledger without writing it.
 func reportDecide(args []string) reportRun {
 	// B744: Node's argv is UTF-8 decoded, a bad byte becoming U+FFFD.
 	args = rpDecodeArgs(args)
@@ -1741,7 +1559,7 @@ func reportDecide(args []string) reportRun {
 	}
 	home := os.Getenv("HOME")
 	if home == "" {
-		return nil
+		return rpFail("report: HOME is required\n", 1)
 	}
 	if !reportSlugPattern.MatchString(slug) {
 		quoted, _ := ledger.Stringify(slug, false)
@@ -1752,11 +1570,11 @@ func reportDecide(args []string) reportRun {
 	if errors.Is(err, os.ErrNotExist) {
 		var perr *os.PathError
 		if errors.As(err, &perr) && !errors.Is(perr.Err, os.ErrNotExist) {
-			return nil
+			return rpFail("report: "+err.Error()+"\n", 1)
 		}
 		entries, err := os.ReadDir(dir)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil
+			return rpFail("report: "+err.Error()+"\n", 1)
 		}
 		seen := map[string]bool{}
 		slugs := []string{}
@@ -1782,17 +1600,27 @@ func reportDecide(args []string) reportRun {
 		if failed := rpIOMessage(err, ""); failed != "" {
 			return rpFail("report: "+failed+"\n", 1)
 		}
-		return nil
+		return rpFail("report: "+err.Error()+"\n", 1)
 	}
 	if !info.Mode().IsRegular() && !info.IsDir() {
-		return nil
+		return rpFail("report: ledger is not a regular file\n", 1)
 	}
-	rows, ok, failed := reportRows(dir, slug)
-	if failed != "" {
-		return rpFail("report: "+failed+"\n", 1)
+	rows, skipped, readErr := reportReadRows(dir, slug)
+	if readErr != nil {
+		message := rpIOMessage(readErr, "")
+		if message == "" {
+			message = readErr.Error()
+		}
+		return rpFail("report: "+message+"\n", 1)
 	}
-	if !ok || !reportSafe(rows) {
-		return nil
+	warn := reportRowsWarning(skipped)
+	withWarning := func(run reportRun) reportRun {
+		return func(stdout, stderr io.Writer) int {
+			if warn != "" {
+				fmt.Fprint(stderr, warn)
+			}
+			return run(stdout, stderr)
+		}
 	}
 	built := rpBuild(rows)
 	reported := built.sections
@@ -1800,7 +1628,7 @@ func reportDecide(args []string) reportRun {
 		reported = append(reported.Clone(), ledger.Field{Key: "flaky", Value: built.flaky})
 	}
 	if exportDir := rpFlagValue(args, "--export"); exportDir != "" {
-		return func(stdout, stderr io.Writer) int {
+		return withWarning(func(stdout, stderr io.Writer) int {
 			if failed := rpExportMkdir(exportDir); failed != "" {
 				fmt.Fprint(stderr, "report: "+failed+"\n")
 				return 1
@@ -1809,7 +1637,8 @@ func reportDecide(args []string) reportRun {
 				if err := os.WriteFile(filepath.Join(exportDir, field.Key+".json"), []byte(rpPretty(field.Value)), 0666); err != nil {
 					failed := rpIOMessage(err, "")
 					if failed == "" {
-						return -1
+						fmt.Fprintln(stderr, "report: "+err.Error())
+						return 1
 					}
 					fmt.Fprint(stderr, "report: "+failed+"\n")
 					return 1
@@ -1817,18 +1646,18 @@ func reportDecide(args []string) reportRun {
 			}
 			fmt.Fprintf(stdout, "exported %d section file(s) to %s\n", len(reported), exportDir)
 			return 0
-		}
+		})
 	}
 	for _, arg := range args {
 		if arg == "--json" {
-			return func(stdout, _ io.Writer) int { // B874: one compact line
+			return withWarning(func(stdout, _ io.Writer) int { // B874: one compact line
 				line, _ := ledger.Stringify(reported, false)
 				fmt.Fprintf(stdout, "%s\n", line)
 				return 0
-			}
+			})
 		}
 	}
-	return func(stdout, _ io.Writer) int {
+	return withWarning(func(stdout, _ io.Writer) int {
 		var b strings.Builder
 		for _, field := range built.sections {
 			var body string
@@ -1856,7 +1685,7 @@ func reportDecide(args []string) reportRun {
 		b.WriteString("== specialist_outcomes ==\n" + rpSpecialistLines(built.sections.Get("specialist_outcomes").(ledger.Object)))
 		fmt.Fprint(stdout, b.String())
 		return 0
-	}
+	})
 }
 
 func runReportVerb(args []string) int {
@@ -1866,17 +1695,13 @@ func runReportVerb(args []string) int {
 	}
 	plan := reportDecide(args)
 	if plan == nil {
-		return refuseUnported(append([]string{"report"}, args...))
+		fmt.Fprintln(safeStderr, "report: could not prepare report")
+		return 1
 	}
 	contextApplyTmpRoot()
 	before := gatesBreadcrumbName("report")
 	stderr := &contextErrWriter{}
 	code := plan(safeStdout, stderr)
-	if code == -1 {
-		// an export directory or file Go could not write: Node redoes the same idempotent
-		// writes and reports its own error text
-		return refuseUnported(append([]string{"report"}, args...))
-	}
 	if code != 0 {
 		var message any
 		if stderr.last != "" {

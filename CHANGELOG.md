@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
+
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
 - Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
 - Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
@@ -54,6 +56,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Exit idle workers for runs that never opened a block; let external coders extend the deadline by touching the run temp root’s `coder.heartbeat` (B1137).
 
 - Cancel busy reviewer jobs and stop their process groups on worker SIGTERM/SIGINT; register review fixture worker cleanup before launching children (B1130).
+- Read historical and rotated ledger shapes entirely in Go for reports, preserving found and waste while counting unknown rows in one warning (B1134).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

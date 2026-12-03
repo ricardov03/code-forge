@@ -196,7 +196,7 @@ func TestB456ReportRotatedLedgersReadInOrder(t *testing.T) {
 	}
 }
 
-func TestB456ReportNodeOnlyRowsHandOver(t *testing.T) {
+func TestB456ReportLegacyRowsStayNative(t *testing.T) {
 	for name, ledgerText := range map[string]string{
 		"bad middle line":   "{\"a\":1}\n{bad\n{\"b\":2}\n",
 		"null row":          "null\n",
@@ -208,8 +208,18 @@ func TestB456ReportNodeOnlyRowsHandOver(t *testing.T) {
 		"awaiting no block": `{"event":"block.awaiting_human_check","run":"q"}` + "\n",
 	} {
 		b456ReportHome(t, map[string]string{"t.jsonl": ledgerText})
-		if reportDecide([]string{"--slug", "t"}) != nil {
-			t.Fatalf("%s: Go served a row shape only Node reads exactly", name)
+		code, out, errs := b456Report(t, "--slug", "t", "--json")
+		want := ""
+		switch name {
+		case "bad middle line":
+			want = "WARN report: skipped 3 ledger row(s) (malformed=1, missing-event=2)\n"
+		case "null row":
+			want = "WARN report: skipped 1 ledger row(s) (null=1)\n"
+		case "lone surrogate":
+			want = "WARN report: skipped 1 ledger row(s) (note=1)\n"
+		}
+		if code != 0 || !json.Valid([]byte(out)) || errs != want {
+			t.Fatalf("%s: native report %d %s %s; want stderr %q", name, code, out, errs, want)
 		}
 	}
 }
