@@ -19,6 +19,7 @@ import (
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
@@ -676,6 +677,9 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		brief := choice.Get("mode") == "brief"
 		record := runNewRecord(cfg, runID, project, ws, engine, worker, brief, now)
 		record.Set("mode", choice.Get("mode"))
+		if choice.Get("mode") == "mvp" {
+			record.Set("mvp_profile", mvp.Freeze(cfg))
+		}
 		if specs != nil {
 			record.Set("specs", specs)
 		}
@@ -683,6 +687,9 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 		if lane != nil {
 			record.Set("lane", lane)
 			rows = append(rows, ledger.Object{{Key: "event", Value: "lane.start"}, {Key: "base", Value: lane.Get("base")}, {Key: "branch", Value: lane.Get("branch")}, {Key: "max_blocks", Value: 2}})
+		}
+		if choice.Get("mode") == "mvp" {
+			rows = append(rows, ledger.Object{{Key: "event", Value: "run.mode"}, {Key: "mode", Value: "mvp"}, {Key: "profile", Value: record.Get("mvp_profile")}})
 		}
 		if brief {
 			rows = append(rows, ledger.Object{{Key: "event", Value: "run.mode"}, {Key: "mode", Value: "brief"}, {Key: "plan", Value: "none"}})
@@ -723,6 +730,9 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			pinned = saved.Get("worker")
 		}
 		line := fmt.Sprintf("run %s started · engine %s", runID, runJSString(engine))
+		if choice.Get("mode") == "mvp" {
+			line += " · mode mvp (frozen strictness profile)"
+		}
 		if brief {
 			line += " · mode brief (no plan)"
 		}

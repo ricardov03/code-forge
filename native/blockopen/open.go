@@ -13,6 +13,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockops"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/owned"
 	"github.com/ricardov03/code-forge/native/refguard"
 	"github.com/ricardov03/code-forge/native/sign"
@@ -206,6 +207,17 @@ func Open(o Options) (result Result, err error) {
 	before, err := state.ReadRun(o.Home, o.Run)
 	if err != nil {
 		return result, err
+	}
+	if _, active := mvp.Config(before); active {
+		kind, level = mvp.Select(before, o.Owned, int64Number(o.Lines), o.Kind, o.Level)
+		tested := len(o.Tests) > 0
+		for _, c := range acceptance {
+			ts, _ := object(c).Get("tests").([]any)
+			tested = tested || len(ts) > 0
+		}
+		if !tested {
+			return result, refusal("mvp-tests", "MVP blocks require tests; security and review remain mandatory")
+		}
 	}
 	if kind == "trivial" {
 		if err := trivialCheck(o, before, acceptance); err != nil {
