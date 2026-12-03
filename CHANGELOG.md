@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Recognize public MVP commands in handover logs, document feature-part flags and align command usage regression expectations with MVP mode (B1164).
+
 - Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
 
 - Accept signed closed work from other runs during lane readiness checks while refusing unowned committed edits, and document the frozen lane block limit (B1155).
