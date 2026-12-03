@@ -34,3 +34,6 @@ to prove a live documentation response (default deadline 10 seconds per server).
 An error, empty response or timeout fails the gate. The coder context names the
 `docs-MCP`; use it for current library API signatures. Apply itself starts no
 server and executes no install command (B1056).
+
+The accepted interview choices drive pack selection, including the UI library
+and both mobile/API flags. Superseded choices do not select packages.

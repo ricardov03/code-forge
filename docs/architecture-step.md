@@ -168,3 +168,8 @@ start the MCP. Only this explicit check makes a live request.
 
 The coder brief names the `docs-MCP` and instructs using it for library APIs and
 signatures. Unit tests provide a fake executable and never access the network.
+
+Interview selections share one pack adapter: frontend selects Inertia/Vue/React/
+Livewire flags; `UI library: PrimeVue` selects `primevue`; tenant selects
+`multi_tenant`; mobile/API selects both `mobile` and `api`. Disabled and
+superseded decisions never select optional packages.

@@ -33,6 +33,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Share accepted interview decision mapping across pack selection, including PrimeVue and both mobile/API flags (B834).
+
 - Capture repeated confirmed papercuts from FOUND intake with fix-block, run and fingerprint provenance and replay-safe counts (B1058).
 
 - Invalidate warm context packs when memory lessons or configuration change and retain audit usage on reuse (B1059).
