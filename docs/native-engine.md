@@ -1118,3 +1118,11 @@ revision, phase 2 scope artifacts and removal from the active autopilot queue.
 `mvp release` runs in Go (B848): signed scope/landing and full-gate guards,
 a bounded local smoke check, CHANGELOG generation, atomic local branch/tag
 publication and a signed `mvp.released` row. It never pushes or deploys.
+
+`mvp start --no-clock` runs in Go (B850): owner terminal approval of the whole
+plan, signed prerequisites and immutable module ordering without a time cut.
+No-clock module release uses the existing full-gate/local-run guards and atomic
+local publication helpers, with module-specific signed evidence and final grant
+completion. Block open and land enforce release ordering; successful module
+landings run full gates and local delivery. Clock refresh publishes target-free
+reports, and closing all blocks preserves the grant until the final release.

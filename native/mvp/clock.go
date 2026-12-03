@@ -213,6 +213,9 @@ func RefreshClock(home, run string, now time.Time) (Clock, error) {
 	if err != nil {
 		return clock, err
 	}
+	if record.Get("mvp_no_clock") != nil {
+		return clock, NoClockRefresh(home, run, now)
+	}
 	if record.Get("mvp_approval") == nil && record.Get("autopilot_target") == nil {
 		return clock, nil
 	}

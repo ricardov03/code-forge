@@ -192,7 +192,7 @@ func TestB845TargetAndConfig(t *testing.T) {
 		if err := config.ValidateSchema(generated, ""); err != nil {
 			t.Fatalf("init template: %v", err)
 		}
-		cfg["mvp"] = section.Map()
+		cfg["mvp"] = generated["mvp"]
 		if e = config.ValidateSchema(cfg, ""); e != nil {
 			t.Fatalf("init clock template: %v", e)
 		}
@@ -219,6 +219,38 @@ func TestB845TargetAndConfig(t *testing.T) {
 }
 
 func TestB845CloseAndWorkerClock(t *testing.T) {
+	t.Run("worker-no-clock", func(t *testing.T) {
+		home, _ := b850Start(t)
+		if err := state.UpdateRun(home, "r-design", func(r *ledger.Object) error {
+			blocks := ledger.Object{}
+			for _, id := range []string{"B1", "B2", "B3"} {
+				blocks.Set(id, ledger.Object{{Key: "status", Value: "closed"}})
+			}
+			r.Set("blocks", blocks)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		loop := &worker.Loop{Runner: &worker.TicketRunner{Home: home, RunID: "r-design"}, Now: func() time.Time { return autopilotTestNow.Add(9 * time.Hour) }}
+		for i := 0; i < 2; i++ {
+			if err := loop.ExpiryCheck(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rows := b844Rows(t, home, "mvp.report")
+		if len(rows) != 2 {
+			t.Fatalf("no-clock worker must publish exactly two intervals: %v", rows)
+		}
+		for i, row := range rows {
+			if row["interval"] != float64(i+1) || row["no_clock"] != true || row["target"] != nil || row["total"] != float64(3) {
+				t.Fatalf("no-clock worker report %d: %v", i, row)
+			}
+		}
+		grant := blockObject(b850Record(t, home).Get("autopilot"))
+		if grant.Get("status") != "active" || len(b844Rows(t, home, "autopilot.expire")) != 0 || len(b844Rows(t, home, "mvp.at_risk")) != 0 || len(b844Rows(t, home, "mvp.overrun")) != 0 {
+			t.Fatalf("worker clock ended or alerted a no-clock run: %v", grant)
+		}
+	})
 	t.Run("close", func(t *testing.T) {
 		home, _ := b845Start(t, 24, []mvp.Story{{Block: "B1", Moscow: "Must", EstimateMin: 60}, {Block: "B2", Moscow: "Could", EstimateMin: 60}})
 		if err := state.UpdateRun(home, "r-design", func(r *ledger.Object) error {

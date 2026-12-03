@@ -257,6 +257,9 @@ func RunDone(record, grant ledger.Object) bool {
 	if !UntilDone(grant) {
 		return false
 	}
+	if record.Get("mvp_no_clock") != nil {
+		return record.Get("mvp_no_clock_done") == true
+	}
 	planned := Planned(record, grant)
 	if len(planned) == 0 {
 		return false
