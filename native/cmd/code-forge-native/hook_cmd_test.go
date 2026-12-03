@@ -70,6 +70,12 @@ func (f b1077Fixture) reviewer(t *testing.T, body string) {
 	}
 }
 
+func TestB1169HookFixtureLowDisk(t *testing.T) {
+	f := b1169LowDiskHookFixture(t)
+	f.cf(t, "run", "start", "--cwd", ".", "--run", "r-b1169-isolated")
+	f.cf(t, "run", "end", "--run", "r-b1169-isolated")
+}
+
 func TestB1077HookInstallAndSkip(t *testing.T) {
 	f := b1077Setup(t)
 	hook := filepath.Join(f.repo, ".git/hooks/pre-commit")

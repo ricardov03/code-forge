@@ -16,6 +16,11 @@ import (
 // 2 x land.min_free_gb (default 15) they trim Go build cache files unused for
 // 24 h; under land.min_free_gb they refuse with the next step.
 
+// Package-local seams let cmd tests fake disk measurements without shipping
+// environment overrides in the CLI.
+var diskCheck = diskguard.Check
+var diskFree = diskguard.Free
+
 // diskGuardMinGB is land.min_free_gb from the config; 0 turns the guard off.
 func diskGuardMinGB(cfg map[string]any) float64 {
 	if v, ok := blockMap(cfg["land"])["min_free_gb"].(float64); ok && v >= 0 {
@@ -46,7 +51,7 @@ func diskGuardCache() string {
 // diskGuard checks the disk that holds path. It prints a trim note to print
 // and returns the refusal ("" when the disk has room or cannot be measured).
 func diskGuard(cfg map[string]any, path string, print io.Writer) string {
-	result, err := diskguard.Check(path, diskGuardMinGB(cfg), diskGuardCache, time.Now())
+	result, err := diskCheck(path, diskGuardMinGB(cfg), diskGuardCache, time.Now())
 	if err != nil {
 		return ""
 	}
@@ -65,7 +70,7 @@ func doctorDiskRow(cfg map[string]any, path string) (doctorRow, bool) {
 	if min <= 0 {
 		return doctorRow{}, false
 	}
-	free, err := diskguard.Free(path)
+	free, err := diskFree(path)
 	if err != nil {
 		return doctorRow{}, false
 	}

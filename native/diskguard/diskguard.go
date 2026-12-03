@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -22,21 +21,24 @@ const DefaultMinGB = 15
 // theirs.
 const TrimAge = 24 * time.Hour
 
-// TestFreeEnv, when set to a number, is the free space in GB that Free
-// reports instead of asking the file system. Test binaries set it so a test
-// never depends on the machine's disk.
+// TestFreeEnv is retained for test harness compatibility. Product disk probes
+// do not read environment overrides.
 const TestFreeEnv = "CODE_FORGE_TEST_DISK_FREE_GB"
+
+// freeBytes is replaced only by tests in this package. A zero minimum skips
+// measurement entirely, so CLI fixtures need no environment override.
+var freeBytes = statfsFree
 
 const gb = 1000 * 1000 * 1000
 
 // Free is the space available to this user on the file system that holds
-// path, in bytes.
+// path, in bytes. Shipped binaries always use statfs; only package tests
+// replace the probe.
 func Free(path string) (uint64, error) {
-	if raw := os.Getenv(TestFreeEnv); raw != "" {
-		if v, err := strconv.ParseFloat(raw, 64); err == nil && v >= 0 {
-			return uint64(v * gb), nil
-		}
-	}
+	return freeBytes(path)
+}
+
+func statfsFree(path string) (uint64, error) {
 	var st syscall.Statfs_t
 	if err := syscall.Statfs(path, &st); err != nil {
 		return 0, err
@@ -87,14 +89,14 @@ func Check(path string, minGB float64, cache func() string, now time.Time) (Resu
 	if minGB <= 0 {
 		return r, nil
 	}
-	free, err := Free(path)
+	free, err := freeBytes(path)
 	if err != nil {
 		return r, err
 	}
 	if float64(free) < 2*minGB*gb && cache != nil {
 		r.Trimmed, r.Freed = TrimCache(cache(), TrimAge, now)
 		if r.Trimmed > 0 {
-			if free, err = Free(path); err != nil {
+			if free, err = freeBytes(path); err != nil {
 				return r, err
 			}
 		}

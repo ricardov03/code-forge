@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/diskguard"
 	"github.com/ricardov03/code-forge/native/procguard"
 )
 
@@ -64,6 +66,9 @@ levels:
     model: claude-fable-5-1
 review:
   min_tokens_out: 40
+# Temporary review/journey repos must not depend on the host's free disk.
+land:
+  min_free_gb: 0
 `
 
 // b553Binary is the test-built binary placed as a package would hold it
@@ -348,3 +353,79 @@ func TestB553ReviewRefusalsGo(t *testing.T) {
 
 // B561b: several files and test-like files run in Go; their cases moved to
 // b561b_test.go (Node goldens in testdata/b561b).
+
+// Keep the legacy B961 test harness input confined to the test binary. Shipped
+// child CLIs use real probes; their shared fixture disables the guard instead.
+func init() {
+	realFree, realCheck := diskFree, diskCheck
+	diskFree = func(path string) (uint64, error) {
+		value, err := strconv.ParseFloat(os.Getenv(diskguard.TestFreeEnv), 64)
+		if err == nil && value >= 0 {
+			return uint64(value * 1e9), nil
+		}
+		return realFree(path)
+	}
+	diskCheck = func(path string, min float64, cache func() string, now time.Time) (diskguard.Result, error) {
+		if value, err := strconv.ParseFloat(os.Getenv(diskguard.TestFreeEnv), 64); err != nil || value < 0 {
+			return realCheck(path, min, cache, now)
+		}
+		free, err := diskFree(path)
+		return diskguard.Result{Path: path, MinGB: min, FreeGB: float64(free) / 1e9, OK: min <= 0 || float64(free) >= min*1e9}, err
+	}
+}
+
+func TestB1169ReviewFixtureLowDisk(t *testing.T) {
+	original := diskFree
+	t.Cleanup(func() { diskFree = original })
+	diskFree = func(string) (uint64, error) { return 1_000_000_000, nil }
+	path := filepath.Join(t.TempDir(), "missing")
+	if row, ok := doctorDiskRow(nil, path); !ok || row.status != "FAIL" || !strings.Contains(row.detail, "1.0 GB") {
+		t.Fatalf("default doctor row with fake 1 GB: row=%+v ok=%v", row, ok)
+	}
+	repo := t.TempDir()
+	b460Write(t, filepath.Join(repo, ".code-forge.yml"), b553Config)
+	cfg, err := config.Load(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if min := diskGuardMinGB(cfg); min != 0 {
+		t.Fatalf("shared fixture minimum = %g, want 0", min)
+	}
+	if row, ok := doctorDiskRow(cfg, path); ok {
+		t.Fatalf("disabled fixture returned a disk row: %+v", row)
+	}
+}
+
+// b1169LowDiskHookFixture replaces the former child-env disk override. It
+// proves run start refuses fake low disk in-process, then checks the shared
+// fixture disables disk measurement before its real child CLI is started.
+func b1169LowDiskHookFixture(t *testing.T) b1077Fixture {
+	t.Helper()
+	original := diskCheck
+	t.Cleanup(func() { diskCheck = original })
+	diskCheck = func(path string, min float64, _ func() string, _ time.Time) (diskguard.Result, error) {
+		return diskguard.Result{Path: path, MinGB: min, FreeGB: 1, OK: min <= 1}, nil
+	}
+	t.Setenv("CODE_FORGE_RUN_ID", "")
+	repo := t.TempDir()
+	b460Write(t, filepath.Join(repo, ".code-forge.yml"), "version: 1\nprovider: anthropic\nproject:\n  slug: b1169\n"+b474Levels+"land:\n  min_free_gb: 15\n")
+	result := b508Run(t, nil, "run", "start", "--cwd", repo, "--run", "r-b1169-guard", "--worker-pid", strconv.Itoa(os.Getpid()))
+	if result.code != 1 || !strings.Contains(result.stderr+result.stdout, "disk guard: only 1.0 GB free") || !strings.Contains(result.stderr+result.stdout, "land.min_free_gb (15 GB)") {
+		t.Fatalf("run start on fake 1 GB with min 15: exit=%d stdout=%q stderr=%q", result.code, result.stdout, result.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(result.home, ".code-forge", "runs", "r-b1169-guard")); !os.IsNotExist(err) {
+		t.Fatalf("refused run created state: %v", err)
+	}
+	f := b1077Setup(t)
+	cfg, err := config.Load(f.repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if min := diskGuardMinGB(cfg); min != 0 {
+		t.Fatalf("shared hook fixture minimum = %g, want 0", min)
+	}
+	if refusal := diskGuard(cfg, f.repo, nil); refusal != "" {
+		t.Fatalf("shared hook fixture refused fake 1 GB: %s", refusal)
+	}
+	return f
+}

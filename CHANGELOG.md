@@ -66,6 +66,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Persist automatic found-work intake in the next-release backlog exactly once per fingerprint (B1089).
 - Accept Chrome's teardown watchdog after a successful rendered gallery or review proof and graceful cancellation, while retaining failures for missing results and other crashes (B1172).
+- Isolate shared hook and journey test repositories from host free disk and keep fake disk probes in test code, with deterministic low-disk guard regressions (B1169).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 - Review non-UTF-8 text with escaped bytes and an encoding notice, preserving real content hashes and byte-exact fix-loop snapshots (B1166).
