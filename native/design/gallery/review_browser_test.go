@@ -36,11 +36,23 @@ func reviewChrome(t *testing.T) context.Context {
 	}
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND"))
 	alloc, stop := chromedp.NewExecAllocator(context.Background(), opts...)
-	t.Cleanup(stop)
 	ctx, cancel := chromedp.NewContext(alloc)
-	t.Cleanup(cancel)
+	browserCtx := ctx
 	ctx, timeout := context.WithTimeout(ctx, 45*time.Second)
 	t.Cleanup(timeout)
+	t.Cleanup(func() {
+		// Close gracefully and wait for Chrome before TempDir removes the
+		// profile. Cancelling the allocator first can leave renderer writes
+		// racing profile cleanup, even after the parent process exits.
+		shutdown, done := context.WithTimeout(browserCtx, 10*time.Second)
+		err := chromedp.Cancel(shutdown)
+		done()
+		cancel()
+		stop()
+		if err != nil {
+			t.Errorf("close review browser: %v", err)
+		}
+	})
 	return ctx
 }
 func reviewEval(t *testing.T, ctx context.Context, script string) {
