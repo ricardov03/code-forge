@@ -32,6 +32,11 @@ waits on a second real consumer (plan §10.4, Q17).
 - Cancel queued review tickets newly excluded by a successful config reload, report their count, and preserve running reviews and other runs (B1129).
 
 - Skip model review for generated Go vendor trees identified by vendor/modules.txt, including nested modules, while preserving explicit exclusion lists (B1128).
+- Share the hook review timeout default between installation, help and command-reference metadata (B1145).
+
+- Build context packs from scratch Go binaries using checkout metadata without requiring an installed launcher (B1144).
+
+- Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

@@ -1450,7 +1450,13 @@ func initSetupFinish(st initSetupState, parsed initParsed, jsonMode bool, wiz *i
 	}
 	userNext := initMergeInto(userBase, userOver)
 	userText := ""
-	if len(initChangedPaths(userBase, userNext, "")) > 0 {
+	var userChanges []string
+	// Link scope may default to global; persisting user preferences requires
+	// the explicit user-scope flag, including in the terminal wizard.
+	if _, explicitGlobal := parsed.initLast("-g"); explicitGlobal {
+		userChanges = initChangedPaths(userBase, userNext, "")
+	}
+	if len(userChanges) > 0 {
 		if userText, err = initYAMLStringify(userNext, st.refs); err != nil {
 			return initSetupResult{}, hInitConfigShape
 		}
@@ -1462,7 +1468,7 @@ func initSetupFinish(st initSetupState, parsed initParsed, jsonMode bool, wiz *i
 		refreshModels: v.refreshModels, existingFile: existingFile, changeCount: changeCount,
 		configFile: configFile, configText: text, writeConfig: writeConfig,
 		links: links, source: source, version: version, scope: v.scope, method: v.method, harnessCount: len(v.harnesses),
-		userFile: userFile, userText: userText, engineStop: engineStop, engine: merged.Get("engine"),
+		userFile: userFile, userText: userText, userChanges: userChanges, engineStop: engineStop, engine: merged.Get("engine"),
 		pre: pre, secrets: secrets, tools: v.tools == "recommended", solo: ctx.solo, yesTools: initYesTools(parsed),
 		doctor: doctor,
 	}, 0
@@ -1494,6 +1500,7 @@ type initSetupResult struct {
 	harnessCount  int
 	userFile      string
 	userText      string
+	userChanges   []string
 	engineStop    bool
 	engine        any
 	// B548: the steps after the write
@@ -1618,6 +1625,9 @@ func initSetupRun(r initSetupResult) func(stdout, stderr io.Writer) int {
 						return err
 					}
 					wrote = append(wrote, r.userFile)
+					for _, key := range r.userChanges {
+						say("user config: " + key + " changed")
+					}
 				}
 				return nil
 			}()
