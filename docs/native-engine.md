@@ -1091,3 +1091,7 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 
 `architect packs list` and `architect packs show <stack> --answers <yaml> --json`
 run in Go and expose the embedded pack's deterministic selection.
+
+`mvp approve` runs in Go: owner terminal confirmation, signed plan/harden/design
+prerequisites, architecture validation and a frozen scope SHA/start/target.
+`autopilot start --mvp` validates the signed cut and approved In list (B844).

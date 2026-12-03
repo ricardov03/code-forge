@@ -107,3 +107,8 @@ category thresholds. Legacy run `budget.warning` rows count as the 80%
 warning. Crossing several thresholds at once records each. Reservations do
 not count as spent. The run still refuses new sessions at 100%, and each
 category retains its configured `stop_at` (even when below a warning).
+
+MVP scope approval (`mvp:approve`) is always on the fixed deny list. Only the
+owner runs `mvp approve` at a terminal with no active grant. Start with `--mvp`
+after approval: it verifies the exact signed scope SHA and takes its In list as
+planned blocks. A changed scope or a substituted `--blocks` list is refused.

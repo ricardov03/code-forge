@@ -7,6 +7,8 @@ waits on a second real consumer (plan §10.4, Q17).
 ## [Unreleased]
 
 ### Added
+
+- Approve exact MVP scopes once at an owner terminal, bind signed prerequisites and clock fields, and refuse changed autopilot scope (B844).
 - Fill design scope from every full-plan page and refuse MVP cuts until all designs have current owner approval (B1078).
 
 - Propose deterministic MVP cuts with dependency closure, bounded Must effort, walking-skeleton risks, portable scope JSON and an extensible native command family (B843).

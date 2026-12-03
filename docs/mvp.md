@@ -107,3 +107,23 @@ phase 2 deferrals and named risks. `walking_skeleton_missing: <activity>` means
 no In story covers that activity; `skeleton_ok` is false. Review that risk before
 approving the scope. `must_out` identifies Must work that exceeds the time box.
 Results preserve plan order and contain no clock-dependent data.
+
+## Approval
+
+The owner runs `code-forge mvp approve --run <r> --scope <mvp-scope.json>`
+at a terminal and confirms the displayed JSON, including In, Out and risks.
+There is no `--yes`. An active autopilot grant cannot approve scope.
+
+Before approval, record approved `plan` and `harden` outcomes with the existing
+`outcome record <outcome.json> --step <plan_sha>` workflow on this run. Use the
+full `plan_sha` from the cut as the step id. This binds the prerequisite evidence
+to that exact plan; host plan-mode approval alone is not a signed CLI record.
+`architect check` must pass, and `design approve` must have signed the current
+full-scope design outcome. Missing or stale prerequisites are named and refused.
+
+The signed `mvp.approved` row freezes the scope SHA, full scope, start and target
+(start + scope hours). Approval cannot reset an existing clock. Start delivery
+with `autopilot start --run <r> --mvp --until-done --delegate L2
+--allow close:routine`. MVP dispatch checks current scope bytes against the signed
+SHA and uses exactly the approved In blocks. Scope edits or a different block
+list refuse; only the owner may authorize a scope change.
