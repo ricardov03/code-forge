@@ -411,6 +411,11 @@ substitutions, input paths and subsequent reads remain checked. A code-forge inv
 invocation in the same script is checked independently. Repeated started/completed commands for
 one item id are checked once at their first command-bearing line (conflicting commands still
 get checked). Reads of `~/.code-forge/keys` and its contents are sensitive even without a `.key` suffix.
+Since B1178, decoded `zsh -lc` Python heredocs distinguish literal source/prose,
+membership-test needles and `.replace(...)` arguments (including escaped quotes
+around `.env`) from complete path operands. Python `open`/`Path` operands, dynamic
+expressions, shell substitutions and reads outside the heredoc remain checked.
+Unfinished heredocs retain the full path scan.
 Since B628, a log that is only the final result object of `claude -p --output-format json` (every
 non-empty line a JSON object with `type` `result` and a text `result`) is read as a Claude result
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the
