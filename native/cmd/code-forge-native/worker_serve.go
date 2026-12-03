@@ -414,13 +414,7 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 		o.err(fmt.Sprintf("worker: drained %d ticket(s)\n", done))
 		return 0, 0
 	}
-	loop.Idle = &worker.Idle{RepoRoot: runner.RepoRoot,
-		Activity: worker.ActivityDeps{Trees: map[string]string{}, ReadRows: runner.LedgerRows},
-		Hours: func() (float64, error) {
-			inForce, _ := runner.Settings()
-			return worker.IdleExitHours(inForce), nil
-		},
-		Record: runner.RunRecord, Row: runner.Ledger, Identity: identity}
+	loop.Idle = worker.NewLaneIdle(runner)
 	signals := make(chan os.Signal, 2)
 	stopSignals := workerSignals(signals)
 	go func() {

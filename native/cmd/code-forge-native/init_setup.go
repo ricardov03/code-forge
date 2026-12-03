@@ -1022,9 +1022,19 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"trivial", []key{{[]string{"enabled"}, true}}},
 		{"architecture", []key{{[]string{"file"}, initArchitectureDefaults().Get("file")}}},
 		{"memory", []key{{[]string{"enabled"}, true}, {[]string{"budget_lines"}, float64(40)}, {[]string{"age_after_runs"}, float64(20)}}},
+		{"worker", []key{{[]string{"idle_exit_minutes"}, float64(15)}}},
 	}
 	out := ledger.Object{}
 	for _, sec := range sections {
+		// Preserve hours-only configurations: inserting minutes would mask
+		// their explicit timeout, including an opt-out of zero.
+		if sec.name == "worker" {
+			_, hours := initField(ex, "worker", "idle_exit_hours")
+			_, minutes := initField(ex, "worker", "idle_exit_minutes")
+			if hours && !minutes {
+				continue
+			}
+		}
 		if v, present := initField(ex, sec.name); initKept(v, present) && !initIsMap(v) {
 			continue
 		}

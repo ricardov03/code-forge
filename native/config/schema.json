@@ -22,7 +22,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "idle_exit_hours": { "type": "number", "minimum": 0, "default": 24, "description": "Stop a worker after this many hours without run ledger activity, queued/running tickets or changed open worktrees. Checked at most once a minute. 0 disables idle exit and idle-run sweep classification." }
+        "idle_exit_minutes": { "type": "number", "minimum": 0, "description": "Stop a completed lane worker and its internal serve after this many idle minutes. Overrides idle_exit_hours; 0 disables. With minutes absent, explicit hours remains the fallback; with both absent, 15 minutes. Open or unknown blocks keep the worker alive." },
+        "idle_exit_hours": { "type": "number", "minimum": 0, "description": "Legacy completed-lane timeout in hours, used only when minutes is absent and hours is explicit. With both absent, the runtime uses 15 minutes. 0 disables idle exit. Sweep and doctor retain their legacy hours policy." }
       }
     },
     "native": {

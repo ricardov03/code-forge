@@ -1068,7 +1068,7 @@ Each worker writes one registry entry in `<repo>/.code-forge/workers/<pid>-<star
 (0700 directory, 0600 files), outside the ticket queue.
 The first worker also writes `queue/worker.json` for older readers. Its timer beats both files,
 and a clean stop removes its announcements. When no registered worker is live for an active run (it died, or left
-after `worker.idle_exit_hours`), `review-file` (enqueue with `--run`, `--wait`, `--wait-block`) and `run start --reattach`
+after `worker.idle_exit_minutes`), `review-file` (enqueue with `--run`, `--wait`, `--wait-block`) and `run start --reattach`
 start the run's worker as `run start --add-worker` does: the same lock, the same `review.workers` limit, the same pin,
 so four coders at once start one worker (B826). `worker_down` means that start failed too; the answer carries
 `start_error` and `fix: code-forge run start --add-worker --run <r>`. An ended run answers `worker_down` and starts nothing.
@@ -1090,9 +1090,15 @@ start time its pin recorded, and `workers` lists each pin with `pid`, `alive` an
 print `run <r>: no live worker; fix: code-forge run start --add-worker --run <r>` on stderr and
 `doctor` shows the same text as a `run-worker` WARN row.
 
-Forgotten workers exit after `worker.idle_exit_hours` without run activity (default 24, `0` disables);
-`sweep` and `doctor` flag idle workers, and `status` hints when all open branches are merged so
-you can end the run.
+After the last block closes or stops, the worker and its internal serve exit after
+`worker.idle_exit_minutes` without run activity (default 15; `0` disables). Explicit
+`worker.idle_exit_hours` remains the fallback when minutes is absent. Queued or
+running tickets and new run ledger rows defer exit. Open blocks, unknown block
+states and a run still awaiting its first block keep the worker alive. Each idle
+exit writes one signed `worker.idle_exit` row and removes the heartbeat;
+`review-file` automatically starts a replacement worker for the next ticket.
+`sweep` and `doctor` retain their legacy hours-based idle classification, and
+`status` hints when all open branches are merged so you can end the run.
 
 1. **Tools first.** The project's gates on that file. Red ⇒ `tools_red` back to the coder, no model review.
 2. **S1 scores risk** 0–3 (path rules first). Low confidence ⇒ S2 picks the depth.
