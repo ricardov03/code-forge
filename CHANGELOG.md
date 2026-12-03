@@ -15,6 +15,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Import validated design review sessions from files or stdin into append-only review files, with comments, intents and terminal signing instructions (B1065).
 - Review offline design grids, versions and comparisons with keyboard actions, resilient drafts and portable review JSON exports (B1064).
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes; prove themes with real-time browser polling and an isolated keychain (B1063).
+- Ship three frozen offline MVP briefs with hidden behavioural acceptance for persistent tasks, an authenticated notes API and exact-cent CSV reports; validate each against correct and broken fixtures (B1070).
+
+- Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding and versioned release results (B1069).
 
 ### Fixed
 

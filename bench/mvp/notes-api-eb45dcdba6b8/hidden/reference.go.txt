@@ -1,0 +1,150 @@
+// Reference fixture; never supplied to models.
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type Note struct {
+	ID   int    `json:"id"`
+	Text string `json:"text"`
+}
+type DB struct {
+	Next  int
+	Notes []Note
+}
+type Request struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Token  string `json:"token"`
+	Body   struct {
+		Text string `json:"text"`
+	} `json:"body"`
+}
+
+func main() {
+	db := flag.String("db", "", "store")
+	token := flag.String("token", "", "token")
+	flag.Parse()
+	if *db == "" || *token == "" {
+		fmt.Fprintln(os.Stderr, "db and token required")
+		os.Exit(2)
+	}
+	d := DB{Next: 1, Notes: []Note{}}
+	b, e := os.ReadFile(*db)
+	if e == nil {
+		if json.Unmarshal(b, &d) != nil {
+			fmt.Fprintln(os.Stderr, "invalid db")
+			os.Exit(2)
+		}
+	} else if !os.IsNotExist(e) {
+		os.Exit(2)
+	}
+	out := json.NewEncoder(os.Stdout)
+	reply := func(status int, body any) { out.Encode(map[string]any{"status": status, "body": body}) }
+	bad := func(status int) { reply(status, map[string]string{"error": "request rejected"}) }
+	scan := bufio.NewScanner(os.Stdin)
+	for scan.Scan() {
+		var q Request
+		if json.Unmarshal(scan.Bytes(), &q) != nil {
+			bad(400)
+			continue
+		}
+		if q.Method == "GET" && q.Path == "/health" {
+			reply(200, map[string]bool{"ok": true})
+			continue
+		}
+		if q.Token != *token {
+			bad(401)
+			continue
+		}
+		i := -1
+		collection := q.Path == "/notes"
+		if !collection {
+			if !strings.HasPrefix(q.Path, "/notes/") {
+				bad(404)
+				continue
+			}
+			id, e := strconv.Atoi(strings.TrimPrefix(q.Path, "/notes/"))
+			if e != nil || id < 1 {
+				bad(404)
+				continue
+			}
+			for k, n := range d.Notes {
+				if n.ID == id {
+					i = k
+					break
+				}
+			}
+			if i < 0 {
+				bad(404)
+				continue
+			}
+		}
+		var body any
+		status := 200
+		write := false
+		switch q.Method {
+		case "GET":
+			if collection {
+				body = d.Notes
+			} else {
+				body = d.Notes[i]
+			}
+		case "POST":
+			if !collection {
+				bad(405)
+				continue
+			}
+			text := strings.TrimSpace(q.Body.Text)
+			if text == "" {
+				bad(400)
+				continue
+			}
+			n := Note{d.Next, text}
+			d.Next++
+			d.Notes = append(d.Notes, n)
+			body = n
+			status = 201
+			write = true
+		case "PATCH":
+			if collection {
+				bad(405)
+				continue
+			}
+			text := strings.TrimSpace(q.Body.Text)
+			if text == "" {
+				bad(400)
+				continue
+			}
+			d.Notes[i].Text = text
+			body = d.Notes[i]
+			write = true
+		case "DELETE":
+			if collection {
+				bad(405)
+				continue
+			}
+			body = map[string]int{"deleted": d.Notes[i].ID}
+			d.Notes = append(d.Notes[:i], d.Notes[i+1:]...)
+			write = true
+		default:
+			bad(405)
+			continue
+		}
+		if write {
+			b, e := json.Marshal(d)
+			if e != nil || os.WriteFile(*db+".tmp", b, 0600) != nil || os.Rename(*db+".tmp", *db) != nil {
+				fmt.Fprintln(os.Stderr, "store error")
+				os.Exit(2)
+			}
+		}
+		reply(status, body)
+	}
+}

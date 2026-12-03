@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Trusted MVP driver report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "usd",
+    "fix_rounds",
+    "owner_interventions",
+    "audit_complete",
+    "transcript"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "usd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "fix_rounds": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "owner_interventions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "audit_complete": {
+      "const": true
+    },
+    "transcript": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
