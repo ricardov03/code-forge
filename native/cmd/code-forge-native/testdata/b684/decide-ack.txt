@@ -8,7 +8,7 @@ block B1 closed
 --- stderr
 --- new rows
 {"run":"r-b684","event":"agent_waivers.acked","block":"B1","digest":"<DIGEST>","count":1,"by":"human","tokens_source":null,"cost_source":null}
-{"run":"r-b684","event":"block.close","block":"B1","status":"complete","tokens_source":null,"cost_source":null}
+{"run":"r-b684","event":"block.close","block":"B1","status":"complete","commit":"<SHA>","base_sha":"<SHA>","owned_files":["sample.mjs"],"owned_kinds":null,"tokens_source":null,"cost_source":null}
 --- status closed
 --- ws/runs/r-b684.json
 {
