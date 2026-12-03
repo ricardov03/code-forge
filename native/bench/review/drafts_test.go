@@ -37,12 +37,12 @@ func TestB1076DraftsDeduplicateAndStayUnscored(t *testing.T) {
 	if err != nil || n != 2 {
 		t.Fatalf("drafts=%d error=%v", n, err)
 	}
-	entries, err := os.ReadDir(filepath.Join(dir, "drafts"))
+	entries, err := os.ReadDir(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "r"))
 	if err != nil || len(entries) != 2 {
 		t.Fatalf("draft files=%d %v", len(entries), err)
 	}
 	for _, entry := range entries {
-		raw, e := os.ReadFile(filepath.Join(dir, "drafts", entry.Name()))
+		raw, e := os.ReadFile(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "r", entry.Name()))
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -69,7 +69,7 @@ func TestB1076DraftsDeduplicateAndStayUnscored(t *testing.T) {
 }
 func TestB1076DraftsRejectSymlinkDirectory(t *testing.T) {
 	root := t.TempDir()
-	if err := os.Symlink(t.TempDir(), filepath.Join(root, "bench")); err != nil {
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, ".code-forge")); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := CaptureDrafts(root, b1076Events()); err == nil || n != 0 {

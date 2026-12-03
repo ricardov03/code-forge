@@ -20,18 +20,18 @@ import (
 	"github.com/ricardov03/code-forge/native/state"
 )
 
-const benchReviewUsage = "usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n"
+const benchReviewUsage = "usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]\n"
 
 var benchReviewHunks = regexp.MustCompile(`(?m)^(@@ -[0-9,]+ \+[0-9,]+ @@)`)
 
 func init() {
 	benchSubs["review"] = runBenchReview
-	helpCommands = append(helpCommands, helpEntry{name: "bench review", summary: "Measure reviewer precision, recall, cost and latency", options: []helpOption{{"--cases <dir>", "Frozen reviewer corpus directory"}, {"--models <a,b>", "Filter configured reviewer models"}, helpRunOption, helpJSONOption}})
-	helpRefs["bench review"] = helpRef{when: "Compare configured reviewer routes on frozen cases.", examples: []helpRefExample{helpRefEx("none", "bench review --help")}, related: []string{"bench", "review"}, flags: map[string]string{"--cases": "Frozen reviewer corpus directory", "--models": "Comma-separated configured model names"}, noJSONRun: "A full run calls real reviewer CLIs; use fake CLIs for offline tests."}
+	helpCommands = append(helpCommands, helpEntry{name: "bench review", summary: "Measure reviewer precision, recall, cost and latency", options: []helpOption{{"--drafts", "List unscored current and legacy drafts"}, {"--cases <dir>", "Frozen reviewer corpus directory"}, {"--models <a,b>", "Filter configured reviewer models"}, helpRunOption, helpJSONOption}})
+	helpRefs["bench review"] = helpRef{when: "Compare configured reviewer routes on frozen cases.", examples: []helpRefExample{helpRefEx("none", "bench review --help")}, related: []string{"bench", "review"}, flags: map[string]string{"--drafts": "List unscored drafts; --run filters their source run", "--cases": "Frozen reviewer corpus directory", "--models": "Comma-separated configured model names"}, noJSONRun: "A full run calls real reviewer CLIs; use fake CLIs for offline tests."}
 }
 func benchReviewError(err error) int { fmt.Fprintln(safeStderr, "bench review:", err); return 1 }
 func runBenchReview(args []string) int {
-	p, bad := cliParseFlags(args, cliSpec{values: []string{"cases", "models", "run"}, booleans: []string{"json", "help"}})
+	p, bad := cliParseFlags(args, cliSpec{values: []string{"cases", "models", "run"}, booleans: []string{"json", "help", "drafts"}})
 	if bad != "" || len(p.positionals) > 0 {
 		fmt.Fprint(safeStderr, benchReviewUsage)
 		return 2
@@ -45,6 +45,24 @@ func runBenchReview(args []string) int {
 		return benchReviewError(err)
 	}
 	root := config.ProjectRootFor(cwd)
+	if p.booleans["drafts"] {
+		if p.values["cases"] != "" || p.values["models"] != "" {
+			return benchReviewError(fmt.Errorf("--drafts cannot be combined with --cases or --models"))
+		}
+		drafts, err := reviewbench.LoadDrafts(root, p.values["run"])
+		if err != nil {
+			return benchReviewError(err)
+		}
+		if p.booleans["json"] {
+			return benchReviewJSON(struct {
+				Drafts []reviewbench.Draft `json:"drafts"`
+			}{drafts})
+		}
+		for _, draft := range drafts {
+			fmt.Fprintf(safeStdout, "%s %s %s %s\n", draft.Run, draft.Block, draft.File, draft.Template.ID)
+		}
+		return 0
+	}
 	cfg, err := config.Load(root)
 	if err != nil {
 		return benchReviewError(err)

@@ -14,15 +14,16 @@ func (w *TicketRunner) captureBenchDrafts(rows []any) {
 		if !ok {
 			continue
 		}
+		if run, _ := row["run"].(string); run != "" && run != w.RunID {
+			continue
+		}
 		switch row["event"] {
 		case "review.approved", "gate.red", "gate.done", "review.reverted":
-			valid := false
-			if row["run"] == w.RunID {
-				v, e := sign.VerifyRow(row, w.Key)
-				valid = e == nil && v.OK
-			} else {
-				valid = authenticatedBench(row)
+			if row["run"] != w.RunID {
+				continue
 			}
+			v, e := sign.VerifyRow(row, w.Key)
+			valid := e == nil && v.OK
 			if valid {
 				trusted = append(trusted, row)
 			}
