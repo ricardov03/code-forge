@@ -395,6 +395,13 @@ Since B1168, Go recognizes human-readable Codex exec banners and scans only the 
 records, including multiline shell commands. Prompt text, assistant prose and tool output do not
 produce rule breaks; hits retain the first command line's original number. Claude JSONL and
 unstructured plain-text scanning are unchanged. Prefer Codex `--json` for unambiguous boundaries.
+Since B1171, `block close --transcript <file>` also recognizes Codex JSONL after the lane log's
+leading `lane worktree: <path>` preamble and optional stdin banner. Executed `command_execution`
+items are checked through `command`; `aggregated_output`, agent messages and reasoning are ignored,
+even when they print a complete forbidden `exec` record or a sensitive path. Original physical
+line numbers are retained. Save pure `codex exec --json` stdout separately as `<lane>.jsonl` so
+unrecognized diagnostics cannot force a fallback to plain-text scanning. Human-readable logs retain
+the B1168/B1170 rules and cannot reliably distinguish printed command records from executed ones.
 Since B628, a log that is only the final result object of `claude -p --output-format json` (every
 non-empty line a JSON object with `type` `result` and a text `result`) is read as a Claude result
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the

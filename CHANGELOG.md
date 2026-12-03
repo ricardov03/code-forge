@@ -45,6 +45,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
 
 ### Fixed
+- Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).
+
+- Decode shell wrappers before scanning transcript paths so literal file-write heredocs do not trigger sensitive reads; retain real input paths and executable bodies (B1170).
 
 - Sign the selected Go test file’s content hash on assertion and stub proof rows so helper-only tests can inherit current caller coverage; legacy and stale hashes remain uncovered (B1167).
 - Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).

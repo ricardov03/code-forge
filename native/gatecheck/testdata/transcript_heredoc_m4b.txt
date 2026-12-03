@@ -1,0 +1,112 @@
+OpenAI Codex v0.171.0
+--------
+workdir: /work/m4b
+--------
+user
+B1170 regression sample
+codex
+exec
+/bin/zsh -lc "rg -n 'event.*open|event.*reopen' native/blockopen | head -20; cat > native/cmd/code-forge-native/config_fix_mvp_release.go <<'EOF'
+package main
+
+import (
+ \"github.com/ricardov03/code-forge/native/yamledit\"
+)
+
+// Each leaf is independent so upgrades preserve explicit release policy.
+func cfxMVPReleaseRules() []cfxRule {
+ rules:=[]cfxRule{}
+ for _,entry:=range []struct{ section,key string; value any }{{\"release\",\"tag\",\"mvp-1.0.0\"},{\"run_check\",\"command\",\"\"},{\"run_check\",\"timeout\",\"2m\"}} {
+  entry:=entry
+  rules=append(rules,cfxRule{
+   name:\"mvp-\"+entry.section+\"-\"+entry.key,reason:\"add MVP local release default\",byHand:\"add mvp.\"+entry.section+\".\"+entry.key,
+   applies:func(cfg map[string]any) bool {
+    value,present:=cfg[\"mvp\"]; if "'!present { return true }; m,ok:=value.(map[string]any); if !ok { return false }
+    value,present=m[entry.section]; if !present { return true }; section,ok:=value.(map[string]any); if !ok { return false }; _,has:=section[entry.key]; return !has
+   },
+   edit:func(text string)(string,error){ return yamledit.SetSpliceFirst(text,[]string{"mvp",entry.section,entry.key},entry.value) },
+   expect:func(cfg map[string]any){ m,_:=cfg["mvp"].(map[string]any); if m==nil { m=map[string]any{};cfg["mvp"]=m }; section,_:=m[entry.section].(map[string]any);if section==nil { section=map[string]any{};m[entry.section]=section };section[entry.key]=entry.value },
+   hint:func(map[string]any)string{return "MVP release uses mvp."+entry.section+"."+entry.key},
+  })
+ }
+ return rules
+}
+EOF
+python3 - <<'"'PY'
+from pathlib import Path
+p=Path('native/cmd/code-forge-native/config_fix.go')
+s=p.read_text().replace('cfxMVPClockRules()...)...)','append(cfxMVPClockRules(), cfxMVPReleaseRules()...)...)...)')
+p.write_text(s)
+p=Path('native/cmd/code-forge-native/init_yaml.go')
+s=p.read_text().replace('{Key: \"at_risk_factor\", Value: 1.2}}','{Key: \"at_risk_factor\", Value: 1.2}, {Key: \"release\", Value: ledger.Object{{Key: \"tag\", Value: \"mvp-1.0.0\"}}}, {Key: \"run_check\", Value: ledger.Object{{Key: \"command\", Value: \"\"}, {Key: \"timeout\", Value: \"2m\"}}}}')
+p.write_text(s)
+p=Path('native/cmd/code-forge-native/init_setup.go')
+s=p.read_text().replace('{[]string{\"at_risk_factor\"}, initMVPDefaults().Get(\"at_risk_factor\")}}}', '{[]string{\"at_risk_factor\"}, initMVPDefaults().Get(\"at_risk_factor\")}, {[]string{\"release\", \"tag\"}, \"mvp-1.0.0\"}, {[]string{\"run_check\", \"command\"}, \"\"}, {[]string{\"run_check\", \"timeout\"}, \"2m\"}}}')
+p.write_text(s)
+for name in ['native/config/schema.json','schema/code-forge.schema.json']:
+ p=Path(name);s=p.read_text().replace('\"at_risk_factor\": {\"type\": \"number\", \"exclusiveMinimum\": 0, \"default\": 1.2}', '''\"at_risk_factor\": {\"type\": \"number\", \"exclusiveMinimum\": 0, \"default\": 1.2},
+        \"release\": {\"type\": \"object\", \"additionalProperties\": false, \"properties\": {
+          \"tag\": {\"type\": \"string\", \"minLength\": 1, \"default\": \"mvp-1.0.0\", \"description\": \"Local MVP release tag; never pushed.\"}
+        }},
+        \"run_check\": {\"type\": \"object\", \"additionalProperties\": false, \"properties\": {
+          \"command\": {\"type\": \"string\", \"default\": \"\", \"description\": \"Shell command that exits successfully when the app runs locally. Configure before release; empty refuses.\"},
+          \"timeout\": {\"type\": \"string\", \"minLength\": 1, \"default\": \"2m\", \"description\": \"Positive Go duration bounding the local run check.\"}
+        }}''');p.write_text(s)
+p=Path('examples/mvp.yml');s=p.read_text()+'''  release:
+    tag: mvp-1.0.0
+  run_check:
+    # Replace with your app's local smoke command. It must exit when verified.
+    command: \"\"
+    timeout: 2m
+''';p.write_text(s)
+p=Path('docs/mvp.md');p.write_text(p.read_text()+'''
+## Release
+
+Configure "'`mvp.release.tag` (default `mvp-1.0.0`) and `mvp.run_check.command`
+before starting the run. The check is a shell command in the project root that
+exits zero when the application runs locally. `mvp.run_check.timeout` is a
+positive Go duration (default `2m`). The empty default command refuses release;
+set a real local smoke check for your project. The run'"'s frozen configuration
+supplies these settings.
+
+Run "'`code-forge mvp release --run <r> [--json]` after every approved In block
+has landed in this repository'"'s history and one full gate run is green for the
+current content and gate configuration. Partial, skipped, flaky and stale test
+runs cannot authorize release. A reopened block must land again. Use a clean
+branch with a local Git author identity and an unused tag name.
+
+The local check runs first, with a timeout; a failing check creates no release
+commit or tag and leaves the CHANGELOG untouched. A successful check must leave
+the repository clean and HEAD unchanged. Release then adds a dated CHANGELOG
+section listing each In block and its landed commit subject, preserves existing
+sections, commits only that file and atomically creates the local tag with the
+branch update. It signs one "'`mvp.released` row with the scope hash, commit, tag
+and block ids. `--json` prints `tag`, `commit` and `blocks`.
+
+The delegate can release during an active grant. Release never pushes or runs a
+deployment command. Repeating an already signed release refuses. This command
+has no knowledge of code-forge'"'s own npm release workflow.
+''')
+p=Path('skill/references/mvp.md');p.write_text(p.read_text()+'''
+## Release
+
+After all approved In blocks land, obtain a full green gate run on current
+content, then run "'`mvp release --run <r> [--json]`. Configure the run'"'s
+"'`mvp.release.tag` (default `mvp-1.0.0`), `mvp.run_check.command` (required local
+smoke command) and `mvp.run_check.timeout` (positive duration, default `2m`).
+The delegate may release. A failing check creates no release commit or tag.
+Success adds a dated CHANGELOG section, a local commit and tag, and signed
+`mvp.released` evidence. Never push or deploy as part of MVP delivery.
+'"''')
+p=Path('docs/native-engine.md');p.write_text(p.read_text()+'''
+"'`mvp release` runs in Go (B848): signed scope/landing and full-gate guards,
+a bounded local smoke check, CHANGELOG generation, atomic local branch/tag
+publication and a signed `mvp.released` row. It never pushes or deploys.
+'"''')
+p=Path('README.md');s=p.read_text();pos=s.find('\\n## ');s=s[:pos]+'''\\nFor local MVP delivery, [MVP mode](docs/mvp.md#release) includes
+"'`code-forge mvp release --run <r>`: landed scope, full green gates, a local run
+check, CHANGELOG, commit and local tag.'"\\n'''+s[pos:];p.write_text(s)
+p=Path('CHANGELOG.md');s=p.read_text().replace('### Added\\n','### Added\\n\\n- Release approved landed MVP scope locally with full-gate evidence, a bounded run check, CHANGELOG commit, atomic local tag and signed delivery record (B848).\\n',1);p.write_text(s)
+PY
+GOMAXPROCS=4 gofmt -w native/mvp/release.go native/cmd/code-forge-native/mvp_release.go native/cmd/code-forge-native/mvp_release_b848_test.go native/cmd/code-forge-native/config_fix_mvp_release.go native/cmd/code-forge-native/config_fix.go native/cmd/code-forge-native/init_yaml.go native/cmd/code-forge-native/init_setup.go
+GOMAXPROCS=4 go -C native run ./cmd/cf-gotest native/cmd/code-forge-native/mvp_release_b848_test.go" in /Users/ricardov/Code/Herd/SEISIGMA/coder-forge/.claude/worktrees/cf/m4b
