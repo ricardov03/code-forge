@@ -28,3 +28,9 @@ release in `bench/results/<version>.json`; existing results cannot be overwritte
 Publish the date, version, sample count and excluded attempts with any rate.
 B1079 can use the same brief and adapter protocol for `/code-forge mvp` through
 `mvp release`, counting owner actions only after the initial scope approval.
+
+The frozen corpus has three choices: `task-cli-c3da463d97f8` (durable CRUD),
+`notes-api-eb45dcdba6b8` (authenticated JSON-lines API), and
+`expense-cli-0521e08741b5` (CSV reporting). Each brief is self-contained and asks
+for README/public tests. Hidden reference fixtures validate the acceptance only;
+never give them to the coding workflow. Keep old ids when adding revised briefs.

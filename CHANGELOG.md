@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Ship three frozen offline MVP briefs with hidden behavioural acceptance for persistent tasks, an authenticated notes API and exact-cent CSV reports; validate each against correct and broken fixtures (B1070).
+
 - Measure frozen MVP briefs through a trusted unattended driver with external SHA-locked acceptance, read-deny/audit voiding and versioned release results (B1069).
 
 ### Fixed

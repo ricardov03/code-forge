@@ -1,0 +1,96 @@
+// Reference fixture; never supplied to models.
+package main
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"reflect"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Group struct {
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+	Total    int64  `json:"total_cents"`
+}
+type Summary struct {
+	Count  int     `json:"count"`
+	Total  int64   `json:"total_cents"`
+	Groups []Group `json:"by_category"`
+}
+
+func fail() { fmt.Fprintln(os.Stderr, "invalid input"); os.Exit(2) }
+func main() {
+	input := flag.String("input", "", "CSV")
+	category := flag.String("category", "", "filter")
+	flag.Parse()
+	if *input == "" || len(flag.Args()) != 0 {
+		fail()
+	}
+	filtered := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "category" {
+			filtered = true
+		}
+	})
+	f, e := os.Open(*input)
+	if e != nil {
+		fail()
+	}
+	defer f.Close()
+	r := csv.NewReader(f)
+	header, e := r.Read()
+	if e != nil || !reflect.DeepEqual(header, []string{"date", "category", "amount"}) {
+		fail()
+	}
+	pattern := regexp.MustCompile(`^-?[0-9]+\.[0-9]{2}$`)
+	groups := map[string]Group{}
+	sum := Summary{Groups: []Group{}}
+	for {
+		row, e := r.Read()
+		if e == io.EOF {
+			break
+		}
+		if e != nil || len(row) != 3 {
+			fail()
+		}
+		if _, e = time.Parse("2006-01-02", row[0]); e != nil {
+			fail()
+		}
+		name := strings.TrimSpace(row[1])
+		if name == "" || !pattern.MatchString(row[2]) {
+			fail()
+		}
+		amount, e := strconv.ParseInt(strings.ReplaceAll(row[2], ".", ""), 10, 64)
+		if e != nil || amount > 1000000000 || amount < -1000000000 {
+			fail()
+		}
+		if filtered && name != *category {
+			continue
+		}
+		g := groups[name]
+		g.Category = name
+		g.Count++
+		g.Total += amount
+		groups[name] = g
+		sum.Count++
+		sum.Total += amount
+	}
+	keys := []string{}
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		sum.Groups = append(sum.Groups, groups[k])
+	}
+	json.NewEncoder(os.Stdout).Encode(sum)
+}

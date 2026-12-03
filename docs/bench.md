@@ -29,6 +29,27 @@ proxy/sumdb disabled, no Docker, and a two-minute build/execution budget after
 the coding deadline. Corpus suites must use only the standard library and no
 network. A suite compile failure voids the attempt.
 
+### Frozen corpus
+
+| Id | MVP | Acceptance exercises |
+| --- | --- | --- |
+| `task-cli-c3da463d97f8` | Persistent task CRUD CLI | ids, Unicode titles, ordered list, completion, deletion, rejected writes and restart persistence |
+| `notes-api-eb45dcdba6b8` | Authenticated durable notes API over JSON lines | authorization, CRUD, malformed-line recovery, error statuses and restart persistence without sockets |
+| `expense-cli-0521e08741b5` | CSV expense report CLI | quoted fields, exact cents, refunds, sorted groups, filters, invalid rows and input preservation |
+
+All three use Go and the standard library, no dependencies, network or Docker.
+Each public brief includes the full interface and asks for a README and public
+tests. `hidden/accept.go` scores runtime behaviour; `hidden/reference.go.txt` is a
+correct deterministic fixture used only by the corpus-validation test. Neither
+hidden file goes into the coding project. All correct fixtures pass and a broken
+executable fails each suite; those checks are not real-model benchmark results.
+The brief names and hashes are frozen. To revise scope, add a newly hashed id
+and retain the previous case so historical release results remain comparable.
+
+For B1079, choose one id with `--id` and use the trusted adapter for the complete
+`/code-forge mvp` flow. The JSON-lines API deliberately needs no listening port,
+so both validation and future unattended runs remain offline-capable.
+
 ### Trusted driver protocol
 
 `--driver` names one executable, without shell interpolation or arguments. The
