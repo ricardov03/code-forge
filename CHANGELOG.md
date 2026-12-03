@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Decode shell wrappers before scanning transcript paths so literal file-write heredocs do not trigger sensitive reads; retain real input paths and executable bodies (B1170).
+
 - Scan human-readable Codex exec command records without false rule breaks from prompts or tool output, preserving executed command hits and line numbers (B1168).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).

@@ -1157,6 +1157,16 @@ var (
 // quoted echo/printf arguments into plans/), and the words where the home-relative spelling
 // counts. Unknown syntax returns the whole command (fail closed).
 func transcriptPathText(command string) (string, []string) {
+	if prefix, script, ok := transcriptShellScript(command); ok {
+		text, words := transcriptPathScript(script)
+		return prefix + text, append(jsFields(prefix), words...)
+	}
+	return transcriptPathScript(command)
+}
+
+// transcriptPathScript parses one shell script. Nested wrappers stay whole rather
+// than recursively hiding text whose shell expansion we have not established.
+func transcriptPathScript(command string) (string, []string) {
 	type word struct {
 		text          string
 		start, end    int
@@ -1628,47 +1638,60 @@ func shellBreak(s string, i int) bool {
 	return jsSpaceAt(s, i) > 0 || strings.IndexByte(";|&()<>", s[i]) >= 0
 }
 
+// transcriptShellScript decodes one quoted shell -c argument for both command
+// and path rules. Dynamic expansion or trailing shell text stays fail closed.
+func transcriptShellScript(command string) (prefix, script string, ok bool) {
+	m := shellWrapperRe.FindStringSubmatchIndex(command)
+	if m == nil {
+		return "", "", false
+	}
+	open := command[m[2]]
+	quote := open
+	var parts strings.Builder
+	i := m[1]
+	for i < len(command) {
+		char := command[i]
+		i++
+		if char == quote {
+			other := byte('"')
+			if quote == '"' {
+				other = '\''
+			}
+			if i < len(command) && command[i] == other {
+				quote = command[i]
+				i++
+				continue
+			}
+			if quote != open || jsTrim(command[i:]) != "" {
+				return "", "", false
+			}
+			return command[:m[1]-1], parts.String(), true
+		}
+		if quote == '"' && char == '\\' && i < len(command) && strings.IndexByte("\"\\$`\n", command[i]) >= 0 {
+			escaped := command[i]
+			i++
+			if escaped != '\n' {
+				parts.WriteByte(escaped)
+			}
+		} else {
+			if quote == '"' && (char == '`' || char == '$' && i < len(command) && command[i] == '(') {
+				return "", "", false
+			}
+			parts.WriteByte(char)
+		}
+	}
+	return "", "", false
+}
+
 // transcriptCommandText is Node's transcriptCommandText: one sh/bash -c wrapper decoded, and
 // node/python/ruby/perl heredoc bodies and quoted eval bodies without a spawn word blanked, for
 // the command and contains rules only. Unknown or unfinished syntax returns the command whole.
 func transcriptCommandText(command string, unwrapShell bool) string {
 	if unwrapShell {
-		if m := shellWrapperRe.FindStringSubmatchIndex(command); m != nil {
-			open := command[m[2]]
-			quote := open
-			var parts strings.Builder
-			i := m[1]
-			for i < len(command) {
-				char := command[i]
-				i++
-				if char == quote {
-					other := byte('"')
-					if quote == '"' {
-						other = '\''
-					}
-					if i < len(command) && command[i] == other {
-						quote = command[i]
-						i++
-						continue
-					}
-					if quote != open || jsTrim(command[i:]) != "" {
-						return command
-					}
-					return command[:m[1]-1] + transcriptCommandText(parts.String(), false)
-				}
-				if quote == '"' && char == '\\' && i < len(command) && strings.IndexByte("\"\\$`\n", command[i]) >= 0 {
-					escaped := command[i]
-					i++
-					if escaped != '\n' {
-						parts.WriteByte(escaped)
-					}
-				} else {
-					if quote == '"' && (char == '`' || char == '$' && i < len(command) && command[i] == '(') {
-						return command
-					}
-					parts.WriteByte(char)
-				}
-			}
+		if prefix, script, ok := transcriptShellScript(command); ok {
+			return prefix + transcriptCommandText(script, false)
+		}
+		if shellWrapperRe.MatchString(command) {
 			return command
 		}
 	}
