@@ -1101,3 +1101,7 @@ MVP soft delivery clocks run in Go (B845): `autopilot start --target`, signed
 `mvp.overrun` rows. Block-close publication refreshes the burn line; worker ticks
 refresh clock state and binnacle files without a status read. Config init,
 schemas and the upgrade fixer support `mvp.report_hours` and `mvp.at_risk_factor`.
+
+`mvp status --run <r> [--json]` runs in Go and rebuilds the elapsed/target,
+done/In, expected/actual burn, at-risk proposal, ETA and estimate-source view
+from signed MVP approval and current block state (B846).

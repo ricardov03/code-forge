@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
+
 - Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).
 - Approve exact MVP scopes once at an owner terminal, bind signed prerequisites and clock fields, and refuse changed autopilot scope (B844).
 - Fill design scope from every full-plan page and refuse MVP cuts until all designs have current owner approval (B1078).

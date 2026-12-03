@@ -148,3 +148,15 @@ blocks and excludes Must blocks. Only the owner can change approved scope;
 the clock never applies its proposal. At the target with work left,
 `mvp.overrun` records the remaining blocks and a new ETA once; work and periodic
 reports continue. See [the config example](../examples/mvp.yml).
+
+## Status
+
+Run `code-forge mvp status --run <r> [--json]` for one screen: at-risk
+alert and proposed drops first, elapsed / target hours, done / In blocks,
+expected versus actual burn, ETA and the approved estimate source. JSON exposes
+the same facts as `elapsed_hours`, `target_hours`, `done`, `total`,
+`expected_done`, `at_risk`, `proposed_drop`, `eta` and `estimate_source`, plus
+the target timestamp and remaining work. Facts are rebuilt from signed approval
+and current block completion, rather than a cached status snapshot. Reading
+status does not approve or change scope. A run without signed `mvp.approved`
+evidence exits 1 with `not an MVP run`.

@@ -57,3 +57,9 @@ on this run; architecture must pass and the current full design must have its
 signed owner outcome. Use `autopilot start --mvp --until-done` for the approved
 In list. Current scope bytes must match the signed SHA. Never approve or trim
 scope as the delegate; `mvp:approve` is a fixed deny scope.
+
+## Status
+
+Use `mvp status --run <r> [--json]` to read the signed MVP's elapsed/target
+hours, done/In, burn line, at-risk proposal, ETA and estimate source. No signed
+`mvp.approved` row means exit 1 (`not an MVP run`). Only the owner changes scope.
