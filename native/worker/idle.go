@@ -254,3 +254,23 @@ func RunActivityAt(record ledger.Object, runID string, d ActivityDeps) (float64,
 	}
 	return latest, nil
 }
+
+// IdleExitMinutes selects the lane idle timeout. An explicit minutes key wins,
+// including zero. Existing hours-only configurations retain their exact delay;
+// configurations with neither key use fifteen minutes. IdleExitHours remains
+// the legacy helper for callers explicitly using the old policy.
+func IdleExitMinutes(cfg map[string]any) float64 {
+	w, _ := cfg["worker"].(map[string]any)
+	if raw, present := w["idle_exit_minutes"]; present {
+		if m, ok := raw.(float64); ok && !math.IsNaN(m) && !math.IsInf(m, 0) && m >= 0 {
+			return m
+		}
+		return 15
+	}
+	if raw, present := w["idle_exit_hours"]; present {
+		if h, ok := raw.(float64); ok && !math.IsNaN(h) && !math.IsInf(h, 0) && h >= 0 {
+			return h * 60
+		}
+	}
+	return 15
+}

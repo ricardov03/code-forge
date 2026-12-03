@@ -360,7 +360,7 @@ code-forge run start --run demo-1
 ```
 
 For brief mode, use the start command in step 5 instead.
-After a worker stops (it died, or left after `worker.idle_exit_hours`), one command starts its replacement and pins it:
+After a worker stops (it died, or left after `worker.idle_exit_minutes` (default 15 minutes; explicit hours-only configs keep `worker.idle_exit_hours`)), one command starts its replacement and pins it:
 
 ```sh
 code-forge run start --reattach --run demo-1

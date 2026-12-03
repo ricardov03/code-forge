@@ -10,7 +10,6 @@ package worker
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -140,20 +139,8 @@ func (w *TicketRunner) readRows() ([]any, error) {
 	if w.ReadRows != nil {
 		return w.ReadRows()
 	}
-	// a nodeIOError is kept: the routing step (B90) and the route rows name it
-	lines, err := w.ledgerLines()
-	if err != nil {
-		return nil, err
-	}
-	rows := []any{}
-	for _, l := range lines {
-		v, err := ledger.ParseRow(l)
-		if err != nil {
-			return nil, unsupported("ledger line JSON.parse throws on")
-		}
-		rows = append(rows, v)
-	}
-	return rows, nil
+	rows, _, err := w.cachedLedgerViews()
+	return rows, err
 }
 
 // readObjects is readRows with each row's key order kept (the fix loop's
@@ -180,23 +167,11 @@ func (w *TicketRunner) readObjects() ([]ledger.Object, error) {
 		}
 		return out, nil
 	}
-	lines, err := w.ledgerLines()
+	_, objects, err := w.cachedLedgerViews()
 	if err != nil {
 		return nil, keepHandover(err)
 	}
-	for _, l := range lines {
-		if !json.Valid(l) {
-			return nil, unsupported("ledger line JSON.parse throws on")
-		}
-		v, err := ledger.ParseOrdered(l)
-		if err != nil {
-			return nil, unsupported("ledger row decode")
-		}
-		if o, ok := v.(ledger.Object); ok {
-			out = append(out, o)
-		}
-	}
-	return out, nil
+	return objects, nil
 }
 
 // ledgerLines are the complete lines of the rotations in numeric order,

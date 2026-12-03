@@ -1,0 +1,7 @@
+# Completed lanes release their worker and internal serve after fifteen idle minutes.
+worker:
+  idle_exit_minutes: 15 # 0 disables; fractional minutes are allowed
+# Legacy hours-only configurations retain that timeout when minutes is absent:
+# worker:
+#   idle_exit_hours: 0.25
+# review-file automatically restarts an exited worker when a new ticket arrives.
