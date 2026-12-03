@@ -257,6 +257,10 @@ func Approved(home, run string, record ledger.Object) (Approval, error) {
 	if !signed {
 		return a, fmt.Errorf("MVP approval has no matching signed evidence")
 	}
+	a, err = ApplyScopeDrops(a, rows)
+	if err != nil {
+		return a, err
+	}
 	root, _ := record.Get("workspace").(string)
 	if filepath.IsAbs(a.ScopePath) || a.ScopePath == ".." || strings.HasPrefix(filepath.Clean(a.ScopePath), ".."+string(filepath.Separator)) {
 		return a, fmt.Errorf("invalid approved scope path")

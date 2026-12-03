@@ -57,3 +57,20 @@ on this run; architecture must pass and the current full design must have its
 signed owner outcome. Use `autopilot start --mvp --until-done` for the approved
 In list. Current scope bytes must match the signed SHA. Never approve or trim
 scope as the delegate; `mvp:approve` is a fixed deny scope.
+
+## Status
+
+Use `mvp status --run <r> [--json]` to read the signed MVP's elapsed/target
+hours, done/In, burn line, at-risk proposal, ETA and estimate source. No signed
+`mvp.approved` row means exit 1 (`not an MVP run`). Only the owner changes scope.
+
+## Drop
+
+Only the owner at a terminal outside a managed session may use
+`mvp drop --run <r> --block <id,...> [--reason <text>]`. Never drop as the
+delegate: `scope:drop` is fixed-denied. The owner confirms all listed transitive
+dependents together. Dropped blocks leave the active planned queue and move to
+Out, phase 2, in the scope JSON/Markdown. One signed `mvp.scope_drop` revision
+records the prior/new scope SHA and reason without restarting the clock.
+Autopilot restart and worker clock ticks read the signed revision chain, so
+dropped blocks stay out of the queue, remaining estimates and drop proposals.

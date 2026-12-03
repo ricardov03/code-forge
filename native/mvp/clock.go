@@ -70,6 +70,13 @@ func ClockRows(record ledger.Object, rows []map[string]any, now time.Time) (Cloc
 			a = next
 		}
 	}
+	if a.ScopeSHA != "" {
+		var err error
+		a, err = ApplyScopeDrops(a, rows)
+		if err != nil {
+			return c, nil, err
+		}
+	}
 	if a.ScopeSHA == "" {
 		// A plain --target uses the signed grant's planned list, never its expiry.
 		grant := obj(record.Get("autopilot"))
