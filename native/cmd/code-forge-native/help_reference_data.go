@@ -619,7 +619,7 @@ var helpRefs = map[string]helpRef{
 	},
 	"lane start": {
 		when:     "In a clean lane branch at the newest combine tip: pin the base and start a brief run with a frozen block limit (lane.max_blocks defaults to 2; --max-blocks overrides), named Go gates and no lane landing.",
-		flags:    map[string]string{"--base": "The newest combine tip (main when no combine is open); HEAD must equal this commit.", "--cwd": "The existing clean lane checkout; blocks use proof.isolation: export."},
+		flags:    map[string]string{"--base": "The newest combine tip (main when no combine is open); HEAD must equal this commit.", "--cwd": "The existing clean lane checkout; blocks use proof.isolation: export.", "--max-blocks": "Maximum distinct blocks the lane may open; frozen at start. Defaults to lane.max_blocks (2)."},
 		related:  []string{"run status", "block open", "block close", "block land"},
 		examples: []helpRefExample{helpRefEx("none", "lane start --help")},
 	},
