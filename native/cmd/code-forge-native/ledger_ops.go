@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	reviewbench "github.com/ricardov03/code-forge/native/bench/review"
 	"github.com/ricardov03/code-forge/native/canon"
 	"github.com/ricardov03/code-forge/native/childreg"
 	"github.com/ricardov03/code-forge/native/jsonx"
@@ -320,6 +322,48 @@ func ledgerCIOutcome(args []string, slug string, failed func(string) ledgerResul
 		return ledgerHandedOver(hLedgerRowsFormat)
 	}
 	return ledgerResult{out: "recorded outcome for PR #" + ledgerJSString(pr) + ": " + ci + "\n"}
+}
+
+// ledgerCaptureReviewDrafts authenticates historical evidence before calling the
+// shared draft collector. fresh is the row just successfully appended by this
+// command; ordinary gate failures and git-scan outcomes need not be signed.
+func ledgerCaptureReviewDrafts(root, dir, slug string, fresh ledger.Object) error {
+	rows, err := ledger.ReadAllRows(dir, slug)
+	if err != nil {
+		return err
+	}
+	trusted := []any{}
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch row["event"] {
+		case "review.approved", "gate.red", "gate.done", "review.reverted":
+			run, _ := row["run"].(string)
+			mac, _ := row["mac"].(string)
+			if run == "" || len(mac) != 64 {
+				continue
+			}
+			expected, err := state.SignRow(os.Getenv("HOME"), run, ledger.ObjectFromMap(row))
+			if err != nil {
+				continue
+			}
+			want, _ := expected.Get("mac").(string)
+			if subtle.ConstantTimeCompare([]byte(mac), []byte(want)) == 1 {
+				trusted = append(trusted, row)
+			}
+		case "outcome":
+			if row["outcome"] == "reverted" && row["outcome_source"] == "git" {
+				trusted = append(trusted, row)
+			}
+		}
+	}
+	if fresh != nil {
+		trusted = append(trusted, fresh.Map())
+	}
+	_, err = reviewbench.CaptureDrafts(root, trusted)
+	return err
 }
 
 // ----- outcome --scan-git -----
@@ -733,8 +777,12 @@ func ledgerScanGit(args []string, slug string, failed func(string) ledgerResult)
 		if already[key] {
 			continue
 		}
-		if _, err := ledger.AppendObject(dir, slug, row, ledger.DefaultRotateAtBytes); err != nil {
+		_, err := ledger.AppendObject(dir, slug, row, ledger.DefaultRotateAtBytes)
+		if err != nil {
 			return ledgerHandedOver(hLedgerRowsFormat) // Node dedupes rows already written
+		}
+		if err := ledgerCaptureReviewDrafts(root, dir, slug, nil); err != nil {
+			fmt.Fprintf(safeStderr, "ledger outcome: warning: reviewer drafts: %s\n", err)
 		}
 		already[key] = true
 		written++
