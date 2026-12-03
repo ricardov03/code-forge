@@ -208,21 +208,35 @@ func TestB848Config(t *testing.T) {
 	if fixed.unsafe != "" || fixed.loadErr != "" {
 		t.Fatalf("fixer %v", fixed)
 	}
+	if fixed.after != b791Fixed || len(fixed.applied) != 0 {
+		t.Fatalf("fixer added optional release defaults: %s", fixed.after)
+	}
 	cfg, _, err := config.ParseTextOrdered(fixed.after, "old.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, _ := cfg["mvp"].(map[string]any)
-	rel, _ := m["release"].(map[string]any)
-	check, _ := m["run_check"].(map[string]any)
-	if rel["tag"] != "mvp-1.0.0" || check["command"] != "" || check["timeout"] != "2m" {
-		t.Fatalf("release defaults %v", m)
+	if _, present := m["release"]; present {
+		t.Fatalf("fixer added release policy %v", m)
+	}
+	if _, present := m["run_check"]; present {
+		t.Fatalf("fixer added run check policy %v", m)
 	}
 	if err := config.ValidateSchema(cfg, ""); err != nil {
 		t.Fatal(err)
 	}
 	if again := cfxRun("old.yml", fixed.after); again.after != fixed.after {
 		t.Fatal("non-idempotent fixer")
+	}
+	for _, policy := range []string{
+		"  release:\n    tag: custom # keep\n",
+		"  run_check:\n    command: echo ok # keep\n",
+		"  run_check:\n    timeout: 5m # keep\n",
+	} {
+		original := b791Fixed + policy
+		if got := cfxRun("old.yml", original); got.after != original || got.unsafe != "" || got.loadErr != "" || len(got.applied) != 0 || len(got.left) != 0 {
+			t.Fatalf("fixer changed explicit policy: %+v", got)
+		}
 	}
 	side := b527Go(t, []string{"--no-interaction", "--skip-doctor", "--no-jev"}, nil)
 	if side.code != 0 {
@@ -237,8 +251,9 @@ func TestB848Config(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, _ = generated["mvp"].(map[string]any)
-	check, _ = m["run_check"].(map[string]any)
-	if check["timeout"] != "2m" {
+	rel, _ := m["release"].(map[string]any)
+	check, _ := m["run_check"].(map[string]any)
+	if rel["tag"] != "mvp-1.0.0" || check["command"] != "" || check["timeout"] != "2m" {
 		t.Fatalf("init release defaults %v", m)
 	}
 }

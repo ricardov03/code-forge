@@ -49,6 +49,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Preserve optional MVP release configuration during upgrades, recognize public MVP handover commands, keep command summaries concise and align regressions with MVP flags, delegate scope and binary review contracts (B1179).
+
 - Record runnable MVP next/status help and JSON refusal examples, refresh the complete command reference, and correct the phase 2 run flag (B1175).
 - Share heredoc path filtering across Codex transcript modes, exempt help invocations from coder command-prefix rules, deduplicate item events and retain real command and signing-key read violations (B1173).
 - Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).

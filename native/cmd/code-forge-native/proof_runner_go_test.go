@@ -40,7 +40,13 @@ func TestB995GoProof(t *testing.T) {
 				w := func(rel, s string) { b462Write(t, filepath.Join(repo, rel), []byte(s), 0o644) }
 				w("go.mod", "module example.invalid/proof\n\ngo 1.22\n")
 				w("lib/value.go", "package value\nfunc Value() int { return "+c.base+" }\n")
-				w("lib/helper_test.go", "package value\nvar want = 0\n")
+				helperBase := "0"
+				if c.name == "not-red" {
+					// B1174 also proves repaired fixtures. A GUARD needs
+					// passing source AND helper assertions at the base.
+					helperBase = "1"
+				}
+				w("lib/helper_test.go", "package value\nvar want = "+helperBase+"\n")
 				w("lib/unrelated_test.go", "package value\nimport \"testing\"\nfunc TestUnrelated(t *testing.T) { t.Fatal(\"must not run\") }\n")
 				body := fmt.Sprintf(`package value
 import ("os"; "path/filepath"; "strings"; "testing")

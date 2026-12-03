@@ -18,7 +18,7 @@ const mvpNextUsage = "usage: code-forge mvp next --run <r> [--json]\n"
 
 func init() {
 	mvpSubs["next"] = runMVPNext
-	helpCommands = append(helpCommands, helpEntry{name: "mvp next", summary: "Promote released MVP Out work to normal levels behind full L2 debt reviews", options: []helpOption{{"--run <r>", "Released MVP run to promote"}, {"--json", "Print the phase 2 pipeline, plan path and hardening debt"}}})
+	helpCommands = append(helpCommands, helpEntry{name: "mvp next", summary: "Promote MVP Out work with full L2 debt reviews", options: []helpOption{{"--run <r>", "Released MVP run to promote"}, {"--json", "Print the phase 2 pipeline, plan path and hardening debt"}}})
 	helpRefs["mvp next"] = helpRef{when: "Continue a locally released MVP using the Out list and the approved full plan.", related: []string{"mvp release", "block land", "review-file"}, flags: map[string]string{"--run": "Active run with signed MVP release evidence.", "--json": "Print pipeline entries, generated block plan path and queued L2 hardening debt."}, exits: map[int]string{1: "Run has no signed MVP release or its approved plan is unavailable."}, examples: []helpRefExample{helpRefEx("none", "mvp next --help"), helpRefEx("run", "mvp next --run {run} --json")}}
 	// Keep the land barrier beside the MVP command. Wrap the registered handler
 	// so single and batch land, including fallback paths, share the same check.

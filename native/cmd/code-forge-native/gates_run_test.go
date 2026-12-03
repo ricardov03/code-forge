@@ -28,6 +28,7 @@ func TestGatesProcess(t *testing.T) {
 }
 
 func TestGatesChangedTextOnlyAffectedGates(t *testing.T) {
+	t.Setenv("CODE_FORGE_RUN_ID", "")
 	for _, baseline := range []string{"missing", "stale", "shared", "unsafe-move", "oversized"} {
 		t.Run(baseline, func(t *testing.T) {
 			root := t.TempDir()
@@ -136,7 +137,8 @@ func TestGatesChangedTextOnlyAffectedGates(t *testing.T) {
 				test := run(true)[0]
 				// B404: the change is not text-only, and --changed never widens
 				// to the full suite; with no selected test the test gate skips.
-				if test.Gate != "test" || !test.OK || !test.Skipped || test.Reused || test.Reason != "import_graph" || test.Scope != "related" || test.Stdout != "" {
+				// B1092 reports empty selections explicitly without executing.
+				if test.Gate != "test" || !test.OK || !test.Skipped || test.Reused || test.Reason != "import_graph" || test.Scope != "related" || test.Stdout != "no tests selected for test: skipped\n" || len(test.Argv) != 0 || test.FullStamp != "" {
 					t.Fatalf("%s: want an import_graph selection instead of text_only or a full suite, got %+v", baseline, test)
 				}
 				return
@@ -164,7 +166,7 @@ func TestGatesChangedTextOnlyAffectedGates(t *testing.T) {
 			// A subsequent code edit must invalidate the text-only decision.
 			write("engine.go", "// changed\n")
 			// B404: it selects by import graph, never the full suite.
-			if test := run(true)[0]; !test.Skipped || test.Reused || test.Reason != "import_graph" || test.Stdout != "" || len(test.Argv) != 0 {
+			if test := run(true)[0]; !test.OK || !test.Skipped || test.Reused || test.Reason != "import_graph" || test.Stdout != "no tests selected for test: skipped\n" || len(test.Argv) != 0 || test.FullStamp != "" {
 				t.Fatalf("mixed code change: want an import_graph selection and no full suite, got %+v", test)
 			}
 		})

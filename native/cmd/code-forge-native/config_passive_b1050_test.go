@@ -26,7 +26,8 @@ func TestB1050PassiveFrozenAndConfig(t *testing.T) {
 	if review.Get("session_timeout_s") != float64(200) {
 		t.Fatalf("recovery timeout not applied: %v", retained)
 	}
-	old := b791Old + "  passive: [notes/**] # owner paths\n"
+	// B845 added a trailing MVP section to the shared fixture.
+	old := strings.Replace(b791Old, "review:\n", "review:\n  passive: [notes/**] # owner paths\n", 1)
 	_, repo := smallProject(t, old)
 	file := filepath.Join(repo, ".code-forge.yml")
 	checkSmallCases(t, []smallCase{{[]string{"config", "fix"}, 0, b791Fix + file + ": fixed (1 rule); run code-forge validate to check it\n", ""}})

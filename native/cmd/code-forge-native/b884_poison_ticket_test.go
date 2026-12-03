@@ -21,7 +21,8 @@ import (
 // launched by `bash -c 'code-forge run start --add-worker --run <r>'` met a
 // ticket Go cannot serve and died in silence; the ticket stayed queued, so
 // every new worker died on it again (the poison loop). Here the built binary
-// serves one block with a good file and a file Go cannot review (not UTF-8):
+// serves one block with a good file and a file Go cannot review (binary):
+// B1166 supports non-UTF-8 text, so a NUL byte now exercises the poison case.
 // the worker stays alive, the bad ticket is closed as unsupported with the
 // signed row, the good one is approved, block ready names the reason and the
 // fix; a forced stop leaves the signed worker.exit row and the worker log,
@@ -221,8 +222,8 @@ func TestB884CustomerPoisonTicketKeepsTheWorker(t *testing.T) {
 	}
 	pid := workers[0]
 
-	// One good file, one file Go cannot review (not UTF-8), the bad one first.
-	f.must(t, `echo world >> a.txt; printf 'caf\351\n' >> b.txt`)
+	// One good file, one binary file Go cannot review, the bad one first.
+	f.must(t, `echo world >> a.txt; printf 'caf\000\n' >> b.txt`)
 	f.must(t, "code-forge review-file b.txt --block B1 --run "+run+" >/dev/null")
 	f.must(t, "code-forge review-file a.txt --block B1 --run "+run+" >/dev/null")
 	queue := filepath.Join(f.repo, ".code-forge", "queue")
@@ -245,13 +246,13 @@ func TestB884CustomerPoisonTicketKeepsTheWorker(t *testing.T) {
 		reason, _ := done["reason"].(string)
 		statuses[status] = reason
 	}
-	if !strings.Contains(statuses["unsupported"], "not UTF-8") || len(statuses) != 2 {
+	if !strings.Contains(statuses["unsupported"], "binary (NUL byte)") || len(statuses) != 2 {
 		t.Fatalf("done statuses %v", statuses)
 	}
 	rows := b884Ledger(t, f.home)
 	unsupported, approved := 0, 0
 	for _, row := range rows {
-		if row["event"] == "review.unsupported" && row["file"] == "b.txt" && row["block"] == "B1" && row["run"] == run && strings.Contains(row["reason"].(string), "not UTF-8") && row["mac"] != nil {
+		if row["event"] == "review.unsupported" && row["file"] == "b.txt" && row["block"] == "B1" && row["run"] == run && strings.Contains(row["reason"].(string), "binary (NUL byte)") && row["mac"] != nil {
 			unsupported++
 		}
 		if row["event"] == "review.approved" && row["file"] == "a.txt" {
@@ -263,7 +264,7 @@ func TestB884CustomerPoisonTicketKeepsTheWorker(t *testing.T) {
 	}
 	_, ready, readyErr := f.sh(t, "code-forge block ready B1 --run "+run)
 	text := ready + readyErr
-	if !strings.Contains(text, "unreviewed b.txt") || !strings.Contains(text, "the Go worker could not review it: ") || !strings.Contains(text, "not UTF-8") ||
+	if !strings.Contains(text, "unreviewed b.txt") || !strings.Contains(text, "the Go worker could not review it: ") || !strings.Contains(text, "binary (NUL byte)") ||
 		!strings.Contains(text, "fix: code-forge review-file b.txt --block B1 --run "+run+" once the cause is fixed") || strings.Contains(text, "worker.down") {
 		t.Fatalf("block ready with a live worker:\n%s", text)
 	}
