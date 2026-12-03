@@ -4329,7 +4329,7 @@
         {
           "command": "code-forge config fix --dry-run",
           "exit": 0,
-          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -38,0 +39,8 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\n+  release:\n+    tag: mvp-1.0.0\n+  run_check:\n+    command: \"\"\n+    timeout: 2m\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\n…"
+          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -20,1 +21,1 @@\n-harnesses: [claude]\n+harnesses: [ claude ]\n@@ -24,1 +25,1 @@\n-  test: [sh, test/a.test.sh]\n+  test: [ sh, test/a.test.sh ]\n@@ -38,0 +40,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n…"
         }
       ],
       "exit_codes": [
@@ -8159,7 +8159,7 @@
         {
           "command": "code-forge mvp --help",
           "exit": 0,
-          "output": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: approve, cut, drop, next, release, start, status\n\nAvailable commands:\n  mvp approve  Approve an exact MVP scope and start its soft clock (owner)\n  mvp cut      Write a deterministic dependency-closed MVP scope\n  mvp drop     Drop MVP blocks and their dependents after owner confirmation (owner)\n  mvp next     Promote released MVP Out work to normal levels behind full L2 debt reviews\n  mvp release  Release landed MVP scope locally after full gates and a run check\n  mvp start    Approve the whole plan for delivery module by module without a target (owner)\n  mvp status   Show MVP clock, progress, risk and ETA in one screen\n…"
+          "output": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: approve, cut, drop, next, release, start, status\n\nAvailable commands:\n  mvp approve  Approve an exact MVP scope and start its soft clock (owner)\n  mvp cut      Write a deterministic dependency-closed MVP scope\n  mvp drop     Drop MVP blocks and their dependents after owner confirmation (owner)\n  mvp next     Promote MVP Out work with full L2 debt reviews\n  mvp release  Release landed MVP scope locally after full gates and a run check\n  mvp start    Approve whole-plan delivery module by module without a clock (owner)\n  mvp status   Show MVP clock, progress, risk and ETA in one screen\n…"
         }
       ],
       "exit_codes": [
@@ -8371,7 +8371,7 @@
     },
     {
       "name": "mvp next",
-      "purpose": "Promote released MVP Out work to normal levels behind full L2 debt reviews.",
+      "purpose": "Promote MVP Out work with full L2 debt reviews.",
       "when": "Continue a locally released MVP using the Out list and the approved full plan.",
       "owner_only": false,
       "hidden": false,
@@ -8397,7 +8397,7 @@
         {
           "command": "code-forge mvp next --help",
           "exit": 0,
-          "output": "Description:\n  Promote released MVP Out work to normal levels behind full L2 debt reviews\n\nUsage:\n  usage: code-forge mvp next --run <r> [--json]\n\nOptions:\n  --run <r>   Released MVP run to promote\n  --json      Print the phase 2 pipeline, plan path and hardening debt\n  -h, --help  Show this help"
+          "output": "Description:\n  Promote MVP Out work with full L2 debt reviews\n\nUsage:\n  usage: code-forge mvp next --run <r> [--json]\n\nOptions:\n  --run <r>   Released MVP run to promote\n  --json      Print the phase 2 pipeline, plan path and hardening debt\n  -h, --help  Show this help"
         },
         {
           "command": "code-forge mvp next --run <run> --json",
@@ -8445,7 +8445,7 @@
     },
     {
       "name": "mvp start",
-      "purpose": "Approve the whole plan for delivery module by module without a target.",
+      "purpose": "Approve whole-plan delivery module by module without a clock.",
       "when": "Owner approves whole-project scope at a terminal after plan, hardening, architecture and full design approval.",
       "owner_only": true,
       "hidden": false,
@@ -8478,7 +8478,7 @@
         {
           "command": "code-forge mvp start --help",
           "exit": 0,
-          "output": "Description:\n  Approve the whole plan for delivery module by module without a target (owner)\n\nUsage:\n  usage: code-forge mvp start --no-clock --plan <plan> --run <r>\n\nOptions:\n  --no-clock     Deliver all activities without a time cut\n  --plan <plan>  Full approved and hardened plan\n  --run <r>      Active run\n  -h, --help     Show this help"
+          "output": "Description:\n  Approve whole-plan delivery module by module without a clock (owner)\n\nUsage:\n  usage: code-forge mvp start --no-clock --plan <plan> --run <r>\n\nOptions:\n  --no-clock     Deliver all activities without a time cut\n  --plan <plan>  Full approved and hardened plan\n  --run <r>      Active run\n  -h, --help     Show this help"
         }
       ],
       "exit_codes": [

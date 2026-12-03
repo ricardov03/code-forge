@@ -25,6 +25,7 @@ review:
   cache: true
   passive: []
   max_rounds_low_risk: 2
+  machine_parallel: 4
   second_provider: openai
   second_levels:
     L2:

@@ -3159,19 +3159,19 @@ Exit 0. Output:
 ```text
 --- <repo>/.code-forge.yml
 +++ <repo>/.code-forge.yml (fixed)
-@@ -38,0 +39,8 @@
+@@ -18,0 +19,1 @@
++  machine_parallel: 4
+@@ -20,1 +21,1 @@
+-harnesses: [claude]
++harnesses: [ claude ]
+@@ -24,1 +25,1 @@
+-  test: [sh, test/a.test.sh]
++  test: [ sh, test/a.test.sh ]
+@@ -38,0 +40,3 @@
 +mvp:
 +  report_hours: 4
 +  at_risk_factor: 1.2
-+  release:
-+    tag: mvp-1.0.0
-+  run_check:
-+    command: ""
-+    timeout: 2m
 would fix mvp-report_hours (add MVP soft-clock default)
-  MVP clock uses mvp.report_hours
-would fix mvp-at_risk_factor (add MVP soft-clock default)
-  MVP clock uses mvp.at_risk_factor
 …
 ```
 
@@ -6628,9 +6628,9 @@ Available commands:
   mvp approve  Approve an exact MVP scope and start its soft clock (owner)
   mvp cut      Write a deterministic dependency-closed MVP scope
   mvp drop     Drop MVP blocks and their dependents after owner confirmation (owner)
-  mvp next     Promote released MVP Out work to normal levels behind full L2 debt reviews
+  mvp next     Promote MVP Out work with full L2 debt reviews
   mvp release  Release landed MVP scope locally after full gates and a run check
-  mvp start    Approve the whole plan for delivery module by module without a target (owner)
+  mvp start    Approve whole-plan delivery module by module without a clock (owner)
   mvp status   Show MVP clock, progress, risk and ETA in one screen
 …
 ```
@@ -6826,7 +6826,7 @@ Options:
 
 ### mvp next
 
-Promote released MVP Out work to normal levels behind full L2 debt reviews
+Promote MVP Out work with full L2 debt reviews
 
 ```text
 usage: code-forge mvp next --run <r> [--json]
@@ -6853,7 +6853,7 @@ Exit 0. Output:
 
 ```text
 Description:
-  Promote released MVP Out work to normal levels behind full L2 debt reviews
+  Promote MVP Out work with full L2 debt reviews
 
 Usage:
   usage: code-forge mvp next --run <r> [--json]
@@ -6901,7 +6901,7 @@ Prints one JSON line: an object with these keys.
 
 ### mvp start
 
-Approve the whole plan for delivery module by module without a target
+Approve whole-plan delivery module by module without a clock
 
 ```text
 usage: code-forge mvp start --no-clock --plan <plan> --run <r>
@@ -6931,7 +6931,7 @@ Exit 0. Output:
 
 ```text
 Description:
-  Approve the whole plan for delivery module by module without a target (owner)
+  Approve whole-plan delivery module by module without a clock (owner)
 
 Usage:
   usage: code-forge mvp start --no-clock --plan <plan> --run <r>
