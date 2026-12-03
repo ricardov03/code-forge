@@ -5406,7 +5406,7 @@ In a clean lane branch at the newest combine tip: pin the base and start a brief
 | `--base <combine-tip>` | string | not set | The newest combine tip (main when no combine is open); HEAD must equal this commit. |
 | `--cwd <dir>` | path | not set | The existing clean lane checkout; blocks use proof.isolation: export. |
 | `--run <id>` | string | not set | Run id (r-...). |
-| `--max-blocks <n>` | number | not set |  |
+| `--max-blocks <n>` | number | not set | Maximum distinct blocks the lane may open; frozen at start. Defaults to lane.max_blocks (2). |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
 

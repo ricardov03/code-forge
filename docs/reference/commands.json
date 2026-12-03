@@ -6778,7 +6778,7 @@
           "value": "<n>",
           "type": "number",
           "default": "not set",
-          "meaning": ""
+          "meaning": "Maximum distinct blocks the lane may open; frozen at start. Defaults to lane.max_blocks (2)."
         },
         {
           "name": "--engine",
