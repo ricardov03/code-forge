@@ -28,7 +28,14 @@ without a Chrome binary skips with a clear message; Ubuntu CI supplies Chrome.
 A skip is not release proof. Set `GALLERY_REQUIRE_CHROME=1` for a release proof
 run to fail if Chrome is missing. B1063 uses chromedp real-time polling for
 iframe theme messages, including real dark token colours and the Canvas
-fallback, and requires Chrome to exit successfully. Its isolated mock keychain
+fallback, and requires Chrome to exit successfully, with one exception: a
+teardown watchdog is logged and tolerated after a rendered result and graceful
+cancellation, provided the output contains no separate crash diagnostic.
+The watchdog regressions launch real Chrome directly, then simulate that
+diagnostic at the observed-exit boundary after a successful shutdown. This
+keeps the fixture portable across Linux and macOS while preserving failures for
+missing results, failed cancellation and other nonzero exits.
+The isolated mock keychain
 avoids native keychain teardown hanging under a fresh macOS test HOME; real-time
 polling avoids virtual time exhausting the theme timer before iframe replies.
 Normal developer runs retain the required clear skip.

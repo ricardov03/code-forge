@@ -3,9 +3,7 @@ package gallery
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"testing"
 )
 
@@ -43,7 +41,11 @@ func TestBrowserExitDecision(t *testing.T) {
 // Exercise the existing browser helper, so fixture proof can restore its base
 // implementation without depending on the new exit-decision symbols.
 func TestGalleryProofTeardownWatchdog(t *testing.T) {
-	watchdogChrome(t)
+	if os.Getenv("B1185_GALLERY_CHILD") != "1" {
+		watchdogChrome(t)
+		watchdogBrowserChild(t, "B1185_GALLERY_CHILD", "TestGalleryProofTeardownWatchdog")
+		return
+	}
 	p := filepath.Join(t.TempDir(), "page.html")
 	if err := os.WriteFile(p, []byte("<!doctype html><body>Rendered</body>"), 0644); err != nil {
 		t.Fatal(err)
@@ -56,28 +58,9 @@ func TestGalleryProofTeardownWatchdog(t *testing.T) {
 
 func watchdogChrome(t *testing.T) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("watchdog wrapper requires a POSIX shell")
-	}
-	chrome := ""
-	for _, candidate := range []string{os.Getenv("CHROME_BIN"), "google-chrome", "chromium", "chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"} {
-		if path, err := exec.LookPath(candidate); err == nil {
-			chrome = path
-			break
-		}
-	}
-	if chrome == "" {
-		if os.Getenv("GALLERY_REQUIRE_CHROME") == "1" {
-			t.Fatal("Chrome required for teardown watchdog regression")
-		}
-		t.Skip("Chrome binary unavailable: teardown watchdog regression skipped")
-	}
-	t.Setenv("B1172_REAL_CHROME", chrome)
-	wrapper := filepath.Join(t.TempDir(), "b1172-chrome")
-	// Preserve real crashes; inject only the post-shutdown diagnostic and exit.
-	script := "#!/bin/sh\n\"$B1172_REAL_CHROME\" \"$@\"\nstatus=$?\nif [ \"$status\" -ne 0 ]; then exit \"$status\"; fi\nprintf '%s\\n' 'Teardown watchdog expired; recording dump and terminating.' >&2\nexit 1\n"
-	if err := os.WriteFile(wrapper, []byte(script), 0755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("CHROME_BIN", wrapper)
+	// Keep the real Chrome launcher and its exit state. A shell interposed
+	// here can exit unsuccessfully on Linux before emitting the diagnostic.
+	// Inject at the observed-exit boundary instead, after validating shutdown.
+	// An environment seam also reaches the isolated review-browser child.
+	t.Setenv("GALLERY_TEST_TEARDOWN_WATCHDOG", "1")
 }

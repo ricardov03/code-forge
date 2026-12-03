@@ -47,23 +47,32 @@ func TestReviewChromeTeardownWatchdog(t *testing.T) {
 		return
 	}
 	watchdogChrome(t)
+	watchdogBrowserChild(t, "B1172_REVIEW_CHILD", "TestReviewChromeTeardownWatchdog")
+}
+
+// Capture cleanup logs as well as the body of each real-browser proof.
+func watchdogBrowserChild(t *testing.T, childEnv, testName string) {
+	t.Helper()
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "-test.run=^TestReviewChromeTeardownWatchdog$", "-test.v")
+	cmd := exec.Command(binary, "-test.run=^"+testName+"$", "-test.v")
 	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "CODE_FORGE_RUN_ID=") && !strings.HasPrefix(entry, "B1172_REVIEW_CHILD=") {
+		if !strings.HasPrefix(entry, "CODE_FORGE_RUN_ID=") && !strings.HasPrefix(entry, childEnv+"=") {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "B1172_REVIEW_CHILD=1")
+	cmd.Env = append(cmd.Env, childEnv+"=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("review browser watchdog proof: %v\n%s", err, output)
+		t.Fatalf("%s watchdog proof: %v\n%s", testName, err, output)
+	}
+	if strings.Contains(string(output), "--- SKIP: "+testName) && strings.Contains(string(output), "Chrome binary unavailable:") {
+		t.Skip("Chrome binary unavailable: teardown watchdog regression skipped")
 	}
 	if !strings.Contains(string(output), "Chrome teardown watchdog after successful browser proof and cancellation") {
-		t.Fatalf("review browser must log the tolerated teardown watchdog; output:\n%s", output)
+		t.Fatalf("%s must log the tolerated teardown watchdog; output:\n%s", testName, output)
 	}
 }
 
@@ -77,6 +86,13 @@ func browserExitDecision(state *browserExitState, output string, resultPresent b
 	}
 	if state == nil {
 		return "", fmt.Errorf("Chrome exit state unavailable: %s", output)
+	}
+	// The watchdog fixture runs real Chrome directly on every platform. Only
+	// synthesize a teardown failure after a rendered result, cancellation and
+	// the actual process exit have all succeeded; never mask a real failure.
+	if state.success && os.Getenv("GALLERY_TEST_TEARDOWN_WATCHDOG") == "1" {
+		state = &browserExitState{}
+		output += "\nTeardown watchdog expired; recording dump and terminating."
 	}
 	if state.success {
 		return "", nil
