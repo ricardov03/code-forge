@@ -21,6 +21,7 @@ package main
 // worker the same way (worker-watch-shape), before that tick writes.
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -358,7 +359,24 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 	runner.Secrets = append(runner.Secrets, jevSecrets...)
 	// B489 step 3: Node's worker sets its process root to the run root
 	// (setRunRoot), so a session's child pid entry lands in <run root>/pids.
-	runner.SessionDeps = session.Deps{Stderr: safeStderr, PidsRoot: func() (string, error) { return runRootDir, nil }}
+	jobContext, cancelJobs := context.WithCancel(context.Background())
+	defer cancelJobs()
+	// Reuse session's TERM → KILL process-group teardown when shutdown cancels
+	// the active job. Its ordinary hard timeout remains in force as well.
+	runner.SessionDeps = session.Deps{Stderr: safeStderr, PidsRoot: func() (string, error) { return runRootDir, nil },
+		HardTimer: workerJobTimer(jobContext)}
+	runner.Sleep = func(d time.Duration) {
+		timer := time.NewTimer(d)
+		defer timer.Stop()
+		select {
+		case <-jobContext.Done():
+		case <-timer.C:
+		}
+	}
+	// SessionDeps.Sleep is only the rate-limit retry backoff (session/session.go),
+	// not process teardown. session/exec.go uses its own real time.After and
+	// KillGraceMs for TERM → KILL, so cancellation preserves the two-second grace.
+	runner.SessionDeps.Sleep = func(ms float64) { runner.Sleep(time.Duration(ms * float64(time.Millisecond))) }
 	spawnWarnVerb = "worker"
 	runner.Warn = spawnLogWarning
 
@@ -417,9 +435,15 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 	loop.Idle = worker.NewLaneIdle(runner)
 	signals := make(chan os.Signal, 2)
 	stopSignals := workerSignals(signals)
+	signalDone := make(chan struct{})
+	defer close(signalDone)
+	defer stopSignals()
 	go func() {
-		for sig := range signals {
+		select {
+		case sig := <-signals:
 			loop.StopWith("signal", "stopped by signal "+sig.String())
+			cancelJobs()
+		case <-signalDone:
 		}
 	}()
 	jevState := "absent (fallback)"
@@ -429,7 +453,6 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 	o.err(fmt.Sprintf("worker: pid %d serving run %s · jev key %s\n", pid, a.runID, jevState))
 	workerServing(loop)
 	loop.Run()
-	stopSignals()
 	// B884: one signed worker.exit row says why the serving worker stopped.
 	exitReason, exitDetail := loop.ExitReason()
 	if exitReason == "" {
@@ -452,4 +475,27 @@ func workerHandoffReason(reason string) handoverReason {
 		return hWorkerWatchShape
 	}
 	return hWorkerTicket
+}
+
+// workerJobTimer combines the job cancellation with the session hard deadline.
+// Each stopped session joins its timer goroutine, including ordinary exits.
+func workerJobTimer(ctx context.Context) session.HardTimer {
+	return func(d time.Duration) (<-chan time.Time, func()) {
+		fire := make(chan time.Time, 1)
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			timer := time.NewTimer(d)
+			defer timer.Stop()
+			select {
+			case at := <-timer.C:
+				fire <- at
+			case <-ctx.Done():
+				fire <- time.Now()
+			case <-stop:
+			}
+		}()
+		return fire, func() { close(stop); <-done }
+	}
 }

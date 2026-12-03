@@ -101,12 +101,18 @@ func (w *TicketRunner) pooled(id string, cfg map[string]any, spawn func(review.S
 		return spawn
 	}
 	return func(in review.SpawnOpts) (ledger.Object, error) {
+		if w.Stopping != nil && w.Stopping() {
+			return ledger.Object{{Key: "status", Value: "unavailable"}, {Key: "reason", Value: "worker-stopping"}}, nil
+		}
 		c := in.Cfg
 		if c == nil {
 			c = cfg
 		}
 		release := w.Pool.AcquireSession(id, SessionProvider(c, in.Level))
 		defer release()
+		if w.Stopping != nil && w.Stopping() {
+			return ledger.Object{{Key: "status", Value: "unavailable"}, {Key: "reason", Value: "worker-stopping"}}, nil
+		}
 		in.Cfg = w.Pool.SessionCfg(c)
 		return spawn(in)
 	}

@@ -1090,6 +1090,11 @@ start time its pin recorded, and `workers` lists each pin with `pid`, `alive` an
 print `run <r>: no live worker; fix: code-forge run start --add-worker --run <r>` on stderr and
 `doctor` shows the same text as a `run-worker` WARN row.
 
+SIGTERM or SIGINT stops a serving worker, cancels its running reviewer sessions,
+and terminates their process groups (TERM, then KILL after two seconds). The worker
+releases ticket locks and its announcement and records a signed `worker.exit` with
+reason `signal`; stopping does not consume an unavailable review ticket.
+
 After the last block closes or stops, the worker and its internal serve exit after
 `worker.idle_exit_minutes` without run activity (default 15; `0` disables). Explicit
 `worker.idle_exit_hours` remains the fallback when minutes is absent. Queued or

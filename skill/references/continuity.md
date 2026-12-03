@@ -37,3 +37,8 @@ Edit `.code-forge.yml`, then `forge run reload --run <id>`. It validates the fil
 **Old config shapes (B791).** `forge config fix` rewrites the `.code-forge.yml` shapes an older release accepted and this one refuses (each fix a named rule with a one-line reason; today `gates-extra-invariants`), keeping comments and key order; `--dry-run` prints the diff only. Unknown keys are listed, never deleted; a file with YAML anchors, aliases or tags is never edited (it prints the change to make by hand). `code-forge upgrade` runs the same fixer on the cwd's config after a successful upgrade and never fails because of it. Mid-run, fix then `forge run reload --run <id>`.
 
 **Major release audit (B802).** Maintainers only: before `npm run release -- major`, run `code-forge audit commands --out docs/audits/audit-<version>.md` and commit it. It runs every command with `--help` and an unknown flag in a throwaway HOME with stubbed tools and the network blocked. The release refuses a major bump while the file is missing, uncommitted, not made by the tool, or has a high problem whose Block cell does not name a landed block. `--no-checks` does not skip this; `--allow-no-audit` does, with a loud warning. Patch and minor releases are not affected.
+
+A serving worker handles SIGTERM/SIGINT by cancelling active review sessions and
+stopping their process groups (TERM, then KILL after two seconds). It releases
+locks and its registry entry before exiting, and records `worker.exit` with reason
+`signal`. Interrupted unavailable tickets remain pending for a replacement worker.
