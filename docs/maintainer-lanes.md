@@ -72,3 +72,14 @@ on every `block close`, including retries. Close's existing transcript scanner
 can then inspect executed commands while ignoring quoted prompt/reasoning text;
 no close lookup rule or run registry changes are needed. The stream is live, so
 close can read all events emitted before it runs, even before the lane exits.
+
+A `continue-run:` launch reuses the original worktree's transcript path, saved
+in `.code-forge/lane-transcript`, even when the continuation has a different
+queue name or reaches the worktree through a symlink. The runner appends new
+JSONL events to that file and repeats its `--transcript` instruction for every
+close retry. Earlier command history stays available to close's scanner; lane
+diagnostic logs also append on retry. An older worktree without this pointer
+starts an append-only transcript at the current lane's output path on its first
+launch with this runner; earlier logs remain untouched. The pointer is local
+runner state, not a run registry entry. No close transcript lookup changes are
+needed.
