@@ -10,7 +10,8 @@ import (
 func TestB1049ConfigCache(t *testing.T) {
 	t.Setenv("CODE_FORGE_RUN_ID", "")
 	for _, value := range []string{"true", "false"} {
-		old := b791Old + "  cache: " + value + " # keep\n"
+		// B845 added a trailing MVP section to the shared fixture.
+		old := strings.Replace(b791Old, "review:\n", "review:\n  cache: "+value+" # keep\n", 1)
 		_, repo := smallProject(t, old)
 		file := filepath.Join(repo, ".code-forge.yml")
 		checkSmallCases(t, []smallCase{{[]string{"config", "fix"}, 0, b791Fix + file + ": fixed (1 rule); run code-forge validate to check it\n", ""}})

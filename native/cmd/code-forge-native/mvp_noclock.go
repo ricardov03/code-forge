@@ -19,7 +19,7 @@ const mvpNoClockUsage = "usage: code-forge mvp start --no-clock --plan <plan> --
 
 func init() {
 	mvpSubs["start"] = runMVPNoClockStart
-	helpCommands = append(helpCommands, helpEntry{name: "mvp start", owner: true, summary: "Approve the whole plan for delivery module by module without a target", options: []helpOption{{"--no-clock", "Deliver all activities without a time cut"}, {"--plan <plan>", "Full approved and hardened plan"}, {"--run <r>", "Active run"}}})
+	helpCommands = append(helpCommands, helpEntry{name: "mvp start", owner: true, summary: "Approve whole-plan delivery module by module without a clock", options: []helpOption{{"--no-clock", "Deliver all activities without a time cut"}, {"--plan <plan>", "Full approved and hardened plan"}, {"--run <r>", "Active run"}}})
 	helpRefs["mvp start"] = helpRef{when: "Owner approves whole-project scope at a terminal after plan, hardening, architecture and full design approval.", related: []string{"mvp approve", "mvp release"}, flags: map[string]string{"--no-clock": "Keep every block, release activities in dependency order and report every four hours without risk or overrun alerts.", "--plan": "Exact full-scope plan whose signed plan and harden outcomes are approved.", "--run": "Active run; scope approval refuses under an active grant."}, examples: []helpRefExample{helpRefEx("none", "mvp start --help")}}
 }
 func runMVPNoClockStart(args []string) int {

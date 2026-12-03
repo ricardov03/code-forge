@@ -245,6 +245,10 @@ positive Go duration (default `2m`). The empty default command refuses release;
 set a real local smoke check for your project. The run's frozen configuration
 supplies these settings.
 
+`config fix` preserves omitted release settings and explicit values. Omitted
+tag and timeout settings use the runtime defaults; `init` includes the keys
+for new projects. Configure the local smoke command before starting the run.
+
 Run `code-forge mvp release --run <r> [--json]` after every approved In block
 has landed in this repository's history and one full gate run is green for the
 current content and gate configuration. Partial, skipped, flaky and stale test

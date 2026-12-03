@@ -240,7 +240,23 @@ func TestB536AskDelegateSessionMatchesNode(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got, want := b536Ask(t, f, tc.mode, tc.args...), b536Data(t, "ask-"+tc.name+".txt"); got != want {
+			// B844/B847 intentionally expanded the delegate's fixed deny list
+			// with MVP approval and scope drops. Keep the historical Node
+			// fixtures intact, but assert the exact current prompt costs.
+			want := b536Data(t, "ask-"+tc.name+".txt")
+			switch tc.name {
+			case "ok", "json":
+				want = strings.NewReplacer(`"tokens_in":360,`, `"tokens_in":383,`, `"usd":0.006,`, `"usd":0.0063,`).Replace(want)
+			case "fail":
+				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":374,`, `"usd":0.0052,`, `"usd":0.0056,`).Replace(want)
+			case "bad":
+				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":374,`, `"usd":0.0056,`, `"usd":0.006,`).Replace(want)
+			case "notopt":
+				want = strings.NewReplacer(`"tokens_in":354,`, `"tokens_in":377,`, `"usd":0.0059,`, `"usd":0.0063,`).Replace(want)
+			case "budget":
+				want = strings.ReplaceAll(want, `"estimate_usd":0.967,`, `"estimate_usd":0.9673,`)
+			}
+			if got := b536Ask(t, f, tc.mode, tc.args...); got != want {
 				t.Fatalf("got:\n%s\nwant (Node):\n%s", got, want)
 			}
 			f.noHandover(t)

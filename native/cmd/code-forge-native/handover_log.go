@@ -84,7 +84,7 @@ var handoverCommands = map[string]string{
 	"logs":          "summary clear path report handovers",
 	"memory":        "list capture audit",
 	"models":        "",
-	"mvp":           "cut",
+	"mvp":           "cut approve drop start release status next",
 	"native-status": "",
 	"outcome":       "seal check record",
 	"pipeline":      "status next",

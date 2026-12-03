@@ -444,13 +444,14 @@ func TestBlockWaiveHumanGo(t *testing.T) {
 	})
 }
 
-// B685: without --rule a Codex exec --json log pairs the named item line with
-// its item.completed lines, as Node's prepareAcceptHit does (the B135 log of
-// test/cli/block-accept-hit.test.mjs); every row is signed and verifies.
+// B685: without --rule a Codex exec --json log selects the named item.
+// B1173 counts typed command_execution start/completion events once; legacy
+// untyped item logs retain Node's pairing. Every row is signed and verifies.
 func TestBlockAcceptHitCodexGo(t *testing.T) {
 	if os.Getenv("BLOCK_HV_CHILD") == "1" {
 		blockHVChild()
 	}
+	t.Setenv("CODE_FORGE_RUN_ID", "")
 	codex := strings.Join([]string{
 		`{"type":"thread.started","thread_id":"t"}`,
 		`{"type":"item.started","item":{"id":"item_1","type":"command_execution","command":"git reset --hard; git clean -fd; git clean -fd"}}`,
@@ -470,19 +471,19 @@ func TestBlockAcceptHitCodexGo(t *testing.T) {
 		sum := sha256.Sum256([]byte(lines[n-1]))
 		return hex.EncodeToString(sum[:])
 	}
-	t.Run("item line pairs with its item.completed line", func(t *testing.T) {
+	t.Run("typed item completion does not duplicate its start", func(t *testing.T) {
 		f := newHVFixture(t, nil, nil)
 		transcript := write(t, codex)
 		r := f.run("TestBlockAcceptHitCodexGo", "yes", "block|accept-hit|B1|--run|r-test|--line|2|--transcript|"+transcript+"|--reason|falso positivo ñ 'x' 😀")
-		r.want(t, 0, "block B1 accepted git-reset-hard transcript line 2 (by: human)\nblock B1 accepted git-clean transcript line 2 (by: human)\nblock B1 accepted git-reset-hard transcript line 4 (by: human)\nblock B1 accepted git-clean transcript line 4 (by: human)\n", "")
-		if want := "Accept false transcript hits git-reset-hard at line 2, git-clean at line 2, git-reset-hard at line 4, git-clean at line 4 in " + transcript + " of block B1 (run r-test)? Only the owner may say yes."; r.asked != want {
+		r.want(t, 0, "block B1 accepted git-reset-hard transcript line 2 (by: human)\nblock B1 accepted git-clean transcript line 2 (by: human)\n", "")
+		if want := "Accept false transcript hits git-reset-hard at line 2, git-clean at line 2 in " + transcript + " of block B1 (run r-test)? Only the owner may say yes."; r.asked != want {
 			t.Fatalf("question %q; want %q", r.asked, want)
 		}
 		rows := f.ledger()
 		want := []struct {
 			rule string
 			line int
-		}{{"git-reset-hard", 2}, {"git-clean", 2}, {"git-reset-hard", 4}, {"git-clean", 4}}
+		}{{"git-reset-hard", 2}, {"git-clean", 2}}
 		if len(rows) != len(want) {
 			t.Fatalf("rows %#v", rows)
 		}
@@ -502,10 +503,10 @@ func TestBlockAcceptHitCodexGo(t *testing.T) {
 			t.Fatalf("rows %#v", rows)
 		}
 	})
-	t.Run("the item.completed line pairs with itself only", func(t *testing.T) {
+	t.Run("another typed item also records only its start", func(t *testing.T) {
 		f := newHVFixture(t, nil, nil)
 		transcript := write(t, codex)
-		f.run("TestBlockAcceptHitCodexGo", "yes", "block|accept-hit|B1|--run|r-test|--line|3|--transcript|"+transcript+"|--reason|ok").want(t, 0, "block B1 accepted git-stash transcript line 3 (by: human)\nblock B1 accepted git-stash transcript line 5 (by: human)\n", "")
+		f.run("TestBlockAcceptHitCodexGo", "yes", "block|accept-hit|B1|--run|r-test|--line|3|--transcript|"+transcript+"|--reason|ok").want(t, 0, "block B1 accepted git-stash transcript line 3 (by: human)\n", "")
 	})
 	t.Run("plain text naming thread.started pairs nothing", func(t *testing.T) {
 		f := newHVFixture(t, nil, nil)
