@@ -216,6 +216,14 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 		if !owned.OwnsFile(ownedList, kinds, f) {
 			continue
 		}
+		// Go module files stay at tip on both sides; they are build inputs.
+		if rg.hook != nil && rg.hook.runner.adapter == "go" {
+			module := rg.hook.runner.goModule
+			if filepath.Clean(f) == filepath.Join(module, "go.mod") || filepath.Clean(f) == filepath.Join(module, "go.sum") {
+				continue
+			}
+		}
+
 		hash, err := gitx.ContentHash(rg.dir, f)
 		if err != nil {
 			return nil, nil, hProofRedGreen
@@ -474,6 +482,12 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		return nil, &proofError{"journal-present", "a red→green journal exists in " + workDir + " — an earlier run was interrupted; run code-forge proof restore first"}
 	}
 	env := proofTestEnv()
+	if rg.hook != nil && rg.hook.runner.adapter == "go" {
+		for _, entry := range redgreen.GoEnv(nil) {
+			key, value, _ := strings.Cut(entry, "=")
+			env[key] = value
+		}
+	}
 	for _, argv := range rg.setup {
 		res := proofExec(argv, workDir, env, rg.runID, rg.timeout)
 		if res.ok() {

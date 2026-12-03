@@ -78,7 +78,7 @@ func redgreenGoResultIn(dir, pkg string, names []string, binary string) (redgree
 			child = append(child, kv)
 		}
 	}
-	child = testslot.HeldEnv(append(child, "HOME="+home))
+	child = redgreen.GoEnv(testslot.HeldEnv(append(child, "HOME="+home)))
 	build := exec.Command("go", "test", "-c", "-vet=off", "-trimpath", "-p", "2", "-o", binary, pkg)
 	build.Dir, build.Env = dir, child
 	if err := build.Run(); err != nil {

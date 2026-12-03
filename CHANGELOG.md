@@ -43,6 +43,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Preserve changed source files independently of related-test fallback so source-only blocks run scoped types checks and vet every touched Go package (B1138).
 
 - Account for committed files owned by another run’s signed closed block and imported tagged releases in close and preview ownership checks, while refusing dirty and unowned edits (B1125).
+- Build Go proof bases with tip module inputs and pin offline readonly resolution for both proof tools and stub discovery, including incomplete vendor trees (B1126).
+
+- Preserve both sides with conflict markers when the changelog merge driver refuses; retain working shared drivers and register only a stable installed launcher, with hermetic installation and merge regression tests (B1147).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

@@ -53,6 +53,9 @@ type declaration struct {
 // init functions are discarded too. Constants/types retain their declarations.
 // No implementation from tip is executed. A still-unbuildable base stays invalid.
 func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
+	if err := tipModules(base, tip); err != nil {
+		return nil, err
+	}
 	s := &Stubs{}
 	defer func() {
 		if err != nil {
@@ -472,6 +475,7 @@ func importNames(dir string, paths map[string]bool) (map[string]string, error) {
 	}
 	cmd := exec.Command("go", args...)
 	cmd.Dir = dir
+	cmd.Env = GoEnv(os.Environ())
 	data, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("stub import names: %w", err)
@@ -538,6 +542,7 @@ func tipTypes(fs *token.FileSet, dir, rel, module string, src []source) (*types.
 	imports := tipImportPaths(src)
 	cmd := exec.Command("go", append([]string{"list", "-e", "-export", "-deps", "-json", "-p=2"}, imports...)...)
 	cmd.Dir = dir
+	cmd.Env = GoEnv(os.Environ())
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	var data []byte
