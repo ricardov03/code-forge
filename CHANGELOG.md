@@ -26,7 +26,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Build Go proof bases with tip module inputs and pin offline readonly resolution for both proof tools and stub discovery, including incomplete vendor trees (B1126).
 
-- Preserve both sides with conflict markers when the changelog merge driver refuses; retain working shared drivers and register only a stable installed launcher (B1147).
+- Preserve both sides with conflict markers when the changelog merge driver refuses; retain working shared drivers and register only a stable installed launcher, with hermetic installation and merge regression tests (B1147).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

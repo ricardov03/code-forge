@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/landmerge"
+	"github.com/ricardov03/code-forge/native/pkgroot"
 )
 
 // B990b: code-forge sets merge.union.driver itself (run start, block land),
@@ -28,6 +29,48 @@ func b990bScript(t *testing.T, name, body string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// b990bPath excludes every host install, while keeping fixture tools available.
+func b990bPath(t *testing.T, install string) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, tool := range []string{"git", "tr", "sed", "date", "mkdir", "sleep", "cat"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(dir, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if install != "" {
+		if err := os.Symlink(install, filepath.Join(dir, "code-forge")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("CODE_FORGE_RUN_ID", "")
+}
+
+func b990bInstall(t *testing.T, body string) string {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "bin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(`{"name":"`+pkgroot.MainName+`"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(root, "bin", "code-forge")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"+body), 0755); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return real
 }
 
 func b990bMergeLane(t *testing.T, dir string) string {
@@ -51,11 +94,14 @@ func TestB990bEnsuredDriverFoldsOnGitMerge(t *testing.T) {
 	b613Env(t)
 	t.Setenv(b990ChildEnv, "1")
 	// stands in for an installed code-forge: `land merge-driver O A B P`
-	exe := b990bScript(t, "code-forge", `[ "$1 $2" = "land merge-driver" ] || exit 9
+	exe := b990bInstall(t, `[ "$1 $2" = "land merge-driver" ] || exit 9
+[ "$3" = "--help" ] && exit 0
 exec '`+test+`' -test.run='^TestB990DriverChild$' -- "$3" "$4" "$5" "$6"
 `)
+	b990bPath(t, exe)
 	dir := b990Repo(t)
-	changed, err := landmerge.EnsureUnionDriver(dir, exe)
+	scratch := b990bScript(t, "code-forge", "exit 0\n")
+	changed, err := landmerge.EnsureUnionDriver(dir, scratch)
 	if err != nil || !changed || b990bDriver(t, dir) != landmerge.UnionDriverLine(exe) {
 		t.Fatalf("ensure = %v %v, driver %q", changed, err, b990bDriver(t, dir))
 	}
@@ -70,14 +116,14 @@ exec '`+test+`' -test.run='^TestB990DriverChild$' -- "$3" "$4" "$5" "$6"
 }
 
 func TestB990bDriverFallsBackToUnion(t *testing.T) {
+	b990bPath(t, "")
 	for name, exe := range map[string]string{
 		"gone": filepath.Join(t.TempDir(), "code-forge"),
 		"old":  b990bScript(t, "code-forge", "echo 'unknown command: land' >&2\nexit 2\n"),
 	} {
 		dir := b990Repo(t)
-		if changed, err := landmerge.EnsureUnionDriver(dir, exe); !changed || err != nil {
-			t.Fatalf("%s: ensure = %v %v", name, changed, err)
-		}
+		// An installed driver can disappear or become too old after setup.
+		b990Git(t, dir, "config", "merge.union.driver", landmerge.UnionDriverLine(exe))
 		text := b990bMergeLane(t, dir)
 		for _, line := range []string{"- main change (B2)\n", "- lane change (B3)\n", "- f0 (B1)\n"} {
 			if strings.Count(text, line) != 1 {
@@ -92,15 +138,21 @@ func TestB990bDriverFallsBackToUnion(t *testing.T) {
 }
 
 func TestB990bEnsureRules(t *testing.T) {
-	exe := filepath.Join(t.TempDir(), "code-forge")
+	exe := b990bInstall(t, "exit 0\n")
+	b990bPath(t, exe)
+	scratch := b990bScript(t, "code-forge", "exit 0\n")
+	working := b990bScript(t, "code-forge", "exit 0\n")
+	broken := b990bScript(t, "code-forge", "exit 2\n")
 	manual := "code-forge land merge-driver %O %A %B %P"
 	cases := []struct {
 		name, exe, before, want string
 		attr, changed           bool
 	}{
-		{"unset", exe, "", landmerge.UnionDriverLine(exe), true, true},
-		{"manual line replaced", exe, manual, landmerge.UnionDriverLine(exe), true, true},
-		{"other binary replaced", exe, landmerge.UnionDriverLine("/old/code-forge"), landmerge.UnionDriverLine(exe), true, true},
+		{"unset", scratch, "", landmerge.UnionDriverLine(exe), true, true},
+		{"manual line kept", scratch, manual, manual, true, false},
+		{"working binary kept", scratch, landmerge.UnionDriverLine(working), landmerge.UnionDriverLine(working), true, false},
+		{"broken binary replaced", scratch, landmerge.UnionDriverLine(broken), landmerge.UnionDriverLine(exe), true, true},
+		{"missing binary replaced", scratch, landmerge.UnionDriverLine("/old/code-forge"), landmerge.UnionDriverLine(exe), true, true},
 		{"owner driver kept", exe, "my-merge %A %O %B", "my-merge %A %O %B", true, false},
 		{"no union attribute", exe, "", "", false, false},
 		{"go test binary", filepath.Join(t.TempDir(), "code-forge-native.test"), "", "", true, false},
@@ -125,7 +177,7 @@ func TestB990bEnsureRules(t *testing.T) {
 	dir := b990Repo(t)
 	wt := filepath.Join(t.TempDir(), "wt")
 	b990Git(t, dir, "worktree", "add", "-q", wt, "lane")
-	if changed, err := landmerge.EnsureUnionDriver(wt, exe); !changed || err != nil {
+	if changed, err := landmerge.EnsureUnionDriver(wt, scratch); !changed || err != nil {
 		t.Fatalf("worktree ensure = %v %v", changed, err)
 	}
 	if b990bDriver(t, dir) != landmerge.UnionDriverLine(exe) {
@@ -136,7 +188,8 @@ func TestB990bEnsureRules(t *testing.T) {
 func TestB990bRunStartSetsUnionDriver(t *testing.T) {
 	f := newStartFixture(t, "project:\n  slug: unit\nengine: claude\ntmp:\n  root: TMPROOT\n")
 	b990Write(t, f.repo, ".gitattributes", "CHANGELOG.md merge=union\n")
-	exe := filepath.Join(t.TempDir(), "code-forge")
+	exe := b990bInstall(t, "exit 0\n")
+	b990bPath(t, exe)
 	saved := unionDriverBinary
 	unionDriverBinary = func() (string, error) { return exe, nil }
 	t.Cleanup(func() { unionDriverBinary = saved })
@@ -154,7 +207,8 @@ func TestB990bBlockLandSetsUnionDriver(t *testing.T) {
 	f := newLandBatchFixture(t, 0)
 	// the attribute in .git/info/attributes keeps the tree clean for the land
 	b990Write(t, filepath.Join(f.repo, ".git", "info"), "attributes", "CHANGELOG.md merge=union\n")
-	exe := filepath.Join(t.TempDir(), "code-forge")
+	exe := b990bInstall(t, "exit 0\n")
+	b990bPath(t, exe)
 	saved := unionDriverBinary
 	unionDriverBinary = func() (string, error) { return exe, nil }
 	t.Cleanup(func() { unionDriverBinary = saved })

@@ -41,7 +41,9 @@ git config merge.union.driver   # inspect the shared driver
 A working configured command is kept, including an owner's wrapper or an older manual
 line. A recognized code-forge command is replaced only when its binary is missing or
 cannot run the merge-driver help command. Worktree builds and scratch binaries are never
-registered. Without a usable installed launcher, setup leaves the setting alone.
+registered. Without a usable installed launcher, setup leaves the setting alone. Discovery uses the
+process PATH and package metadata; isolated environments should supply their own PATH
+with an installed launcher when they want automatic setup.
 The installed line falls back to git's union merge for a missing, unusable or older
 binary (126/127/2). A real refusal (exit 1) keeps its diagnostic and writes conflict
 markers containing both complete sides into `%A`, so manual resolution cannot silently
@@ -59,7 +61,7 @@ as `B998`, `**B998**`, or `` `B998` ``, or appear as a trailing `(B998)` or `B99
 tag, with an optional final period. The check spans all `###` kinds, names both
 line numbers, and leaves released history alone. Different suffix IDs (`B998b`)
 remain distinct. Merge near-duplicate wording into one entry; the driver refuses
-without overwriting its input. Identical bullets already collapsed by union/folding
+with conflict markers containing both complete sides. Identical bullets already collapsed by union/folding
 stay one entry. Reload the installed driver with `run start` or `block land` after
 upgrading; a manually configured driver is kept.
 

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/pkgroot"
 )
 
 func TestB1147RefusalPreservesBothSides(t *testing.T) {
@@ -76,7 +78,7 @@ func TestB1147EnsureUnionDriver(t *testing.T) {
 			}
 			stable := filepath.Join(dir, "installed", "bin", "code-forge")
 			if tc.stable {
-				write(filepath.Join(dir, "installed", "package.json"), `{"name":"@codedology/code-forge"}`)
+				write(filepath.Join(dir, "installed", "package.json"), `{"name":"`+pkgroot.MainName+`"}`)
 				write(stable, "#!/bin/sh\nexit 0\n")
 				if err := os.Symlink(stable, filepath.Join(pathDir, "code-forge")); err != nil {
 					t.Fatal(err)
@@ -139,5 +141,71 @@ func TestB1147EnsureUnionDriver(t *testing.T) {
 				t.Errorf("driver = %q; want %q", got, want)
 			}
 		})
+	}
+}
+
+// A previously visible PATH install must disappear when a fixture controls PATH.
+func TestB1147IsolatedPathExcludesHostInstall(t *testing.T) {
+	t.Setenv("CODE_FORGE_RUN_ID", "")
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	install := filepath.Join(root, "host", "bin", "code-forge")
+	if err := os.MkdirAll(filepath.Dir(install), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		install: "#!/bin/sh\nexit 0\n",
+		filepath.Join(root, "host", "package.json"): `{"name":"` + pkgroot.MainName + `"}`,
+	} {
+		if err := os.WriteFile(path, []byte(body), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pathDir := filepath.Join(root, "isolated")
+	if err := os.Mkdir(pathDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(git, filepath.Join(pathDir, "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", pathDir)
+	repo := filepath.Join(root, "repo")
+	if err := os.Mkdir(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(git, "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".gitattributes"), []byte("CHANGELOG.md merge=union\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	scratch := filepath.Join(root, "worktrees", "lane", "code-forge")
+	if err := os.Symlink(git, filepath.Join(filepath.Dir(install), "git")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(install))
+	if changed, err := EnsureUnionDriver(repo, scratch); !changed || err != nil {
+		t.Fatalf("simulated host install was not registered: %v %v", changed, err)
+	}
+	real, err := filepath.EvalSymlinks(install)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(git, "-C", repo, "config", "--get", "merge.union.driver").Output()
+	if err != nil || strings.TrimSpace(string(out)) != UnionDriverLine(real) {
+		t.Fatalf("simulated host driver: %q %v", out, err)
+	}
+	if out, err := exec.Command(git, "-C", repo, "config", "--unset", "merge.union.driver").CombinedOutput(); err != nil {
+		t.Fatalf("unset driver: %v %s", err, out)
+	}
+	t.Setenv("PATH", pathDir)
+	if changed, err := EnsureUnionDriver(repo, scratch); changed || err != nil {
+		t.Fatalf("host install leaked: %v %v", changed, err)
+	}
+	if out, err := exec.Command(git, "-C", repo, "config", "--get", "merge.union.driver").Output(); err == nil || len(out) != 0 {
+		t.Fatalf("unexpected driver: %q %v", out, err)
 	}
 }
