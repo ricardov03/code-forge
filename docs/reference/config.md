@@ -138,6 +138,7 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `review.session_timeout_s` | integer |  | `300` | min 1 |
 | `review.adaptive` | object |  | — | Choose the primary reviewer by availability × (1 − waived share) ÷ median session seconds from this project's ledger. No history keeps configured order; a matching explicit route has configured priority but competes on performance unless pinned. Disabling restores legacy routing exactly. |
 | `review.adaptive.enabled` | boolean |  | `true` |  |
+| `review.adaptive.use_bench` | boolean |  | `false` | Multiply measured reviewer scores by fresh authenticated benchmark recall for the same provider/model/effort/level. A route without completed benchmark data keeps its existing score. |
 | `review.adaptive.window_days` | integer |  | `14` | min 1 |
 | `review.adaptive.min_sessions` | integer |  | `10` | min 1 |
 | `review.adaptive.explore` | number |  | `0.1` | min 0; max 1; Share of tickets given to a less-measured candidate, deterministically hashed from the ticket id. |

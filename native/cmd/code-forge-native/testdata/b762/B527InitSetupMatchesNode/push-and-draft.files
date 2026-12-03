@@ -17,6 +17,8 @@ levels:
 caps:
   coders: 1
 review:
+  adaptive:
+    use_bench: false
   multimodel: false
   cache: true
   passive: []

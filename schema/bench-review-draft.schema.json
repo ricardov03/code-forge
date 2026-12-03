@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-forge.local/schema/bench-review-draft.schema.json",
+  "title": "Unscored reviewer case draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "status",
+    "source",
+    "run",
+    "block",
+    "file",
+    "content_hash",
+    "evidence",
+    "template"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "status": {
+      "const": "draft"
+    },
+    "source": {
+      "enum": [
+        "outcome",
+        "review.reverted",
+        "gate.red",
+        "gate.done"
+      ]
+    },
+    "run": {
+      "type": "string"
+    },
+    "block": {
+      "type": "string"
+    },
+    "file": {
+      "type": "string"
+    },
+    "content_hash": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event",
+        "commit",
+        "gate",
+        "tree",
+        "ts",
+        "committed_at"
+      ],
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tree": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ts": {
+          "type": "string"
+        },
+        "committed_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "evidence_diff": {
+      "type": "string"
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "difficulty",
+        "origin",
+        "context",
+        "file",
+        "before",
+        "after",
+        "diff",
+        "expected"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard"
+          ]
+        },
+        "origin": {
+          "type": "string"
+        },
+        "context": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "$ref": "bench-review-cases.schema.json#/properties/cases/items/properties/case/properties/expected/items"
+          }
+        }
+      }
+    }
+  }
+}

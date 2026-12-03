@@ -1,0 +1,7 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"https://code-forge.local/schema/bench-review-cases.schema.json",
+ "title":"Frozen reviewer corpus",
+ "type":"object","additionalProperties":false,"required":["version","cases"],
+ "properties":{"version":{"const":1},"cases":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["sha256","case"],"properties":{"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"case":{"type":"object","additionalProperties":false,"required":["id","difficulty","origin","context","file","before","after","diff","expected"],"properties":{"id":{"type":"string","minLength":1},"difficulty":{"enum":["easy","medium","hard"]},"origin":{"type":"string"},"context":{"type":"string","minLength":1},"file":{"type":"string","minLength":1},"before":{"type":"string"},"after":{"type":"string","minLength":1},"diff":{"type":"string","minLength":1},"expected":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","file","line_start","line_end","description"],"properties":{"id":{"type":"string","minLength":1},"file":{"type":"string"},"line_start":{"type":"integer","minimum":1},"line_end":{"type":"integer","minimum":1},"description":{"type":"string","minLength":1}}}}}}}}}}
+}

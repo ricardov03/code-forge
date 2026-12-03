@@ -234,6 +234,7 @@
           "description": "Choose the primary reviewer by availability × (1 − waived share) ÷ median session seconds from this project's ledger. No history keeps configured order; a matching explicit route has configured priority but competes on performance unless pinned. Disabling restores legacy routing exactly.",
           "properties": {
             "enabled": { "type": "boolean", "default": true },
+            "use_bench": { "type": "boolean", "default": false, "description": "Multiply measured reviewer scores by fresh authenticated benchmark recall for the same provider/model/effort/level. A route without completed benchmark data keeps its existing score." },
             "window_days": { "type": "integer", "minimum": 1, "default": 14 },
             "min_sessions": { "type": "integer", "minimum": 1, "default": 10 },
             "explore": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.1, "description": "Share of tickets given to a less-measured candidate, deterministically hashed from the ticket id." }

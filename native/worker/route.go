@@ -307,6 +307,8 @@ type candidate struct {
 type adaptiveOpts struct {
 	windowDays, minSessions, explore float64
 	enabled                          bool
+	useBench                         bool
+	benchKeys                        map[candidate]string
 }
 
 func adaptiveOf(cfg map[string]any) (adaptiveOpts, error) {
@@ -341,6 +343,13 @@ func adaptiveOf(cfg map[string]any) (adaptiveOpts, error) {
 			return o, errRouteUnsure
 		}
 		o.enabled = b
+	}
+	if v, ok := a["use_bench"]; ok {
+		b, valid := v.(bool)
+		if !valid {
+			return o, errRouteUnsure
+		}
+		o.useBench = b
 	}
 	return o, nil
 }
@@ -534,6 +543,13 @@ func adaptiveRoutes(cfg map[string]any, lines int, deleted bool, timeoutS float6
 		if err != nil {
 			return routed{}, err
 		}
+		if opts.useBench {
+			opts.benchKeys = map[candidate]string{}
+			for _, c := range candidates {
+				effort, _ := efforts[c].(string)
+				opts.benchKeys[c] = reviewerBenchKey(c.provider, c.model, effort)
+			}
+		}
 		chosen, reason = pickReviewer(candidates, stats, opts, ticketID)
 	}
 	if chosen.noProvider {
@@ -631,6 +647,9 @@ func dateParse(v any) (float64, bool, error) {
 
 type modelStat struct {
 	sessions                                 int
+	missed, reverted                         int
+	recall                                   *float64
+	benchRecall                              map[string]float64
 	median                                   *float64
 	availability, findingsPerSession, waived float64
 }
@@ -842,6 +861,12 @@ func modelStats(rows []any, windowDays float64, nowT time.Time) (map[string]*mod
 		}
 		out[model] = st
 	}
+	recallRows := make([]any, 0, len(recent))
+	for _, r := range recent {
+		recallRows = append(recallRows, r.m)
+	}
+	applyRecallStats(recallRows, out)
+	applyBenchRecallStats(recallRows, out, nowT)
 	return out, nil
 }
 
@@ -892,7 +917,13 @@ func pickReviewer(candidates []candidate, stats map[string]*modelStat, o adaptiv
 	}
 	score := func(c candidate) float64 {
 		s := stats[c.model]
-		return s.availability * (1 - s.waived) / math.Max(*s.median, 0.001)
+		value := s.availability * (1 - s.waived) / math.Max(*s.median, 0.001)
+		if o.useBench {
+			if recall, ok := s.benchRecall[o.benchKeys[c]]; ok {
+				value *= recall
+			}
+		}
+		return value
 	}
 	best := measured[0]
 	for _, c := range measured[1:] {

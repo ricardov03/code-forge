@@ -287,3 +287,27 @@ no model. Foreign hooks require explicit `--force` replacement. Blocks skip
 this hook and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
 See `docs/hook.md` for scope, deadlines and the same-user cache boundary.
+
+## Reviewer benchmark routing
+
+Before changing `review.routes` or a route's `pin`, run `code-forge bench review
+--json` and inspect a completed benchmark for the exact configured routes from
+the last 14 days. Preserve the corpus SHA with the routing decision. The real
+full benchmark is a release calibration step; tests use fake reviewer CLIs.
+
+`review.adaptive.use_bench` defaults to `false`. Enabling it multiplies the
+existing availability × (1 − waived share) ÷ median-seconds score by the latest
+completed benchmark recall for the same provider, model, effort and level.
+A route with no usable bench data keeps its original score. Results must have
+a valid signature from their source run and be at most 14 days old (also
+within `window_days`); unavailable benchmark cases are excluded from routing
+evidence. Existing measurement floors, exploration, explicit pins and B1027
+closed-book eligibility remain in force. An explicit opt-in survives init and
+config fix; the fixer backfills only an existing adaptive mapping.
+
+Escaped-review drafts are written under `bench/review/drafts/` at the worker's
+next routing-history refresh. They retain approval and failure evidence for
+human confirmation and never join the scored set automatically. Only the frozen
+`bench/review/cases.json` is scored. See the drafts README for manual promotion
+and the remaining immediate gate/scan-git writer integration. Raw spawn answers
+pass the normal schema/hunk/output guard before feeding recall observations.

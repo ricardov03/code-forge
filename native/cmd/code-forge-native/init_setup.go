@@ -950,7 +950,7 @@ func initSummary(v initValues, ctx initCtx) (ledger.Object, []string, []string) 
 
 // initGenerated is generatedConfig in project-file.mjs.
 func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
-	review := ledger.Object{{Key: "multimodel", Value: v.multimodel}, {Key: "cache", Value: true}, {Key: "passive", Value: []any{}}, {Key: "max_rounds_low_risk", Value: 2.0}}
+	review := ledger.Object{{Key: "adaptive", Value: ledger.Object{{Key: "use_bench", Value: false}}}, {Key: "multimodel", Value: v.multimodel}, {Key: "cache", Value: true}, {Key: "passive", Value: []any{}}, {Key: "max_rounds_low_risk", Value: 2.0}}
 	if v.multimodel && v.secondProvider != "" {
 		second := initDefaultLevels(v.secondProvider)
 		l2 := second.Get("L2").(ledger.Object).Clone()
@@ -1088,6 +1088,13 @@ func initMergeConfig(existing, generated ledger.Object) ledger.Object {
 		}
 	}
 	if review, ok := merged.Get("review").(ledger.Object); ok {
+		if kept, present := initField(existing, "review", "adaptive", "use_bench"); present {
+			adaptive, _ := review.Get("adaptive").(ledger.Object)
+			adaptive = adaptive.Clone()
+			adaptive.Set("use_bench", initClone(kept))
+			review.Set("adaptive", adaptive)
+			merged.Set("review", review)
+		}
 		if passive, has := initField(existing, "review", "passive"); has {
 			review.Set("passive", passive)
 			merged.Set("review", review)

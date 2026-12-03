@@ -25,6 +25,8 @@
   {"name":"autopilot step","summary":"Record a step's wall time and warn when it runs over its speed budget","owner":false,"group":"autopilot"},
   {"name":"autopilot stop","summary":"End the autopilot grant now","owner":false,"group":"autopilot"},
   {"name":"autopilot waive","summary":"Waive a warning or nit finding by a decision","owner":true,"group":"autopilot"},
+  {"name":"bench","summary":"Run frozen benchmarks","owner":false,"group":"bench"},
+  {"name":"bench review","summary":"Measure reviewer precision, recall, cost and latency","owner":false,"group":"bench"},
   {"name":"block","summary":"Open, check, close and land the blocks of a run","owner":false,"group":"block"},
   {"name":"block accept-hit","summary":"Accept one transcript rule hit as safe","owner":true,"group":"block"},
   {"name":"block ack-waivers","summary":"Acknowledge the agent waivers of a block","owner":true,"group":"block"},

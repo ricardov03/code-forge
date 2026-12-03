@@ -40,6 +40,15 @@ waits on a second real consumer (plan §10.4, Q17).
 - Give each queued new run its own Git worktree and branch from the declared base; reserve symlink reuse for explicit same-run continuations and log setup refusals before Codex starts (B1122).
 
 - Check every merged parent’s new Unreleased entries and fail the combine on lost changelog lines, accepting rewording under the same block id (B1119).
+- Capture escaped-review case drafts during worker history refreshes, keep drafts unscored, and validate raw spawn answers for recall collection (B1076).
+
+- Add opt-in benchmark recall scoring with authenticated recent route data and preserve existing scores when data is absent (B1075).
+
+- Add `bench review` with frozen-case route comparisons, precision/recall/F1, signed costs and latency, and JSON output, with regenerated command references and help pins (B1074).
+
+- Freeze 24 reviewer benchmark cases with expected findings, clean controls and SHA-256 verification (B1073).
+
+- Record judge-confirmed reviewer misses and associate reverted outcomes with reviewer recall statistics without changing default routing (B1072).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).

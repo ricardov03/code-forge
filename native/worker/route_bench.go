@@ -213,9 +213,10 @@ func routeBenchConfig(cfg map[string]any, streaks map[benchRoute]int) map[string
 // routeWatch records, per route, whether one ticket's review sessions timed
 // out or answered.
 type routeWatch struct {
-	mu    sync.Mutex
-	order []benchRoute
-	seen  map[benchRoute]*routeSeen
+	mu     sync.Mutex
+	order  []benchRoute
+	seen   map[benchRoute]*routeSeen
+	recall []recallObservation
 }
 
 type routeSeen struct{ timedOut, ok bool }
@@ -227,6 +228,9 @@ func newRouteWatch() *routeWatch { return &routeWatch{seen: map[benchRoute]*rout
 func (rw *routeWatch) spawn(cfg map[string]any, inner func(review.SpawnOpts) (ledger.Object, error)) func(review.SpawnOpts) (ledger.Object, error) {
 	return func(o review.SpawnOpts) (ledger.Object, error) {
 		res, err := inner(o)
+		if err == nil && res != nil {
+			rw.observeRecall(o, res)
+		}
 		if err != nil || res == nil {
 			return res, err
 		}
@@ -314,6 +318,7 @@ func (w *TicketRunner) routeBenched(cfg map[string]any) map[string]any {
 	if err != nil {
 		return cfg
 	}
+	w.captureBenchDrafts(rows)
 	return routeBenchConfig(cfg, routeBenchStreaks(rows, w.Key, w.RunID))
 }
 
@@ -325,6 +330,9 @@ func (w *TicketRunner) writeRouteOutcomes(id string, watch *routeWatch, write fu
 		return
 	}
 	watch.writeOutcomes(id, routeBenchStreaks(rows, w.Key, w.RunID), write)
+	for _, row := range watch.recallRows(id) {
+		_ = write(row)
+	}
 }
 
 // reviewSpawn is the review session runner: the ReviewSession seam, else
