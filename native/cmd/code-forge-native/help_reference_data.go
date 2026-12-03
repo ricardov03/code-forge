@@ -343,7 +343,11 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "block --help")},
 	},
 	"block open": {
-		when:     "Start a block in a live run, with its owned files and acceptance tests.",
+		when: "Start a block in a live run, with its owned files and acceptance tests.",
+		flags: map[string]string{
+			"--part-of":       "The feature identifier this build part belongs to; requires an MVP run.",
+			"--feature-parts": "Every block ID of the feature, including this block; required on the first part to freeze membership, and must match that list on later parts.",
+		},
 		related:  []string{"run start", "block ready", "block stop"},
 		examples: []helpRefExample{helpRefEx("open", "block open B1 --run {run} --level L1 --owned src/a.txt test/a.test.sh --acceptance plans/acc.yml --brief plans/brief.md --json")},
 	},

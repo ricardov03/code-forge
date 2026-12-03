@@ -1853,8 +1853,8 @@ Start a block in a live run, with its owned files and acceptance tests.
 | `--after <ids…>` | list | not set | Open only after these blocks are closed. |
 | `--after-outcome <ids…>` | list | not set | Open only after these blocks have an outcome. |
 | `--allow-api-mismatch` | bool | off | Open even when the brief names an API the code does not have. |
-| `--part-of <feature>` | string | not set |  |
-| `--feature-parts <ids…>` | list | not set |  |
+| `--part-of <feature>` | string | not set | The feature identifier this build part belongs to; requires an MVP run. |
+| `--feature-parts <ids…>` | list | not set | Every block ID of the feature, including this block; required on the first part to freeze membership, and must match that list on later parts. |
 | `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples

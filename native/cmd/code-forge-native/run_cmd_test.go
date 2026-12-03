@@ -171,7 +171,7 @@ func TestRunVerbHelpAndUsage(t *testing.T) {
 		{"start|--worker-pid|99999999999999999", 2, "", "run start: --worker-pid must be a positive integer\n"},
 		{"status|--run|r|--mode|plan", 2, "", "run status: --mode is set once, by a new run start (the mode is fixed for the run)\n"},
 		{"start|--reattach|--run|r|--mode|plan", 2, "", "run start: --mode is set once, by a new run start (the mode is fixed for the run)\n"},
-		{"start|--mode|fast", 2, "", "run start: --mode must be one of plan, brief\n"},
+		{"start|--mode|fast", 2, "", "run start: --mode must be one of plan, brief, mvp\n"},
 		{"start|--add-worker", 2, "", "run start: run start --add-worker needs --run and cannot use --reattach or --worker-pid\n"},
 		{"start|--add-worker|--run|r|--worker-pid|5", 2, "", "run start: run start --add-worker needs --run and cannot use --reattach or --worker-pid\n"},
 		{"end|--add-worker|--run|r", 2, "", "run end: run start --add-worker needs --run and cannot use --reattach or --worker-pid\n"},

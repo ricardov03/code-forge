@@ -2470,14 +2470,14 @@
           "value": "<feature>",
           "type": "string",
           "default": "not set",
-          "meaning": ""
+          "meaning": "The feature identifier this build part belongs to; requires an MVP run."
         },
         {
           "name": "--feature-parts",
           "value": "<ids…>",
           "type": "list",
           "default": "not set",
-          "meaning": ""
+          "meaning": "Every block ID of the feature, including this block; required on the first part to freeze membership, and must match that list on later parts."
         },
         {
           "name": "--json",

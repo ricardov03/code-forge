@@ -127,6 +127,11 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 			t.Errorf("bench subcommand %q recorded as (%q, %q)", sub, got, gotSub)
 		}
 	}
+	for sub := range mvpSubs {
+		if got, gotSub := handoverCommand([]string{"mvp", sub}); got != "mvp" || gotSub != sub {
+			t.Errorf("mvp subcommand %q recorded as (%q, %q)", sub, got, gotSub)
+		}
+	}
 	for _, tt := range []struct {
 		args      []string
 		verb, sub string
@@ -139,6 +144,7 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 		{[]string{"bench", "review"}, "bench", "review"},
 		{[]string{"hook", "install"}, "hook", "install"},
 		{[]string{"hook", "private-value"}, "hook", "unknown"},
+		{[]string{"mvp", "private-value"}, "mvp", "unknown"},
 		{[]string{"doctor", "close"}, "doctor", "unknown"},
 		{[]string{"block", "my-secret-project-name"}, "block", "unknown"},
 		{[]string{"block", "join"}, "block", "unknown"},
