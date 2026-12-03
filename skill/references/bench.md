@@ -46,6 +46,9 @@ legacy `review.done`, Go `review.approved`, and Go `review.result` rows with
 and repeated revert scans count once. A revert is an escaped-bug signal, not a
 claim that every change in that file was wrong. Schema failures remain unavailable.
 Recall collection alone does not change adaptive routing.
+Review exclusions in close, requeue and worker paths resolve nested Go vendor
+trees using the checkout root and `vendor/modules.txt`; explicit `review.exclude`
+lists replace the defaults.
 Escaped-review drafts are captured immediately after a failed gate or a newly
 recorded git-revert outcome, without waiting for another review ticket. Historical
 approvals must authenticate against their run signer; drafts stay unscored in

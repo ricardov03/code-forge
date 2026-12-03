@@ -1681,7 +1681,7 @@ Takes `--json`; not run here: A full run drives real coders for hours; tests use
 Measure reviewer precision, recall, cost and latency
 
 ```text
-usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]
 ```
 
 #### When to use
@@ -1695,6 +1695,7 @@ Compare configured reviewer routes on frozen cases.
 | `--cases <dir>` | path | not set | Frozen reviewer corpus directory |
 | `--models <a,b>` | list | not set | Comma-separated configured model names |
 | `--run <id>` | string | not set | Run id (r-...). |
+| `--drafts` | bool | off | List unscored drafts; --run filters their source run |
 | `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples
@@ -1710,9 +1711,10 @@ Description:
   Measure reviewer precision, recall, cost and latency
 
 Usage:
-  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--drafts] [--json]
 
 Options:
+  --drafts        List unscored current and legacy drafts
   --cases <dir>   Frozen reviewer corpus directory
   --models <a,b>  Filter configured reviewer models
   --run <r>       The run id
@@ -5406,7 +5408,7 @@ In a clean lane branch at the newest combine tip: pin the base and start a brief
 | `--base <combine-tip>` | string | not set | The newest combine tip (main when no combine is open); HEAD must equal this commit. |
 | `--cwd <dir>` | path | not set | The existing clean lane checkout; blocks use proof.isolation: export. |
 | `--run <id>` | string | not set | Run id (r-...). |
-| `--max-blocks <n>` | number | not set |  |
+| `--max-blocks <n>` | number | not set | Maximum distinct blocks the lane may open; frozen at start. Defaults to lane.max_blocks (2). |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
 

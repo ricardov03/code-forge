@@ -39,7 +39,7 @@ func b1141Approval(t *testing.T, home, slug, event, file string, signed bool) {
 
 func b1141Drafts(t *testing.T, root string) []reviewbench.Draft {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(root, "bench", "review", "drafts", "*.json"))
+	files, err := filepath.Glob(filepath.Join(root, ".code-forge", "bench", "review", "drafts", "*", "*.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
