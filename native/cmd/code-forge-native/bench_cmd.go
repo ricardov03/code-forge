@@ -12,7 +12,7 @@ var benchSubs = map[string]func(args []string) int{}
 func init() {
 	routes["bench"] = runBench
 	helpCommands = append(helpCommands, helpEntry{name: "bench", summary: "Run frozen benchmarks", namespace: true})
-	helpRefs["bench"] = helpRef{when: "List benchmark subcommands.", examples: []helpRefExample{helpRefEx("none", "bench --help")}, related: []string{"bench review"}}
+	helpRefs["bench"] = helpRef{when: "List benchmark subcommands.", examples: []helpRefExample{helpRefEx("none", "bench --help")}, related: []string{"bench mvp", "bench review"}}
 }
 func runBench(args []string) int {
 	if len(args) > 0 {

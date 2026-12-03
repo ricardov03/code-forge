@@ -13,8 +13,12 @@ import (
 
 const benchMVPUsage = "usage: code-forge bench mvp [--corpus bench/mvp] [--id <id>|--list] --driver <executable> --version <version> [--out bench/results/<version>.json] [--timeout 24h] [--json]\n"
 
-// The bench dispatcher belongs to lane f6. Combine registers exactly:
-// benchSubs["mvp"] = runBenchMVP
+func init() {
+	benchSubs["mvp"] = runBenchMVP
+	helpCommands = append(helpCommands, helpEntry{name: "bench mvp", summary: "Run the frozen MVP benchmark through a trusted driver", options: []helpOption{{"--corpus <dir>", "Frozen MVP corpus directory"}, {"--id <id>", "Run one brief"}, {"--list", "List the frozen briefs"}, {"--driver <executable>", "Trusted workflow driver"}, {"--version <version>", "Release version for the result file"}, {"--out <file>", "Result file (never replaced)"}, {"--timeout <duration>", "Coding deadline per attempt"}, helpJSONOption}})
+	helpRefs["bench mvp"] = helpRef{when: "Measure a release on frozen MVP briefs with hidden acceptance.", examples: []helpRefExample{helpRefEx("none", "bench mvp --help")}, related: []string{"bench", "bench review"}, flags: map[string]string{"--corpus": "Frozen MVP corpus directory", "--id": "One brief id", "--list": "List brief ids", "--driver": "Absolute path of the trusted driver", "--version": "Release version", "--out": "Result JSON path", "--timeout": "Coding deadline"}, noJSONRun: "A full run drives real coders for hours; tests use a scripted driver."}
+}
+
 func runBenchMVP(args []string) int {
 	p, bad := cliParseFlags(args, cliSpec{values: []string{"corpus", "id", "driver", "version", "out", "timeout"}, booleans: []string{"list", "help", "json"}})
 	fail := func(s string) int { fmt.Fprintln(os.Stderr, "bench mvp: "+s); return 2 }
