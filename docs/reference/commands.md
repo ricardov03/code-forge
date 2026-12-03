@@ -503,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":162,"checks":324,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":166,"checks":332,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -3159,15 +3159,20 @@ Exit 0. Output:
 ```text
 --- <repo>/.code-forge.yml
 +++ <repo>/.code-forge.yml (fixed)
-@@ -38,0 +39,3 @@
+@@ -38,0 +39,8 @@
 +mvp:
 +  report_hours: 4
 +  at_risk_factor: 1.2
++  release:
++    tag: mvp-1.0.0
++  run_check:
++    command: ""
++    timeout: 2m
 would fix mvp-report_hours (add MVP soft-clock default)
   MVP clock uses mvp.report_hours
 would fix mvp-at_risk_factor (add MVP soft-clock default)
   MVP clock uses mvp.at_risk_factor
-dry run: nothing was written
+…
 ```
 
 #### Exit codes
@@ -6592,7 +6597,7 @@ Plan an MVP time box
 
 ```text
 usage: code-forge mvp <command> [options]
-commands: approve, cut
+commands: approve, cut, drop, release, start, status
 ```
 
 #### When to use
@@ -6617,14 +6622,17 @@ Description:
 
 Usage:
   usage: code-forge mvp <command> [options]
-  commands: approve, cut
+  commands: approve, cut, drop, release, start, status
 
 Available commands:
   mvp approve  Approve an exact MVP scope and start its soft clock (owner)
   mvp cut      Write a deterministic dependency-closed MVP scope
+  mvp drop     Drop MVP blocks and their dependents after owner confirmation (owner)
+  mvp release  Release landed MVP scope locally after full gates and a run check
+  mvp start    Approve the whole plan for delivery module by module without a target (owner)
+  mvp status   Show MVP clock, progress, risk and ETA in one screen
 
-Options:
-  -h, --help  Show this help
+…
 ```
 
 #### Exit codes
@@ -6758,6 +6766,234 @@ Options:
 
 - [`mvp cut`](#mvp-cut)
 - [`autopilot start`](#autopilot-start)
+
+### mvp drop
+
+Drop MVP blocks and their dependents after owner confirmation
+
+```text
+usage: code-forge mvp drop --run <r> --block <id,...> [--reason <text>]
+```
+
+#### When to use
+
+Only the owner at a terminal can confirm removing MVP scope. Preview includes all transitive dependents; one signed revision moves them to phase 2 and removes them from the autopilot queue.
+
+Only the owner runs it, at a terminal.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <r>` | string | not set | Active run with signed MVP approval. |
+| `--block <id,...>` | list | not set | Comma-separated In block ids. Every transitive dependent is listed and dropped with them. |
+| `--reason <text>` | string | not set | Optional explanation in the signed scope_drop row and Out list; defaults to Dropped by owner. |
+
+#### Examples
+
+```sh
+code-forge mvp drop --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Drop MVP blocks and their dependents after owner confirmation (owner)
+
+Usage:
+  usage: code-forge mvp drop --run <r> --block <id,...> [--reason <text>]
+
+Options:
+  --run <r>         Active MVP run
+  --block <id,...>  In blocks to drop, including their transitive dependents
+  --reason <text>   Reason recorded in the signed scope revision
+  -h, --help        Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`mvp status`](#mvp-status)
+- [`mvp approve`](#mvp-approve)
+
+### mvp start
+
+Approve the whole plan for delivery module by module without a target
+
+```text
+usage: code-forge mvp start --no-clock --plan <plan> --run <r>
+```
+
+#### When to use
+
+Owner approves whole-project scope at a terminal after plan, hardening, architecture and full design approval.
+
+Only the owner runs it, at a terminal.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--no-clock` | bool | off | Keep every block, release activities in dependency order and report every four hours without risk or overrun alerts. |
+| `--plan <plan>` | string | not set | Exact full-scope plan whose signed plan and harden outcomes are approved. |
+| `--run <r>` | string | not set | Active run; scope approval refuses under an active grant. |
+
+#### Examples
+
+```sh
+code-forge mvp start --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Approve the whole plan for delivery module by module without a target (owner)
+
+Usage:
+  usage: code-forge mvp start --no-clock --plan <plan> --run <r>
+
+Options:
+  --no-clock     Deliver all activities without a time cut
+  --plan <plan>  Full approved and hardened plan
+  --run <r>      Active run
+  -h, --help     Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`mvp approve`](#mvp-approve)
+- [`mvp release`](#mvp-release)
+
+### mvp release
+
+Release landed MVP scope locally after full gates and a run check
+
+```text
+usage: code-forge mvp release --run <r> [--json]
+```
+
+#### When to use
+
+Deliver the approved MVP locally after every In block has landed and a current full gate is green.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <r>` | string | not set | Active run with signed MVP scope and landing evidence. |
+| `--json` | bool | off | Print the local release tag, commit and block ids. |
+
+#### Examples
+
+```sh
+code-forge mvp release --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Release landed MVP scope locally after full gates and a run check
+
+Usage:
+  usage: code-forge mvp release --run <r> [--json]
+
+Options:
+  --run <r>   Active MVP run
+  --json      Print the local tag, commit and blocks as JSON
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: Needs approved landed scope, current full green gates and configured mvp.run_check.command; creates a local commit and tag only.
+
+#### Related
+
+- [`mvp approve`](#mvp-approve)
+- [`gates run`](#gates-run)
+
+### mvp status
+
+Show MVP clock, progress, risk and ETA in one screen
+
+```text
+usage: code-forge mvp status --run <r> [--json]
+```
+
+#### When to use
+
+Read elapsed versus target hours, done versus In blocks, burn line, risk, ETA and estimate source from a signed MVP approval.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <r>` | string | not set | Run with signed mvp.approved evidence. |
+| `--json` | bool | off | Print status fields including elapsed_hours, target_hours, done, total, expected_done, at_risk, eta and estimate_source. |
+
+#### Examples
+
+```sh
+code-forge mvp status --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Show MVP clock, progress, risk and ETA in one screen
+
+Usage:
+  usage: code-forge mvp status --run <r> [--json]
+
+Options:
+  --run <r>   MVP run
+  --json      Print the same status facts as JSON
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; the examples above refuse, so no shape is recorded.
+
+#### Related
+
+- [`mvp approve`](#mvp-approve)
+- [`autopilot status`](#autopilot-status)
 
 ## native-status
 

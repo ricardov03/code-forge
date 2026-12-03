@@ -13,6 +13,11 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `mvp` | object |  | — |  |
 | `mvp.report_hours` | number |  | `4` | > 0 |
 | `mvp.at_risk_factor` | number |  | `1.2` | > 0 |
+| `mvp.release` | object |  | — |  |
+| `mvp.release.tag` | string |  | `"mvp-1.0.0"` | minLength 1; Local MVP release tag; never pushed. |
+| `mvp.run_check` | object |  | — |  |
+| `mvp.run_check.command` | string |  | `""` | Shell command that exits successfully when the app runs locally. Configure before release; empty refuses. |
+| `mvp.run_check.timeout` | string |  | `"2m"` | minLength 1; Positive Go duration bounding the local run check. |
 | `lane` | object |  | — |  |
 | `lane.max_blocks` | integer |  | `2` | min 1; Maximum distinct blocks frozen at lane start; --max-blocks overrides this value. |
 | `architecture` | object |  | — | Architecture decisions used by plan check and architect apply; brief runs skip the plan check. |

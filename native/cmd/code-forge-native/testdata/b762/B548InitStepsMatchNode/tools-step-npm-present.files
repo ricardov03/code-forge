@@ -84,6 +84,11 @@ lane:
 mvp:
   report_hours: 4
   at_risk_factor: 1.2
+  release:
+    tag: mvp-1.0.0
+  run_check:
+    command: ""
+    timeout: 2m
 
 home:
 .claude drwxr-xr-x
