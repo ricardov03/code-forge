@@ -47,3 +47,18 @@ no browser action writes an approval lock. Deep links accept
 
 B1064 browser tests use chromedp v0.10.0 and file fixtures only. Until the combine
 refreshes native/vendor, use `GOFLAGS='-trimpath -mod=mod'` for Go commands.
+
+Import a review (B1065): `code-forge design review import session.json`, or
+`pbpaste | code-forge design review import -`. Import validates the version 1
+contract in `schema/design-review.schema.json`, including unknown fields,
+relative file paths, UTC creation time, required rejection reasons and globally
+unique comment ids. Errors identify paths such as `items[2].verdict`.
+
+Each valid import creates a new `design/reviews/<time>-<who>.json`, including a
+collision suffix when needed; existing reviews are never overwritten. The
+reviewer name is sanitized only for the filename. Review contents keep the
+original name, comments and intents. Invalid input writes nothing, and a symlink
+for `reviews/` is refused. Import prints comments, rejection reasons and approve
+intents, followed by the exact `code-forge design approve --from '<saved-file>'`
+command when there are intents. Run that command as the owner in a terminal to
+sign them. Import itself never updates the approval lock.

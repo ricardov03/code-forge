@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-forge.dev/schema/design-review.schema.json",
+  "title": "Design review session",
+  "$comment": "The runtime also rejects duplicate object keys, validates actual RFC3339 UTC dates, and requires comment ids to be unique across every item in the file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["kind", "version", "who", "created", "items"],
+  "properties": {
+    "kind": {"const": "code-forge.design-review"},
+    "version": {"type": "integer", "const": 1},
+    "who": {"type": "string", "pattern": "\\S"},
+    "created": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}
+  },
+  "$defs": {
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": {"type": "string", "pattern": "\\S"},
+        "text": {"type": "string", "pattern": "\\S"},
+        "where": {"type": "string"}
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "file", "verdict", "comments"],
+      "properties": {
+        "ref": {"type": "string", "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_-]*@v[1-9][0-9]*|direction:[A-Za-z0-9][A-Za-z0-9_-]*)$"},
+        "file": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {"pattern": "^/|[\\\\:\u0000]|//|(^|/)\\.\\.?(/|$)|/$"}
+        },
+        "verdict": {"enum": ["approve", "reject", "none"]},
+        "reason": {"type": "string"},
+        "comments": {"type": "array", "items": {"$ref": "#/$defs/comment"}}
+      },
+      "allOf": [{
+        "if": {"properties": {"verdict": {"const": "reject"}}},
+        "then": {"required": ["reason"], "properties": {"reason": {"type": "string", "pattern": "\\S"}}}
+      }]
+    }
+  }
+}

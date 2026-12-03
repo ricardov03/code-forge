@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Import validated design review sessions from files or stdin into append-only review files, with comments, intents and terminal signing instructions (B1065).
+
 - Review offline design grids, versions and comparisons with keyboard actions, resilient drafts and portable review JSON exports (B1064).
 
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes (B1063).
