@@ -662,9 +662,23 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			}
 		}
 		choice, automatic := runModeChoice(snap.Map, flags, workspace)
+		var specs ledger.Object
+		if task, ok := flags.values["task"]; ok {
+			var err error
+			specs, err = runTaskSpecs(snap.Map, workspace, task)
+			if err != nil {
+				return fail(err.Error())
+			}
+			if specs != nil {
+				choice.Set("specs", specs)
+			}
+		}
 		brief := choice.Get("mode") == "brief"
 		record := runNewRecord(cfg, runID, project, ws, engine, worker, brief, now)
 		record.Set("mode", choice.Get("mode"))
+		if specs != nil {
+			record.Set("specs", specs)
+		}
 		rows := []ledger.Object{{{Key: "event", Value: "run.start"}, {Key: "engine", Value: engine}, {Key: "worker_pinned", Value: worker != nil}}}
 		if lane != nil {
 			record.Set("lane", lane)

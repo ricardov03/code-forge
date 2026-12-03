@@ -189,3 +189,9 @@ Review-cache context includes the accepted architecture decisions and their
 metadata hash. Decision changes invalidate ordinary and frozen approvals.
 Frozen file-check answers and refuter packets preserve optional nullable
 `decision` annotations and `category: architecture`.
+
+Facts built for a run retain the exact Specs reference (facts path and hash,
+source path and hash, S# ids). Trivial/warm packs and block brief pointers carry
+it in both brief and plan modes. Run start also attaches a matching standard
+`plans/<task>.facts.md` or sibling facts sheet for `--task`; stale Specs require
+rebuilding facts. Brief runs without Specs keep their existing checks.

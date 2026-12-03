@@ -17,6 +17,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockopen"
 	"github.com/ricardov03/code-forge/native/blockops"
 	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
@@ -233,6 +234,10 @@ func runBlockOpen(args []string) int {
 	case "awaiting_human_check":
 		return failure(&state.Error{Code: "already-open", Message: "block " + id + " is awaiting a human check"})
 	}
+	specLines, err := contextpack.SpecLines(blockString(record.Get("workspace")), record.Get("specs"))
+	if err != nil {
+		return failure(err)
+	}
 	cfg, _ := blockSnapshot(record)
 	level, source, decision, err := blockopen.PickLevel(home, run, id, flags, record, cfg)
 	if err != nil {
@@ -364,6 +369,9 @@ func runBlockOpen(args []string) int {
 	blockBreadcrumb("open")
 	for _, note := range result.Notes {
 		fmt.Fprintln(safeStderr, note)
+	}
+	if len(specLines) > 0 {
+		result.Pointer += "\n" + strings.Join(specLines, "\n")
 	}
 	b := result.Block
 	tree := blockObject(b.Get("worktree"))

@@ -948,6 +948,9 @@ func fcSessionAndSheet(p *fcPlan, root, dir, snapDir string, stderr io.Writer, l
 	if err := os.WriteFile(p.outPath, []byte(text), 0o666); err != nil {
 		return fail(err)
 	}
+	if err := fcRememberSpecs(p, text); err != nil {
+		return fail(err)
+	}
 	verified := 0
 	for _, f := range facts {
 		if f.tag == "VERIFIED" {

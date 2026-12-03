@@ -469,3 +469,7 @@ change invalidates the pack; reused packs still contribute to `memory audit`.
 
 Repeated papercuts become memory lessons only after the recorded fix block
 closes. Keep the FOUND evidence and fix text so capture can retain provenance.
+
+When a run has facts with Specs, send the pack's facts/source pointers, hashes
+and S# ids with the brief even for a trivial or automatically chosen brief run.
+Rebuild facts if a source hash changes. No-Spec brief runs keep the old checks.

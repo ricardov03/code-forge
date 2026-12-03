@@ -37,6 +37,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Carry exact facts/source hashes and S# pointers through trivial packs, block briefs and automatic run mode; reject stale referenced Specs (B1054).
+
 - Bind review-cache context to accepted architecture decisions and retain nullable decision annotations through frozen review/refutation (B837).
 
 - Run architecture hard checks on trivial and frozen review paths and refuse protected-category agent/autopilot finding waivers (B835).
