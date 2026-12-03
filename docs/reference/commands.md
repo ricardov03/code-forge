@@ -502,7 +502,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":158,"checks":316,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":159,"checks":318,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -4777,6 +4777,7 @@ Manage local commit review hooks
 
 ```text
 usage: code-forge hook install [--force] [--max <seconds>]
+       code-forge hook check-changelog
 ```
 
 #### When to use
@@ -4801,9 +4802,11 @@ Description:
 
 Usage:
   usage: code-forge hook install [--force] [--max <seconds>]
+         code-forge hook check-changelog
 
 Available commands:
-  hook install  Install staged review before human commits
+  hook check-changelog  Check staged changelog block entries
+  hook install          Install staged review before human commits
 
 Options:
   -h, --help  Show this help
@@ -4822,12 +4825,60 @@ Options:
 - [`hook install`](#hook-install)
 - [`review`](#review)
 
+### hook check-changelog
+
+Check staged changelog block entries
+
+```text
+usage: code-forge hook check-changelog
+```
+
+#### When to use
+
+Refuse duplicate block entries in the staged Unreleased changelog before commit, including block worktrees.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge hook check-changelog --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Check staged changelog block entries
+
+Usage:
+  usage: code-forge hook check-changelog
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook install`](#hook-install)
+
 ### hook install
 
 Install staged review before human commits
 
 ```text
 usage: code-forge hook install [--force] [--max <seconds>]
+       code-forge hook check-changelog
 ```
 
 #### When to use
@@ -4855,6 +4906,7 @@ Description:
 
 Usage:
   usage: code-forge hook install [--force] [--max <seconds>]
+         code-forge hook check-changelog
 
 Options:
   --force          Replace a foreign pre-commit hook
@@ -5406,7 +5458,7 @@ In a clean lane branch at the newest combine tip: pin the base and start a brief
 | `--base <combine-tip>` | string | not set | The newest combine tip (main when no combine is open); HEAD must equal this commit. |
 | `--cwd <dir>` | path | not set | The existing clean lane checkout; blocks use proof.isolation: export. |
 | `--run <id>` | string | not set | Run id (r-...). |
-| `--max-blocks <n>` | number | not set |  |
+| `--max-blocks <n>` | number | not set | Maximum distinct blocks the lane may open; frozen at start. Defaults to lane.max_blocks (2). |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
 

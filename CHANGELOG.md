@@ -26,7 +26,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
-- Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers and the exact fix (B1151).
+- Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
 
 - Accept signed closed work from other runs during lane readiness checks while refusing unowned committed edits, and document the frozen lane block limit (B1155).
 
