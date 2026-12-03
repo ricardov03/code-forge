@@ -221,13 +221,6 @@ jobs:
           go build ./...
           go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
           bin-ci/darwin-host/code-forge-native version
-      # B1071: the reduced macOS matrix must exercise the entire CLI journey too.
-      - name: deterministic brief-to-land journey (macOS)
-        if: matrix.shard == 1
-        env:
-          GOFLAGS: -trimpath
-          GOMAXPROCS: 4
-        run: go test -count=1 -timeout 3m -run '^TestB1071Journey$' ./cmd/code-forge-native
       - name: go test (macOS shard ${{ matrix.shard }})
         env:
           SHARD: ${{ matrix.shard }}
@@ -237,6 +230,8 @@ jobs:
           if [ "$MACOS_FULL" = true ]; then want=$NATIVE_SHARDS; else want=1; fi
           [ "$JOBS" -eq "$want" ] || { echo "macOS shard matrix has $JOBS jobs, want $want (MACOS_FULL=$MACOS_FULL)"; exit 1; }
           re=$(sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
+          # B1071: include the offline CLI journey in the reduced shard-1 run too.
+          if [ "$SHARD" -eq 1 ]; then re="$re|^TestB1071Journey$"; fi
           go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
 
   # B1098: every other native package on macOS, on pushes to main and tags only.
