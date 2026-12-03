@@ -49,6 +49,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Accept automatic merges of files from multiple signed closed blocks without claiming them for the closing run; retain checks for later edits and unsigned merge resolutions (B1180).
+
 - Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
 - Transcript scanning distinguishes Python source/prose, membership needles and replacement data inside decoded `zsh -lc` heredocs, including escaped `.env` fixture text, while retaining real sensitive-path reads (B1178).
 

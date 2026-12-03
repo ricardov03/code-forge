@@ -1,6 +1,8 @@
 package gatecheck
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -45,6 +47,7 @@ func ClosedChanges(home, top, base, run string, record ledger.Object, files []st
 		key    []byte
 	}
 	runs := map[string]evidence{}
+	origins := map[string][]string{}
 	for _, row := range rows {
 		other, id := Text(row["run"]), Text(row["block"])
 		if row["event"] != "block.close" || !ownershipRun.MatchString(other) || other == run || !ownershipBlock.MatchString(id) {
@@ -115,7 +118,7 @@ func ClosedChanges(home, top, base, run string, record ledger.Object, files []st
 			if !slices.Contains(strings.Split(ownedDelta, "\x00"), file) {
 				continue
 			}
-			if accounted[file] || !ownershipUnchanged(top, commit, file) {
+			if accounted[file] {
 				continue
 			}
 			owned, approved := false, !legacy
@@ -133,12 +136,22 @@ func ClosedChanges(home, top, base, run string, record ledger.Object, files []st
 					owned = owned || Owns(prefix, ownershipDeclaration(top, commit, []any{r["path"]}), file)
 				}
 				if r["event"] == "review.approved" && r["file"] == file {
-					hash, err := gitx.ContentHash(top, file)
-					approved = approved || err == nil && r["content_hash"] == hash
+					data, err := gitx.Run(top, "show", commit+":"+file)
+					hash := gitx.DeletedHash
+					if err == nil {
+						sum := sha256.Sum256([]byte(data))
+						hash = hex.EncodeToString(sum[:])
+					} else if entry, treeErr := gitx.Run(top, "ls-tree", "-z", commit, "--", ":(literal)"+file); treeErr != nil || entry != "" {
+						continue
+					}
+					approved = approved || r["content_hash"] == hash
 				}
 			}
 			if owned && approved {
-				accounted[file] = true
+				origins[file] = append(origins[file], commit)
+				if ownershipUnchanged(top, commit, file) {
+					accounted[file] = true
+				}
 			}
 		}
 	}
@@ -197,7 +210,104 @@ func ClosedChanges(home, top, base, run string, record ledger.Object, files []st
 			}
 		}
 	}
+	ownershipMergedChanges(top, base, files, origins, accounted)
 	return accounted
+}
+
+// Follow the existing signed origins through merge history. A merge may combine
+// trusted parent versions, but may not introduce an unsigned resolution. Ordinary
+// edits need their own closed origin, even when they follow a trusted merge.
+func ownershipMergedChanges(top, base string, files []string, origins map[string][]string, accounted map[string]bool) {
+	pending := []string{}
+	for _, file := range files {
+		if !accounted[file] && len(origins[file]) > 0 && ownershipUnchanged(top, "HEAD", file) {
+			pending = append(pending, file)
+		}
+	}
+	if len(pending) == 0 {
+		return
+	}
+	history, err := gitx.Run(top, "rev-list", "--parents", base+"..HEAD")
+	if err != nil {
+		return
+	}
+	parents := map[string][]string{}
+	for _, line := range strings.Split(strings.TrimSpace(history), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 {
+			parents[fields[0]] = fields[1:]
+		}
+	}
+	head, err := gitx.Run(top, "rev-parse", "HEAD")
+	if err != nil {
+		return
+	}
+	// Cache merge trees across files; Git computes them without touching the index
+	// or checkout. Unsupported Git versions and conflicts fail closed.
+	merges := map[string]string{}
+	for _, file := range pending {
+		entries := map[string]string{}
+		entry := func(commit string) string {
+			if value, ok := entries[commit]; ok {
+				return value
+			}
+			value, err := gitx.Run(top, "ls-tree", "-z", commit, "--", ":(literal)"+file)
+			if err != nil {
+				value = "unreadable"
+			}
+			entries[commit] = value
+			return value
+		}
+		checked := map[string]bool{}
+		var trusted func(string) bool
+		trusted = func(commit string) bool {
+			if value, ok := checked[commit]; ok {
+				return value
+			}
+			checked[commit] = false
+			version := entry(commit)
+			if version == "unreadable" {
+				return false
+			}
+			if slices.Contains(origins[file], commit) {
+				checked[commit] = true
+				return true
+			}
+			ps, changed := parents[commit]
+			if !changed {
+				checked[commit] = true
+				return true
+			} // ancestor of the pinned base
+			for _, parent := range ps {
+				if entry(parent) == version && trusted(parent) {
+					checked[commit] = true
+					return true
+				}
+			}
+			if len(ps) != 2 || !trusted(ps[0]) || !trusted(ps[1]) {
+				return false
+			}
+			tree, ok := merges[commit]
+			if !ok {
+				output, err := gitx.Run(top, "merge-tree", "--write-tree", ps[0], ps[1])
+				if err == nil {
+					fields := strings.Fields(output)
+					if len(fields) > 0 && ownershipCommit.MatchString(fields[0]) {
+						tree = fields[0]
+					}
+				}
+				merges[commit] = tree
+			}
+			if tree != "" && entry(tree) == version {
+				checked[commit] = true
+				return true
+			}
+			return false
+		}
+		if trusted(strings.TrimSpace(head)) {
+			accounted[file] = true
+		}
+	}
 }
 
 func ownershipCommon(top string) string {
