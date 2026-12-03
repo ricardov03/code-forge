@@ -284,14 +284,18 @@ func ChangedEmptyGraph(old map[string]any, current ledger.Object, fallback Scope
 		}
 	}
 	sort.Strings(changes)
+	// Retain the entire changed set before pairing can fall back or return.
+	// Test fallback changes only Files; types/lint still need every source.
+	for _, f := range changes {
+		if Has(listed, f) {
+			s.Changed = append(s.Changed, f)
+		}
+	}
 	if len(changes) > threshold {
 		s.Reason = "threshold"
 		return s
 	}
 	for _, f := range changes {
-		if Has(listed, f) {
-			s.Changed = append(s.Changed, f)
-		}
 		if IsTestFile(f) {
 			if Has(listed, f) {
 				s.Files = append(s.Files, f)
