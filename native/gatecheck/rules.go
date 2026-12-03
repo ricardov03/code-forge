@@ -1066,6 +1066,15 @@ func newGate(in Input) *gate {
 // Evaluate is gate-check.mjs checkBlockReviews. Result.Unknown is true when a
 // date or value needed an engine detail Go cannot reproduce; callers hand over.
 func Evaluate(in Input) Result {
+	return evaluate(in, "", "")
+}
+
+// EvaluateTree also checks base/current file facts for fixture cleanup guard proof.
+func EvaluateTree(top, base string, in Input) Result {
+	return evaluate(in, top, base)
+}
+
+func evaluate(in Input, top, base string) Result {
 	if in.ProofFiles == nil {
 		in.ProofFiles = in.Files
 	}
@@ -1277,6 +1286,9 @@ func Evaluate(in Input) Result {
 			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
+		}
+		if !covered && goTest {
+			covered = g.cleanupGuard(top, base, in, f)
 		}
 		if !covered {
 			if waived, invalid := g.waiverFor(f.File, "proof", "unknown"); !waived {
