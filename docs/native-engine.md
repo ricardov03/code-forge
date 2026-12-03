@@ -39,13 +39,17 @@ recorded branch, ancestry from the pinned base, one to the recorded maximum clos
 blobs no larger than 5 MB. Every commit must name its block (`B123: ...`), follow
 its open time, and change only that block's owned paths. Every block needs signed
 dispatch and close rows, and each surviving changed file needs a signed approval
-and successful review result for its bytes at that block's last commit. Later
+and successful review result for its bytes at that block's last commit, or a
+later signed close snapshot descended from it. Later
 denials and open findings still block readiness. Deleted files need no review.
 Proof checks reuse block close's tree-aware rules and each block's effective base,
 so signed fixture proofs count while truly unproven files still block readiness (B1177).
-Commits outside this run are accepted only when every changed path is accounted
-for by signed closed-change evidence, as at block close; unowned committed edits
-still refuse readiness (B1155). Closed-change ownership also follows automatic merges of
+Only the run's recorded blocks count toward its block limit and closed-status checks.
+Imported commits, including merge commits, use the same signed closed-change ownership
+as block close (B1181). A shared path updated by an own block instead needs that block's
+committed-content review and must still match its reviewed version at HEAD. Signed
+own closes also account for paths reviewed after importing a merge; later
+unowned committed edits refuse readiness (B1155). Closed-change ownership also follows automatic merges of
 multiple signed closed origins, even when the combined file matches no single tip
 (B1180). Merge parent versions must have trusted provenance and the result must match
 Git’s automatic merge; unsigned resolutions, later unowned commits and dirty files
