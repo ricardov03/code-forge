@@ -13,7 +13,7 @@ func b1044Round(t *testing.T, severity string, mode string) (ledger.Object, []le
 	t.Helper()
 	repo := buildRepo(t, fixture{Commit: map[string]string{"a.go": "old\n"}, After: map[string]string{"a.go": "safe()\n"}})
 	cfg := map[string]any{"levels": map[string]any{"L3": map[string]any{"model": "claude-judge", "provider": "anthropic"}}}
-	f := ledger.Object{{Key: "id", Value: "F1"}, {Key: "file", Value: "a.go"}, {Key: "line_start", Value: 1.0}, {Key: "line_end", Value: 1.0}, {Key: "severity", Value: severity}, {Key: "claim", Value: "unsafe"}, {Key: "evidence", Value: "line 1"}}
+	f := ledger.Object{{Key: "id", Value: "F1"}, {Key: "file", Value: "a.go"}, {Key: "line_start", Value: 1.0}, {Key: "line_end", Value: 1.0}, {Key: "severity", Value: severity}, {Key: "category", Value: "architecture"}, {Key: "decision", Value: "A1"}, {Key: "claim", Value: "unsafe"}, {Key: "evidence", Value: "line 1"}}
 	rows := []ledger.Object{}
 	calls := 0
 	deps := LoopDeps{RepoRoot: repo, Cfg: cfg, Input: Input{RepoRoot: repo, File: "a.go", Kind: "light", Cfg: cfg, WorkDir: t.TempDir()}, WriteRow: func(r ledger.Object) error {
@@ -43,7 +43,7 @@ func b1044Round(t *testing.T, severity string, mode string) (ledger.Object, []le
 		if err != nil {
 			t.Fatal(err)
 		}
-		if o.Role != "judge" || o.Level != "L3" || !strings.Contains(string(data), `"cited_lines":"safe()"`) {
+		if o.Role != "judge" || o.Level != "L3" || !strings.Contains(string(data), `"cited_lines":"safe()"`) || !strings.Contains(string(data), `"decision":"A1"`) {
 			t.Fatalf("bad refuter packet: %s", data)
 		}
 		if mode == "timeout" || mode == "second-timeout" && calls == 2 {

@@ -274,3 +274,6 @@ the same section. UI board/tokens references arrive as `design-source` lines (B8
 Frozen/trivial reviews require the same current architecture hard checks as
 per-file reviews. A review-cache hit does not replace close-time hard checks;
 protected architecture categories cannot be waived by agents or autopilot.
+
+Architecture decisions form part of review-cache identity. Preserve a finding's
+`decision: A#` through frozen file checks and refutation.

@@ -37,6 +37,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Bind review-cache context to accepted architecture decisions and retain nullable decision annotations through frozen review/refutation (B837).
+
 - Run architecture hard checks on trivial and frozen review paths and refuse protected-category agent/autopilot finding waivers (B835).
 
 - Share accepted interview decision mapping across pack selection, including PrimeVue and both mobile/API flags (B834).

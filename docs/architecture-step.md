@@ -184,3 +184,8 @@ Hard checks run before trivial review tickets are queued and before frozen
 block-diff review, including cache eligibility. Close reruns the current hard
 checks even when review approval came from cache. Auth, money, tenant and
 migrations findings cannot be waived through agent or autopilot paths.
+
+Review-cache context includes the accepted architecture decisions and their
+metadata hash. Decision changes invalidate ordinary and frozen approvals.
+Frozen file-check answers and refuter packets preserve optional nullable
+`decision` annotations and `category: architecture`.

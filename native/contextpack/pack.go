@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/ricardov03/code-forge/native/architecture"
 	"github.com/ricardov03/code-forge/native/canon"
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gatecheck"
@@ -295,6 +296,25 @@ const DigestLessonsHeading = "### lessons"
 // "" without a `context` key (or a null one). A bad `context` value or a file
 // that cannot be read is an *Error (Node's ContextError).
 func ReviewDigest(root string, cfg map[string]any, mask func(string) string) (string, error) {
+	digest, err := reviewSourceDigest(root, cfg, mask)
+	if err != nil {
+		return "", err
+	}
+	p, err := architecture.Optional(root, cfg)
+	if err != nil {
+		return "", refusal(err.Error())
+	}
+	if p != nil {
+		section := p.Section() + "\narchitecture-sha256: " + config.Hash(p.Decisions)
+		if mask != nil {
+			section = mask(section)
+		}
+		digest = section + "\n" + digest
+	}
+	return digest, nil
+}
+
+func reviewSourceDigest(root string, cfg map[string]any, mask func(string) string) (string, error) {
 	if cfg["context"] == nil {
 		return "", nil
 	}
