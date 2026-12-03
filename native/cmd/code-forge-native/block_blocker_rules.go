@@ -102,7 +102,9 @@ var blockerRules = map[string]blockerRule{
 	"autopilot_waiver_invalid": {clearsByOwner, blockerWaiveOrReopen, nil},
 	"unproven": {clearsByOrchestrator, func(in blockerFixInput) []string {
 		test := "<test-file>"
-		if tests, ok := in.entry.Get("test_files").([]any); ok && len(tests) > 0 {
+		if strings.HasSuffix(in.p.File, "_test.go") {
+			test = in.p.File
+		} else if tests, ok := in.entry.Get("test_files").([]any); ok && len(tests) > 0 {
 			test = blockString(tests[0])
 		}
 		return []string{"code-forge", "proof", "red-green", in.id, "--run", in.run, "--test", test}

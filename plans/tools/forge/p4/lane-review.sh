@@ -1,7 +1,7 @@
 #!/bin/sh
 # B955: closed-book review of one lane before combine.
 #
-# usage: lane-review.sh <lane worktree> <base sha> [--max 30m]
+# usage: lane-review.sh <lane worktree> <base sha> [--max 30m] [--proof-only --block <id>]
 #
 # For each block commit on the lane (subject starts with B<NNN>[a-z]?), it runs
 #   code-forge review --base <base> --files <that block's files> --intent <brief "## Do"> --json --max <max>
@@ -18,13 +18,21 @@
 #
 # CODE_FORGE=<binary> picks the code-forge binary (default: code-forge on PATH). Use a binary with
 # B969 (worktree root) and B970 (no ok:true without a review) or newer.
+# B1121: commit, run --proof-only --block <id> with CODE_FORGE_PROOF_RUN,
+# then gates run --changed and block close. Default combine review never reruns
+# proof: a signed proof requires the block to remain open. It relies on close
+# and the lane ledger check to verify the proof collected before close.
 set -u
-usage() { echo "usage: lane-review.sh <lane worktree> <base sha> [--max 30m]" >&2; exit 2; }
+usage() { echo "usage: lane-review.sh <lane worktree> <base sha> [--max 30m] [--proof-only --block <id>]" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 lane=$1 base=$2; shift 2
 max=1800
+proof_only=false
+only_block=
 while [ $# -gt 0 ]; do
   case $1 in
+    --proof-only) proof_only=true; shift ;;
+    --block) [ $# -ge 2 ] || usage; only_block=$2; shift 2 ;;
     --max) [ $# -ge 2 ] || usage
       n=${2%[smh]}
       case $n in ''|*[!0-9]*) usage ;; esac
@@ -38,6 +46,8 @@ while [ $# -gt 0 ]; do
     *) usage ;;
   esac
 done
+[ -z "$only_block" ] || [ "$proof_only" = true ] || usage
+[ "$proof_only" = false ] || [ -n "$only_block" ] || usage
 [ -d "$lane" ] || { echo "lane-review: no lane worktree at $lane" >&2; exit 2; }
 cf=${CODE_FORGE:-code-forge}
 # A signed proof needs the lane run; never guess or read another run.
@@ -65,9 +75,12 @@ done
 [ -s "$work/noid" ] && { echo "lane-review: every lane commit must start with its block id" >&2; exit 1; }
 [ -s "$work/order" ] || { echo "lane-review: no block commits on $lane since $base" >&2; exit 1; }
 
+[ -z "$only_block" ] || grep -qx "$only_block" "$work/order" || { echo "lane-review: no block $only_block since $base" >&2; exit 1; }
+
 ok=true
 : >"$work/blocks"
 for id in $(cat "$work/order"); do
+  [ -z "$only_block" ] || [ "$id" = "$only_block" ] || continue
   # files still changed against base (a later commit may have reverted one)
   files=$(sort -u "$work/files-$id" | while read -r f; do
     [ -n "$f" ] && [ -e "$lane/$f" ] && ! git -C "$lane" diff --quiet "$base" -- "$f" && printf '%s\n' "$f"
@@ -76,17 +89,19 @@ for id in $(cat "$work/order"); do
     echo "lane-review: $id changes no file against $base: skipped" >&2
     continue
   fi
-  # B995: Go tests use the native proof runner, with the same run and block.
-  # An existing green regression gets a signed guard row; it cannot prove a fix.
-  go_tests=$(printf '%s\n' "$files" | sed -n '/_test\.go$/p')
-  if [ -n "$go_tests" ]; then
-    if [ -z "$proof_run" ]; then
-      echo "lane-review: $id Go proof needs CODE_FORGE_PROOF_RUN (the lane run id)" >&2
-      exit 1
+  # B1121: explicit pre-close mode, after the block commit.
+  if [ "$proof_only" = true ]; then
+    go_tests=$(printf '%s\n' "$files" | sed -n '/_test\.go$/p')
+    if [ -n "$go_tests" ]; then
+      if [ -z "$proof_run" ]; then
+        echo "lane-review: $id Go proof needs CODE_FORGE_PROOF_RUN (the lane run id)" >&2
+        exit 1
+      fi
+      printf '%s\n' "$go_tests" | while IFS= read -r test_file; do
+        (cd "$lane" && env -u CODE_FORGE_RUN_ID "$cf" proof red-green "$id" --run "$proof_run" --test "$test_file") >"$out/proof-$id-$(basename "$test_file").json" || exit 1
+      done || exit 1
     fi
-    printf '%s\n' "$go_tests" | while IFS= read -r test_file; do
-      (cd "$lane" && env -u CODE_FORGE_RUN_ID "$cf" proof red-green "$id" --run "$proof_run" --test "$test_file") >"$out/proof-$id-$(basename "$test_file").json" || exit 1
-    done || exit 1
+    continue
   fi
   brief="$here/$(printf '%s' "$id" | tr 'B' 'b').md"
   intent=$id
@@ -118,6 +133,7 @@ for line in reversed(text):
 print(json.dumps({"block": block, "files": files, "exit": code, "review": review}))
 PY
 done
+[ "$proof_only" = false ] || exit 0
 python3 -I - "$name" "$base" "$ok" "$work/blocks" >"$out/review-$name.json" <<'PY'
 import json, sys
 name, base, ok, path = sys.argv[1:5]

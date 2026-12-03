@@ -4,7 +4,10 @@
 `forge lane start --cwd . --base <combine-tip> --run <id>` pins the tip supplied
 by the integrator (main when no combine is open) and starts a brief run. Use
 `proof.isolation: export`. The run holds at most two distinct blocks, stopped or
-closed included. Review and close as usual, commit each block, then open the next
+closed included. Review each block, commit it, run `forge proof red-green <id>
+--run <r> --test <each new or changed _test.go>` while it is open, run the changed
+gates, then `forge block close <id> --run <r>`. Proof is after commit and before
+close. Open the next
 on current lane HEAD; keep the recorded branch and history. Gates always use the
 existing changed-test names, including acceptance tests you list for functions
 you changed; `--full` and `--packages` refuse. Lane `block land` refuses: report

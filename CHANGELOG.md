@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Collect lane proof after commit and before close, keep combine reviews from rerunning closed-block proof, and name each missing Go test’s exact proof command (B1121).
+
 - Resolve late findings on repaired content through a later signed approval of the current bytes, while retaining unchanged or unreviewed findings as close blockers (B1116).
 
 - Require consistent signed proof for changed Go tests across all blocks, ignore session telemetry for source tiers, and refuse skipped test gates for blocks owning Go tests (B1124).
