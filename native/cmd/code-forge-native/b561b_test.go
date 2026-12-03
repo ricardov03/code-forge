@@ -20,8 +20,8 @@ import (
 //
 // Masks (the only ones): run ids `<RUN>` and block ids `<BLOCK>` (b553Mask),
 // and the order of stderr lines: a per-file progress line comes as each wait
-// ends, so with several files the lines are compared sorted. Commits carry a
-// fixed date, so the base sha is compared as is.
+// ends, so with several files the lines are compared sorted. The expected
+// base is read from the fixture's HEAD, so config changes cannot stale it.
 
 const b561bTestFile = `import { readFileSync } from 'node:fs';
 const text = readFileSync('src/a.mjs', 'utf8');
@@ -97,6 +97,25 @@ func TestB561bReviewSeveralAndTestLikeFilesGo(t *testing.T) {
 			}
 			f := b553Fixture(t, c.mode)
 			addTestFile(f)
+			// A single machine slot makes the persistent lock-file set exact,
+			// regardless of whether the fake reviewers happen to overlap.
+			cfg := strings.Replace(b553Config, "review:\n", "review:\n  machine_parallel: 1\n", 1)
+			if err := os.WriteFile(filepath.Join(f.repo, ".code-forge.yml"), []byte(cfg), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			commit := exec.Command("git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "--only", "-qm", "fixture review policy", "--", ".code-forge.yml")
+			commit.Dir, commit.Env = f.repo, b553Env(f)
+			if out, err := commit.CombinedOutput(); err != nil {
+				t.Fatalf("commit review policy: %v: %s", err, out)
+			}
+			want.Home = append(want.Home, ".code-forge/queue/review/anthropic-00.lock")
+			sort.Strings(want.Home)
+			// B1184: assert the exact fixture commit, rather than the commit
+			// of an older fixture config embedded in the parity recordings.
+			base := b553Base(t, f)
+			const recordedBase = "56e2b3ab19d0dcc79abc124de6f6a4709b227cb3"
+			want.Out = strings.ReplaceAll(want.Out, recordedBase, base)
+			want.Err = strings.ReplaceAll(want.Err, recordedBase[:12], base[:12])
 			env := b553Env(f, "CODE_FORGE_HANDOVER_LOG=1", "CODE_FORGE_NODE="+filepath.Join(f.dir, "missing-node"))
 			g := b553Run(t, f, append([]string{bin, "review"}, c.args...), env)
 			if len(g.handover) != 0 {

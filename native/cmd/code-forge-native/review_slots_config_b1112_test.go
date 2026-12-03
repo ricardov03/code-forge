@@ -34,7 +34,9 @@ func TestB1112ReviewSlotConfig(t *testing.T) {
 			t.Fatalf("invalid limit %v accepted", value)
 		}
 	}
-	for _, original := range []string{"version: 1\nreview: {}\n", "version: 1\nreview:\n  machine_parallel: 1 # retain policy\n"} {
+	const clock = "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
+	for _, reviewText := range []string{"version: 1\nreview: {}\n", "version: 1\nreview:\n  machine_parallel: 1 # retain policy\n"} {
+		original := reviewText + clock
 		fixed := cfxRun("fixture.yml", original)
 		if fixed.unsafe != "" || fixed.loadErr != "" {
 			t.Fatalf("fix: %+v", fixed)
@@ -44,7 +46,7 @@ func TestB1112ReviewSlotConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := float64(4)
-		if original != "version: 1\nreview: {}\n" {
+		if reviewText != "version: 1\nreview: {}\n" {
 			want = 1
 			if fixed.after != original {
 				t.Fatalf("explicit policy changed: %s", fixed.after)
