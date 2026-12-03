@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Sign the selected Go test file’s content hash on assertion and stub proof rows so helper-only tests can inherit current caller coverage; legacy and stale hashes remain uncovered (B1167).
+
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
 
 - Recognize public MVP commands in handover logs, document feature-part flags and align command usage regression expectations with MVP mode (B1164).
