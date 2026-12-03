@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/filelock"
+	"github.com/ricardov03/code-forge/native/gitx"
 )
 
 // Lesson is one short, portable JSONL record. Handwritten records are protected
@@ -98,6 +99,29 @@ func (s *JSONStore) path(name string) (string, error) {
 	root, err := filepath.Abs(s.Root)
 	if err != nil {
 		return "", err
+	}
+	// A linked worktree has a gitfile. Ordinary projects keep their existing
+	// location; linked worktrees share the primary worktree's memory only.
+	if st, statErr := os.Lstat(filepath.Join(root, ".git")); statErr == nil && st.Mode().IsRegular() {
+		common, err := gitx.Run(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil {
+			return "", err
+		}
+		common = strings.TrimSpace(common)
+		if filepath.Base(common) == ".git" {
+			root = filepath.Dir(common)
+		} else {
+			// Separate git directories need the primary worktree reported by Git.
+			listing, err := gitx.Run(root, "worktree", "list", "--porcelain")
+			if err != nil {
+				return "", err
+			}
+			first, _, _ := strings.Cut(listing, "\n")
+			if !strings.HasPrefix(first, "worktree ") {
+				return "", fmt.Errorf("memory: primary worktree not found")
+			}
+			root = strings.TrimPrefix(first, "worktree ")
+		}
 	}
 	cur := root
 	for _, part := range []string{".code-forge", "memory", name} {

@@ -738,6 +738,9 @@ func runEndPlan(home, runID string, asJSON bool) (func(o *runOut) int, handoverR
 		if err != nil {
 			return runReport(o, "end", err)
 		}
+		if err := memoryCaptureEndedRun(home, runID, ended); err != nil {
+			o.err("warning: memory capture: " + err.Error() + "\n")
+		}
 		if asJSON {
 			data, _ := ledger.Stringify(ledger.Object{{Key: "run", Value: ended.Get("run_id")}, {Key: "ended", Value: true}, {Key: "ended_at", Value: ended.Get("ended_at")}}, false)
 			o.out(string(data) + "\n")

@@ -53,9 +53,15 @@ func stringsOf(v any) []string {
 // B1037's autopilot.found snapshots are consumed by shape, without depending
 // on the papercut producer. Callers must check Enabled before invoking it.
 func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
+	report, err := CaptureRunReport(root, home, run, mask)
+	return report.Captured, err
+}
+
+// CaptureRunReport explains the disposition of every trusted candidate.
+func CaptureRunReport(root, home, run string, mask func(string) string) (CaptureReport, error) {
 	rows, key, err := runRows(root, home, run)
 	if err != nil {
-		return 0, err
+		return CaptureReport{}, err
 	}
 	if mask == nil {
 		mask = func(s string) string { return s }
@@ -85,9 +91,7 @@ func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
 				if rule == "" {
 					rule = text(f["category"])
 				}
-				if text(f["evidence"]) == "" || text(f["fix"]) == "" {
-					continue
-				}
+
 				e := base
 				e.Kind = "review"
 				e.ID += ":" + text(f["id"])
@@ -105,8 +109,10 @@ func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
 				if ruleScopes[rule] == nil {
 					ruleScopes[rule] = map[string]bool{}
 				}
-				ruleScopes[rule][base.Block+":"+file] = true
-				counts[rule] = len(ruleScopes[rule])
+				if e.Evidence != "" && e.Text != "" {
+					ruleScopes[rule][base.Block+":"+file] = true
+					counts[rule] = len(ruleScopes[rule])
+				}
 			}
 		case "gate.red":
 			e := base
@@ -129,7 +135,7 @@ func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
 					papercut = true
 				}
 			}
-			if !papercut || base.Block == "" || number(row["seen"]) < 2 || text(row["fix"]) == "" || text(row["evidence"]) == "" {
+			if !papercut {
 				continue
 			}
 			e := base
@@ -182,17 +188,31 @@ func CaptureRun(root, home, run string, mask func(string) string) (int, error) {
 			case "flaky", "papercut":
 				if kind == "block.close" {
 					e.Confirmed = true
-					if e.Evidence == "" {
+					if e.Kind == "flaky" && e.Evidence == "" {
 						e.Evidence = text(row["mac"])
 					}
 				}
 			}
 		}
-		if e.Confirmed {
-			events = append(events, e)
+		if e.Kind == "review" {
+			e.ScopeCount = counts[p.rule]
+			if p.rule == "" || e.ScopeCount < 2 {
+				e.SkipReason = "insufficient_scope_count"
+			}
 		}
+		if e.Kind == "papercut" && e.Block == "" {
+			e.SkipReason = "missing_fix_block"
+		} else if e.Kind == "papercut" && e.Seen < 2 {
+			e.SkipReason = "insufficient_occurrences"
+		}
+		if strings.TrimSpace(e.Evidence) == "" || strings.TrimSpace(e.Text) == "" || e.Key == "" {
+			if e.Kind != "gate" && e.Kind != "flaky" {
+				e.SkipReason = "missing_evidence_or_identity"
+			}
+		}
+		events = append(events, e)
 	}
-	return Open(root).Capture(events)
+	return Open(root).captureReport(events)
 }
 func runRows(root, home, run string) ([]map[string]any, []byte, error) {
 	if !runName.MatchString(run) {

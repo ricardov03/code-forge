@@ -12,7 +12,23 @@ var _ Capture = (*JSONStore)(nil)
 // Capture accepts only confirmed evidence, keeps one lesson per semantic key,
 // and remembers event counters so replay and cumulative papercut snapshots do
 // not inflate hits. No raw transcript, stderr or model output is retained.
+type CaptureCandidate struct {
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Reason     string `json:"reason"`
+	ScopeCount int    `json:"scope_count,omitempty"`
+}
+type CaptureReport struct {
+	Captured   int                `json:"captured"`
+	Candidates []CaptureCandidate `json:"candidates"`
+	Disabled   bool               `json:"disabled,omitempty"`
+}
+
 func (s *JSONStore) Capture(events []Event) (int, error) {
+	report, err := s.captureReport(events)
+	return report.Captured, err
+}
+func (s *JSONStore) captureReport(events []Event) (CaptureReport, error) {
 	events = append([]Event{}, events...)
 	sort.Slice(events, func(i, j int) bool {
 		if events[i].Created != events[j].Created {
@@ -20,7 +36,7 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 		}
 		return events[i].ID < events[j].ID
 	})
-	changed := 0
+	report := CaptureReport{Candidates: []CaptureCandidate{}}
 	err := s.Update(func(lessons []Lesson) ([]Lesson, error) {
 		tombs, err := s.tombstones()
 		if err != nil {
@@ -31,12 +47,28 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			index[l.ID] = i
 		}
 		for _, e := range events {
-			if !e.Confirmed || strings.TrimSpace(e.Evidence) == "" || e.ID == "" || e.Key == "" || e.Kind == "papercut" && e.Seen < 2 {
+			report.Candidates = append(report.Candidates, CaptureCandidate{ID: e.ID, Kind: e.Kind, ScopeCount: e.ScopeCount})
+			candidate := &report.Candidates[len(report.Candidates)-1]
+			candidate.Reason = e.SkipReason
+			if candidate.Reason != "" {
+				continue
+			}
+			if !e.Confirmed {
+				candidate.Reason = "no_confirmation"
+				continue
+			}
+			if strings.TrimSpace(e.Evidence) == "" || e.ID == "" || e.Key == "" {
+				candidate.Reason = "missing_evidence_or_identity"
+				continue
+			}
+			if e.Kind == "papercut" && e.Seen < 2 {
+				candidate.Reason = "insufficient_occurrences"
 				continue
 			}
 			switch e.Kind {
 			case "review", "gate", "waiver", "flaky", "papercut":
 			default:
+				candidate.Reason = "unsupported_kind"
 				continue
 			}
 			id := fmt.Sprintf("L-%x", sha256.Sum256([]byte(e.Kind+":"+e.Key)))[:18]
@@ -49,6 +81,7 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			if !ok {
 				tomb := tombs[id]
 				if seen <= tomb.Occurrences[eventID] {
+					candidate.Reason = "already_captured"
 					continue
 				}
 				counters := map[string]int{}
@@ -61,6 +94,7 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			}
 			l := &lessons[i]
 			if l.Handwritten {
+				candidate.Reason = "handwritten_lesson"
 				continue
 			}
 			if l.Occurrences == nil {
@@ -68,6 +102,7 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			}
 
 			if seen <= l.Occurrences[eventID] {
+				candidate.Reason = "already_captured"
 				continue
 			}
 			if e.Kind == "papercut" {
@@ -86,9 +121,10 @@ func (s *JSONStore) Capture(events []Event) (int, error) {
 			l.Occurrences[eventID] = seen
 			l.Files = cleanList(append(l.Files, e.Files...))
 			l.Tags = cleanList(append(l.Tags, e.Tags...))
-			changed++
+			candidate.Reason = "captured"
+			report.Captured++
 		}
 		return lessons, nil
 	})
-	return changed, err
+	return report, err
 }

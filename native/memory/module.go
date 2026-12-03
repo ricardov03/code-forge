@@ -23,6 +23,8 @@ type Audit interface {
 type Event struct {
 	ID, Run, Block, Kind, Key, Text, Evidence, Created string
 	Files, Tags                                        []string
+	SkipReason                                         string
+	ScopeCount                                         int
 	Confirmed                                          bool
 	Seen                                               int
 }
