@@ -434,7 +434,7 @@ func jsToFixed1(x float64) string {
 
 // sweepWorkerStale is the worker branch of sweepProcesses behind
 // sweepIdleWorkers' readRun: a missing record, an ended run, or an
-// open/running/active run idle longer than worker.idle_exit_hours.
+// open/running/active run past the worker idle-exit timeout.
 func sweepWorkerStale(home, runID string) (bool, handoverReason) {
 	record, err := state.ReadRun(home, runID)
 	if err != nil {
@@ -463,7 +463,7 @@ func sweepWorkerStale(home, runID string) (bool, handoverReason) {
 	return sweepIdle(home, record)
 }
 
-// sweepIdle: configInForce (or the workspace config), idleExitHours, then
+// sweepIdle: configInForce (or the workspace config), worker.IdleExitMinutes, then
 // Date.now() - runActivityAt(record) > hours. Anything that throws in Node
 // keeps the worker (not idle).
 func sweepIdle(home string, record ledger.Object) (bool, handoverReason) {
@@ -482,13 +482,8 @@ func sweepIdle(home string, record ledger.Object) (bool, handoverReason) {
 		}
 		cfg = snap.Ordered
 	}
-	hours := 24.0
-	if worker, ok := cfg.Get("worker").(ledger.Object); ok {
-		if h, ok := worker.Get("idle_exit_hours").(float64); ok && !math.IsInf(h, 0) && !math.IsNaN(h) && h >= 0 {
-			hours = h
-		}
-	}
-	if !(hours > 0) {
+	minutes := worker.IdleExitMinutes(runDeepMap(cfg).(map[string]any))
+	if minutes == 0 {
 		return false, 0
 	}
 	now := sweepNowMs()
@@ -496,7 +491,7 @@ func sweepIdle(home string, record ledger.Object) (bool, handoverReason) {
 	if reason != 0 {
 		return false, reason
 	}
-	return ok && now-latest > hours*3600000, 0
+	return ok && now-latest >= minutes*60000, 0
 }
 
 // sweepConfigInForce is configInForce(record) with snapshotFor's pin under the

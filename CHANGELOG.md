@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Use the worker’s minutes-first idle timeout in sweep, including the fifteen-minute default, explicit zero and the exact idle deadline (B1136).
+
 - Exit idle workers for runs that never opened a block; let external coders extend the deadline by touching the run temp root’s `coder.heartbeat` (B1137).
 
 - Cancel busy reviewer jobs and stop their process groups on worker SIGTERM/SIGINT; register review fixture worker cleanup before launching children (B1130).

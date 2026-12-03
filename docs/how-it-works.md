@@ -1108,7 +1108,8 @@ heartbeats allow exit. The run temp root is `<tmp.root>/<run>` when configured, 
 folder's `code-forge/<run>`. No new flag or config key is required. Each idle
 exit writes one signed `worker.idle_exit` row and removes its worker heartbeat;
 `review-file` automatically starts a replacement worker for the next ticket.
-`sweep` and `doctor` retain their legacy hours-based idle classification, and
+`sweep` uses the same minutes-first timeout resolver and idle deadline; full
+`doctor` retains its legacy hours-based idle classification, and
 `status` hints when all open branches are merged so you can end the run.
 
 1. **Tools first.** The project's gates on that file. Red ⇒ `tools_red` back to the coder, no model review.
