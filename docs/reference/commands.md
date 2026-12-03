@@ -503,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":166,"checks":332,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":167,"checks":334,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -6597,7 +6597,7 @@ Plan an MVP time box
 
 ```text
 usage: code-forge mvp <command> [options]
-commands: approve, cut, drop, release, start, status
+commands: approve, cut, drop, next, release, start, status
 ```
 
 #### When to use
@@ -6622,16 +6622,16 @@ Description:
 
 Usage:
   usage: code-forge mvp <command> [options]
-  commands: approve, cut, drop, release, start, status
+  commands: approve, cut, drop, next, release, start, status
 
 Available commands:
   mvp approve  Approve an exact MVP scope and start its soft clock (owner)
   mvp cut      Write a deterministic dependency-closed MVP scope
   mvp drop     Drop MVP blocks and their dependents after owner confirmation (owner)
+  mvp next     Promote released MVP Out work to normal levels behind full L2 debt reviews
   mvp release  Release landed MVP scope locally after full gates and a run check
   mvp start    Approve the whole plan for delivery module by module without a target (owner)
   mvp status   Show MVP clock, progress, risk and ETA in one screen
-
 …
 ```
 
@@ -6824,6 +6824,81 @@ Options:
 - [`mvp status`](#mvp-status)
 - [`mvp approve`](#mvp-approve)
 
+### mvp next
+
+Promote released MVP Out work to normal levels behind full L2 debt reviews
+
+```text
+usage: code-forge mvp next --run <r> [--json]
+```
+
+#### When to use
+
+Continue a locally released MVP using the Out list and the approved full plan.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <r>` | string | not set | Active run with signed MVP release evidence. |
+| `--json` | bool | off | Print pipeline entries, generated block plan path and queued L2 hardening debt. |
+
+#### Examples
+
+```sh
+code-forge mvp next --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Promote released MVP Out work to normal levels behind full L2 debt reviews
+
+Usage:
+  usage: code-forge mvp next --run <r> [--json]
+
+Options:
+  --run <r>   Released MVP run to promote
+  --json      Print the phase 2 pipeline, plan path and hardening debt
+  -h, --help  Show this help
+```
+
+```sh
+code-forge mvp next --run <run> --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"mvp next: MVP scope approval missing; owner must run mvp approve","next":null}
+mvp next: MVP scope approval missing; owner must run mvp approve
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Run has no signed MVP release or its approved plan is unavailable. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | null |
+
+#### Related
+
+- [`mvp release`](#mvp-release)
+- [`block land`](#block-land)
+- [`review-file`](#review-file)
+
 ### mvp start
 
 Approve the whole plan for delivery module by module without a target
@@ -6978,17 +7053,34 @@ Options:
   -h, --help  Show this help
 ```
 
+```sh
+code-forge mvp status --run <run> --json
+```
+
+Exit 1. Output:
+
+```text
+{"ok":false,"error":"mvp status: not an MVP run","next":null}
+mvp status: not an MVP run
+```
+
 #### Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | Success. |
-| 1 | Refused or failed; the message says why. |
+| 1 | Run is unavailable or has no signed MVP approval. |
 | 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
 
 #### JSON output
 
-Takes `--json`; the examples above refuse, so no shape is recorded.
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `error` | string |
+| `next` | null |
 
 #### Related
 
