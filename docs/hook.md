@@ -12,6 +12,8 @@ the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
 state are excluded from review, like ordinary discovered review. A finding, unavailable reviewer or timeout refuses
 the commit. `hook install --max 120` changes the review wait to 120 seconds.
+The default is 60 seconds in both `hook install --help` and the command
+reference's `--max` data; the installed hook uses the same default.
 An outer deadline also bounds the review process startup and cleanup
 (review wait plus 10 seconds); local snapshot git operations each have a
 30-second deadline.

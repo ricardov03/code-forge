@@ -46,6 +46,8 @@ type helpRef struct {
 	// flags gives this command's meaning of a flag where it differs from
 	// helpRefFlagMeanings (or where that has none).
 	flags map[string]string
+	// defaults overrides the generic unset/off default for value flags.
+	defaults map[string]string
 	// exits gives the meaning of an exit code where the default does not fit.
 	exits map[int]string
 	// noJSONRun says why no example runs --json, for a command that takes it
@@ -295,6 +297,9 @@ func helpRefFlags(name, usage string) []helpRefFlag {
 		flags[i].Default = "not set"
 		if flags[i].Type == "bool" {
 			flags[i].Default = "off"
+		}
+		if value, ok := helpRefs[name].defaults[flags[i].Name]; ok {
+			flags[i].Default = value
 		}
 		flags[i].Meaning = helpRefFlagMeaning(name, flags[i].Name)
 	}

@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Share the hook review timeout default between installation, help and command-reference metadata (B1145).
+
 - Build context packs from scratch Go binaries using checkout metadata without requiring an installed launcher (B1144).
 
 - Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).

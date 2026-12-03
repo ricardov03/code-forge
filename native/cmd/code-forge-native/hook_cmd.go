@@ -12,15 +12,16 @@ import (
 
 const hookUsage = "usage: code-forge hook install [--force] [--max <seconds>]\n"
 const hookTag = "# code-forge staged review (B1077)"
+const hookDefaultMaxSeconds = "60"
 
 func init() {
 	routes["hook"] = runHookVerb
 	helpCommands = append(helpCommands,
 		helpEntry{name: "hook", summary: "Manage local commit review hooks", namespace: true},
-		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook"}, {"--max <seconds>", "Review wait in seconds (default 60)"}}},
+		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook"}, {"--max <seconds>", "Review wait in seconds (default " + hookDefaultMaxSeconds + ")"}}},
 	)
 	helpRefs["hook"] = helpRef{when: "Set up optional review for commits made outside block worktrees.", related: []string{"hook install", "review"}, examples: []helpRefExample{helpRefEx("none", "hook --help")}}
-	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default 60. Timeout refuses the commit."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
+	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, defaults: map[string]string{"--max": hookDefaultMaxSeconds}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default " + hookDefaultMaxSeconds + ". Timeout refuses the commit."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
 	ref := helpRefs["review"]
 	if ref.flags == nil {
 		ref.flags = map[string]string{}
@@ -85,7 +86,7 @@ func runHookVerb(args []string) int {
 	if len(p.positionals) > 0 {
 		return fail(2, "unexpected argument "+reviewQuote(p.positionals[0]))
 	}
-	max := "60"
+	max := hookDefaultMaxSeconds
 	if value, ok := p.values["max"]; ok {
 		if !reviewMaxRe.MatchString(value) {
 			return fail(2, "--max must be whole seconds")
