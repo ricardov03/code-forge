@@ -243,7 +243,7 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 			rg.sources = append(rg.sources, f)
 		}
 	}
-	if mechanism == "revert" && len(rg.sources) == 0 {
+	if mechanism == "revert" && len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
 		return nil, proofRefuse(sub, "block "+blockID+" changed no non-test source file to revert — use --mechanism assertion-deletion", 2), 0
 	}
 	// the adapter's precheck runs before the export is built and before any file is reverted
@@ -329,6 +329,7 @@ type proofRGResult struct {
 	setup      bool
 	outputTail string
 	runnerRed  *prRed
+	repair     ledger.Object
 }
 
 // run is the rest of the verb after the export: the red→green proof, its
@@ -361,14 +362,14 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		return fail(err)
 	}
 	packCoverage := map[string]bool{}
-	if result.proven && result.mechanism == "revert" {
+	if result.proven && result.mechanism == "revert" && result.red.kind != "repair" {
 		packCoverage, err = rg.provenPackAssets(workDir)
 		if err != nil {
 			return fail(err)
 		}
 	}
 	coverList := []string{rg.file}
-	if result.mechanism == "revert" {
+	if result.mechanism == "revert" && (result.red == nil || result.red.kind != "repair") {
 		coverList = []string{}
 		seen := map[string]bool{}
 		if rg.hook != nil && rg.hook.runner.adapter == "go" && result.proven {
@@ -426,6 +427,7 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		fields.Set("guard", true)
 	}
 	fields = append(fields, runnerFields...)
+	fields = append(fields, result.repair...)
 	if result.setup {
 		fields = append(fields, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
 	}
@@ -441,6 +443,7 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		out.Set("guard", true)
 	}
 	out = append(out, runnerFields...)
+	out = append(out, result.repair...)
 	if result.setup {
 		out = append(out, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
 	}
@@ -471,7 +474,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	}
 	label := rg.label
 	mechanism := "revert"
-	if rg.mechanism == "assertion-deletion" || len(rg.sources) == 0 {
+	if rg.mechanism == "assertion-deletion" || len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
 		mechanism = "assertion-deletion"
 	}
 	journal, err := proofReadJournal(workDir)
@@ -600,6 +603,18 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	if err != nil {
 		return nil, err
 	}
+	var repair ledger.Object
+	if mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" {
+		baseline, evidence, err := rg.repairRed(workDir, env)
+		if err != nil {
+			return nil, err
+		}
+		if baseline != nil {
+			runnerRed = baseline
+			red = &proofRedParse{verdict: baseline.verdict, kind: baseline.kind, failed: baseline.failed}
+			repair = evidence
+		}
+	}
 	guard := rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
 	if guard {
 		red.verdict = "GUARD"
@@ -628,7 +643,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		}
 		fmt.Fprint(stderr, green.(string)+" "+label+"\n")
 	}
-	return &proofRGResult{guard: guard, mechanism: mechanism, red: red, green: green, proven: red.verdict == "RED" && green == "GREEN", runnerRed: runnerRed}, nil
+	return &proofRGResult{guard: guard, mechanism: mechanism, red: red, green: green, proven: red.verdict == "RED" && green == "GREEN", runnerRed: runnerRed, repair: repair}, nil
 }
 
 // proofReadBaseFiles is readBaseFiles: each file's bytes at base, or nil

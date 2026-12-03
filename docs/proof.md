@@ -41,7 +41,7 @@ Shipped pack assets below a `pack.yml` remain high tier, including test-shaped P
 
 Go `testdata/` directories are test inputs, including new fixtures: revert proof keeps their tip contents for both RED and GREEN while reverting production sources. Shipped assets below a `pack.yml` retain the independent asset-proof rule above.
 
-Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID` and missing proof do not cover changed tests. Guard rows are limited to the fixture cleanup exception above. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
+Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID` and missing proof do not cover changed tests. Guard rows are limited to the fixture cleanup exception above; signed repair rows below cover expectation repairs. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
 
 A late finding is resolved by a later signed `review.approved` row for the current content when the finding records a different content hash. The approval supplies the ruling evidence, provided no later review rejects those current bytes. An approval at the unchanged finding hash, an unsigned approval, or missing re-review leaves `late_unruled`; the sweep’s own approval does not clear its late nit.
 
@@ -50,3 +50,17 @@ For an unproven `_test.go` file, close names its exact command: `code-forge proo
 The cleanup callback must be empty or contain exactly one call to a local function, identical to a call already present outside cleanup. This permits registering an existing fixture reaper while refusing new assertion-helper calls.
 
 Close omits reviewed paths absent from both the block base and final working tree, including discarded fixtures that were never committed. A file present at base still needs deletion review; a surviving fixture still needs approval for its final content. If the base cannot be read, close retains the path for checking (B1154).
+
+Go expectation repairs (B1163) use the same `proof red-green` command, with no
+extra flag. When Go revert proof would be GUARD, the runner checks the selected
+test file's **base version in the complete block-base tree**, with the same
+anchored test names. Every selected name must fail with an assertion at base;
+use `::TestName` for a repaired case in a file with passing siblings. RED there
+followed by GREEN at the tip signs
+`red_kind: repair`, `proven: true`. Its `covers` contains only that test file;
+it never proves changed production sources or companion tests. Signed fields
+`repair_base_sha`, `repair_base_test_hash`, `repair_tip_test_hash` and
+`repair_test_names` bind both outcomes to their inputs. Close verifies the base
+and tip hashes. A new test file or a base test that passes remains GUARD and
+unproven. Missing/renamed test names, skips, build errors, panics and a failing
+tip cannot prove a repair; the base run uses no API stubs or tip module overlay.

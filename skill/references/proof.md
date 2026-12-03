@@ -9,7 +9,7 @@ Tier per file = `high` when `risk ≥ 2`, or a `proof.tiers.high.paths` match, o
 | light | red→green required for every new or changed test; **optional at the gate** | the coder or orchestrator runs the runner per test (§2) |
 | high | red→green **required at the gate** for every changed high-tier file, plus the deeper **review** depth of `review.md` §2 (two lenses and a judge) | as above; `block close` refuses `unproven <file>` |
 
-**`forge block close` enforces the high tier:** tier inputs are `proof.tiers.high.paths` (the union of the config at the block's base and the current one; each side needs only to load, pass the schema and hold no raw secret, else close refuses naming the key path and the fix: `forge keys set` for a secret, a fix on main and `forge block rebase` for the base side — B781), the recorded `risk`, and `security_sensitive`; a row naming the file whose MAC fails makes it high. Except for the B1152 fixture cleanup exception below, each changed high-tier file needs a signed `proof` row of this run and block with `step: red-green`, `proven: true`, `red_kind: assertion` (or the Go stub evidence below) whose `covers` list names the file (`revert` covers the sources it put back; `assertion-deletion` covers only its test), else `unproven <file>`; only the human's `forge block waive <id> proof --file <path>` clears it. The proof waiver has unknown severity and no `--yes` path. The orchestrator prints the exact command and the human runs it in their own terminal (`review.md` §5).
+**`forge block close` enforces the high tier:** tier inputs are `proof.tiers.high.paths` (the union of the config at the block's base and the current one; each side needs only to load, pass the schema and hold no raw secret, else close refuses naming the key path and the fix: `forge keys set` for a secret, a fix on main and `forge block rebase` for the base side — B781), the recorded `risk`, and `security_sensitive`; a row naming the file whose MAC fails makes it high. Except for the B1152 fixture cleanup exception below, each changed high-tier file needs a signed `proof` row of this run and block with `step: red-green`, `proven: true`, `red_kind: assertion` (or the Go stub/repair evidence below) whose `covers` list names the file (`revert` covers the sources it put back; `assertion-deletion` covers only its test), else `unproven <file>`; only the human's `forge block waive <id> proof --file <path>` clears it. The proof waiver has unknown severity and no `--yes` path. The orchestrator prints the exact command and the human runs it in their own terminal (`review.md` §5).
 For Go only, a proven `revert` row also covers the selected `--test` file; unproven Go rows and node:test revert coverage stay unchanged.
 
 Go API additions (B1103): both `cf-redgreen` and the built-in Go proof runner
@@ -273,3 +273,17 @@ name; see `docs/journey.md`. It needs no model credentials or network.
 Close accepts a signed whole-file Go revert GUARD→GREEN for an existing test file only when base/current code differs solely in direct `t.Cleanup` registrations inside ordinary helpers taking `*testing.T` (ignoring comments and formatting). Test, benchmark, fuzz and example declarations and all other code must match. A separate owned Go test in that block must have signed proven assertion RED→GREEN coverage; GUARD alone, changed assertions, new tests and invalid signatures still refuse (B1152).
 
 The cleanup callback must be empty or contain exactly one call to a local function, identical to a call already present outside cleanup. This permits registering an existing fixture reaper while refusing new assertion-helper calls.
+
+Go expectation repairs (B1163) use the same `proof red-green` command, with no
+extra flag. When Go revert proof would be GUARD, the runner checks the selected
+test file's **base version in the complete block-base tree**, with the same
+anchored test names. Every selected name must fail with an assertion at base;
+use `::TestName` for a repaired case in a file with passing siblings. RED there
+followed by GREEN at the tip signs
+`red_kind: repair`, `proven: true`. Its `covers` contains only that test file;
+it never proves changed production sources or companion tests. Signed fields
+`repair_base_sha`, `repair_base_test_hash`, `repair_tip_test_hash` and
+`repair_test_names` bind both outcomes to their inputs. Close verifies the base
+and tip hashes. A new test file or a base test that passes remains GUARD and
+unproven. Missing/renamed test names, skips, build errors, panics and a failing
+tip cannot prove a repair; the base run uses no API stubs or tip module overlay.
