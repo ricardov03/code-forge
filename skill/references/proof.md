@@ -227,3 +227,9 @@ green regression produces a signed guard, distinct from proven fix coverage.
 
 Maintainer lane proofs need an open block. Run the lane proof step before close;
 combine-time review cannot create missing signed proof after a block is closed.
+
+<!-- B1071 -->
+The offline CLI journey (`TestB1071Journey`) runs a real compiled binary and
+real git in a temporary repository: facts and authored plan, lane and plan
+check, block open, scripted review, gates, close and local land. Run it by
+name; see `docs/journey.md`. It needs no model credentials or network.

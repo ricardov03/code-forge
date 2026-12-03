@@ -6,6 +6,10 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ## [Unreleased]
 
+### Added
+
+- Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
+
 ### Fixed
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
