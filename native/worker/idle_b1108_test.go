@@ -77,7 +77,7 @@ func TestB1108LaneIdleClock(t *testing.T) {
 			}
 			clock = clock.Add(time.Minute)
 			idle.Check(l)
-			if scenario == "closed" {
+			if scenario == "closed" || scenario == "empty" {
 				if !l.Worker.Stopping() || stopped != 1 {
 					t.Fatalf("worker stopping=%v serve stops=%d", l.Worker.Stopping(), stopped)
 				}

@@ -293,6 +293,9 @@ type Idle struct {
 	// Activity is runActivityAt's deps (Trees, Git, ReadRows); NowMs and
 	// Ignored are set per check.
 	Activity ActivityDeps
+	// ActivityAt adds caller-owned activity, such as a coder heartbeat. Read
+	// errors conservatively defer idle exit, just like run activity errors.
+	ActivityAt func(record ledger.Object) (float64, error)
 	// Hours is idleExitHours of the config in force (an error: no idle exit).
 	Hours func() (float64, error)
 	// Record reads the run record (an error: no idle exit).
@@ -336,6 +339,13 @@ func (c *Idle) Check(l *Loop) {
 	activity, err := RunActivityAt(record, l.Runner.RunID, deps)
 	if err != nil {
 		return
+	}
+	if c.ActivityAt != nil {
+		extra, err := c.ActivityAt(record)
+		if err != nil {
+			return
+		}
+		activity = math.Max(activity, extra)
 	}
 	c.lastActivity = math.Max(c.lastActivity, activity)
 	if l.Worker.Stopping() || nowMs-c.lastActivity < hours*3600000 {
