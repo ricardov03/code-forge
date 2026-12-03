@@ -43,7 +43,7 @@ func (w *TicketRunner) frozenCacheFields(p *frozenPlan, snapshot frozenSnapshot,
 }
 
 func (w *TicketRunner) storeFrozenApproval(fields reviewcache.Fields, block, file, tree, session string) {
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return
 	}

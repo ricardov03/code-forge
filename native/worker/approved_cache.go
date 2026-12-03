@@ -47,7 +47,7 @@ func (w *TicketRunner) approvalCacheFields(p *enginePlan) (reviewcache.Fields, b
 }
 
 func (w *TicketRunner) storeApproval(p *enginePlan, fields reviewcache.Fields) {
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return
 	}
@@ -64,7 +64,7 @@ func (w *TicketRunner) storeApproval(p *enginePlan, fields reviewcache.Fields) {
 }
 
 func (w *TicketRunner) recordRepeat(p *enginePlan) {
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return
 	}

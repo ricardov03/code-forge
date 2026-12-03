@@ -108,7 +108,7 @@ func substOwnerCommand(run string) string {
 // substAskedBefore: a signed autopilot.decision row to the owner already
 // asks the same file at the same content.
 func (w *TicketRunner) substAskedBefore(block, file, hash string) bool {
-	rows, err := w.readRows()
+	rows, err := w.readRunRows()
 	if err != nil {
 		return false
 	}

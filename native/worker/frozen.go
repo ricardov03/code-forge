@@ -186,7 +186,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	}
 	fields, identified := w.frozenCacheFields(p, snapshot, files, hashes, ownedHashes)
 	cacheable := identified && reviewOf(p.cfg)["cache"] != false
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return nil, false, err
 	}
@@ -385,7 +385,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 // A batch finding retires the optimization for this block. Content changes
 // must enter the existing per-file state, not restart a clean batch round.
 func (w *TicketRunner) frozenRetired(block string) (bool, error) {
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return false, err
 	}

@@ -355,7 +355,7 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 	}
 	sopts, sdeps := w.sessionOpts(cfg, block, timeoutS), w.sessionDeps()
 	req := FixLoopRequest{Home: w.Home, RunID: w.RunID, RunRootDir: w.RunRootDir, ContentRoot: contentRoot, Level: e.level, Cfg: cfg, Key: w.Key,
-		Base: e.base, Owned: e.owned, OwnedKinds: e.ownedKinds, Secrets: w.secrets(), ReadRows: w.readObjects, WriteRow: stamp, Now: w.now,
+		Base: e.base, Owned: e.owned, OwnedKinds: e.ownedKinds, Secrets: w.secrets(), ReadRows: w.readRunObjects, WriteRow: stamp, Now: w.now,
 		Review: func(write func(ledger.Object) error) (ledger.Object, error) {
 			// B321: each route's timeouts and answers on this ticket
 			watch := newRouteWatch()
@@ -363,8 +363,8 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 			// B630: the providers this review spawned on, for a substitute
 			track := &substTracker{}
 			deps := review.Deps{Spawn: track.spawn(cfg, watch.spawn(cfg, w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)))), WriteRow: write, Warn: w.Warn, Found: w.foundFor(block),
-				ReadRows: w.readRows, SchemaHistory: schemaHistory(w.readRows, w.Key, w.RunID, file, hash),
-				NeedsFileCarry: needsFileCarry(w.readRows, w.Key, w.RunID, block, file),
+				ReadRows: w.readRows, SchemaHistory: schemaHistory(w.readRunRows, w.Key, w.RunID, file, hash),
+				NeedsFileCarry: needsFileCarry(w.readRunRows, w.Key, w.RunID, block, file),
 				// B629: the review.on_unavailable walk's wait, and its check
 				// that the session layer can run a route
 				Sleep: w.Sleep,
@@ -396,7 +396,7 @@ func (w *TicketRunner) planOrdinary(t ledger.Object, cfg map[string]any, content
 	// through the same pool, with no timeout fallback (fixloop.mjs recheckSession)
 	req.Input = in
 	req.Session = review.Deps{Found: w.foundFor(block), Spawn: w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps)), Warn: w.Warn,
-		SchemaHistory: schemaHistory(w.readRows, w.Key, w.RunID, file, hash)}
+		SchemaHistory: schemaHistory(w.readRunRows, w.Key, w.RunID, file, hash)}
 	req.Refuter = w.pooled(id, cfg, w.reviewSpawn(sopts, sdeps))
 	req.Jev = w.jevAsk()
 	spawns, kind, err := FixLoopCheck(tk, req)

@@ -317,7 +317,7 @@ func truthy(v any) bool {
 // written). A ledger Go cannot read the way Node does is ErrUnsupported, and
 // nothing is written.
 func (w *TicketRunner) writeRouteRows(id string, t ledger.Object, rows []ledger.Object) (bool, error) {
-	existing, err := w.readRows()
+	existing, err := w.readRunRows()
 	if err != nil {
 		// Node's try around the read answers route-row for any throw
 		var ne *nodeIOError
