@@ -1481,7 +1481,7 @@
         {
           "args": "design --help",
           "exit": 0,
-          "out": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create the portable design tree without overwriting files\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
+          "out": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create portable designs and populate full-plan scope\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
         }
       ]
     },

@@ -4555,7 +4555,7 @@
         {
           "command": "code-forge design --help",
           "exit": 0,
-          "output": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create the portable design tree without overwriting files\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
+          "output": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create portable designs and populate full-plan scope\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
         }
       ],
       "exit_codes": [
@@ -4581,13 +4581,21 @@
     },
     {
       "name": "design init",
-      "purpose": "Create the portable design tree without overwriting files.",
-      "when": "Create design/ once; existing files are preserved.",
+      "purpose": "Create portable designs and populate full-plan scope.",
+      "when": "Create missing design files; with --plan, fill scope from every full-plan page without changing screens or approvals.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge design init",
-      "flags": [],
+      "usage": "usage: code-forge design init [--plan <full-plan>]",
+      "flags": [
+        {
+          "name": "--plan",
+          "value": "<full-plan>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Full-scope plan with a page column; replaces scope with unique screen ids in plan order."
+        }
+      ],
       "examples": [
         {
           "command": "code-forge design init",
@@ -8111,7 +8119,7 @@
         "kind": "none",
         "lines": "one",
         "keys": [],
-        "note": "not run here: Needs a full-scope plan and project pace; the version 1 scope JSON is written beside the Markdown."
+        "note": "not run here: Needs a full-scope plan with page ids and all designs owner-approved (design status allApproved); the version 1 scope JSON is written beside the Markdown."
       },
       "related": [
         "mvp",

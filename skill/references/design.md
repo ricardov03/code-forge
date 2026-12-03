@@ -8,7 +8,10 @@ dark rules; `tokens/system.html`; and `screens/template.html`. It creates the
 assets, directions, screens and reviews directories. Repeating init creates only
 missing files and never replaces existing bytes. Symlink directories are refused.
 
-List full-scope screen ids in `design.json.scope` (an array of kebab-case strings).
+Use `code-forge design init --plan <full-plan>` to fill `design.json.scope`
+from every unique `page` id in the full plan table, in plan order, including
+deferred pages. This updates only scope, preserving screen files and approvals.
+Otherwise list full-scope screen ids manually (an array of kebab-case strings).
 Copy the template to `screens/<screen>/v1.html` and change its token link from
 `../tokens/tokens.css` to `../../tokens/tokens.css`. Each screen has `screen.json`: title, optional group/widths, and
 `versions: [{"file":"v1.html","tradeoff":"Why this version","answers":[]}]`.

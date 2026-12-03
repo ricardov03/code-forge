@@ -3418,7 +3418,7 @@ Available commands:
   design approve        Sign exact screen versions after owner terminal confirmation (owner)
   design build          Build the deterministic offline review gallery
   design check          Check portability, scope, reviewed versions and approval hashes
-  design init           Create the portable design tree without overwriting files
+  design init           Create portable designs and populate full-plan scope
   design open           Rebuild and open the gallery in the default browser
   design review import  Validate and append a review from a file or stdin
   design status         Report design approvals and the allApproved scope signal
@@ -3442,19 +3442,21 @@ Available commands:
 
 ### design init
 
-Create the portable design tree without overwriting files
+Create portable designs and populate full-plan scope
 
 ```text
-usage: code-forge design init
+usage: code-forge design init [--plan <full-plan>]
 ```
 
 #### When to use
 
-Create design/ once; existing files are preserved.
+Create missing design files; with --plan, fill scope from every full-plan page without changing screens or approvals.
 
 #### Flags
 
-None.
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--plan <full-plan>` | string | not set | Full-scope plan with a page column; replaces scope with unique screen ids in plan order. |
 
 #### Examples
 
@@ -6567,7 +6569,7 @@ Options:
 
 #### JSON output
 
-Takes `--json`; not run here: Needs a full-scope plan and project pace; the version 1 scope JSON is written beside the Markdown.
+Takes `--json`; not run here: Needs a full-scope plan with page ids and all designs owner-approved (design status allApproved); the version 1 scope JSON is written beside the Markdown.
 
 #### Related
 

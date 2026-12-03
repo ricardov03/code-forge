@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/config"
-	"github.com/ricardov03/code-forge/native/design"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/mvp"
 )
@@ -78,6 +77,10 @@ func runMVPCut(args []string) int {
 		return fail(err)
 	}
 	parsed, _, _ := parsePlan(string(data))
+	designSHA, err := mvpApprovedDesign(root, parsed)
+	if err != nil {
+		return fail(err)
+	}
 	blocks := []mvp.Block{}
 	for _, b := range parsed {
 		blocks = append(blocks, mvp.Block{ID: b.id, Story: b.story, Activity: b.activity, Moscow: b.moscow, Lines: int(b.lines), DependsOn: b.dependsOn})
@@ -95,13 +98,6 @@ func runMVPCut(args []string) int {
 	for _, row := range rows {
 		if m, ok := row.(map[string]any); ok {
 			objects = append(objects, ledger.ObjectFromMap(m))
-		}
-	}
-	designSHA := ""
-	if _, err := os.Stat(filepath.Join(root, "design")); err == nil {
-		designSHA, err = design.InputHash(filepath.Join(root, "design"))
-		if err != nil {
-			return fail(err)
 		}
 	}
 	rel, err := filepath.Rel(root, planPath)

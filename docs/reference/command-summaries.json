@@ -59,7 +59,7 @@
   {"name":"design approve","summary":"Sign exact screen versions after owner terminal confirmation","owner":true,"group":"design"},
   {"name":"design build","summary":"Build the deterministic offline review gallery","owner":false,"group":"design"},
   {"name":"design check","summary":"Check portability, scope, reviewed versions and approval hashes","owner":false,"group":"design"},
-  {"name":"design init","summary":"Create the portable design tree without overwriting files","owner":false,"group":"design"},
+  {"name":"design init","summary":"Create portable designs and populate full-plan scope","owner":false,"group":"design"},
   {"name":"design open","summary":"Rebuild and open the gallery in the default browser","owner":false,"group":"design"},
   {"name":"design review import","summary":"Validate and append a review from a file or stdin","owner":false,"group":"design"},
   {"name":"design status","summary":"Report design approvals and the allApproved scope signal","owner":false,"group":"design"},

@@ -25,6 +25,20 @@ are accepted by plan check. Story defaults to block id, activity to `General`,
 MoSCoW to `Should`. Set `activity` for every backbone activity. `page` is a
 portable design screen id; multiple stories may share a page.
 
+Before cutting, run `code-forge design init --plan plans/full.md`. It fills
+`design/design.json.scope` with each unique `page` id in full-plan order,
+including pages deferred to later phases. Existing screen files and approval
+locks are preserved. Plans without page ids refuse with `design_scope_missing`;
+invalid ids refuse with `design_scope_page`.
+
+Create the full-scope designs and have the owner sign them with
+`code-forge design approve --from <review>`. `mvp cut` synchronizes scope again
+and requires the same `allApproved: true` result as `design status --json`.
+Missing, stale or partial approvals refuse with `mvp_design_not_approved` and
+write no cut. Even a page marked Won't must have an approved design. The cut's
+`design_sha` records the approved design input hash. No approval is delegated.
+
+
 Capacity minutes = min(hours × 60 × coders × 0.75 utilisation,
 hours × 60 / 5 × mean estimated block minutes). The second term caps work
 at the serial land queue's assumed one landing per five minutes. Both constants

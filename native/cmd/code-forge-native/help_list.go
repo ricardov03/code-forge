@@ -106,7 +106,7 @@ var helpCommands = []helpEntry{
 		options: []helpOption{{"--quick", "Run the quick checks only"}, helpJSONOption, {"--cwd <dir>", "The project folder"}}},
 	{name: "facts", summary: "Build a facts sheet from a brief and the sources"},
 	{name: "design", summary: "Review portable HTML designs and sign owner approvals", namespace: true},
-	{name: "design init", summary: "Create the portable design tree without overwriting files"},
+	{name: "design init", summary: "Create portable designs and populate full-plan scope", options: []helpOption{{"--plan <full-plan>", "Fill scope from every unique page in the full plan"}}},
 	{name: "design check", summary: "Check portability, scope, reviewed versions and approval hashes", options: []helpOption{helpJSONOption}},
 	{name: "design status", summary: "Report design approvals and the allApproved scope signal", options: []helpOption{helpJSONOption}},
 	{name: "design build", summary: "Build the deterministic offline review gallery"},

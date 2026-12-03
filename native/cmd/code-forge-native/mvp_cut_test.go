@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/design"
 	"github.com/ricardov03/code-forge/native/mvp"
 )
 
@@ -22,6 +23,23 @@ func TestB843MVPCutCLI(t *testing.T) {
 	t.Setenv("CODE_FORGE_RUN_ID", "")
 	_, repo := smallProject(t, "version: 1\nproject:\n  slug: demo\n")
 	writeHomeFile(t, repo, "plan.md", b843Plan)
+	if _, err := design.Init(repo); err != nil {
+		t.Fatal(err)
+	}
+	writeHomeFile(t, repo, "design/screens/home/screen.json", `{"title":"Home","versions":[{"file":"v1.html","tradeoff":"Simple"}]}`)
+	writeHomeFile(t, repo, "design/screens/home/v1.html", "<h1>Home</h1>")
+	hashes, _, err := design.HashFiles(filepath.Join(repo, "design"), []string{"screens/home/v1.html"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashes[0].Path = "design/" + hashes[0].Path
+	owner := "owner"
+	approval, err := json.Marshal(design.Outcome{Skill: "design", Status: "approved", ApprovedBy: &owner, Files: hashes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeHomeFile(t, repo, "design/outcome.json", string(approval))
+
 	var first, firstMD []byte
 	for i := 0; i < 2; i++ {
 		code, out, stderr := runCaptured(t, "mvp", "cut", "--plan", "plan.md", "--out", "scope/mvp-scope.md", "--json")
@@ -31,6 +49,10 @@ func TestB843MVPCutCLI(t *testing.T) {
 		var scope mvp.Scope
 		if err := json.Unmarshal([]byte(out), &scope); err != nil {
 			t.Fatal(err)
+		}
+		approvalReport := design.Check(filepath.Join(repo, "design"))
+		if !approvalReport.AllApproved || scope.DesignSHA != approvalReport.InputHash {
+			t.Fatalf("cut does not bind the synchronized approved scope: %+v %+v", scope, approvalReport)
 		}
 		if len(scope.In) != 2 || scope.In[0].Story != "Browse" || scope.In[0].Moscow != "Must" || scope.Plan != "plan.md" || len(scope.PlanSHA) != 64 || !scope.SkeletonOK {
 			t.Fatalf("scope: %+v", scope)
