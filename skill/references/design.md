@@ -84,3 +84,11 @@ Cancellation or a refused boundary leaves the outcome and ledger unchanged.
 Changes during confirmation require a new inspection and confirmation. A signer
 failure restores the prior outcome. Rebuild an existing gallery after approval,
 since approval changes its build inputs.
+
+## Block integration
+
+See [portable design review](../../docs/design.md) for the complete workflow,
+[code blocks](code.md) for automatic design gates and outcome proof checks, and
+[gallery/import](design-gallery.md) for the companion commands.
+The shared-link policy is `design.SharedLinksAllowed`; gallery build delegates
+link validation to `design.LinkedFiles` and path containment to `design.Resolve`.

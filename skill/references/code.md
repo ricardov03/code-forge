@@ -57,13 +57,22 @@ With an active autopilot grant, `block open` accepts human checks only under `hu
 For design first, put `{clause: "Owner approves the design", kind: human_check, approval: design}` in `design.acc.yml`, then follow this order:
 
 ```sh
-code-forge block open DESIGN --run <r> --level L1 --kind docs --owned docs/design.md --acceptance design.acc.yml --brief <file> --lines <n>
+code-forge block open DESIGN --run <r> --level L1 --kind docs --owned 'design/**' --acceptance design.acc.yml --brief <file> --lines <n>
 # Finish the design and pass its code gates, then:
 code-forge block close DESIGN --run <r>
 # The owner approves the design in their terminal:
-code-forge block human-pass DESIGN --run <r> --note "Design approved"
+code-forge design approve --from design/reviews/<session>.json
+code-forge design build
+code-forge block human-pass DESIGN --run <r> --note "Design approved" --proof design/outcome.json
 code-forge block open CODE --run <r> --level L2 --owned src/feature.mjs --acceptance code.acc.yml --after DESIGN --brief <file> --lines <n>
 ```
+
+Blocks owning `design/` run `design.check` during gates and close. Human-pass
+requires the actual `design/outcome.json`, a passing check and current owner
+approvals covering the block's screens; broad tree ownership requires full scope.
+Use `design status --json`'s `allApproved` for the F010 integration signal.
+See [portable designs](../../docs/design.md), [commands](design.md) and
+[gallery review/import](design-gallery.md). Approval stays owner-only.
 
 `--after <id> [<id> ...]` collects ids like `--owned` and removes duplicates. Every dependency must be `closed` in this run, checked under the same run lock as the other open checks. Open refuses with `after-not-done`, naming every blocker and its status (`open`, `awaiting_human_check`, `stopped`, or `not in run`); no rows or worktree are created. With `--json`, the refusal also prints `{block, event: "refused", code: "after-not-done", message}` (self-dependency uses `bad-after`). Only a supplied flag adds `after: [ids]` to the entry and `dispatch` row. Supply it again on each later attempt that must wait for the design; an attempt without it does not recheck dependencies.
 

@@ -2,10 +2,14 @@ package main
 
 import "fmt"
 
-// Gallery handlers register here at combine; each handler is func([]string) int.
-var designSubs = map[string]func([]string) int{}
+// Subcommands share the dispatcher signature func(args []string) int.
+var designSubs = map[string]func([]string) int{
+	"build":  runDesignBuild,
+	"open":   runDesignOpen,
+	"review": runDesignReview,
+}
 
-const designUsage = "usage: code-forge design init|check|status|approve [options]\n"
+const designUsage = "usage: code-forge design init|check|status|build|open|review import|approve [options]\n"
 
 func init() { routes["design"] = runDesign }
 

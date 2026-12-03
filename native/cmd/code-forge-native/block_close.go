@@ -490,6 +490,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 	// as in Node: the coder.tests command row is masked like Node's redact().
 	reportText := string(reportData)
 	checks, closeRows := []closeCheck{}, []ledger.Object{}
+	if blockers := gatecheck.Design(filepath.Join(top, gatecheck.Prefix(mainTop, workspace)), entry); len(blockers) > 0 {
+		checks = append(checks, closeCheck{"design-check", blockers})
+	}
 	// B493: Node's B64b hook check runs first: a coder transcript that runs the
 	// on_block_end hook's command refuses the close and leaves no row.
 	if check, ok := closeHookCheck(cfg, transcript); !ok {

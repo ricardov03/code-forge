@@ -14,8 +14,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
+
+	"github.com/ricardov03/code-forge/native/design"
 )
 
 //go:embed gallery.html
@@ -46,25 +47,10 @@ type Data struct {
 	Entries    []Entry                    `json:"entries"`
 }
 
-// ResolveDesignPath is the single gallery rule permitting shared local links:
-// relative files may be shared anywhere inside design/, never outside it.
+// ResolveDesignPath delegates containment to design.Resolve. The shared-link
+// policy is design.SharedLinksAllowed, enforced through design.LinkedFiles.
 func ResolveDesignPath(root, name string) (string, error) {
-	if filepath.IsAbs(name) {
-		return "", fmt.Errorf("absolute design path: %s", name)
-	}
-	base, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return "", err
-	}
-	target, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(name)))
-	if err != nil {
-		return "", err
-	}
-	rel, err := filepath.Rel(base, target)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("path leaves design/: %s", name)
-	}
-	return target, nil
+	return design.Resolve(root, name)
 }
 func read(root, name string) ([]byte, error) {
 	p, e := ResolveDesignPath(root, name)
@@ -87,11 +73,28 @@ func raw(root, name string) (json.RawMessage, error) {
 // Build returns the generated path. Repeated builds with identical input bytes
 // produce identical output, without a timestamp or environment-dependent paths.
 func Build(root string) (string, error) {
-	d := Data{Screens: map[string]json.RawMessage{}, Directions: map[string]json.RawMessage{}, Reviews: []json.RawMessage{}, Entries: []Entry{}, Outcome: json.RawMessage(`null`)}
-	var err error
-	d.Manifest, err = raw(root, "design.json")
+	project, err := design.Load(root)
 	if err != nil {
 		return "", err
+	}
+	d := Data{Screens: map[string]json.RawMessage{}, Directions: map[string]json.RawMessage{}, Reviews: []json.RawMessage{}, Entries: []Entry{}, Outcome: json.RawMessage(`null`)}
+	d.Manifest, err = json.Marshal(project.Manifest)
+	if err != nil {
+		return "", err
+	}
+	for id, metadata := range project.Screens {
+		data, err := json.Marshal(metadata)
+		if err != nil {
+			return "", err
+		}
+		d.Screens[id] = data
+	}
+	for id, metadata := range project.Directions {
+		data, err := json.Marshal(metadata)
+		if err != nil {
+			return "", err
+		}
+		d.Directions[id] = data
 	}
 	locked := map[string]string{}
 	if _, e := os.Lstat(filepath.Join(root, "outcome.json")); e == nil {
@@ -124,76 +127,36 @@ func Build(root string) (string, error) {
 			lockStale = true
 		}
 	}
-	for _, kind := range []string{"screens", "directions"} {
-		dirs, e := os.ReadDir(filepath.Join(root, kind))
-		if os.IsNotExist(e) {
-			continue
+	entries := map[string]int{}
+	for _, item := range project.Items {
+		direction := strings.HasPrefix(item.Ref, "direction:")
+		id := strings.TrimPrefix(item.Ref, "direction:")
+		kind := "directions"
+		if !direction {
+			id, _, _ = design.ParseScreenRef(item.Ref)
+			kind = "screens"
 		}
-		if e != nil {
-			return "", e
+		key := kind + "/" + id
+		at, exists := entries[key]
+		if !exists {
+			at = len(d.Entries)
+			entries[key] = at
+			d.Entries = append(d.Entries, Entry{ID: id, Title: item.Title, Group: item.Group, Direction: direction, Versions: []Version{}})
 		}
-		for _, dir := range dirs {
-			if !dir.IsDir() {
-				continue
-			}
-			id := dir.Name()
-			meta := kind + "/" + id + "/" + map[string]string{"screens": "screen.json", "directions": "direction.json"}[kind]
-			b, e := raw(root, meta)
-			if e != nil {
-				return "", e
-			}
-			var m struct {
-				Title    string `json:"title"`
-				Group    string `json:"group"`
-				Tradeoff string `json:"tradeoff"`
-				Versions []struct {
-					File     string   `json:"file"`
-					Tradeoff string   `json:"tradeoff"`
-					Answers  []string `json:"answers"`
-				} `json:"versions"`
-			}
-			if e = json.Unmarshal(b, &m); e != nil {
-				return "", fmt.Errorf("%s: %w", meta, e)
-			}
-			entry := Entry{ID: id, Title: m.Title, Group: m.Group, Direction: kind == "directions", Versions: []Version{}}
-			if entry.Title == "" {
-				entry.Title = id
-			}
-			if entry.Direction {
-				d.Directions[id] = b
-				m.Versions = append(m.Versions, struct {
-					File     string   `json:"file"`
-					Tradeoff string   `json:"tradeoff"`
-					Answers  []string `json:"answers"`
-				}{File: "index.html", Tradeoff: m.Tradeoff})
-			} else {
-				d.Screens[id] = b
-			}
-			for _, v := range m.Versions {
-				f := kind + "/" + id + "/" + v.File
-				html, e := read(root, f)
-				if e != nil {
-					return "", e
-				}
-				preview, e := inline(root, f, string(html), map[string]bool{})
-				if e != nil {
-					return "", e
-				}
-				ref := id + "@" + strings.TrimSuffix(filepath.Base(v.File), ".html")
-				if entry.Direction {
-					ref = "direction:" + id
-				}
-				_, approved := locked[f]
-				entry.Versions = append(entry.Versions, Version{ref, f, v.Tradeoff, v.Answers, preview, approved && lockStale, approved && !lockStale})
-			}
-			sort.SliceStable(entry.Versions, func(i, j int) bool {
-				var a, b int
-				fmt.Sscanf(filepath.Base(entry.Versions[i].File), "v%d.html", &a)
-				fmt.Sscanf(filepath.Base(entry.Versions[j].File), "v%d.html", &b)
-				return a < b
-			})
-			d.Entries = append(d.Entries, entry)
+		// Validate the same transitive local links as check before inlining previews.
+		if _, err := design.LinkedFiles(root, item.File); err != nil {
+			return "", fmt.Errorf("nonportable resource or path leaves design/: %w", err)
 		}
+		html, err := read(root, item.File)
+		if err != nil {
+			return "", err
+		}
+		preview, err := inline(root, item.File, string(html), map[string]bool{})
+		if err != nil {
+			return "", err
+		}
+		_, approved := locked[item.File]
+		d.Entries[at].Versions = append(d.Entries[at].Versions, Version{item.Ref, item.File, item.Tradeoff, item.Answers, preview, approved && lockStale, approved && !lockStale})
 	}
 	reviews, e := filepath.Glob(filepath.Join(root, "reviews", "*.json"))
 	if e != nil {
@@ -210,7 +173,12 @@ func Build(root string) (string, error) {
 	if e != nil {
 		return "", e
 	}
+	hash, e := design.InputHash(root)
+	if e != nil {
+		return "", e
+	}
 	out := bytes.Replace(template, []byte("__DESIGN_DATA__"), b, 1)
+	out = append(out, []byte("\n<!-- "+design.BuildHashMarker+hash+" -->\n")...)
 	dest := filepath.Join(root, "index.html")
 	old, _ := os.ReadFile(dest)
 	if !bytes.Equal(old, out) {

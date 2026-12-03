@@ -6,45 +6,25 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
+
+	"github.com/ricardov03/code-forge/native/design/review"
 )
 
-// Review mirrors the shared gallery export contract. No snapshot fields are
-// added to it: review immutability is measured against Git history.
-type Review struct {
-	Kind    string       `json:"kind"`
-	Version int          `json:"version"`
-	Who     string       `json:"who"`
-	Created string       `json:"created"`
-	Items   []ReviewItem `json:"items"`
-}
-type ReviewItem struct {
-	Ref      string    `json:"ref"`
-	File     string    `json:"file"`
-	Verdict  string    `json:"verdict"`
-	Reason   string    `json:"reason,omitempty"`
-	Comments []Comment `json:"comments"`
-}
-type Comment struct {
-	ID    string `json:"id"`
-	Text  string `json:"text"`
-	Where string `json:"where,omitempty"`
-}
+// Review types and validation come from the shared interchange contract.
+type Review = review.Review
+type ReviewItem = review.Item
+type Comment = review.Comment
 
 func ReadReview(root, file string) (*Review, error) {
-	var review Review
-	if err := ReadJSON(root, file, &review); err != nil {
+	target, err := Resolve(root, file)
+	if err != nil {
 		return nil, err
 	}
-	created, err := time.Parse(time.RFC3339, review.Created)
-	if review.Kind != "code-forge.design-review" || review.Version != 1 || strings.TrimSpace(review.Who) == "" || err != nil || created.Location() != time.UTC || review.Items == nil {
-		return nil, fmt.Errorf("%s: kind, version, who, UTC created and items required", file)
+	doc, err := review.Load(target)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	seen := map[string]bool{}
-	for i, item := range review.Items {
-		if item.Comments == nil {
-			return nil, fmt.Errorf("%s.items[%d].comments: array required", file, i)
-		}
+	for i, item := range doc.Items {
 		expected := ""
 		if strings.HasPrefix(item.Ref, "direction:") {
 			id := strings.TrimPrefix(item.Ref, "direction:")
@@ -57,17 +37,9 @@ func ReadReview(root, file string) (*Review, error) {
 		if expected == "" || item.File != expected {
 			return nil, fmt.Errorf("%s.items[%d]: ref and file do not match", file, i)
 		}
-		if item.Verdict != "approve" && item.Verdict != "reject" && item.Verdict != "none" || item.Verdict == "reject" && strings.TrimSpace(item.Reason) == "" {
-			return nil, fmt.Errorf("%s.items[%d].verdict/reason: invalid verdict or missing rejection reason", file, i)
-		}
-		for _, c := range item.Comments {
-			if strings.TrimSpace(c.ID) == "" || strings.TrimSpace(c.Text) == "" || seen[c.ID] {
-				return nil, fmt.Errorf("%s.items[%d].comments: unique ids and nonempty text required", file, i)
-			}
-			seen[c.ID] = true
-		}
+
 	}
-	return &review, nil
+	return &doc, nil
 }
 
 func gitOutput(root string, args ...string) ([]byte, error) {

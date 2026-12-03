@@ -12,6 +12,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [config](#config)
 - [context](#context)
 - [decisions](#decisions)
+- [design](#design)
 - [docs](#docs)
 - [doctor](#doctor)
 - [facts](#facts)
@@ -499,7 +500,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":144,"checks":288,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":152,"checks":304,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -2597,7 +2598,7 @@ usage: code-forge block human-pass <id> --run <r> --note <text> [--proof <dir-or
 
 #### When to use
 
-The owner records that the human checks of a block passed.
+The owner records passing human checks; design-owned blocks also require a current approved design outcome.
 
 Only the owner runs it, at a terminal.
 
@@ -2607,7 +2608,7 @@ Only the owner runs it, at a terminal.
 |---|---|---|---|
 | `--run <r>` | string | not set | Run id (r-...). |
 | `--note <text>` | string | not set | Free text note. |
-| `--proof <dir-or-file>` | path | not set | Proof file or folder for the owner's pass. |
+| `--proof <dir-or-file>` | path | not set | Existing proof file or directory; design-owned blocks require this block's design/outcome.json with current owner approvals covering its screens. |
 | `--dry-run` | bool | off | Show what would happen; change nothing. |
 | `--json` | bool | off | Print JSON instead of text. |
 
@@ -2647,6 +2648,8 @@ Prints one JSON line: an object with these keys.
 
 - [`run human-checks`](#run-human-checks)
 - [`block close`](#block-close)
+- [`design check`](#design-check)
+- [`design approve`](#design-approve)
 
 ### block amend-acceptance
 
@@ -3194,6 +3197,389 @@ Prints JSON: an array (empty in the example).
 
 - [`autopilot digest`](#autopilot-digest)
 - [`status`](#status)
+
+## design
+
+Review portable HTML designs and sign owner approvals
+
+```text
+usage: code-forge design init|check|status|build|open|review import|approve [options]
+```
+
+#### When to use
+
+Review complete project designs as portable HTML before implementation.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge design --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Review portable HTML designs and sign owner approvals
+
+Usage:
+  usage: code-forge design init|check|status|build|open|review import|approve [options]
+
+Available commands:
+  design approve        Sign exact screen versions after owner terminal confirmation (owner)
+  design build          Build the deterministic offline review gallery
+  design check          Check portability, scope, reviewed versions and approval hashes
+  design init           Create the portable design tree without overwriting files
+  design open           Rebuild and open the gallery in the default browser
+  design review import  Validate and append a review from a file or stdin
+  design status         Report design approvals and the allApproved scope signal
+
+…
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design init`](#design-init)
+- [`design build`](#design-build)
+- [`design approve`](#design-approve)
+
+### design init
+
+Create the portable design tree without overwriting files
+
+```text
+usage: code-forge design init
+```
+
+#### When to use
+
+Create design/ once; existing files are preserved.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge design init
+```
+
+Exit 0. Output:
+
+```text
+design init: 4 files created
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design build`](#design-build)
+- [`design check`](#design-check)
+
+### design check
+
+Check portability, scope, reviewed versions and approval hashes
+
+```text
+usage: code-forge design check [--json]
+```
+
+#### When to use
+
+Before closing a block owning design/: check portable links, scope, reviewed versions and hash locks.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge design check --json
+```
+
+Exit 0. Output:
+
+```text
+{"ok":true,"problems":[],"warnings":[],"screens":[],"directions":[],"allApproved":false,"inputHash":"<sha256>"}
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `problems` | array (empty in the example) |
+| `warnings` | array (empty in the example) |
+| `screens` | array (empty in the example) |
+| `directions` | array (empty in the example) |
+| `allApproved` | boolean |
+| `inputHash` | string |
+
+#### Related
+
+- [`design status`](#design-status)
+- [`gates run`](#gates-run)
+
+### design status
+
+Report design approvals and the allApproved scope signal
+
+```text
+usage: code-forge design status [--json]
+```
+
+#### When to use
+
+Read allApproved for the full design.json.scope before the F010 MVP cut.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge design status --json
+```
+
+Exit 0. Output:
+
+```text
+{"ok":true,"problems":[],"warnings":[],"screens":[],"directions":[],"allApproved":false,"inputHash":"<sha256>"}
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `ok` | boolean |
+| `problems` | array (empty in the example) |
+| `warnings` | array (empty in the example) |
+| `screens` | array (empty in the example) |
+| `directions` | array (empty in the example) |
+| `allApproved` | boolean |
+| `inputHash` | string |
+
+#### Related
+
+- [`design check`](#design-check)
+- [`design approve`](#design-approve)
+
+### design build
+
+Build the deterministic offline review gallery
+
+```text
+usage: code-forge design build
+```
+
+#### When to use
+
+After editing screens or importing reviews: regenerate the offline index.html gallery.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge design build
+```
+
+Exit 0. Output:
+
+```text
+design/index.html
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design open`](#design-open)
+- [`design check`](#design-check)
+
+### design open
+
+Rebuild and open the gallery in the default browser
+
+```text
+usage: code-forge design open [<screen>]
+```
+
+#### When to use
+
+Rebuild stale gallery inputs and open a screen in the default browser.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge design open login
+```
+
+Exit 1. Output:
+
+```text
+design open: stat design/design.json: no such file or directory
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design build`](#design-build)
+- [`design review import`](#design-review-import)
+
+### design review import
+
+Validate and append a review from a file or stdin
+
+```text
+usage: code-forge design review import <file|->
+```
+
+#### When to use
+
+Validate a downloaded gallery review or stdin and append a session; approve intents do not sign approvals.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge design review import missing-review.json
+```
+
+Exit 1. Output:
+
+```text
+design review import: open missing-review.json: no such file or directory
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design open`](#design-open)
+- [`design approve`](#design-approve)
+
+### design approve
+
+Sign exact screen versions after owner terminal confirmation
+
+```text
+usage: code-forge design approve <screen>@v<n>... | --from <review> [--note <text>]
+```
+
+#### When to use
+
+Owner only, at a terminal with no active autopilot grant: confirm exact versions or review intents and sign their transitive hashes.
+
+Only the owner runs it, at a terminal.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--from <review>` | string | not set | Review JSON whose approve intents select exact screen versions. |
+| `--note <text>` | string | not set | Owner decision recorded in the sealed design outcome. |
+
+#### Examples
+
+```sh
+code-forge design approve login@v1
+```
+
+Exit 2. Output:
+
+```text
+design approve: the owner must confirm at a terminal; nothing was written
+usage: code-forge design approve <screen>@v<n>... | --from <review> [--note <text>]
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`design status`](#design-status)
+- [`outcome record`](#outcome-record)
+- [`block human-pass`](#block-human-pass)
 
 ## docs
 
@@ -3748,7 +4134,7 @@ code-forge gates scope --base <sha>
 Exit 0. Output:
 
 ```text
-{"tracked":[],"untracked":[],"all":[]}
+{"tracked":[],"untracked":["design/design.json","design/index.html","design/screens/template.html","design/tokens/system.html","design/tokens/tokens.css"],"all":["design/design.json","design/index.html","design/screens/template.html","design/tokens/system.html","design/tokens/tokens.css"]}
 ```
 
 #### Exit codes
@@ -6867,7 +7253,7 @@ code-forge release check --json
 Exit 1. Output:
 
 ```text
-{"ready":false,"root":"<repo>","branch":"main","head":"<sha>","package":"","current":"","bump":"patch","bump_reason":"no CHANGELOG.md","next":"","checks":[{"name":"tree","status":"fail","detail":"the working tree is not clean (1 changed):  M plans/outcome.json","fix":"commit or remove the changes, t…
+{"ready":false,"root":"<repo>","branch":"main","head":"<sha>","package":"","current":"","bump":"patch","bump_reason":"no CHANGELOG.md","next":"","checks":[{"name":"tree","status":"fail","detail":"the working tree is not clean (2 changed):  M plans/outcome.json, ?? design/","fix":"commit or remove th…
 ```
 
 ```sh
@@ -7005,7 +7391,7 @@ code-forge report --slug demo --json
 Exit 0. Output:
 
 ```text
-{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.0149,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.0149,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
+{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.2342,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.2342,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
 ```
 
 #### Exit codes
@@ -7123,12 +7509,22 @@ code-forge review --base HEAD --intent nothing --json --max 5
 Exit 1. Output:
 
 ```text
-{"ok":false,"base":"<sha>","base_from":"HEAD","run":"<run>","block":"R-<id>","files":[{"file":"plans/outcome.json","result":"unavailable","reason":"exit","findings":[]}],"skipped":[],"totals":{"files":1,"approved":0,"unchanged":0,"with_findings":0,"findings":0,"stopped":0,"unavailable":1}}
-review: base 45585b9cf037 (HEAD) · 1 file · run <run>
+{"ok":false,"base":"<sha>","base_from":"HEAD","run":"<run>","block":"R-<id>","files":[{"file":"design/design.json","result":"unavailable","reason":"exit","findings":[]},{"file":"design/index.html","result":"unavailable","reason":"exit","findings":[]},{"file":"design/screens/template.html","result":"…
+review: base 45585b9cf037 (HEAD) · 6 files · run <run>
+review: design/design.json  unavailable: exit
+review: design/design.json  session failed (exit 1); the provider CLI printed nothing on stderr
+review: design/index.html  unavailable: exit
+review: design/index.html  session failed (exit 1); the provider CLI printed nothing on stderr
+review: design/screens/template.html  unavailable: exit
+review: design/screens/template.html  session failed (exit 1); the provider CLI printed nothing on stderr
+review: design/tokens/system.html  unavailable: exit
+review: design/tokens/system.html  session failed (exit 1); the provider CLI printed nothing on stderr
+review: design/tokens/tokens.css  unavailable: exit
+review: design/tokens/tokens.css  session failed (exit 1); the provider CLI printed nothing on stderr
 review: plans/outcome.json  unavailable: exit
 review: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr
 next: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)
-review: run end exited 1: run end: kill EPERM
+…
 ```
 
 #### Exit codes
@@ -7710,7 +8106,7 @@ code-forge status --json
 Exit 0. Output:
 
 ```text
-{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.0149,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
+{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.2342,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 ```

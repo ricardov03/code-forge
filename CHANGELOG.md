@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
+
 - Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
 
 

@@ -868,6 +868,10 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		if err != nil {
 			return err
 		}
+		if result, ok := designGateResult(cwd, b); result != nil {
+			results = append(results, result)
+			all = all && ok
+		}
 		if ranTree != "" && gatesCleanTree(cwd) != ranTree {
 			ranTree = ""
 		}

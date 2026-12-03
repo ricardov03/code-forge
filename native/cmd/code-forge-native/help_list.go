@@ -103,6 +103,14 @@ var helpCommands = []helpEntry{
 	{name: "doctor", summary: "Check this machine and project are ready",
 		options: []helpOption{{"--quick", "Run the quick checks only"}, helpJSONOption, {"--cwd <dir>", "The project folder"}}},
 	{name: "facts", summary: "Build a facts sheet from a brief and the sources"},
+	{name: "design", summary: "Review portable HTML designs and sign owner approvals", namespace: true},
+	{name: "design init", summary: "Create the portable design tree without overwriting files"},
+	{name: "design check", summary: "Check portability, scope, reviewed versions and approval hashes", options: []helpOption{helpJSONOption}},
+	{name: "design status", summary: "Report design approvals and the allApproved scope signal", options: []helpOption{helpJSONOption}},
+	{name: "design build", summary: "Build the deterministic offline review gallery"},
+	{name: "design open", summary: "Rebuild and open the gallery in the default browser"},
+	{name: "design review import", summary: "Validate and append a review from a file or stdin"},
+	{name: "design approve", summary: "Sign exact screen versions after owner terminal confirmation", owner: true},
 	{name: "gates", summary: "Run the project gates and the safety checks", namespace: true},
 	{name: "gates detect", summary: "Find the test, lint, type and format commands"},
 	{name: "gates run", summary: "Run the gates for a block or the project",
@@ -387,17 +395,15 @@ func helpPage(p helpPainter, entry helpEntry, usage string) string {
 	return b.String()
 }
 
-// helpTarget names the command of a help form: `<verb> --help` or
-// `<verb> <sub> --help` (also -h), the forms that print usage.
+// helpTarget names a registered command path immediately followed by a help
+// flag, including nested forms such as design review import --help.
 func helpTarget(args []string) (string, bool) {
-	if len(args) >= 2 && metaIsHelp(args[1]) {
-		if _, ok := helpLookup(args[0]); ok {
-			return args[0], true
-		}
-	}
-	if len(args) >= 3 && metaIsHelp(args[2]) {
-		if _, ok := helpLookup(args[0] + " " + args[1]); ok {
-			return args[0] + " " + args[1], true
+	for i := 1; i < len(args); i++ {
+		if metaIsHelp(args[i]) {
+			name := strings.Join(args[:i], " ")
+			if _, ok := helpLookup(name); ok {
+				return name, true
+			}
 		}
 	}
 	return "", false

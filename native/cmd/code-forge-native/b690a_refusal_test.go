@@ -116,8 +116,8 @@ var b690bNodeVerbs = []string{"author", "autopilot", "block", "ci", "cloud-coder
 // and writes nothing at all.
 func TestB690aUnknownVerbMatchesNode(t *testing.T) {
 	// The visible verbs: the Node router's list (B690b), config (B791),
-	// release (B799), audit (B802), lane (B1010), architect (B830), and memory (B1057), without hidden verbs.
-	verbs := []string{"config", "release", "audit", "lane", "architect", "memory"}
+	// release (B799), audit (B802), lane (B1010), architect (B830), memory (B1057), and design (B1061/B1067), without hidden verbs.
+	verbs := []string{"config", "release", "audit", "lane", "architect", "memory", "design"}
 	for _, verb := range b690bNodeVerbs {
 		if verb != "land" && verb != "native-status" {
 			verbs = append(verbs, verb)

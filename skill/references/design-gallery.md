@@ -65,3 +65,11 @@ for `reviews/` is refused. Import prints comments, rejection reasons and approve
 intents, followed by the exact `code-forge design approve --from '<saved-file>'`
 command when there are intents. Run that command as the owner in a terminal to
 sign them. Import itself never updates the approval lock.
+
+## Block integration
+
+See [portable design review](../../docs/design.md) for the complete workflow,
+[code blocks](code.md) for automatic design gates and outcome proof checks, and
+[design checks and owner approval](design.md) for the companion commands.
+The shared-link policy is `design.SharedLinksAllowed`; gallery build delegates
+link validation to `design.LinkedFiles` and path containment to `design.Resolve`.

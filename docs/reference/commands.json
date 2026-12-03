@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":152,\"checks\":304,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -3655,7 +3655,7 @@
     {
       "name": "block human-pass",
       "purpose": "Record the owner's device check and close.",
-      "when": "The owner records that the human checks of a block passed.",
+      "when": "The owner records passing human checks; design-owned blocks also require a current approved design outcome.",
       "owner_only": true,
       "hidden": false,
       "namespace": false,
@@ -3680,7 +3680,7 @@
           "value": "<dir-or-file>",
           "type": "path",
           "default": "not set",
-          "meaning": "Proof file or folder for the owner's pass."
+          "meaning": "Existing proof file or directory; design-owned blocks require this block's design/outcome.json with current owner approvals covering its screens."
         },
         {
           "name": "--dry-run",
@@ -3746,7 +3746,9 @@
       },
       "related": [
         "run human-checks",
-        "block close"
+        "block close",
+        "design check",
+        "design approve"
       ]
     },
     {
@@ -4334,6 +4336,393 @@
       "related": [
         "autopilot digest",
         "status"
+      ]
+    },
+    {
+      "name": "design",
+      "purpose": "Review portable HTML designs and sign owner approvals.",
+      "when": "Review complete project designs as portable HTML before implementation.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge design init|check|status|build|open|review import|approve [options]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge design --help",
+          "exit": 0,
+          "output": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create the portable design tree without overwriting files\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design init",
+        "design build",
+        "design approve"
+      ]
+    },
+    {
+      "name": "design init",
+      "purpose": "Create the portable design tree without overwriting files.",
+      "when": "Create design/ once; existing files are preserved.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design init",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge design init",
+          "exit": 0,
+          "output": "design init: 4 files created"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design build",
+        "design check"
+      ]
+    },
+    {
+      "name": "design check",
+      "purpose": "Check portability, scope, reviewed versions and approval hashes.",
+      "when": "Before closing a block owning design/: check portable links, scope, reviewed versions and hash locks.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design check [--json]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge design check --json",
+          "exit": 0,
+          "output": "{\"ok\":true,\"problems\":[],\"warnings\":[],\"screens\":[],\"directions\":[],\"allApproved\":false,\"inputHash\":\"<sha256>\"}"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "problems",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "warnings",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "screens",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "directions",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "allApproved",
+            "type": "boolean"
+          },
+          {
+            "key": "inputHash",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "design status",
+        "gates run"
+      ]
+    },
+    {
+      "name": "design status",
+      "purpose": "Report design approvals and the allApproved scope signal.",
+      "when": "Read allApproved for the full design.json.scope before the F010 MVP cut.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design status [--json]",
+      "flags": [
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge design status --json",
+          "exit": 0,
+          "output": "{\"ok\":true,\"problems\":[],\"warnings\":[],\"screens\":[],\"directions\":[],\"allApproved\":false,\"inputHash\":\"<sha256>\"}"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "ok",
+            "type": "boolean"
+          },
+          {
+            "key": "problems",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "warnings",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "screens",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "directions",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "allApproved",
+            "type": "boolean"
+          },
+          {
+            "key": "inputHash",
+            "type": "string"
+          }
+        ]
+      },
+      "related": [
+        "design check",
+        "design approve"
+      ]
+    },
+    {
+      "name": "design build",
+      "purpose": "Build the deterministic offline review gallery.",
+      "when": "After editing screens or importing reviews: regenerate the offline index.html gallery.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design build",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge design build",
+          "exit": 0,
+          "output": "design/index.html"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design open",
+        "design check"
+      ]
+    },
+    {
+      "name": "design open",
+      "purpose": "Rebuild and open the gallery in the default browser.",
+      "when": "Rebuild stale gallery inputs and open a screen in the default browser.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design open [<screen>]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge design open login",
+          "exit": 1,
+          "output": "design open: stat design/design.json: no such file or directory"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design build",
+        "design review import"
+      ]
+    },
+    {
+      "name": "design review import",
+      "purpose": "Validate and append a review from a file or stdin.",
+      "when": "Validate a downloaded gallery review or stdin and append a session; approve intents do not sign approvals.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design review import <file|->",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge design review import missing-review.json",
+          "exit": 1,
+          "output": "design review import: open missing-review.json: no such file or directory"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design open",
+        "design approve"
+      ]
+    },
+    {
+      "name": "design approve",
+      "purpose": "Sign exact screen versions after owner terminal confirmation.",
+      "when": "Owner only, at a terminal with no active autopilot grant: confirm exact versions or review intents and sign their transitive hashes.",
+      "owner_only": true,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge design approve <screen>@v<n>... | --from <review> [--note <text>]",
+      "flags": [
+        {
+          "name": "--from",
+          "value": "<review>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Review JSON whose approve intents select exact screen versions."
+        },
+        {
+          "name": "--note",
+          "value": "<text>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Owner decision recorded in the sealed design outcome."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge design approve login@v1",
+          "exit": 2,
+          "output": "design approve: the owner must confirm at a terminal; nothing was written\nusage: code-forge design approve <screen>@v<n>... | --from <review> [--note <text>]"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "design status",
+        "outcome record",
+        "block human-pass"
       ]
     },
     {
@@ -4976,7 +5365,7 @@
         {
           "command": "code-forge gates scope --base <sha>",
           "exit": 0,
-          "output": "{\"tracked\":[],\"untracked\":[],\"all\":[]}"
+          "output": "{\"tracked\":[],\"untracked\":[\"design/design.json\",\"design/index.html\",\"design/screens/template.html\",\"design/tokens/system.html\",\"design/tokens/tokens.css\"],\"all\":[\"design/design.json\",\"design/index.html\",\"design/screens/template.html\",\"design/tokens/system.html\",\"design/tokens/tokens.css\"]}"
         }
       ],
       "exit_codes": [
@@ -8448,7 +8837,7 @@
         {
           "command": "code-forge release check --json",
           "exit": 1,
-          "output": "{\"ready\":false,\"root\":\"<repo>\",\"branch\":\"main\",\"head\":\"<sha>\",\"package\":\"\",\"current\":\"\",\"bump\":\"patch\",\"bump_reason\":\"no CHANGELOG.md\",\"next\":\"\",\"checks\":[{\"name\":\"tree\",\"status\":\"fail\",\"detail\":\"the working tree is not clean (1 changed):  M plans/outcome.json\",\"fix\":\"commit or remove the changes, t…"
+          "output": "{\"ready\":false,\"root\":\"<repo>\",\"branch\":\"main\",\"head\":\"<sha>\",\"package\":\"\",\"current\":\"\",\"bump\":\"patch\",\"bump_reason\":\"no CHANGELOG.md\",\"next\":\"\",\"checks\":[{\"name\":\"tree\",\"status\":\"fail\",\"detail\":\"the working tree is not clean (2 changed):  M plans/outcome.json, ?? design/\",\"fix\":\"commit or remove th…"
         },
         {
           "command": "code-forge release check",
@@ -8613,7 +9002,7 @@
         {
           "command": "code-forge report --slug demo --json",
           "exit": 0,
-          "output": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.0149,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.0149,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
+          "output": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.2342,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.2342,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
         }
       ],
       "exit_codes": [
@@ -8827,7 +9216,7 @@
         {
           "command": "code-forge review --base HEAD --intent nothing --json --max 5",
           "exit": 1,
-          "output": "{\"ok\":false,\"base\":\"<sha>\",\"base_from\":\"HEAD\",\"run\":\"<run>\",\"block\":\"R-<id>\",\"files\":[{\"file\":\"plans/outcome.json\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]}],\"skipped\":[],\"totals\":{\"files\":1,\"approved\":0,\"unchanged\":0,\"with_findings\":0,\"findings\":0,\"stopped\":0,\"unavailable\":1}}\nreview: base 45585b9cf037 (HEAD) · 1 file · run <run>\nreview: plans/outcome.json  unavailable: exit\nreview: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr\nnext: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)\nreview: run end exited 1: run end: kill EPERM"
+          "output": "{\"ok\":false,\"base\":\"<sha>\",\"base_from\":\"HEAD\",\"run\":\"<run>\",\"block\":\"R-<id>\",\"files\":[{\"file\":\"design/design.json\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]},{\"file\":\"design/index.html\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]},{\"file\":\"design/screens/template.html\",\"result\":\"…\nreview: base 45585b9cf037 (HEAD) · 6 files · run <run>\nreview: design/design.json  unavailable: exit\nreview: design/design.json  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/index.html  unavailable: exit\nreview: design/index.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/screens/template.html  unavailable: exit\nreview: design/screens/template.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/tokens/system.html  unavailable: exit\nreview: design/tokens/system.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/tokens/tokens.css  unavailable: exit\nreview: design/tokens/tokens.css  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: plans/outcome.json  unavailable: exit\nreview: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr\nnext: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)\n…"
         }
       ],
       "exit_codes": [
@@ -9627,7 +10016,7 @@
         {
           "command": "code-forge status --json",
           "exit": 0,
-          "output": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.0149,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
+          "output": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.2342,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
         }
       ],
       "exit_codes": [

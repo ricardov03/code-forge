@@ -239,6 +239,11 @@ func humanPassDryRun(args []string) int {
 	} else {
 		entry = blockObject(blockObject(record.Get("blocks")).Get(id))
 		blockers = humanPassDryBlockers(home, run, id, record, entry, blockString(flags["note"]))
+		if len(blockers) == 0 {
+			if err := designHumanProof(record, entry, blockString(flags["proof"])); err != nil {
+				blockers = append(blockers, gatecheck.Blocker{Code: "design-proof", Detail: err.Error()})
+			}
+		}
 	}
 	return dryRunPrint(safeStdout, "human-pass", id, closeBlockersRows(blockers, id, run, flags, entry, true), flags["json"] == true)
 }

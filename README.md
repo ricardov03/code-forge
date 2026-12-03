@@ -4,6 +4,8 @@ A CLI and Agent Skill for cross-model, parallel, evidence-gated feature delivery
 
 Latest: 0.28.0 - see [CHANGELOG.md](CHANGELOG.md)
 
+Review full-scope HTML designs offline, import feedback, and sign exact screen versions in the owner terminal with [`code-forge design`](docs/design.md).
+
 ## The problem
 
 An agent can write code quickly, but you still have to decide what to build and how to check it.

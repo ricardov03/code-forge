@@ -1,5 +1,7 @@
 # Go engine
 
+All seven [`design` commands](design.md) run in Go. Gallery build, check and status share discovery and local-link policy; design-owned blocks run an in-process design gate, and human-pass validates their owner approval lock (B1067).
+
 ## Fast lanes
 
 `code-forge lane start --cwd . --base <combine-tip> --run <id>` runs in Go and

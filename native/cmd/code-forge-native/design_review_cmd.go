@@ -9,8 +9,12 @@ import (
 	"github.com/ricardov03/code-forge/native/design/review"
 )
 
-// Registration of runDesignReview in designSubs belongs to the combine.
+// Review imports are dispatched through design review.
 func runDesignReview(args []string) int {
+	if len(args) == 1 && metaIsHelp(args[0]) {
+		fmt.Fprintln(safeStdout, "usage: code-forge design review import <file|->")
+		return 0
+	}
 	if len(args) == 0 || args[0] != "import" {
 		fmt.Fprintln(safeStderr, "usage: code-forge design review import <file|->")
 		return 2
@@ -18,6 +22,10 @@ func runDesignReview(args []string) int {
 	return runDesignReviewImport(args[1:])
 }
 func runDesignReviewImport(args []string) int {
+	if len(args) == 1 && metaIsHelp(args[0]) {
+		fmt.Fprintln(safeStdout, "usage: code-forge design review import <file|->")
+		return 0
+	}
 	if len(args) != 1 || args[0] == "" || strings.HasPrefix(args[0], "--") {
 		fmt.Fprintln(safeStderr, "usage: code-forge design review import <file|->")
 		return 2

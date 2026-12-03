@@ -161,6 +161,9 @@ func blockHumanPass(args []string, stdout, stderr io.Writer, delegated *bool, en
 	if grant.State == "active" {
 		return fail(&state.Error{Code: "autopilot-active", Message: fmt.Sprintf("block human-pass is refused while an autopilot grant is active on run %s", run)})
 	}
+	if err := designHumanProof(record, entry, blockString(proof)); err != nil {
+		return fail(err)
+	}
 	if code := humanConfirm(stderr, "human-pass", id, fmt.Sprintf("Confirm all device checks of block %s (run %s) passed? Only the owner may say yes.", id, run)); code != 0 {
 		return code
 	}
@@ -175,6 +178,9 @@ func blockHumanPass(args []string, stdout, stderr io.Writer, delegated *bool, en
 			if _, err := os.Stat(proof.(string)); err != nil {
 				return nil, &state.Error{Code: "usage", Message: "--proof must name an existing directory or file"}
 			}
+		}
+		if err := designHumanProof(*current, entry, blockString(proof)); err != nil {
+			return nil, err
 		}
 		if g := blockObject(current.Get("autopilot")); g != nil {
 			s, err := autopilot.GrantStateNode(g, time.Now())

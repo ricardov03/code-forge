@@ -176,6 +176,15 @@ func helpRefEx(state, args string) helpRefExample { return helpRefExample{state:
 
 // helpRefs is the reference part of every command, keyed by its name.
 var helpRefs = map[string]helpRef{
+	"design":               {when: "Review complete project designs as portable HTML before implementation.", related: []string{"design init", "design build", "design approve"}, examples: []helpRefExample{helpRefEx("none", "design --help")}},
+	"design init":          {when: "Create design/ once; existing files are preserved.", related: []string{"design build", "design check"}, examples: []helpRefExample{helpRefEx("none", "design init")}},
+	"design check":         {when: "Before closing a block owning design/: check portable links, scope, reviewed versions and hash locks.", related: []string{"design status", "gates run"}, examples: []helpRefExample{helpRefEx("none", "design check --json")}},
+	"design status":        {when: "Read allApproved for the full design.json.scope before the F010 MVP cut.", related: []string{"design check", "design approve"}, examples: []helpRefExample{helpRefEx("none", "design status --json")}},
+	"design build":         {when: "After editing screens or importing reviews: regenerate the offline index.html gallery.", related: []string{"design open", "design check"}, examples: []helpRefExample{helpRefEx("none", "design build")}},
+	"design open":          {when: "Rebuild stale gallery inputs and open a screen in the default browser.", related: []string{"design build", "design review import"}, examples: []helpRefExample{helpRefEx("outside", "design open login")}},
+	"design review import": {when: "Validate a downloaded gallery review or stdin and append a session; approve intents do not sign approvals.", related: []string{"design open", "design approve"}, examples: []helpRefExample{helpRefEx("none", "design review import missing-review.json")}},
+	"design approve":       {when: "Owner only, at a terminal with no active autopilot grant: confirm exact versions or review intents and sign their transitive hashes.", related: []string{"design status", "outcome record", "block human-pass"}, examples: []helpRefExample{helpRefEx("none", "design approve login@v1")}, flags: map[string]string{"--from": "Review JSON whose approve intents select exact screen versions.", "--note": "Owner decision recorded in the sealed design outcome."}},
+
 	"architect": {
 		when:     "Before facts for a new project: record the stack and domain interview; use --answers without a terminal and --update to retain history.",
 		related:  []string{"architect check", "plan check"},
@@ -413,8 +422,9 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("block", "block auto-pass B1 --run {run} --proof plans/proof.json --note checked --dry-run --json")},
 	},
 	"block human-pass": {
-		when:     "The owner records that the human checks of a block passed.",
-		related:  []string{"run human-checks", "block close"},
+		when:     "The owner records passing human checks; design-owned blocks also require a current approved design outcome.",
+		related:  []string{"run human-checks", "block close", "design check", "design approve"},
+		flags:    map[string]string{"--proof": "Existing proof file or directory; design-owned blocks require this block's design/outcome.json with current owner approvals covering its screens."},
 		examples: []helpRefExample{helpRefEx("block", "block human-pass B1 --run {run} --note looked --dry-run --json")},
 	},
 	"block amend-acceptance": {
