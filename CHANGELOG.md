@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Give each queued new run its own Git worktree and branch from the declared base; reserve symlink reuse for explicit same-run continuations and log setup refusals before Codex starts (B1122).
+
 - Check every merged parent’s new Unreleased entries and fail the combine on lost changelog lines, accepting rewording under the same block id (B1119).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
