@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Record signed success examples for every MVP verb and publish success JSON shapes for cut, status, release and next (B1176).
+
 - Document `/code-forge mvp` from full-project planning and owner approvals through timed or no-clock autopilot, progress reports, local release and phase 2 L2 debt (B851).
 - Prove test fixture fixes with signed base-helper assertion failures and tip passes; reject compile-only failures, stale hashes and unrelated fixture coverage (B1174).
 

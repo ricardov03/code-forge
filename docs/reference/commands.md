@@ -6693,6 +6693,31 @@ Options:
   -h, --help     Show this help
 ```
 
+```sh
+code-forge mvp cut --plan plan.md --out scope/mvp-scope.md --json
+```
+
+Exit 0. Output:
+
+```text
+{
+  "version": 1,
+  "plan": "plan.md",
+  "plan_sha": "<sha256>",
+  "design_sha": "<sha256>",
+  "hours": 24,
+  "coders": 4,
+  "estimate_source": "default",
+  "capacity_min": 2304,
+  "in": [
+    {
+      "block": "B1",
+      "story": "B1",
+      "activity": "Core",
+      "moscow": "Must",
+…
+```
+
 #### Exit codes
 
 | Code | Meaning |
@@ -6703,7 +6728,22 @@ Options:
 
 #### JSON output
 
-Takes `--json`; not run here: Needs a full-scope plan with page ids and all designs owner-approved (design status allApproved); the version 1 scope JSON is written beside the Markdown.
+Prints JSON over several lines (pretty-printed): an object with these keys.
+
+| Key | Type |
+|---|---|
+| `version` | number |
+| `plan` | string |
+| `plan_sha` | string |
+| `design_sha` | string |
+| `hours` | number |
+| `coders` | number |
+| `estimate_source` | string |
+| `capacity_min` | number |
+| `in` | array |
+| `out` | array |
+| `risks` | array |
+| `skeleton_ok` | boolean |
 
 #### Related
 
@@ -6751,6 +6791,31 @@ Options:
   --run <r>       Active run
   --scope <file>  Scope JSON proposed by mvp cut
   -h, --help      Show this help
+```
+
+```sh
+code-forge mvp approve --run <run> --scope scope.json
+```
+
+Exit 0. Output:
+
+```text
+Scope sha <sha256>
+{
+  "version": 1,
+  "plan": "plan.md",
+  "plan_sha": "<sha256>",
+  "design_sha": "<sha256>",
+  "hours": 24,
+  "coders": 1,
+  "estimate_source": "",
+  "capacity_min": 0,
+  "in": [
+    {
+      "block": "B1",
+      "story": "",
+      "activity": "",
+…
 ```
 
 #### Exit codes
@@ -6810,6 +6875,18 @@ Options:
   -h, --help        Show this help
 ```
 
+```sh
+code-forge mvp drop --run <run> --block B2
+```
+
+Exit 0. Output:
+
+```text
+Drop: B2
+Reason: Dropped by owner
+MVP scope dropped; moved to Out (phase 2)
+```
+
 #### Exit codes
 
 | Code | Meaning |
@@ -6867,11 +6944,10 @@ Options:
 code-forge mvp next --run <run> --json
 ```
 
-Exit 1. Output:
+Exit 0. Output:
 
 ```text
-{"ok":false,"error":"mvp next: MVP scope approval missing; owner must run mvp approve","next":null}
-mvp next: MVP scope approval missing; owner must run mvp approve
+{"plan":".code-forge/mvp-next/<run>/pipeline.md","pipeline":[{"id":"B2","level":"L0","kind":"code","owned_files":["view.go"],"depends_on":["B1"],"cases":1,"lines":80,"acceptance":"works","test_command":""},{"id":"B3","level":"L2","kind":"code","owned_files":["auth/login.go"],"depends_on":["B2"],"cas…
 ```
 
 #### Exit codes
@@ -6888,9 +6964,9 @@ Prints one JSON line: an object with these keys.
 
 | Key | Type |
 |---|---|
-| `ok` | boolean |
-| `error` | string |
-| `next` | null |
+| `plan` | string |
+| `pipeline` | array |
+| `debt` | array |
 
 #### Related
 
@@ -6940,6 +7016,31 @@ Options:
   --plan <plan>  Full approved and hardened plan
   --run <r>      Active run
   -h, --help     Show this help
+```
+
+```sh
+code-forge mvp start --no-clock --plan plan.md --run <run>
+```
+
+Exit 0. Output:
+
+```text
+Whole plan sha <sha256>; all 3 blocks; no target
+[
+  {
+    "name": "Core",
+    "blocks": [
+      "B1"
+    ]
+  },
+  {
+    "name": "Account",
+    "blocks": [
+      "B2"
+    ]
+  },
+  {
+…
 ```
 
 #### Exit codes
@@ -6995,6 +7096,16 @@ Options:
   -h, --help  Show this help
 ```
 
+```sh
+code-forge mvp release --run <run> --json
+```
+
+Exit 0. Output:
+
+```text
+{"tag":"mvp-test","commit":"<sha>","blocks":["B1"]}
+```
+
 #### Exit codes
 
 | Code | Meaning |
@@ -7005,7 +7116,13 @@ Options:
 
 #### JSON output
 
-Takes `--json`; not run here: Needs approved landed scope, current full green gates and configured mvp.run_check.command; creates a local commit and tag only.
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `tag` | string |
+| `commit` | string |
+| `blocks` | array |
 
 #### Related
 
@@ -7056,11 +7173,10 @@ Options:
 code-forge mvp status --run <run> --json
 ```
 
-Exit 1. Output:
+Exit 0. Output:
 
 ```text
-{"ok":false,"error":"mvp status: not an MVP run","next":null}
-mvp status: not an MVP run
+{"at_risk":false,"proposed_drop":[],"target":"2026-01-01T00:00:00Z","started_at":"2026-01-01T00:00:00Z","elapsed_hours":0,"remaining_hours":24,"remaining_estimate_hours":5,"done":0,"total":2,"expected_done":0,"blocks_left":["B1","B2"],"overrun":false,"eta":"2026-01-01T00:00:00Z","reports":[],"run":"…
 ```
 
 #### Exit codes
@@ -7077,9 +7193,23 @@ Prints one JSON line: an object with these keys.
 
 | Key | Type |
 |---|---|
-| `ok` | boolean |
-| `error` | string |
-| `next` | null |
+| `at_risk` | boolean |
+| `proposed_drop` | array (empty in the example) |
+| `target` | string |
+| `started_at` | string |
+| `elapsed_hours` | number |
+| `remaining_hours` | number |
+| `remaining_estimate_hours` | number |
+| `done` | number |
+| `total` | number |
+| `expected_done` | number |
+| `blocks_left` | array |
+| `overrun` | boolean |
+| `eta` | string |
+| `reports` | array (empty in the example) |
+| `run` | string |
+| `target_hours` | number |
+| `estimate_source` | string |
 
 #### Related
 

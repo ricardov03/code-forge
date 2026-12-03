@@ -2333,6 +2333,11 @@
           "args": "mvp approve --help",
           "exit": 0,
           "out": "Description:\n  Approve an exact MVP scope and start its soft clock (owner)\n\nUsage:\n  usage: code-forge mvp approve --run <r> --scope <file>\n\nOptions:\n  --run <r>       Active run\n  --scope <file>  Scope JSON proposed by mvp cut\n  -h, --help      Show this help"
+        },
+        {
+          "args": "mvp approve --run {run} --scope scope.json",
+          "exit": 0,
+          "out": "Scope sha <sha256>\n{\n  \"version\": 1,\n  \"plan\": \"plan.md\",\n  \"plan_sha\": \"<sha256>\",\n  \"design_sha\": \"<sha256>\",\n  \"hours\": 24,\n  \"coders\": 1,\n  \"estimate_source\": \"\",\n  \"capacity_min\": 0,\n  \"in\": [\n    {\n      \"block\": \"B1\",\n      \"story\": \"\",\n      \"activity\": \"\",\n…"
         }
       ]
     },
@@ -2342,8 +2347,67 @@
           "args": "mvp cut --help",
           "exit": 0,
           "out": "Description:\n  Write a deterministic dependency-closed MVP scope\n\nUsage:\n  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]\n\nOptions:\n  --plan <plan>  Full-scope plan\n  --hours <n>    Time box hours (default 24)\n  --coders <n>   Coder ceiling (default 4)\n  --out <file>   Markdown path; JSON is written beside it\n  --json         Print one JSON line instead of text\n  -h, --help     Show this help"
+        },
+        {
+          "args": "mvp cut --plan plan.md --out scope/mvp-scope.md --json",
+          "exit": 0,
+          "out": "{\n  \"version\": 1,\n  \"plan\": \"plan.md\",\n  \"plan_sha\": \"<sha256>\",\n  \"design_sha\": \"<sha256>\",\n  \"hours\": 24,\n  \"coders\": 4,\n  \"estimate_source\": \"default\",\n  \"capacity_min\": 2304,\n  \"in\": [\n    {\n      \"block\": \"B1\",\n      \"story\": \"B1\",\n      \"activity\": \"Core\",\n      \"moscow\": \"Must\",\n…"
         }
-      ]
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "several",
+        "keys": [
+          {
+            "key": "version",
+            "type": "number"
+          },
+          {
+            "key": "plan",
+            "type": "string"
+          },
+          {
+            "key": "plan_sha",
+            "type": "string"
+          },
+          {
+            "key": "design_sha",
+            "type": "string"
+          },
+          {
+            "key": "hours",
+            "type": "number"
+          },
+          {
+            "key": "coders",
+            "type": "number"
+          },
+          {
+            "key": "estimate_source",
+            "type": "string"
+          },
+          {
+            "key": "capacity_min",
+            "type": "number"
+          },
+          {
+            "key": "in",
+            "type": "array"
+          },
+          {
+            "key": "out",
+            "type": "array"
+          },
+          {
+            "key": "risks",
+            "type": "array"
+          },
+          {
+            "key": "skeleton_ok",
+            "type": "boolean"
+          }
+        ]
+      }
     },
     "mvp drop": {
       "examples": [
@@ -2351,6 +2415,11 @@
           "args": "mvp drop --help",
           "exit": 0,
           "out": "Description:\n  Drop MVP blocks and their dependents after owner confirmation (owner)\n\nUsage:\n  usage: code-forge mvp drop --run <r> --block <id,...> [--reason <text>]\n\nOptions:\n  --run <r>         Active MVP run\n  --block <id,...>  In blocks to drop, including their transitive dependents\n  --reason <text>   Reason recorded in the signed scope revision\n  -h, --help        Show this help"
+        },
+        {
+          "args": "mvp drop --run {run} --block B2",
+          "exit": 0,
+          "out": "Drop: B2\nReason: Dropped by owner\nMVP scope dropped; moved to Out (phase 2)"
         }
       ]
     },
@@ -2363,8 +2432,8 @@
         },
         {
           "args": "mvp next --run {run} --json",
-          "exit": 1,
-          "out": "{\"ok\":false,\"error\":\"mvp next: MVP scope approval missing; owner must run mvp approve\",\"next\":null}\nmvp next: MVP scope approval missing; owner must run mvp approve"
+          "exit": 0,
+          "out": "{\"plan\":\".code-forge/mvp-next/<run>/pipeline.md\",\"pipeline\":[{\"id\":\"B2\",\"level\":\"L0\",\"kind\":\"code\",\"owned_files\":[\"view.go\"],\"depends_on\":[\"B1\"],\"cases\":1,\"lines\":80,\"acceptance\":\"works\",\"test_command\":\"\"},{\"id\":\"B3\",\"level\":\"L2\",\"kind\":\"code\",\"owned_files\":[\"auth/login.go\"],\"depends_on\":[\"B2\"],\"cas…"
         }
       ],
       "json": {
@@ -2372,16 +2441,16 @@
         "lines": "one",
         "keys": [
           {
-            "key": "ok",
-            "type": "boolean"
-          },
-          {
-            "key": "error",
+            "key": "plan",
             "type": "string"
           },
           {
-            "key": "next",
-            "type": "null"
+            "key": "pipeline",
+            "type": "array"
+          },
+          {
+            "key": "debt",
+            "type": "array"
           }
         ]
       }
@@ -2392,8 +2461,31 @@
           "args": "mvp release --help",
           "exit": 0,
           "out": "Description:\n  Release landed MVP scope locally after full gates and a run check\n\nUsage:\n  usage: code-forge mvp release --run <r> [--json]\n\nOptions:\n  --run <r>   Active MVP run\n  --json      Print the local tag, commit and blocks as JSON\n  -h, --help  Show this help"
+        },
+        {
+          "args": "mvp release --run {run} --json",
+          "exit": 0,
+          "out": "{\"tag\":\"mvp-test\",\"commit\":\"<sha>\",\"blocks\":[\"B1\"]}"
         }
-      ]
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "tag",
+            "type": "string"
+          },
+          {
+            "key": "commit",
+            "type": "string"
+          },
+          {
+            "key": "blocks",
+            "type": "array"
+          }
+        ]
+      }
     },
     "mvp start": {
       "examples": [
@@ -2401,6 +2493,11 @@
           "args": "mvp start --help",
           "exit": 0,
           "out": "Description:\n  Approve whole-plan delivery module by module without a clock (owner)\n\nUsage:\n  usage: code-forge mvp start --no-clock --plan <plan> --run <r>\n\nOptions:\n  --no-clock     Deliver all activities without a time cut\n  --plan <plan>  Full approved and hardened plan\n  --run <r>      Active run\n  -h, --help     Show this help"
+        },
+        {
+          "args": "mvp start --no-clock --plan plan.md --run {run}",
+          "exit": 0,
+          "out": "Whole plan sha <sha256>; all 3 blocks; no target\n[\n  {\n    \"name\": \"Core\",\n    \"blocks\": [\n      \"B1\"\n    ]\n  },\n  {\n    \"name\": \"Account\",\n    \"blocks\": [\n      \"B2\"\n    ]\n  },\n  {\n…"
         }
       ]
     },
@@ -2413,8 +2510,8 @@
         },
         {
           "args": "mvp status --run {run} --json",
-          "exit": 1,
-          "out": "{\"ok\":false,\"error\":\"mvp status: not an MVP run\",\"next\":null}\nmvp status: not an MVP run"
+          "exit": 0,
+          "out": "{\"at_risk\":false,\"proposed_drop\":[],\"target\":\"2026-01-01T00:00:00Z\",\"started_at\":\"2026-01-01T00:00:00Z\",\"elapsed_hours\":0,\"remaining_hours\":24,\"remaining_estimate_hours\":5,\"done\":0,\"total\":2,\"expected_done\":0,\"blocks_left\":[\"B1\",\"B2\"],\"overrun\":false,\"eta\":\"2026-01-01T00:00:00Z\",\"reports\":[],\"run\":\"…"
         }
       ],
       "json": {
@@ -2422,16 +2519,72 @@
         "lines": "one",
         "keys": [
           {
-            "key": "ok",
+            "key": "at_risk",
             "type": "boolean"
           },
           {
-            "key": "error",
+            "key": "proposed_drop",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "target",
             "type": "string"
           },
           {
-            "key": "next",
-            "type": "null"
+            "key": "started_at",
+            "type": "string"
+          },
+          {
+            "key": "elapsed_hours",
+            "type": "number"
+          },
+          {
+            "key": "remaining_hours",
+            "type": "number"
+          },
+          {
+            "key": "remaining_estimate_hours",
+            "type": "number"
+          },
+          {
+            "key": "done",
+            "type": "number"
+          },
+          {
+            "key": "total",
+            "type": "number"
+          },
+          {
+            "key": "expected_done",
+            "type": "number"
+          },
+          {
+            "key": "blocks_left",
+            "type": "array"
+          },
+          {
+            "key": "overrun",
+            "type": "boolean"
+          },
+          {
+            "key": "eta",
+            "type": "string"
+          },
+          {
+            "key": "reports",
+            "type": "array (empty in the example)"
+          },
+          {
+            "key": "run",
+            "type": "string"
+          },
+          {
+            "key": "target_hours",
+            "type": "number"
+          },
+          {
+            "key": "estimate_source",
+            "type": "string"
           }
         ]
       }

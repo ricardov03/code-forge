@@ -264,6 +264,9 @@ func (s *helpRefSandbox) fill(args string) string {
 // exec runs one example: stdout, then stderr.
 func (s *helpRefSandbox) exec(t *testing.T, state, args string) (int, string, string) {
 	t.Helper()
+	if state == "mvp" {
+		return helpRefMVPExample(t, args)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", strconv.Quote(s.bin)+" "+s.fill(args))
