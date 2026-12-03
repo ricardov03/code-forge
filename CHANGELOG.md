@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Capture escaped-review case drafts during worker history refreshes, keep drafts unscored, and validate raw spawn answers for recall collection (B1076).
+
 - Add opt-in benchmark recall scoring with authenticated recent route data and preserve existing scores when data is absent (B1075).
 
 - Add `bench review` with frozen-case route comparisons, precision/recall/F1, signed costs and latency, and JSON output (B1074).

@@ -294,3 +294,10 @@ within `window_days`); unavailable benchmark cases are excluded from routing
 evidence. Existing measurement floors, exploration, explicit pins and B1027
 closed-book eligibility remain in force. An explicit opt-in survives init and
 config fix; the fixer backfills only an existing adaptive mapping.
+
+Escaped-review drafts are written under `bench/review/drafts/` at the worker's
+next routing-history refresh. They retain approval and failure evidence for
+human confirmation and never join the scored set automatically. Only the frozen
+`bench/review/cases.json` is scored. See the drafts README for manual promotion
+and the remaining immediate gate/scan-git writer integration. Raw spawn answers
+pass the normal schema/hunk/output guard before feeding recall observations.

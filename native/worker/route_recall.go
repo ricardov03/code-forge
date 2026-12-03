@@ -3,11 +3,15 @@ package worker
 import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/review"
+	"os"
+	"regexp"
 )
 
 // recallObservation is captured before public session summaries discard findings.
 // A judge's accepted findings are the reference set; a single reviewer alone
 // supplies no evidence of recall.
+var recallHeaders = regexp.MustCompile(`(?m)^(@@ -[0-9,]+ \+[0-9,]+ @@)`)
+
 type recallObservation struct {
 	role, model, provider string
 	extra                 ledger.Object
@@ -20,7 +24,21 @@ func (rw *routeWatch) observeRecall(o review.SpawnOpts, res ledger.Object) {
 	}
 	answer, ok := res.Get("review").(ledger.Object)
 	if !ok {
-		return
+		// Spawn returns raw answer; engine.runOne validates it only after this
+		// wrapper returns. Apply the same guard before retaining recall evidence.
+		text, err := os.ReadFile(o.PromptPath)
+		if err != nil {
+			return
+		}
+		heads := []string{}
+		for _, m := range recallHeaders.FindAllStringSubmatch(string(text), -1) {
+			heads = append(heads, m[1])
+		}
+		verdict := review.ValidateReview(res, heads, review.MinTokensOut(o.Cfg))
+		if !verdict.OK {
+			return
+		}
+		answer = verdict.Review
 	}
 	findings, ok := answer.Get("findings").([]any)
 	if !ok {
@@ -122,49 +140,78 @@ func applyRecallStats(rows []any, stats map[string]*modelStat) {
 		if !ok {
 			continue
 		}
+		model, _ := r["model"].(string)
+		if model == "" {
+			continue
+		}
 		if r["event"] == "review.recall" {
-			model, _ := r["model"].(string)
-			if model == "" {
-				continue
-			}
 			key := jsonKey(r["run"], r["ticket"], r["file"], r["section"], r["provider"], model)
 			if seen[key] {
 				continue
 			}
 			seen[key] = true
 			c := get(model)
-			if n, ok := r["found"].(float64); ok && n >= 0 {
+			if n, ok := r["found"].(float64); ok && n >= 0 && isInteger(n) {
 				c.found += int(n)
 			}
-			if n, ok := r["missed"].(float64); ok && n >= 0 {
+			if n, ok := r["missed"].(float64); ok && n >= 0 && isInteger(n) {
 				c.missed += int(n)
 			}
 			observations = append(observations, r)
+		} else if r["event"] == "session" && r["role"] == "reviewer" && r["file"] != nil && r["status"] == "ok" {
+			// Older ledgers have no recall rows. Preserve their review identity for
+			// revert attribution without inventing judge-confirmed findings.
+			copy := map[string]any{}
+			for k, v := range r {
+				copy[k] = v
+			}
+			if copy["ticket"] == nil {
+				copy["ticket"] = jsonKey(r["run"], r["block"], r["file"], r["content_hash"])
+			}
+			observations = append(observations, copy)
 		}
-		if (r["event"] != "outcome" && r["event"] != "review.reverted") || r["outcome"] != "reverted" {
+	}
+	for _, raw := range rows {
+		r, ok := obj(raw)
+		if !ok || (r["event"] != "outcome" && r["event"] != "review.reverted") || r["outcome"] != "reverted" {
 			continue
 		}
-		key := jsonKey(r["commit"], r["file"], r["block"])
+		key := jsonKey("revert", r["commit"], r["file"], r["block"])
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
-		var latest any
-		for i := len(observations) - 1; i >= 0; i-- {
-			o := observations[i]
-			if o["file"] == r["file"] && (r["block"] == nil || o["block"] == r["block"]) {
-				latest = o["ticket"]
-				break
+		cutoff, valid, _ := dateParse(r["ts"])
+		if r["committed_at"] != nil {
+			cutoff, valid, _ = dateParse(r["committed_at"])
+		}
+		if !valid {
+			continue
+		}
+		var latest map[string]any
+		latestAt := -1.0
+		for _, o := range observations {
+			at, valid, _ := dateParse(o["ts"])
+			if !valid || at > cutoff || o["file"] != r["file"] || r["block"] != nil && o["block"] != r["block"] || r["run"] != nil && o["run"] != r["run"] {
+				continue
 			}
+			if at >= latestAt {
+				latest, latestAt = o, at
+			}
+		}
+		if latest == nil {
+			continue
 		}
 		charged := map[string]bool{}
 		for _, o := range observations {
-			if latest != nil && o["ticket"] == latest && o["file"] == r["file"] && (r["block"] == nil || o["block"] == r["block"]) {
-				model, _ := o["model"].(string)
-				if !charged[model] {
-					get(model).reverted++
-					charged[model] = true
-				}
+			at, valid, _ := dateParse(o["ts"])
+			if !valid || at > cutoff || o["ticket"] != latest["ticket"] || o["run"] != latest["run"] || o["block"] != latest["block"] || o["file"] != latest["file"] {
+				continue
+			}
+			model, _ := o["model"].(string)
+			if !charged[model] {
+				get(model).reverted++
+				charged[model] = true
 			}
 		}
 	}

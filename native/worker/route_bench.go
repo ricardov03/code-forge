@@ -318,6 +318,7 @@ func (w *TicketRunner) routeBenched(cfg map[string]any) map[string]any {
 	if err != nil {
 		return cfg
 	}
+	w.captureBenchDrafts(rows)
 	return routeBenchConfig(cfg, routeBenchStreaks(rows, w.Key, w.RunID))
 }
 
