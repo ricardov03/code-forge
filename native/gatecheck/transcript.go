@@ -1284,7 +1284,10 @@ func transcriptPathScript(command string) (string, []string) {
 		targets, inputs []string
 		fdOnly, piped   bool
 	}
-	type span struct{ start, end int }
+	type span struct {
+		start, end int
+		text       string
+	}
 	type heredoc struct {
 		delimiter     string
 		tabs, expands bool
@@ -1365,8 +1368,19 @@ func transcriptPathScript(command string) (string, []string) {
 					if line == doc.delimiter {
 						body := command[start:i]
 						if writesHeredoc(doc.cmd) && !(doc.expands && substitutes(body)) {
-							inert = append(inert, span{start, i})
+							inert = append(inert, span{start: start, end: i})
 						} else {
+							// Python source edits can contain quoted paths as replacement
+							// data. Keep real Python reads and all shell expansions visible.
+							if m := interpreterRe.FindStringSubmatch(name(doc.cmd)); m != nil &&
+								(m[1] == "python" || m[1] == "python3") &&
+								!(doc.expands && substitutes(body)) && !hasSpawn(body, m[1], false) && !dynamicLookupRe.MatchString(body) {
+								if masked, literals := pythonPathData(body); masked != body {
+									inert = append(inert, span{start: start, end: i, text: masked})
+									bodyWords = append(bodyWords, literals...)
+									body = masked
+								}
+							}
 							bodyWords = append(bodyWords, jsFields(body)...)
 						}
 						i = min(end+1, n)
@@ -1537,7 +1551,7 @@ func transcriptPathScript(command string) (string, []string) {
 		}
 		for _, w := range args {
 			if w.quoted {
-				inert = append(inert, span{w.start, w.end})
+				inert = append(inert, span{start: w.start, end: w.end})
 			}
 		}
 	}
@@ -1570,10 +1584,111 @@ func transcriptPathScript(command string) (string, []string) {
 			out.WriteString(command[end:s.start])
 		}
 		out.WriteByte(' ')
+		out.WriteString(s.text)
 		end = s.end
 	}
 	out.WriteString(command[end:])
 	return out.String(), words
+}
+
+// pythonPathData keeps Python data strings from becoming shell path fragments:
+// prose/source strings are single values, not the paths quoted inside them.
+// Complete path literals remain visible, as do expressions and incomplete calls.
+// Literal replacement arguments and membership-test needles are data too.
+func pythonPathData(body string) (string, []string) {
+	literalEnd := func(at int) (int, bool) {
+		if at >= len(body) || body[at] != '\'' && body[at] != '"' {
+			return at, false
+		}
+		delim := body[at : at+1]
+		if strings.HasPrefix(body[at:], strings.Repeat(delim, 3)) {
+			delim = strings.Repeat(delim, 3)
+		}
+		for i := at + len(delim); i < len(body); i++ {
+			if strings.HasPrefix(body[i:], delim) {
+				return i + len(delim), true
+			}
+			if len(delim) == 1 && (body[i] == '\n' || body[i] == '\r') {
+				return at, false
+			}
+			if body[i] == '\\' {
+				i++
+			}
+		}
+		return at, false
+	}
+	skipSpace := func(i int) int {
+		for i < len(body) && jsSpaceAt(body, i) > 0 {
+			i += jsSpaceAt(body, i)
+		}
+		return i
+	}
+	var out strings.Builder
+	literals := []string{}
+	end := 0
+	for i := 0; i < len(body); {
+		if body[i] == '#' {
+			if nl := strings.IndexByte(body[i:], '\n'); nl >= 0 {
+				i += nl + 1
+				continue
+			}
+			break
+		}
+		if body[i] == '\'' || body[i] == '"' {
+			// Interpolated and other prefixed strings may execute expressions.
+			if i > 0 && wordByte(body[i-1]) {
+				return body, nil
+			}
+			next, ok := literalEnd(i)
+			if !ok {
+				return body, nil
+			}
+			width := 1
+			if strings.HasPrefix(body[i:], strings.Repeat(body[i:i+1], 3)) {
+				width = 3
+			}
+			value := body[i+width : next-width]
+			after := skipSpace(next)
+			membership := after > next && strings.HasPrefix(body[after:], "in") &&
+				after+2 < len(body) && jsSpaceAt(body, after+2) > 0
+			// Keep whole path operands, including sensitive filenames with spaces
+			// and home/absolute spellings of the signing-key and run directories.
+			pathLike := strings.HasPrefix(value, "/") || strings.HasPrefix(value, "~") ||
+				strings.HasPrefix(value, "$") || strings.HasPrefix(value, ".")
+			prose := !pathLike && !sensitivepaths.Match(value, nil) && strings.ContainsAny(value, " \t\n\r")
+			if membership || prose {
+				out.WriteString(body[end:i])
+				out.WriteString("' '")
+				end = next
+				if prose && !membership {
+					// Project read-deny additions still check the complete value,
+					// without splitting its embedded source/prose into path tokens.
+					literals = append(literals, value)
+				}
+			}
+			i = next
+			continue
+		}
+		if strings.HasPrefix(body[i:], ".replace(") {
+			first := skipSpace(i + len(".replace("))
+			firstEnd, ok := literalEnd(first)
+			comma := skipSpace(firstEnd)
+			if ok && comma < len(body) && body[comma] == ',' {
+				second := skipSpace(comma + 1)
+				secondEnd, ok := literalEnd(second)
+				close := skipSpace(secondEnd)
+				if ok && close < len(body) && body[close] == ')' {
+					out.WriteString(body[end:first])
+					out.WriteString("' ' , ' '")
+					end, i = secondEnd, secondEnd
+					continue
+				}
+			}
+		}
+		i++
+	}
+	out.WriteString(body[end:])
+	return out.String(), literals
 }
 
 // Rule is one forbidden rule the block close's transcript scan enforces for a coder (B364).
