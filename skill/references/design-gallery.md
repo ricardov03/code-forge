@@ -31,7 +31,11 @@ iframe theme messages, including real dark token colours and the Canvas
 fallback, and requires Chrome to exit successfully. Its isolated mock keychain
 avoids native keychain teardown hanging under a fresh macOS test HOME; real-time
 polling avoids virtual time exhausting the theme timer before iframe replies.
-Normal developer runs retain the required clear skip.
+Normal developer runs retain the required clear skip. The review proof checks
+shortcuts through a message from the actual sandboxed preview, including
+out-of-process iframe targets. Before reload it reads and verifies the saved
+draft through browser storage so the test does not race Chrome's file-storage
+handoff; restoration still has to preserve the reviewer, verdict and comments.
 
 Review UI (B1064): filter the latest-version grid by status or group; signed
 approvals alone count toward the scope bar. Open a card for version tabs,
