@@ -57,8 +57,10 @@ gates:
     - go
     - -C
     - native
-    - vet
-    - ./...
+    - run
+    - ./cmd/cf-gotest
+    - --vet
+    - "{changed_files}"
   format: null
 proof:
   tiers:

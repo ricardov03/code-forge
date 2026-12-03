@@ -57,12 +57,15 @@ const (
 )
 
 // Resources is one probe of the machine. Known is false when load or free
-// memory could not be read; unknown resources never block admission.
+// memory could not be read. Independently known swap/compressor pressure
+// still serializes new work beside a holder.
 type Resources struct {
-	Cores     int
-	Load1     float64
-	FreeBytes uint64
-	Known     bool
+	Cores                       int
+	Load1                       float64
+	FreeBytes                   uint64
+	Known                       bool
+	SwapUsed, SwapTotal         uint64
+	CompressorBytes, TotalBytes uint64
 }
 
 // Ticket is one waiter or holder. AdmittedAt is set once it holds a slot.
@@ -279,10 +282,13 @@ func (q *Queue) check(me *Ticket, st *state, now time.Time) (bool, int, []Ticket
 }
 
 func (q *Queue) decide(me *Ticket, holders, waiters []Ticket, index int, st *state) bool {
+	res := q.Probe()
+	if len(holders) > 0 && res.MemoryShort() {
+		return false
+	}
 	// Named tests have a separate bounded FIFO lane. Big holders and waiters
 	// do not consume these slots; memory remains a shared constraint.
 	if me.Kind == Names {
-		res := q.Probe()
 		if len(holders) > 0 && res.Known && res.FreeBytes <= q.MemFloor {
 			return false
 		}
@@ -315,7 +321,6 @@ func (q *Queue) decide(me *Ticket, holders, waiters []Ticket, index int, st *sta
 		}
 	}
 	if len(holders) > 0 && len(bigHolders) == 0 {
-		res := q.Probe()
 		if res.Known && res.FreeBytes <= q.MemFloor {
 			return false
 		}
@@ -325,7 +330,6 @@ func (q *Queue) decide(me *Ticket, holders, waiters []Ticket, index int, st *sta
 	// holder the load is either not ours or left by a run that just ended.
 	slots := 1
 	if len(holders) > 0 {
-		res := q.Probe()
 		slots = Slots(res)
 		if res.Known && (res.Load1 >= float64(res.Cores) || res.FreeBytes <= q.MemFloor) {
 			return false

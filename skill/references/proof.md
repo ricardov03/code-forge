@@ -227,3 +227,14 @@ green regression produces a signed guard, distinct from proven fix coverage.
 
 Maintainer lane proofs need an open block. Run the lane proof step before close;
 combine-time review cannot create missing signed proof after a block is closed.
+
+**Maintainer Go proof speed (B1111).** `cf-redgreen --base <sha> <new test files>`
+prepares any missing base API as zero-value stubs before the first compile.
+For each selected package, it runs one `go test -c -vet=off` per side in the
+proof temp directory, then runs the resulting binaries by selected test names
+through `go tool test2json`. A new file is never proof by absence: a real base
+(or stub-base) assertion failure and a green tip are still required. There is
+no preliminary failed base build, implicit vet pass, or export build of the
+selected tip package. Inferred new variables may need dependency export data.
+Both entry points retain the shared classifier and stub contract; signed
+`proof red-green` keeps its existing runner and signed evidence lifecycle.

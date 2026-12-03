@@ -21,6 +21,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 
 - Cache worker ledger views by byte offset and inode, preserving complete-line values and rotation order while avoiding repeated full parses (B1107).
+- Build each cf-redgreen package side once, prepare zero-value base stubs before compiling, and run selected names from those binaries without duplicate vet or selected-package export builds (B1111).
+
+- Serialize queued compiles under swap/compressor pressure, admit coders only after pressure clears, queue direct Go proof/test helpers, and vet only selected packages in this repository (B1109).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).

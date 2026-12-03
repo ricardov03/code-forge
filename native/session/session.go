@@ -718,6 +718,9 @@ func Spawn(o Opts, deps Deps) (ledger.Object, error) {
 	if perr != nil {
 		return nil, perr
 	}
+	if err := coderAdmission(o); err != nil {
+		return nil, err
+	}
 	deps.skipNote(skipped)
 	writeRow := deps.WriteRow
 	if writeRow == nil && o.Slug != "" {
