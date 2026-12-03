@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":146,\"checks\":292,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -5481,6 +5481,93 @@
       ]
     },
     {
+      "name": "hook",
+      "purpose": "Manage local commit review hooks.",
+      "when": "Set up optional review for commits made outside block worktrees.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge hook --help",
+          "exit": 0,
+          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nAvailable commands:\n  hook install  Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook install",
+        "review"
+      ]
+    },
+    {
+      "name": "hook install",
+      "purpose": "Install staged review before human commits.",
+      "when": "Install from the repository checkout; foreign hooks require explicit replacement.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge hook install [--force] [--max <seconds>]",
+      "flags": [
+        {
+          "name": "--force",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Replace a foreign pre-commit hook without chaining or backing it up."
+        },
+        {
+          "name": "--max",
+          "value": "<seconds>",
+          "type": "number",
+          "default": "not set",
+          "meaning": "Review wait in seconds; default 60. Timeout refuses the commit."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge hook install --help",
+          "exit": 0,
+          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds>]\n\nOptions:\n  --force          Replace a foreign pre-commit hook\n  --max <seconds>  Review wait in seconds (default 60)\n  -h, --help       Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook",
+        "review"
+      ]
+    },
+    {
       "name": "init",
       "purpose": "Set up code-forge in this project.",
       "when": "Once per project: write .code-forge.yml and install the skill.",
@@ -8764,8 +8851,15 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge review [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]",
+      "usage": "usage: code-forge review [--staged] [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]",
       "flags": [
+        {
+          "name": "--staged",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Review an isolated snapshot of the index, with no unstaged file edits; skip block worktrees."
+        },
         {
           "name": "--base",
           "value": "<ref>",

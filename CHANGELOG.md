@@ -8,7 +8,7 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
-- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines and next-run bypass reporting (B1077).
+- Install a pre-commit staged review hook with authenticated cached passes, block-worktree skipping, fail-closed deadlines, next-run bypass reporting and generated command references, summaries and recorded help examples (B1077).
 
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
 

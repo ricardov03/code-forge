@@ -71,6 +71,8 @@
   {"name":"heal run","summary":"Retry the heal items of a run","owner":false,"group":"heal"},
   {"name":"heal show","summary":"Show one heal item","owner":false,"group":"heal"},
   {"name":"help","summary":"Show the commands, or the help of one command","owner":false,"group":""},
+  {"name":"hook","summary":"Manage local commit review hooks","owner":false,"group":"hook"},
+  {"name":"hook install","summary":"Install staged review before human commits","owner":false,"group":"hook"},
   {"name":"init","summary":"Set up code-forge in this project","owner":false,"group":""},
   {"name":"jev","summary":"Ask Jev a recorded decision question","owner":false,"group":"jev"},
   {"name":"jev ask","summary":"Ask Jev one decision question","owner":false,"group":"jev"},

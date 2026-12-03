@@ -18,6 +18,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [gates](#gates)
 - [heal](#heal)
 - [help](#help)
+- [hook](#hook)
 - [init](#init)
 - [jev](#jev)
 - [keys](#keys)
@@ -499,7 +500,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":144,"checks":288,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":146,"checks":292,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -4201,6 +4202,110 @@ Prints one JSON line: an array of objects with these keys.
 - [`version`](#version)
 - [`doctor`](#doctor)
 
+## hook
+
+Manage local commit review hooks
+
+```text
+usage: code-forge hook install [--force] [--max <seconds>]
+```
+
+#### When to use
+
+Set up optional review for commits made outside block worktrees.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge hook --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Manage local commit review hooks
+
+Usage:
+  usage: code-forge hook install [--force] [--max <seconds>]
+
+Available commands:
+  hook install  Install staged review before human commits
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook install`](#hook-install)
+- [`review`](#review)
+
+### hook install
+
+Install staged review before human commits
+
+```text
+usage: code-forge hook install [--force] [--max <seconds>]
+```
+
+#### When to use
+
+Install from the repository checkout; foreign hooks require explicit replacement.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
+| `--max <seconds>` | number | not set | Review wait in seconds; default 60. Timeout refuses the commit. |
+
+#### Examples
+
+```sh
+code-forge hook install --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Install staged review before human commits
+
+Usage:
+  usage: code-forge hook install [--force] [--max <seconds>]
+
+Options:
+  --force          Replace a foreign pre-commit hook
+  --max <seconds>  Review wait in seconds (default 60)
+  -h, --help       Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook`](#hook)
+- [`review`](#review)
+
 ## init
 
 Set up code-forge in this project
@@ -7094,7 +7199,7 @@ Exit 0. Output:
 Review changed files against intent or acceptance
 
 ```text
-usage: code-forge review [--base <ref>] [--files <path…>] [--acceptance <file> | --intent "<text>"] [--run <id>] [--max <seconds>] [--json] [--keep-run]
+usage: code-forge review [--staged] [--base <ref>] [--files <path…>] [--acceptance <file> | --intent "<text>"] [--run <id>] [--max <seconds>] [--json] [--keep-run]
 ```
 
 #### When to use
@@ -7105,6 +7210,7 @@ Review a change outside a run, against a base and an intent or acceptance file.
 
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
+| `--staged` | bool | off | Review an isolated snapshot of the index, with no unstaged file edits; skip block worktrees. |
 | `--base <ref>` | string | not set | Base commit or ref to compare against. |
 | `--files <path…>` | list | not set | Files to review (default: the changed files). |
 | `--acceptance <file>` | path | not set | Acceptance file: a JSON or YAML list of {clause, tests}. |
