@@ -68,6 +68,11 @@ inside a git repository (for Claude Code: `.claude/skills/code-forge` in the rep
 repository too: the link then points at the global package and nothing lands in the repo. `-p`
 forces project scope; `--copy` copies instead of linking.
 
+User preferences in `~/.code-forge/config.yml` are read for defaults. Only an
+explicit `-g` saves changes there, printing `user config: <key> changed` for each
+changed key. Project scope (`-p`) leaves that file byte-identical, and does not
+create it when absent; the project settings go in `.code-forge.yml`.
+
 ### What `init` asks
 
 Every question has a default: press Enter to keep it. Each question shows a one-line hint under it.

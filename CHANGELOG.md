@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).
+
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 
 - Cache worker ledger views by byte offset and inode, preserving complete-line values and rotation order while avoiding repeated full parses (B1107).
