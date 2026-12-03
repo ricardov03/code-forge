@@ -9,7 +9,7 @@ Tier per file = `high` when `risk ≥ 2`, or a `proof.tiers.high.paths` match, o
 | light | red→green required for every new or changed test; **optional at the gate** | the coder or orchestrator runs the runner per test (§2) |
 | high | red→green **required at the gate** for every changed high-tier file, plus the deeper **review** depth of `review.md` §2 (two lenses and a judge) | as above; `block close` refuses `unproven <file>` |
 
-**`forge block close` enforces the high tier:** tier inputs are `proof.tiers.high.paths` (the union of the config at the block's base and the current one; each side needs only to load, pass the schema and hold no raw secret, else close refuses naming the key path and the fix: `forge keys set` for a secret, a fix on main and `forge block rebase` for the base side — B781), the recorded `risk`, and `security_sensitive`; a row naming the file whose MAC fails makes it high. Except for the B1152 fixture cleanup exception below, each changed high-tier file needs a signed `proof` row of this run and block with `step: red-green`, `proven: true`, `red_kind: assertion` (or the Go stub/repair evidence below) whose `covers` list names the file (`revert` covers the sources it put back; `assertion-deletion` covers only its test), else `unproven <file>`; only the human's `forge block waive <id> proof --file <path>` clears it. The proof waiver has unknown severity and no `--yes` path. The orchestrator prints the exact command and the human runs it in their own terminal (`review.md` §5).
+**`forge block close` enforces the high tier:** tier inputs are `proof.tiers.high.paths` (the union of the config at the block's base and the current one; each side needs only to load, pass the schema and hold no raw secret, else close refuses naming the key path and the fix: `forge keys set` for a secret, a fix on main and `forge block rebase` for the base side — B781), the recorded `risk`, and `security_sensitive`; a row naming the file whose MAC fails makes it high. Except for the B1152 fixture cleanup and B1165 helper-only exceptions below, each changed high-tier file needs a signed `proof` row of this run and block with `step: red-green`, `proven: true`, `red_kind: assertion` (or the Go stub/repair evidence below) whose `covers` list names the file (`revert` covers the sources it put back; `assertion-deletion` covers only its test), else `unproven <file>`; only the human's `forge block waive <id> proof --file <path>` clears it. The proof waiver has unknown severity and no `--yes` path. The orchestrator prints the exact command and the human runs it in their own terminal (`review.md` §5).
 For Go only, a proven `revert` row also covers the selected `--test` file; unproven Go rows and node:test revert coverage stay unchanged.
 
 Go API additions (B1103): both `cf-redgreen` and the built-in Go proof runner
@@ -258,7 +258,7 @@ Shipped pack assets below a `pack.yml` remain high tier, including test-shaped P
 
 Go `testdata/` directories are test inputs, including new fixtures: revert proof keeps their tip contents for both RED and GREEN while reverting production sources. Shipped assets below a `pack.yml` retain the independent asset-proof rule above.
 
-Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID`, missing proof and guard rows do not cover changed tests except for the B1152 fixture cleanup exception below. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
+Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof except under the helper-only rule below. `RED_INVALID`, missing proof and guard rows do not cover changed tests except for the B1152 fixture cleanup exception below. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
 
 A late finding is resolved by a later signed `review.approved` row for the current content when the finding records a different content hash. The approval supplies the ruling evidence, provided no later review rejects those current bytes. An approval at the unchanged finding hash, an unsigned approval, or missing re-review leaves `late_unruled`; the sweep’s own approval does not clear its late nit.
 
@@ -287,3 +287,14 @@ it never proves changed production sources or companion tests. Signed fields
 and tip hashes. A new test file or a base test that passes remains GUARD and
 unproven. Missing/renamed test names, skips, build errors, panics and a failing
 tip cannot prove a repair; the base run uses no API stubs or tip module overlay.
+
+Helper-only Go test files (B1165) may inherit coverage from callers: a new or
+changed `_test.go` declaring no `Test*`, `Benchmark*`, `Fuzz*` or `Example*`
+function is covered only when at least one other `_test.go` in the same package
+references its declarations and every such caller has signed, proven Go
+assertion, stub or repair RED→GREEN evidence in the same run at its current
+hash. Assertion/stub rows must bind the selected test with `test_hash`; repair
+rows use `repair_tip_test_hash` and retain their base checks. Helper coverage
+does not chain through other helpers. Missing callers remain `unproven` and
+are named in the refusal; an unused helper remains unproven. Files declaring
+tests keep the direct-proof requirement.

@@ -1069,7 +1069,7 @@ func Evaluate(in Input) Result {
 	return evaluate(in, "", "")
 }
 
-// EvaluateTree also checks base/current file facts for fixture cleanup and repair proof.
+// EvaluateTree also checks base/current file facts for cleanup, repair and helper proof.
 func EvaluateTree(top, base string, in Input) Result {
 	return evaluate(in, top, base)
 }
@@ -1290,9 +1290,17 @@ func evaluate(in Input, top, base string) Result {
 		if !covered && goTest {
 			covered = g.cleanupGuard(top, base, in, f)
 		}
+		helperDetail := ""
+		if !covered && goTest {
+			covered, helperDetail = g.helperProof(top, base, f)
+		}
 		if !covered {
 			if waived, invalid := g.waiverFor(f.File, "proof", "unknown"); !waived {
-				orInvalid("unproven", f.File, "", f.File+" is high tier and has no proven red→green row covering it", invalid)
+				detail := f.File + " is high tier and has no proven red→green row covering it"
+				if helperDetail != "" {
+					detail += "; " + helperDetail
+				}
+				orInvalid("unproven", f.File, "", detail, invalid)
 			}
 		}
 	}

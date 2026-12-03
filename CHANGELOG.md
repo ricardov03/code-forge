@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).
+
 - Recognize public MVP commands in handover logs, document feature-part flags and align command usage regression expectations with MVP mode (B1164).
 - Clarify verified native run-end capture, frozen disabled-memory behavior and idempotent replay through lane combine’s shared capture adapter (B1161).
 
