@@ -16,6 +16,8 @@ and `stubbed_symbols`. Close accepts this evidence for high-tier coverage only
 with signed Go RED/GREEN evidence and a nonempty symbol list. Ordinary assertion
 rows keep `red_kind: assertion`. Stub construction errors include `stub_error`.
 
+A proven Go `revert` row also covers the selected `--test` file; unproven Go rows and node:test revert coverage stay unchanged.
+
 A Go test that already passes on the block base is signed as `guard: true`,
 `red: GUARD` after a passing tip run. It remains `proven: false`: a guard does
 not supply red→green coverage for changed high-tier source. Lane review runs
