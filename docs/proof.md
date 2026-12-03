@@ -1,5 +1,21 @@
 
 The native Go runner accepts `_test.go` files and `::TestName` filters.
+Both `proof red-green` and the maintainer's `cf-redgreen --base <sha>` first run
+the real base. If it cannot compile because API is missing, they share a second
+attempt using zero-value stubs for declarations added by the tip. Existing base
+declarations are preserved. New packages have all function/method bodies and
+variable initializers zeroed; embed directives and initialization functions are
+removed. Types and constants retain their declarations. Only an assertion
+failure on that stubbed base, followed by GREEN on the restored tip, is PROVEN.
+A test that passes on stubs is `RED_INVALID` ("test passes without the code");
+panics, skipped/missing tests, unrelated compile errors and unsupported stub
+types also remain invalid. Package absence alone supplies no proof.
+
+Signed rows and JSON record `red_kind: stub`, `classification: new_package|new_api`
+and `stubbed_symbols`. Close accepts this evidence for high-tier coverage only
+with signed Go RED/GREEN evidence and a nonempty symbol list. Ordinary assertion
+rows keep `red_kind: assertion`. Stub construction errors include `stub_error`.
+
 A Go test that already passes on the block base is signed as `guard: true`,
 `red: GUARD` after a passing tip run. It remains `proven: false`: a guard does
 not supply red→green coverage for changed high-tier source. Lane review runs

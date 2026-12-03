@@ -116,13 +116,13 @@ func TestB957NotRed(t *testing.T) {
 }
 
 func TestB957CompileRedInvalid(t *testing.T) {
-	// The new test calls a function the base lacks: red by a build error, not an assertion.
+	// The added API is zero-stubbed; the test must fail by assertion there.
 	dir, base := redgreenRepo(t, redgreenBuggy)
 	redgreenWrite(t, filepath.Join(dir, "sub/m.go"), redgreenFixed+"\nfunc Sub(a, b int) int { return a - b }\n")
 	redgreenWrite(t, filepath.Join(dir, "sub/m_test.go"), redgreenNewTest("\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"sub\")\n\t}"))
 	code, output := redgreenRun(t, "--base", base, "sub/m_test.go")
-	if code != 1 || !strings.Contains(output, "cf-redgreen: RED_INVALID: TestB1New is red on the base by build") {
-		t.Fatalf("exit=%d, want 1 and RED_INVALID by build: %s", code, output)
+	if code != 0 || !strings.Contains(output, "cf-redgreen: PROVEN") || !strings.Contains(output, "stub new_api") {
+		t.Fatalf("exit=%d, want PROVEN via new API stubs: %s", code, output)
 	}
 }
 

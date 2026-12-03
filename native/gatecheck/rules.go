@@ -1258,7 +1258,8 @@ func Evaluate(in Input) Result {
 		}
 		covered := false
 		for _, r := range g.mine {
-			if r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && r["red_kind"] == "assertion" && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
+			stub := r["red_kind"] == "stub" && r["runner"] == "go" && r["red"] == "RED" && r["green"] == "GREEN" && (r["classification"] == "new_package" || r["classification"] == "new_api") && len(array(r["stubbed_symbols"])) > 0
+			if r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
 		}

@@ -53,6 +53,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
+
 - Carry exact facts/source hashes and S# pointers through trivial packs, block briefs and automatic run mode; reject stale referenced Specs; copy brief bytes into numbered S# specs with source pointers and SHA-256; plan and coder templates cite those exact clauses (B1054).
 
 - Bind review-cache context to accepted architecture decisions and retain nullable decision annotations through frozen review/refutation; carry accepted decisions and soft architecture rules into coder/reviewer context, validate finding decision ids and list rule promotion status; keep review decision annotations optional and nullable across providers while rejecting malformed and unknown ids (B837).
