@@ -10,18 +10,20 @@ import (
 	"github.com/ricardov03/code-forge/native/refguard"
 )
 
-const hookUsage = "usage: code-forge hook install [--force] [--max <seconds>]\n"
+const hookUsage = "usage: code-forge hook install [--force] [--max <seconds>]\n       code-forge hook check-changelog\n"
 const hookTag = "# code-forge staged review (B1077)"
 const hookDefaultMaxSeconds = "60"
 
 func init() {
 	routes["hook"] = runHookVerb
 	helpCommands = append(helpCommands,
+		helpEntry{name: "hook check-changelog", summary: "Check staged changelog block entries"},
 		helpEntry{name: "hook", summary: "Manage local commit review hooks", namespace: true},
 		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook"}, {"--max <seconds>", "Review wait in seconds (default " + hookDefaultMaxSeconds + ")"}}},
 	)
 	helpRefs["hook"] = helpRef{when: "Set up optional review for commits made outside block worktrees.", related: []string{"hook install", "review"}, examples: []helpRefExample{helpRefEx("none", "hook --help")}}
 	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, defaults: map[string]string{"--max": hookDefaultMaxSeconds}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default " + hookDefaultMaxSeconds + ". Timeout refuses the commit."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
+	helpRefs["hook check-changelog"] = helpRef{when: "Refuse duplicate block entries in the staged Unreleased changelog before commit, including block worktrees.", related: []string{"hook install"}, examples: []helpRefExample{helpRefEx("none", "hook check-changelog --help")}}
 	ref := helpRefs["review"]
 	if ref.flags == nil {
 		ref.flags = map[string]string{}
@@ -71,6 +73,9 @@ func runHookVerb(args []string) int {
 	if cliHelp(args[0]) {
 		fmt.Fprint(safeStdout, hookUsage)
 		return 0
+	}
+	if args[0] == "check-changelog" {
+		return runHookChangelog(args[1:])
 	}
 	if args[0] != "install" {
 		return fail(2, strings.TrimSpace(hookUsage))
@@ -124,7 +129,7 @@ func runHookVerb(args []string) int {
 	if err != nil {
 		return fail(1, err.Error())
 	}
-	script := "#!/bin/sh\n" + hookTag + "\n" + `# Blocks have their own review gate; do not launch a reviewer here.
+	script := "#!/bin/sh\n" + hookTag + "\nunset CODE_FORGE_RUN_ID\n" + hookQuote(binary) + " hook check-changelog || exit $?\n" + `# Blocks have their own review gate; do not launch a reviewer here.
 marker=$(git rev-parse --git-path code-forge-guard.conf) || exit 1
 [ ! -f "$marker" ] || exit 0
 branch=$(git symbolic-ref --quiet --short HEAD) || branch=
