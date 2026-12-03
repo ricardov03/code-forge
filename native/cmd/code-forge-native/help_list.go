@@ -41,6 +41,7 @@ var helpRunOption = helpOption{"--run <r>", "The run id"}
 
 var helpCommands = []helpEntry{
 	{name: "architect", summary: "Record architecture decisions", options: []helpOption{{"--answers <yaml>", "Interview answers"}, {"--update", "Append revised decisions and retain history"}, helpJSONOption}},
+	{name: "architect packs", summary: "List embedded packs or show selected packages, rules and checks", options: []helpOption{{"--answers <yaml>", "Interview answers for selection"}, helpJSONOption}},
 	{name: "architect check", summary: "Validate architecture decisions", options: []helpOption{{"--file <path>", "Architecture decision file"}, helpJSONOption}},
 	{name: "author", summary: "Write or harden a plan draft from a brief"},
 	{name: "autopilot", summary: "Let a delegate decide for the owner within a grant", namespace: true},

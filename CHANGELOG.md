@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Route `architect packs list` and `show` with stable JSON and interview-answer selection (B832).
+
 - Hash-sample one in ten trivial blocks for a signed full audit after wave promotion; escaped findings disable the live project lane and appear in the binnacle (B1043).
 
 - Reuse verified warm packs for trivial coders, run only declared behaviour/regression tests and start one quick batch review alongside the gate; require wave-combine landing (B1042).

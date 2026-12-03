@@ -81,23 +81,10 @@ func architectInterview(args []string) (func(io.Writer, io.Writer) int, handover
 		}
 		var answers architectAnswers
 		if file, ok := flags["answers"]; ok {
-			data, err := os.ReadFile(filepath.Join(root, file))
-			if filepath.IsAbs(file) {
-				data, err = os.ReadFile(file)
-			}
+			var err error
+			answers, err = architectReadAnswers(root, file)
 			if err != nil {
 				fmt.Fprintln(errOut, err)
-				return 2
-			}
-			decoder := yaml.NewDecoder(bytes.NewReader(data))
-			decoder.KnownFields(true)
-			if err := decoder.Decode(&answers); err != nil {
-				fmt.Fprintln(errOut, err)
-				return 2
-			}
-			var extra any
-			if err := decoder.Decode(&extra); err != io.EOF {
-				fmt.Fprintln(errOut, "answers must contain one YAML document")
 				return 2
 			}
 		} else {
@@ -368,4 +355,25 @@ func architectTableRow(cells []string) string {
 		escaped[i] = strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(c, "\r", " "), "\n", " "), "|", "\\|")
 	}
 	return "| " + strings.Join(escaped, " | ") + " |"
+}
+
+func architectReadAnswers(root, file string) (architectAnswers, error) {
+	var a architectAnswers
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(root, file)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return a, err
+	}
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&a); err != nil {
+		return a, err
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		return a, fmt.Errorf("answers must contain one YAML document")
+	}
+	return a, nil
 }

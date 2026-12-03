@@ -284,3 +284,6 @@ Context packs rank relevant lessons by BM25 plus file globs under `memory.budget
 
 Preview stack foundations with `code-forge architect apply --dry-run`, then apply
 the rules and open the generated foundations block. See [architecture apply](docs/architecture-step.md#apply-and-foundations).
+
+Preview architecture packages with `code-forge architect packs list` and
+`code-forge architect packs show laravel --answers answers.yml --json`.

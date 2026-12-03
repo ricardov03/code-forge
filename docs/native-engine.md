@@ -1059,3 +1059,6 @@ Tenant boundaries require a real foundations implementation; the supplied stub f
 
 - Docs-MCP registration during `architect apply` and the live stdio handshake,
   tool discovery and response gate in `architect docs-check` run in Go (B1056).
+
+`architect packs list` and `architect packs show <stack> --answers <yaml> --json`
+run in Go and expose the embedded pack's deterministic selection.

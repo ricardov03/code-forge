@@ -173,3 +173,9 @@ Interview selections share one pack adapter: frontend selects Inertia/Vue/React/
 Livewire flags; `UI library: PrimeVue` selects `primevue`; tenant selects
 `multi_tenant`; mobile/API selects both `mobile` and `api`. Disabled and
 superseded decisions never select optional packages.
+
+Inspect embedded packs with `code-forge architect packs list` or
+`code-forge architect packs show laravel --json`. Add `--answers answers.yml`
+to preview the same optional-package selection as the architecture interview.
+JSON preserves pack order and includes packages, rule files, check categories
+and machine status. An unknown stack prints the available stack names.

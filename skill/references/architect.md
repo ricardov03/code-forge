@@ -37,3 +37,6 @@ server and executes no install command (B1056).
 
 The accepted interview choices drive pack selection, including the UI library
 and both mobile/API flags. Superseded choices do not select packages.
+
+Use `architect packs list` and `architect packs show laravel --answers answers.yml
+--json` to inspect the selected pack before applying it.

@@ -182,6 +182,11 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "architect --answers missing.yml --json")},
 		flags:    map[string]string{"--answers": "YAML interview answers; required without a terminal.", "--update": "Append revised decisions and mark old rows superseded."},
 	},
+	"architect packs": {
+		related:  []string{"architect", "architect apply"},
+		examples: []helpRefExample{helpRefEx("none", "architect packs list --json"), helpRefEx("none", "architect packs show laravel --json")},
+		flags:    map[string]string{"--answers": "Interview YAML; only accepted selections enable optional packages."},
+	},
 	"architect check": {
 		when:     "Validate the short decision file before using its ids in a plan.",
 		related:  []string{"architect", "plan check"},

@@ -10,14 +10,17 @@ import (
 )
 
 const architectCheckUsage = "usage: code-forge architect check [--file <path>] [--json]\n"
-const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs\n"
+const architectUsage = "usage: code-forge architect [--answers <yaml>] [--update] [--json]\nAvailable commands:\n  packs       Inspect embedded stack packs\n  check       Validate architecture decisions\n  apply       Prepare architecture foundations\n  rules       List architecture rules\n  docs-check  Probe live documentation MCPs\n"
 
 func init() {
-	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check", "apply", "rules", "docs-check"}, subUsage: map[string]string{"check": architectCheckUsage, "apply": "usage: code-forge architect apply [--dry-run] [--json]\n", "rules": "usage: code-forge architect rules [--json]\n", "docs-check": "usage: code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]\n"}, prepare: prepareArchitect}.run
+	routes["architect"] = smallVerb{name: "architect", usage: architectUsage, subs: []string{"check", "apply", "rules", "docs-check", "packs"}, subUsage: map[string]string{"packs": architectPacksUsage, "check": architectCheckUsage, "apply": "usage: code-forge architect apply [--dry-run] [--json]\n", "rules": "usage: code-forge architect rules [--json]\n", "docs-check": "usage: code-forge architect docs-check [--server <id>] [--timeout-ms <n>] [--json]\n"}, prepare: prepareArchitect}.run
 }
 
 // Keep subcommand dispatch here so apply can register without changing check.
 func prepareArchitect(args []string) (func(io.Writer, io.Writer) int, handoverReason, bool) {
+	if len(args) > 0 && args[0] == "packs" {
+		return architectPacks(args)
+	}
 	if len(args) > 0 && args[0] == "docs-check" {
 		return architectDocsCheck(args)
 	}
