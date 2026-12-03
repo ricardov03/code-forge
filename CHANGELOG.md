@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes (B1063).
+
 - Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).
 
 - Audit published-pack tokens and lesson usage, and age generated idle lessons after configurable distinct runs while protecting hand-written lessons (B1060).
