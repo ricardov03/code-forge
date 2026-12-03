@@ -121,6 +121,12 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 			t.Errorf("design subcommand %q recorded as (%q, %q)", sub, got, gotSub)
 		}
 	}
+	// B1069/B1072–B1076 and B1077: public benchmark and hook subcommands.
+	for sub := range benchSubs {
+		if got, gotSub := handoverCommand([]string{"bench", sub}); got != "bench" || gotSub != sub {
+			t.Errorf("bench subcommand %q recorded as (%q, %q)", sub, got, gotSub)
+		}
+	}
 	for _, tt := range []struct {
 		args      []string
 		verb, sub string
@@ -128,7 +134,11 @@ func TestHandoverCommandVocabulary(t *testing.T) {
 		{nil, "", ""},
 		{[]string{"my-secret-project-name"}, "unknown", ""},
 		{[]string{"/private/customer", "close"}, "unknown", "unknown"},
-		{[]string{"bench"}, "unknown", ""},
+		{[]string{"bench"}, "bench", ""},
+		{[]string{"bench", "mvp"}, "bench", "mvp"},
+		{[]string{"bench", "review"}, "bench", "review"},
+		{[]string{"hook", "install"}, "hook", "install"},
+		{[]string{"hook", "private-value"}, "hook", "unknown"},
 		{[]string{"doctor", "close"}, "doctor", "unknown"},
 		{[]string{"block", "my-secret-project-name"}, "block", "unknown"},
 		{[]string{"block", "join"}, "block", "unknown"},
