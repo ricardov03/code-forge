@@ -240,6 +240,10 @@ Unknown model prices stay unknown and are not counted in the sum.
 If a key cannot be read, set it again or unlock its key store. Do not put keys in Git.
 At the budget cap, the owner decides whether to stop or raise `budget.usd`.
 After an allowed mid-run edit, use `code-forge run reload --run demo-1`.
+Reload automatically drops this run’s queued reviews that the effective new
+`review.exclude` covers and reports `dropped excluded review tickets: N` when
+nonzero. Running reviews, other runs and completed reviews remain untouched.
+Remaining queued reviews keep their original config snapshots.
 An active grant has separate rules for limit changes; see step 15.
 
 **Next:** [Choose a way to work](#5-choose-a-way-to-work).

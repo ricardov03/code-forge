@@ -870,7 +870,7 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("run", "run status --run {run}")},
 	},
 	"run reload": {
-		when:     "After you change .code-forge.yml during a run: apply it to the run.",
+		when:     "After you change .code-forge.yml during a run: apply it and cancel queued reviews newly excluded by the effective config. Running reviews are untouched; a nonzero dropped count is reported.",
 		related:  []string{"validate", "autopilot approve"},
 		examples: []helpRefExample{helpRefEx("run", "run reload --run {run}")},
 	},

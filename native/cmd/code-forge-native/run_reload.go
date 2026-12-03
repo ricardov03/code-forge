@@ -19,6 +19,7 @@ import (
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/reviewq"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
@@ -38,6 +39,7 @@ type reloadInput struct {
 	effectiveSlug         string
 	now                   time.Time
 	allow                 []string // B536: limitGuard's allow (approve and its restore); nil for the verb
+	dropExcluded          bool     // only the reload verb, never temporary autopilot approvals
 }
 
 // rrWriter sends a write to runOut, so the last stderr text reaches the error log.
@@ -109,7 +111,7 @@ func runReloadLoadedPlan(home, runID string, record ledger.Object, workspace str
 		}, 0
 	}
 	cfg, _ := order.Object(cfgMap).(ledger.Object)
-	in := reloadInput{home: home, runID: runID, cfg: cfg, effectiveSlug: planSlugFor(cfgMap, workspace), now: runReloadNow()}
+	in := reloadInput{home: home, runID: runID, cfg: cfg, effectiveSlug: planSlugFor(cfgMap, workspace), now: runReloadNow(), dropExcluded: true}
 	if top, err := gitx.RepoTop(workspace); err == nil {
 		in.repoRoot = top
 	}
@@ -138,14 +140,16 @@ func rrWorkspaceHoldsRuns(home, workspace string) bool {
 }
 
 type reloadOutcome struct {
-	changed  []string
-	legacy   bool
-	noChange bool
-	oldHash  any
-	newHash  string
-	pinned   int
-	kept     []string
-	rowError string
+	changed   []string
+	legacy    bool
+	noChange  bool
+	oldHash   any
+	newHash   string
+	pinned    int
+	kept      []string
+	rowError  string
+	dropped   int
+	dropError string
 }
 
 func runReloadLocked(args []string, in reloadInput, stdout, stderr io.Writer) int {
@@ -220,6 +224,27 @@ func reloadApplyLocked(in reloadInput) (reloadOutcome, string, handoverReason, e
 			return err
 		}
 		out = reloadOutcome{changed: plan.changed, legacy: plan.legacy, oldHash: plan.oldHash, newHash: plan.newHash, pinned: len(pins), kept: plan.kept}
+		if in.dropExcluded {
+			// The validated snapshot is saved before queue mutation. A failure
+			// here warns explicitly: the config has already been reloaded.
+			dropped, dropErr := reviewq.CancelExcluded(in.repoRoot, in.runID, gatesPlain(plan.config).(map[string]any))
+			out.dropped = len(dropped)
+			if dropErr != nil {
+				out.dropError = rrRowErrorCode(dropErr)
+			}
+			if len(dropped) > 0 {
+				for _, id := range dropped {
+					pins.Delete(id)
+				}
+				out.pinned = len(pins)
+				configState := current.Get("config").(ledger.Object)
+				configState.Set("pins", pins)
+				current.Set("config", configState)
+				if err := state.SaveRun(in.home, current); err != nil {
+					out.dropError = rrRowErrorCode(err)
+				}
+			}
+		}
 		var changed any
 		if !plan.legacy {
 			list := make([]any, len(plan.changed))
@@ -232,6 +257,12 @@ func reloadApplyLocked(in reloadInput) (reloadOutcome, string, handoverReason, e
 			{Key: "event", Value: "run.reload"}, {Key: "changed_keys", Value: changed},
 			{Key: "old_hash", Value: plan.oldHash}, {Key: "new_hash", Value: plan.newHash},
 			{Key: "pinned_tickets", Value: float64(len(pins))},
+		}
+		if out.dropped > 0 {
+			row.Set("dropped_excluded", float64(out.dropped))
+		}
+		if out.dropError != "" {
+			row.Set("drop_excluded_error", out.dropError)
 		}
 		if plan.kept != nil {
 			kept := make([]any, len(plan.kept))
@@ -274,6 +305,12 @@ func reloadPrint(in reloadInput, out reloadOutcome, message string, stdout, stde
 		fmt.Fprintf(stdout, "kept frozen keys from the run snapshot: %s\n", strings.Join(out.kept, ", "))
 	}
 	fmt.Fprintf(stdout, "queued review tickets (%d) keep the config they were enqueued with; new tickets use the new config\n", out.pinned)
+	if out.dropped > 0 {
+		fmt.Fprintf(stdout, "dropped excluded review tickets: %d\n", out.dropped)
+	}
+	if out.dropError != "" {
+		fmt.Fprintf(stderr, "run reload: WARN excluded ticket cleanup incomplete (%s); the run record holds the new config\n", out.dropError)
+	}
 	if out.rowError != "" {
 		fmt.Fprintf(stderr, "run reload: WARN the run.reload ledger row could not be written (%s); the run record holds the new config\n", out.rowError)
 	}
