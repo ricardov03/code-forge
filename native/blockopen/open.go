@@ -42,7 +42,9 @@ type Options struct {
 	// Shared (B994) names owned files another open block may also own when
 	// it names them as shared too: append-only files such as CHANGELOG.md or
 	// a docs table. Each must be an exact path listed in Owned.
-	Shared []string
+	Shared       []string
+	PartOf       string
+	FeatureParts []string
 }
 type Result struct {
 	Block   ledger.Object
@@ -468,6 +470,10 @@ func Open(o Options) (result Result, err error) {
 			}
 			entry.Set("api_fit", ledger.Object{{Key: "checked", Value: len(fit.Uses)}, {Key: "notes", Value: recorded}})
 		}
+		if err := mvp.RegisterParts(record, &entry, o.PartOf, o.FeatureParts); err != nil {
+			return nil, err
+		}
+		blocks = object(record.Get("blocks"))
 		blocks.Set(o.ID, entry)
 		record.Set("blocks", blocks)
 		rows := []ledger.Object{}

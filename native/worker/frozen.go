@@ -67,7 +67,7 @@ func frozenFiles(e blockEntry, root string) (changed, allOwned []string, err err
 }
 
 func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
-	if p.e.kind != "light" && p.e.kind != "trivial" {
+	if p.e.kind != "light" && p.e.kind != "trivial" && !p.e.featureReview {
 		return nil, false, nil
 	}
 	files, all, err := frozenFiles(p.e, p.root)
@@ -76,10 +76,13 @@ func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
 	}
 	file, _ := p.t.Get("file").(string)
 	in := review.Input{RepoRoot: p.root, File: file, Base: *p.e.base, Cfg: p.cfg, Kind: p.e.kind, OwnedFiles: all, ChangedFiles: files}
-	if len(files) == 0 || !review.LowRiskInput(in) {
+	if len(files) == 0 || !p.e.featureReview && !review.LowRiskInput(in) {
 		return nil, false, nil
 	}
-	risk, known := w.frozenRisk(p.root, *p.e.base, all, p.cfg)
+	risk, known := 0.0, true
+	if !p.e.featureReview {
+		risk, known = w.frozenRisk(p.root, *p.e.base, all, p.cfg)
+	}
 	if !known || risk >= 1 {
 		return nil, false, nil
 	}
@@ -95,6 +98,9 @@ func (w *TicketRunner) frozenEligible(p *frozenPlan) ([]string, bool, error) {
 		}
 	}
 	_, fits, err := review.PrepareFrozen(review.LightInput{RepoRoot: p.root, Files: files, Base: *p.e.base, Cfg: p.cfg, WorkDir: p.workDir, FactsExcerpt: p.facts, RulesDigest: p.digest}, strings.Repeat("0", 40), strings.Repeat("0", 24))
+	if p.e.featureReview && !fits && err == nil {
+		return nil, false, fmt.Errorf("full feature diff exceeds review budget; increase full_in before a new MVP run")
+	}
 	return files, fits, err
 }
 
@@ -185,7 +191,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 		return nil, true, nil
 	}
 	fields, identified := w.frozenCacheFields(p, snapshot, files, hashes, ownedHashes)
-	cacheable := identified && reviewOf(p.cfg)["cache"] != false
+	cacheable := !p.e.featureReview && identified && reviewOf(p.cfg)["cache"] != false
 	rows, err := w.readObjects()
 	if err != nil {
 		return nil, false, err
@@ -249,7 +255,7 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 	}
 
 	auditFindings := []any{}
-	if res.Get("status") == "reviewed" && frozenAuditSample(w.RunID, block) {
+	if res.Get("status") == "reviewed" && !p.e.featureReview && frozenAuditSample(w.RunID, block) {
 		var auditOK bool
 		auditFindings, auditOK, err = w.auditFrozen(p, snapshot, files, id, write)
 		if err != nil {

@@ -26,14 +26,15 @@ import (
 
 // blockEntry is engine.mjs blockEntryFor's result.
 type blockEntry struct {
-	base       *string
-	level      string
-	owned      []any
-	ownedKinds ledger.Object
-	testFiles  []string
-	acceptance any
-	kind       string
-	tree       *WorktreeEntry
+	base          *string
+	level         string
+	owned         []any
+	ownedKinds    ledger.Object
+	testFiles     []string
+	acceptance    any
+	kind          string
+	featureReview bool
+	tree          *WorktreeEntry
 }
 
 var levelForm = regexp.MustCompile(`^L[0-3]$`)
@@ -96,6 +97,7 @@ func blockEntryOf(rec ledger.Object, block, file string) blockEntry {
 	entry, _ := blocks.Get(block).(ledger.Object)
 	sha, _ := entry.Get("base_sha").(string)
 	e := blockEntry{level: "L2", owned: []any{}, ownedKinds: ledger.Object{}, testFiles: []string{}, acceptance: entry.Get("acceptance")}
+	e.featureReview = entry.Get("feature_review") == true
 	names := []string{}
 	if list, ok := entry.Get("owned_files").([]any); ok {
 		for _, f := range list {
@@ -264,7 +266,7 @@ func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map
 		return nil, nil, unsupported("the context digest: " + err.Error())
 	}
 	// B1046: only eligible frozen block diffs take the batch path.
-	if (e.kind == "light" || e.kind == "trivial") && len(w.Key) > 0 {
+	if (e.kind == "light" || e.kind == "trivial" || e.featureReview) && len(w.Key) > 0 {
 		frozen, err := w.planFrozen(t, e, cfg, contentRoot, digest, facts, timeoutS)
 		if err != nil {
 			return nil, nil, err

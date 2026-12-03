@@ -15,3 +15,12 @@ higher level is preserved; the live trivial audit stop still applies. Low-risk
 light changes reuse frozen block-diff review, the refuter and max two fix rounds
 then an L3 patch. High-tier ownership stays per-file. Do not bypass these
 existing risk, audit, named-test or security checks to meet the clock.
+
+Declare the entire build feature up front: first `block open ... --part-of F1
+--feature-parts B1 B2 B3`, then `--part-of F1` on each later part. Never invent
+membership after parts close. Keep owner checkpoints in preceding ordinary
+blocks. Per-part tests and reviews stay required. The final close queues one
+full L2 review of the assembled feature diff under a `feature-…` review-only
+block. Wait for its signed approval before land; the land guard enforces this.
+Resolve any snapshot merge conflict before closing the last part. A packet over
+the frozen full-review budget stays blocked; it is never truncated or waived.

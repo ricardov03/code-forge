@@ -10,6 +10,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
 )
@@ -177,14 +178,21 @@ func CloseDeferring(home, run, id string, closeRows []ledger.Object, deferral De
 			}
 		}
 		block.Set("status", result.Status)
+		featureRows, err := mvp.ClosePart(record, block)
+		if err != nil {
+			return nil, err
+		}
 		rows := append(slices.Clone(closeRows), ledger.Object{{Key: "event", Value: "block.close"}, {Key: "block", Value: id}, {Key: "status", Value: "complete"}})
 		if deferred != nil {
 			rows = append(rows, deferred)
 		} else if count > 0 {
 			rows = append(rows, ledger.Object{{Key: "event", Value: "block.awaiting_human_check"}, {Key: "block", Value: id}, {Key: "checks", Value: checks}})
 		}
-		return rows, nil
+		return append(rows, featureRows...), nil
 	})
+	if err == nil && result.OK {
+		err = mvp.PublishFeatures(home, run)
+	}
 	return result, err
 }
 

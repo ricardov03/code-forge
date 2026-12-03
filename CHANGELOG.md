@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Freeze feature-part membership, assemble delivered diffs across worktrees, queue one full review after the last close and hold land for its signed approval (B841).
+
 - Reuse the trivial lane, frozen block-diff review, refuter and two-round fix cap under the immutable MVP profile; preserve high-tier per-file review after reload (B1082).
 
 - Freeze an MVP run strictness profile with L1 light blocks, L2 protected paths and mandatory tests, security and review (B840).
