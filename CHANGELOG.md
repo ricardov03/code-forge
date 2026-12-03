@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Wire lane Go tests into native red→green proof and sign explicit guard rows for already-green regressions (B995).
+
 - Route `architect packs list` and `show` with stable JSON and interview-answer selection (B832).
 
 - Hash-sample one in ten trivial blocks for a signed full audit after wave promotion; escaped findings disable the live project lane and appear in the binnacle (B1043).

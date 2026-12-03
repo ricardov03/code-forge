@@ -208,3 +208,6 @@ Keep task and hidden-test hashes fixed, quote actual `report --json` wall,
 review and USD fields, and write later measurements to new files. Missing
 round/re-review telemetry is null, not zero. The scripted-provider baseline
 measures orchestration overhead; real-model quality needs separate evidence.
+
+For Go, pass `--test path/file_test.go` (optionally `::TestName`). An already
+green regression produces a signed guard, distinct from proven fix coverage.

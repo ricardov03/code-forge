@@ -26,7 +26,7 @@ func TestB995GoProof(t *testing.T) {
 		{"compile", "lib/value_test.go", "missingSymbol", "1", "", "RED_INVALID", "compile", false},
 		{"panic", "lib/value_test.go", "0", "1", `panic("broken")`, "RED_INVALID", "fatal", false},
 		{"skip", "lib/value_test.go", "0", "1", `t.Skip("no evidence")`, "RED_INVALID", "error", false},
-		{"not-red", "lib/value_test.go", "1", "1", "", "NOT_RED", "none", false},
+		{"not-red", "lib/value_test.go", "1", "1", "", "GUARD", "none", false},
 		{"not-green", "lib/value_test.go", "0", "2", "", "RED", "assertion", false},
 		{"no-tests", "lib/value_test.go", "0", "1", "none", "", "", false},
 		{"missing-case", "lib/value_test.go::TestAbsent", "0", "1", "", "", "", false},
@@ -95,7 +95,7 @@ func TestValue(t *testing.T) {
 			json.Unmarshal(raw["proven"], &got.Proven)
 			json.Unmarshal(raw["failed_tests"], &got.FailedTests)
 			json.Unmarshal(raw["env_keys"], &got.EnvKeys)
-			if got.Red != c.verdict || got.RedKind != c.kind || got.Runner != "go" || got.Proven != c.proven || (code == 0) != c.proven {
+			if got.Red != c.verdict || got.RedKind != c.kind || got.Runner != "go" || got.Proven != c.proven || (code == 0) != (c.proven || c.name == "not-red") {
 				t.Fatalf("got %d %s %s", code, out, stderr)
 			}
 			if c.name == "not-green" && got.Green != "NOT_GREEN" {

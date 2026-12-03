@@ -310,6 +310,7 @@ type proofRGResult struct {
 	red        *proofRedParse
 	green      any
 	proven     bool
+	guard      bool
 	setup      bool
 	outputTail string
 	runnerRed  *prRed
@@ -380,6 +381,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 			{Key: "env_keys", Value: proofList(rg.hook.runner.envKeys())},
 		}
 	}
+	if result.guard {
+		fields.Set("guard", true)
+	}
 	fields = append(fields, runnerFields...)
 	if result.setup {
 		fields = append(fields, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
@@ -392,6 +396,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "isolation", Value: rg.isolation}, {Key: "red", Value: redVerdict}, {Key: "red_kind", Value: redKind},
 		{Key: "green", Value: result.green}, {Key: "proven", Value: proven},
 	}
+	if result.guard {
+		out.Set("guard", true)
+	}
 	out = append(out, runnerFields...)
 	if result.setup {
 		out = append(out, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
@@ -402,7 +409,7 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		}})
 	}
 	fmt.Fprint(stdout, proofJSON(out))
-	if proven {
+	if proven || result.guard && result.green == "GREEN" {
 		return 0
 	}
 	return 1
@@ -526,15 +533,24 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	if err != nil {
 		return nil, err
 	}
+	guard := rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
+	if guard {
+		red.verdict = "GUARD"
+	}
 	if red.verdict == "RED_INVALID" {
 		fmt.Fprint(stderr, "RED_INVALID "+label+" ("+red.kind+")\n")
 	} else {
 		fmt.Fprint(stderr, red.verdict+" "+label+"\n")
 	}
 	var green any
-	if red.verdict == "RED" {
+	if red.verdict == "RED" || guard {
 		green = "NOT_GREEN"
-		if rg.hook != nil {
+		if guard {
+			tip, err := rg.hook.red(workDir, env, rg.timeout)
+			if err == nil && tip.verdict == "NOT_RED" {
+				green = "GREEN"
+			}
+		} else if rg.hook != nil {
 			// GREEN needs exit 0 AND a report in which every test that
 			// failed at RED passed; only the exact word GREEN proves
 			if rg.hook.green(workDir, env, rg.timeout, runnerRed) == "GREEN" {
@@ -545,7 +561,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		}
 		fmt.Fprint(stderr, green.(string)+" "+label+"\n")
 	}
-	return &proofRGResult{mechanism: mechanism, red: red, green: green, proven: red.verdict == "RED" && green == "GREEN", runnerRed: runnerRed}, nil
+	return &proofRGResult{guard: guard, mechanism: mechanism, red: red, green: green, proven: red.verdict == "RED" && green == "GREEN", runnerRed: runnerRed}, nil
 }
 
 // proofReadBaseFiles is readBaseFiles: each file's bytes at base, or nil
