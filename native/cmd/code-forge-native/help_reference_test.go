@@ -125,9 +125,9 @@ func TestB801CommandsJSONCoversTheTable(t *testing.T) {
 // helpRefSandbox is the scratch package, repo and environment the examples
 // run in. Nothing in it reads the real HOME, keychain or provider CLIs.
 type helpRefSandbox struct {
-	tmp, pkg, bin, home, repo, outside, version string
-	env                                         []string
-	head, run                                   string
+	tmp, pkg, bin, home, repo, outside, designRepo, version string
+	env                                                     []string
+	head, run                                               string
 }
 
 func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
@@ -138,7 +138,7 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 	}
 	repoRoot, _ := filepath.Abs("../../..")
 	s := &helpRefSandbox{tmp: tmp, pkg: filepath.Join(tmp, "pkg"), home: filepath.Join(tmp, "home"),
-		repo: filepath.Join(tmp, "repo"), outside: filepath.Join(tmp, "outside")}
+		repo: filepath.Join(tmp, "repo"), outside: filepath.Join(tmp, "outside"), designRepo: filepath.Join(tmp, "design-example")}
 	// The binary finds its package root at native/bin/<target>/../../..;
 	// the package files are links to this checkout.
 	s.bin = filepath.Join(s.pkg, "native", "bin", "test", "code-forge-native")
@@ -183,7 +183,7 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 		diskguard.TestFreeEnv + "=1000",
 		"HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9",
 	}
-	for _, dir := range []string{filepath.Join(tmp, "t"), filepath.Join(tmp, "cf-tmp"), s.outside} {
+	for _, dir := range []string{filepath.Join(tmp, "t"), filepath.Join(tmp, "cf-tmp"), s.outside, s.designRepo} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -270,6 +270,9 @@ func (s *helpRefSandbox) exec(t *testing.T, state, args string) (int, string, st
 	cmd.Dir, cmd.Env = s.repo, s.env
 	if state == "outside" {
 		cmd.Dir = s.outside
+	}
+	if state == "design" {
+		cmd.Dir = s.designRepo
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -503,5 +506,28 @@ func TestB1004NormalizeMachineValues(t *testing.T) {
 		if got := s.normalize(in); got != want {
 			t.Errorf("normalize(%s) = %s, want %s", in, got, want)
 		}
+	}
+}
+
+func TestB1067DesignExampleIsolation(t *testing.T) {
+	b613Env(t)
+	s := helpRefNewSandbox(t)
+	t.Cleanup(func() { s.stopWorkers(t) })
+	for _, name := range []string{"design init", "design build"} {
+		if len(helpRefs[name].examples) == 0 {
+			t.Fatalf("%s has no executable reference example", name)
+		}
+		for _, ex := range helpRefs[name].examples {
+			if code, out, stderr := s.exec(t, ex.state, ex.args); code != 0 {
+				t.Fatalf("%s: %d %s %s", name, code, out, stderr)
+			}
+		}
+	}
+	code, out, stderr := s.exec(t, "none", "gates scope --base {head}")
+	if code != 0 || strings.TrimSpace(out) != `{"tracked":[],"untracked":[],"all":[]}` {
+		t.Fatalf("design examples polluted later scope: %d %s %s", code, out, stderr)
+	}
+	if status := s.git(t, s.repo, "status", "--porcelain"); status != "" {
+		t.Fatalf("design examples changed shared repo: %s", status)
 	}
 }

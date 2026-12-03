@@ -32,7 +32,7 @@ func b1067Git(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
 	cmd.Dir = repo
-	cmd.Env = append(os.Environ(), "CODE_FORGE_RUN_ID=")
+	cmd.Env = append(envWithoutGit(), "CODE_FORGE_RUN_ID=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git: %v %s", err, out)
 	}
@@ -148,8 +148,13 @@ func TestB1067StatusReviewContract(t *testing.T) {
 	}
 	review := `{"kind":"code-forge.design-review","version":1,"who":"Owner","created":"2026-12-02T00:00:00Z","items":[{"ref":"login@v1","file":"screens/login/v1.html","verdict":"none","comments":[]}]}`
 	writeHomeFile(t, repo, "design/reviews/session.json", review)
-	b1067Git(t, repo, "add", "design")
-	b1067Git(t, repo, "commit", "-qm", "design fixture")
+	t.Run("git fixture ignores inherited repository variables", func(t *testing.T) {
+		t.Setenv("GIT_DIR", "/nonexistent-b1067-git-dir")
+		t.Setenv("GIT_INDEX_FILE", "/nonexistent-b1067-index")
+		t.Setenv("GIT_WORK_TREE", "/nonexistent-b1067-worktree")
+		b1067Git(t, repo, "add", "design")
+		b1067Git(t, repo, "commit", "-qm", "design fixture")
+	})
 	if report := b1067Report(t, "status"); !report.OK || !report.AllApproved {
 		t.Fatalf("valid review: %+v", report)
 	}
