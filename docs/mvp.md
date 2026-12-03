@@ -11,3 +11,31 @@ Intervals follow the report's first dispatch/open to last close. Reopened blocks
 without a new close and samples without positive lines or duration are excluded.
 These are estimates, not promised completion times. A cut is a snapshot: later
 pace measurements do not silently change approved scope.
+
+## mvp cut
+
+`code-forge mvp cut --plan plans/full.md [--hours 24] [--coders 4]
+[--out plans/<slug>/mvp-scope.md] [--json]` proposes scope. It writes Markdown
+and a same-stem JSON machine contract, version 1. JSON stdout equals the JSON
+artifact. No clock starts and no approval is granted by proposing a cut.
+
+Use the existing plan block table (`id`, `owned_files`, `acceptance`, forecast
+`lines`, `depends_on`). Optional columns `story`, `activity`, `moscow`, and `page`
+are accepted by plan check. Story defaults to block id, activity to `General`,
+MoSCoW to `Should`. Set `activity` for every backbone activity. `page` is a
+portable design screen id; multiple stories may share a page.
+
+Capacity minutes = min(hours × 60 × coders × 0.75 utilisation,
+hours × 60 / 5 × mean estimated block minutes). The second term caps work
+at the serial land queue's assumed one landing per five minutes. Both constants
+are planning defaults. Must stories are selected first in plan order, then
+Should stories. Each addition includes all transitive dependencies. Must effort
+is at most 60% of capacity; all In effort is at most 80%, reserving the rest as
+buffer. Could stories enter only as dependencies; Won't stories never enter.
+Cycles, unknown dependencies, duplicate ids and missing positive lines refuse.
+
+The output records plan and design hashes, estimate source, In/Out tables,
+phase 2 deferrals and named risks. `walking_skeleton_missing: <activity>` means
+no In story covers that activity; `skeleton_ok` is false. Review that risk before
+approving the scope. `must_out` identifies Must work that exceeds the time box.
+Results preserve plan order and contain no clock-dependent data.

@@ -177,6 +177,8 @@ func helpRefEx(state, args string) helpRefExample { return helpRefExample{state:
 
 // helpRefs is the reference part of every command, keyed by its name.
 var helpRefs = map[string]helpRef{
+	"mvp":                  {when: "Propose an MVP cut before owner scope approval.", related: []string{"mvp cut", "design status"}, examples: []helpRefExample{helpRefEx("none", "mvp --help")}},
+	"mvp cut":              {when: "Cut the full-scope plan into a dependency-closed first release with explicit capacity, buffer and skeleton risks.", related: []string{"mvp", "design status", "plan check"}, examples: []helpRefExample{helpRefEx("none", "mvp cut --help")}, noJSONRun: "Needs a full-scope plan and project pace; the version 1 scope JSON is written beside the Markdown.", flags: map[string]string{"--plan": "Full-scope plan with optional story, activity, moscow and page columns.", "--hours": "Time box hours (default 24).", "--coders": "Coder ceiling (default 4)."}},
 	"design":               {when: "Review complete project designs as portable HTML before implementation.", related: []string{"design init", "design build", "design approve"}, examples: []helpRefExample{helpRefEx("none", "design --help")}},
 	"design init":          {when: "Create design/ once; existing files are preserved.", related: []string{"design build", "design check"}, examples: []helpRefExample{helpRefEx("design", "design init")}},
 	"design check":         {when: "Before closing a block owning design/: check portable links, scope, reviewed versions and hash locks.", related: []string{"design status", "gates run"}, examples: []helpRefExample{helpRefEx("design", "design check --json")}},

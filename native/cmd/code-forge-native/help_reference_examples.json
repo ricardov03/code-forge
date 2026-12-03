@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":157,\"checks\":314,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":159,\"checks\":318,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -2293,6 +2293,24 @@
           "args": "models",
           "exit": 0,
           "out": "[code-forge:info] anthropic:\n[code-forge:info]   claude-haiku-4-5-20251001\n[code-forge:info]   claude-sonnet-5\n[code-forge:info]   claude-opus-5-5\n[code-forge:info]   claude-fable-5-1\n[code-forge:info]   claude-fable-5-2\n[code-forge:info] openai:\n[code-forge:info]   gpt-6-luna\n[code-forge:info]   gpt-6-sol\n[code-forge:info]   gpt-6-astra\n[code-forge:info] xai:\n[code-forge:info]   grok-4.7\n[code-forge:info]   grok-4.7-build-fast\n[code-forge:info]   grok-4.6\n[code-forge:info]   grok-4.5"
+        }
+      ]
+    },
+    "mvp": {
+      "examples": [
+        {
+          "args": "mvp --help",
+          "exit": 0,
+          "out": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: cut\n\nAvailable commands:\n  mvp cut  Write a deterministic dependency-closed MVP scope\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "mvp cut": {
+      "examples": [
+        {
+          "args": "mvp cut --help",
+          "exit": 0,
+          "out": "Description:\n  Write a deterministic dependency-closed MVP scope\n\nUsage:\n  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]\n\nOptions:\n  --plan <plan>  Full-scope plan\n  --hours <n>    Time box hours (default 24)\n  --coders <n>   Coder ceiling (default 4)\n  --out <file>   Markdown path; JSON is written beside it\n  --json         Print one JSON line instead of text\n  -h, --help     Show this help"
         }
       ]
     },

@@ -31,6 +31,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [logs](#logs)
 - [memory](#memory)
 - [models](#models)
+- [mvp](#mvp)
 - [native-status](#native-status)
 - [outcome](#outcome)
 - [pipeline](#pipeline)
@@ -502,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":157,"checks":314,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":159,"checks":318,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -6456,6 +6457,123 @@ Exit 0. Output:
 
 - [`resolve`](#resolve)
 - [`init`](#init)
+
+## mvp
+
+Plan an MVP time box
+
+```text
+usage: code-forge mvp <command> [options]
+commands: cut
+```
+
+#### When to use
+
+Propose an MVP cut before owner scope approval.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge mvp --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Plan an MVP time box
+
+Usage:
+  usage: code-forge mvp <command> [options]
+  commands: cut
+
+Available commands:
+  mvp cut  Write a deterministic dependency-closed MVP scope
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`mvp cut`](#mvp-cut)
+- [`design status`](#design-status)
+
+### mvp cut
+
+Write a deterministic dependency-closed MVP scope
+
+```text
+usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]
+```
+
+#### When to use
+
+Cut the full-scope plan into a dependency-closed first release with explicit capacity, buffer and skeleton risks.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--plan <plan>` | string | not set | Full-scope plan with optional story, activity, moscow and page columns. |
+| `--hours 24` | string | not set | Time box hours (default 24). |
+| `--coders 4` | string | not set | Coder ceiling (default 4). |
+| `--out plans/<slug>/mvp-scope.md` | string | not set | Output file. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge mvp cut --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Write a deterministic dependency-closed MVP scope
+
+Usage:
+  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]
+
+Options:
+  --plan <plan>  Full-scope plan
+  --hours <n>    Time box hours (default 24)
+  --coders <n>   Coder ceiling (default 4)
+  --out <file>   Markdown path; JSON is written beside it
+  --json         Print one JSON line instead of text
+  -h, --help     Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: Needs a full-scope plan and project pace; the version 1 scope JSON is written beside the Markdown.
+
+#### Related
+
+- [`mvp`](#mvp)
+- [`design status`](#design-status)
+- [`plan check`](#plan-check)
 
 ## native-status
 

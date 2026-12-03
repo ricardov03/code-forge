@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Propose deterministic MVP cuts with dependency closure, bounded Must effort, walking-skeleton risks, portable scope JSON and an extensible native command family (B843).
+
 - Estimate MVP blocks from a bounded lines-based default, switching after five closed project blocks to measured ledger pace (B842).
 
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).

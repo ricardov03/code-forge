@@ -40,6 +40,8 @@ var helpJSONOption = helpOption{"--json", "Print one JSON line instead of text"}
 var helpRunOption = helpOption{"--run <r>", "The run id"}
 
 var helpCommands = []helpEntry{
+	{name: "mvp", summary: "Plan an MVP time box", namespace: true},
+	{name: "mvp cut", summary: "Write a deterministic dependency-closed MVP scope", options: []helpOption{{"--plan <plan>", "Full-scope plan"}, {"--hours <n>", "Time box hours (default 24)"}, {"--coders <n>", "Coder ceiling (default 4)"}, {"--out <file>", "Markdown path; JSON is written beside it"}, helpJSONOption}},
 	{name: "architect", summary: "Record architecture decisions", options: []helpOption{{"--answers <yaml>", "Interview answers"}, {"--update", "Append revised decisions and retain history"}, helpJSONOption}},
 	{name: "architect packs", summary: "List embedded packs or show selected packages, rules and checks", options: []helpOption{{"--answers <yaml>", "Interview answers for selection"}, helpJSONOption}},
 	{name: "architect check", summary: "Validate architecture decisions", options: []helpOption{{"--file <path>", "Architecture decision file"}, helpJSONOption}},

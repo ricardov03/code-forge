@@ -113,6 +113,8 @@
   {"name":"memory capture","summary":"Capture lessons from confirmed signed events","owner":false,"group":"memory"},
   {"name":"memory list","summary":"List project lessons in deterministic order","owner":false,"group":"memory"},
   {"name":"models","summary":"List the provider model catalogs","owner":false,"group":""},
+  {"name":"mvp","summary":"Plan an MVP time box","owner":false,"group":"mvp"},
+  {"name":"mvp cut","summary":"Write a deterministic dependency-closed MVP scope","owner":false,"group":"mvp"},
   {"name":"outcome","summary":"Seal, check or record a specialist outcome file","owner":false,"group":"outcome"},
   {"name":"outcome check","summary":"Check an outcome file and its files","owner":false,"group":"outcome"},
   {"name":"outcome record","summary":"Check an outcome and save it in the ledger","owner":false,"group":"outcome"},
