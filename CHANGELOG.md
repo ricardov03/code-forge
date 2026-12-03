@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Include approved Go review results and approval rows in git-revert scans so modern runs record escaped reviewer misses, preserving legacy rows and repeat-scan deduplication (B1142).
+
 - Capture escaped-review drafts immediately after failed gates and git-revert outcomes using authenticated approval history, without requiring another review ticket (B1141).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).

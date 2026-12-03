@@ -561,7 +561,18 @@ func ledgerScanGit(args []string, slug string, failed func(string) ledgerResult)
 			return failed(ledgerNullRow)
 		}
 		row, isObject := value.(map[string]any)
-		if !isObject || row["event"] != "review.done" || !ledgerTruthy(row["file"]) || !ledgerTruthy(row["ts"]) {
+		if !isObject || !ledgerTruthy(row["file"]) || !ledgerTruthy(row["ts"]) {
+			continue
+		}
+		// Keep legacy review.done semantics; Go result rows also describe failed
+		// and unavailable reviews, so only their explicit approvals qualify.
+		switch row["event"] {
+		case "review.done", "review.approved":
+		case "review.result":
+			if row["approved"] != true {
+				continue
+			}
+		default:
 			continue
 		}
 		file, isString := row["file"].(string)
