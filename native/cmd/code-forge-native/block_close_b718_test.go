@@ -158,7 +158,7 @@ func TestB718CloseQueueMatchesNode(t *testing.T) {
 			}
 			want, err := os.ReadFile(golden)
 			f.must(err)
-			if got != string(want) {
+			if got != b1162CloseGolden(string(want)) {
 				t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, want)
 			}
 		})

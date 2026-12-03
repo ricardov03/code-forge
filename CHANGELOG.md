@@ -26,6 +26,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Restore report directory errors to `scandir`, retain strict close parity with additive provenance fields, and align project-init tests with preserved user preferences (B1162).
+
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
 
 - Use native close ownership and review-file exclusions in the maintainer lane ledger checker, including directory-owned paths and generated lockfiles (B1127).

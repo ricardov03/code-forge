@@ -174,9 +174,12 @@ func TestB611InitWizardKeychain(t *testing.T) {
 		if code != 0 || strings.Contains(transcript, "Where is the Jev key?") || !strings.Contains(transcript, "keys: jev from keychain\n") || strings.Contains(transcript, "kc-value-b611") {
 			t.Fatalf("code=%d transcript tail %q", code, transcript[max(0, len(transcript)-400):])
 		}
-		user, _ := os.ReadFile(filepath.Join(home, ".code-forge", "config.yml"))
-		if !strings.Contains(string(user), "source: keychain") {
-			t.Fatalf("user config:\n%s", user)
+		if user, err := os.ReadFile(filepath.Join(home, ".code-forge", "config.yml")); !os.IsNotExist(err) {
+			t.Fatalf("project init touched user config: %q (%v)", user, err)
+		}
+		project, err := os.ReadFile(filepath.Join(cwd, ".code-forge.yml"))
+		if err != nil || !strings.Contains(string(project), "keys:\n  jev: user\n") {
+			t.Fatalf("project config lacks keychain reference: %s (%v)", project, err)
 		}
 	})
 	t.Run("paste", func(t *testing.T) {

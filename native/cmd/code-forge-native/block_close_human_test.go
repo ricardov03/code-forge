@@ -218,6 +218,7 @@ func b684Child() {
 
 func (f *b684Fixture) goRun(test, ask, args string) hvResult {
 	f.t.Helper()
+	b528Unset(f.t, "CODE_FORGE_RUN_ID")
 	asked := filepath.Join(f.t.TempDir(), "asked")
 	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
 	cmd.Dir = f.repo
@@ -314,7 +315,7 @@ func TestB684HumanCloseMatchesNode(t *testing.T) {
 			}
 			want, err := os.ReadFile(golden)
 			f.must(err)
-			if got != string(want) {
+			if got != b1162CloseGolden(string(want)) {
 				t.Fatalf("report differs from Node's\n--- got\n%s\n--- want (Node)\n%s", got, want)
 			}
 		})
