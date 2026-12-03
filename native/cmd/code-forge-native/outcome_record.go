@@ -116,10 +116,26 @@ func outcomeRecordRow(home, file, slug string, step any) (string, bool, ledger.O
 	}
 	sum := sha256.Sum256(data)
 	hash := hex.EncodeToString(sum[:])
-	dir := filepath.Join(home, ".code-forge", "ledger")
-	rows, err := ledger.ReadAllRows(dir, slug)
+	run, err := outcomeLatestRun(home, slug)
 	if err != nil {
 		return err.Error(), false, nil
+	}
+	already := false
+	var written ledger.Object
+	err = state.WithRunLock(home, run, func() error {
+		already, written, err = outcomeRecordLocked(home, run, slug, step, outcome, hash)
+		return err
+	})
+	if err != nil {
+		return err.Error(), false, nil
+	}
+	return "", already, written
+}
+
+func outcomeLatestRun(home, slug string) (string, error) {
+	rows, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), slug)
+	if err != nil {
+		return "", err
 	}
 	run := ""
 	for _, r := range rows {
@@ -130,36 +146,31 @@ func outcomeRecordRow(home, file, slug string, step any) (string, bool, ledger.O
 		}
 	}
 	if run == "" {
-		return "no project run to sign the outcome; start a run first", false, nil
+		return "", fmt.Errorf("no project run to sign the outcome; start a run first")
 	}
-	already := false
-	var written ledger.Object
-	err = state.WithRunLock(home, run, func() error {
-		current, err := ledger.ReadAllRows(dir, slug)
-		if err != nil {
-			return err
-		}
-		for _, r := range current {
-			m, ok := r.(map[string]any)
-			if !ok || m["event"] != "outcome.recorded" || m["sha256"] != hash {
-				continue
-			}
-			if got, has := m["step"]; has && got == step {
-				already = true
-				return nil
-			}
-		}
-		row := ledger.Object{{Key: "run", Value: run}, {Key: "event", Value: "outcome.recorded"},
-			{Key: "skill", Value: outcome.Get("skill")}, {Key: "step", Value: step},
-			{Key: "status", Value: outcome.Get("status")}, {Key: "sha256", Value: hash},
-			{Key: "cost_usd", Value: outcome.Get("cost_usd")}, {Key: "minutes", Value: outcome.Get("minutes")}}
-		written, err = outcomeSignRow(home, run, slug, row)
-		return err
-	})
+	return run, nil
+}
+
+// outcomeRecordLocked is the shared outcome record --step path. The caller
+// holds this run's lock and supplies the checked outcome and its exact byte hash.
+// Design approval uses it to keep its grant check and signing in one lock.
+func outcomeRecordLocked(home, run, slug string, step any, outcome ledger.Object, hash string) (bool, ledger.Object, error) {
+	current, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), slug)
 	if err != nil {
-		return err.Error(), false, nil
+		return false, nil, err
 	}
-	return "", already, written
+	for _, r := range current {
+		m, ok := r.(map[string]any)
+		if !ok || m["event"] != "outcome.recorded" || m["sha256"] != hash {
+			continue
+		}
+		if got, has := m["step"]; has && got == step {
+			return true, nil, nil
+		}
+	}
+	row := ledger.Object{{Key: "run", Value: run}, {Key: "event", Value: "outcome.recorded"}, {Key: "skill", Value: outcome.Get("skill")}, {Key: "step", Value: step}, {Key: "status", Value: outcome.Get("status")}, {Key: "sha256", Value: hash}, {Key: "cost_usd", Value: outcome.Get("cost_usd")}, {Key: "minutes", Value: outcome.Get("minutes")}}
+	written, err := outcomeSignRow(home, run, slug, row)
+	return false, written, err
 }
 
 // outcomeSignRow is writeSigned(run, (signed) => appendRow(signed, {slug})):

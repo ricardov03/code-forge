@@ -55,3 +55,32 @@ tokens and assets. Outcome paths are project-relative (`design/screens/...`).
 version for every screen and no check problems. An empty scope is false. Status
 returns 0 for inspection even when it reports problems; automation should inspect
 `allApproved` or use `check` for an exit-code gate.
+
+
+## design approve
+
+`code-forge design approve login@v1 settings@v2 [--note "Use these exact screens"]`
+approves a batch with one terminal confirmation. Alternatively use
+`code-forge design approve --from exported-review.json [--note "Owner decision"]`.
+Only `approve` review intents are selected; rejected and neutral items are ignored.
+References must name screen versions; direction intents cannot be signed as screen approvals.
+
+Approval requires terminal stdin (`stdinIsTerminal`), has no `--yes` and is refused
+while an autopilot grant is active. `design:approve` is a fixed deny scope. There
+is no browser action that writes approval. The command lists quoted file paths
+and SHA-256 values for the entire resulting outcome before asking once. It uses
+the latest project run (which must be active in this workspace); a conflicting
+`CODE_FORGE_RUN_ID` is refused.
+
+The command rechecks the grant under the run lock, compares the preview with
+current files, seals the outcome through `outcome seal`, and signs it through the
+shared `outcome record --step design` path. The lock lists each selected screen
+and every transitively linked token/asset. `approved_by` is `owner`; notes are
+appended to `decisions`. Replacing a screen removes its earlier approved version.
+An unselected stale screen approval is cleared and listed before confirmation,
+so approving changed shared tokens never silently revives another screen.
+
+Cancellation or a refused boundary leaves the outcome and ledger unchanged.
+Changes during confirmation require a new inspection and confirmation. A signer
+failure restores the prior outcome. Rebuild an existing gallery after approval,
+since approval changes its build inputs.
