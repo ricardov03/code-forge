@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":161,\"checks\":322,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":162,\"checks\":324,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -251,7 +251,7 @@
         {
           "args": "autopilot --help",
           "exit": 0,
-          "out": "Description:\n  Let a delegate decide for the owner within a grant\n\nUsage:\n  usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--yes] | status --run <id> [--json] | stop --run …\n\nAvailable commands:\n  autopilot approve   Change one setting until a set time (owner)\n  autopilot ask       Ask the delegate one question inside the grant\n  autopilot binnacle  Print or write the autopilot run summary\n  autopilot digest    List what the autopilot decided, with ratify and revert commands\n  autopilot extend    Move the grant end time or deadline later (owner)\n  autopilot found     Turn a problem found during the run into a queued block of the same run\n  autopilot level     Record the lane (level) the delegate chose\n  autopilot log       Print every autopilot event of a run\n…"
+          "out": "Description:\n  Let a delegate decide for the owner within a grant\n\nUsage:\n  usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--mvp] [--target <ISO-8601 with offset>] [--yes] …\n\nAvailable commands:\n  autopilot approve   Change one setting until a set time (owner)\n  autopilot ask       Ask the delegate one question inside the grant\n  autopilot binnacle  Print or write the autopilot run summary\n  autopilot digest    List what the autopilot decided, with ratify and revert commands\n  autopilot extend    Move the grant end time or deadline later (owner)\n  autopilot found     Turn a problem found during the run into a queued block of the same run\n  autopilot level     Record the lane (level) the delegate chose\n  autopilot log       Print every autopilot event of a run\n…"
         }
       ]
     },
@@ -619,7 +619,7 @@
         {
           "args": "autopilot status --run {run} --json",
           "exit": 0,
-          "out": "{\"run\":\"<run>\",\"state\":\"active\",\"grant_id\":\"ap-<id>\",\"delegate\":\"L2\",\"until\":\"2026-01-01T00:00:00Z\",\"time_left_s\":3599,\"scopes\":[\"waive:nit\"],\"deny\":[],\"fixed_deny\":[\"waive:critical\",\"waive:proof\",\"reviews:skip\",\"limits:change\",\"plan:approve\",\"design:approve\",\"pr:merge\",\"destructive\",\"budget:raise\"]…"
+          "out": "{\"run\":\"<run>\",\"state\":\"active\",\"grant_id\":\"ap-<id>\",\"delegate\":\"L2\",\"until\":\"2026-01-01T00:00:00Z\",\"time_left_s\":3599,\"scopes\":[\"waive:nit\"],\"deny\":[],\"fixed_deny\":[\"waive:critical\",\"waive:proof\",\"reviews:skip\",\"limits:change\",\"plan:approve\",\"design:approve\",\"mvp:approve\",\"pr:merge\",\"destructive\",\"…"
         }
       ],
       "json": {
@@ -1405,7 +1405,7 @@
         {
           "args": "config fix --dry-run",
           "exit": 0,
-          "out": "<repo>/.code-forge.yml: config ok"
+          "out": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -38,0 +39,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\ndry run: nothing was written"
         }
       ]
     },
@@ -2323,7 +2323,16 @@
         {
           "args": "mvp --help",
           "exit": 0,
-          "out": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: cut\n\nAvailable commands:\n  mvp cut  Write a deterministic dependency-closed MVP scope\n\nOptions:\n  -h, --help  Show this help"
+          "out": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: approve, cut\n\nAvailable commands:\n  mvp approve  Approve an exact MVP scope and start its soft clock (owner)\n  mvp cut      Write a deterministic dependency-closed MVP scope\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "mvp approve": {
+      "examples": [
+        {
+          "args": "mvp approve --help",
+          "exit": 0,
+          "out": "Description:\n  Approve an exact MVP scope and start its soft clock (owner)\n\nUsage:\n  usage: code-forge mvp approve --run <r> --scope <file>\n\nOptions:\n  --run <r>       Active run\n  --scope <file>  Scope JSON proposed by mvp cut\n  -h, --help      Show this help"
         }
       ]
     },

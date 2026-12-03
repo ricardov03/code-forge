@@ -92,6 +92,9 @@ worker:
   idle_exit_minutes: 15
 lane:
   max_blocks: 2
+mvp:
+  report_hours: 4
+  at_risk_factor: 1.2
 
 go.mod -rw-r--r--
 module x

@@ -10,6 +10,6 @@ init-<TS>.log:Project settings (detected)
   copy untracked: blank — none for this stack
 Set the blanks later: edit .code-forge.yml (gates.test, gates.lint, gates.types, gates.format, proof.tiers.high.paths, proof.export.link_dirs, proof.export.copy_untracked), then run `code-forge validate`.
 keys: jev from none
-.code-forge.yml: changes review.adaptive, review.multimodel, review.cache, review.passive, review.max_rounds_low_risk, gates.types, gates.format, gates.ram_tmp, gates.ram_tmp_mb, gates.coder_test_parallel, project, provider, levels, caps, harnesses, system1, proof, autonomy, land, autopilot, release, human_check, context, coder, rebase, trivial, architecture, memory, worker, lane
+.code-forge.yml: changes review.adaptive, review.multimodel, review.cache, review.passive, review.max_rounds_low_risk, gates.types, gates.format, gates.ram_tmp, gates.ram_tmp_mb, gates.coder_test_parallel, project, provider, levels, caps, harnesses, system1, proof, autonomy, land, autopilot, release, human_check, context, coder, rebase, trivial, architecture, memory, worker, lane, mvp
 .code-forge.yml: written
 engine: auto
