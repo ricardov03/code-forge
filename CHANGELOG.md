@@ -26,6 +26,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Prove Go expectation repairs with signed base-test assertion failures and tip passes, restrict repair coverage to the selected test file, and refuse build failures, missing tests and passing bases (B1163).
+
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
 
 - Use native close ownership and review-file exclusions in the maintainer lane ledger checker, including directory-owned paths and generated lockfiles (B1127).

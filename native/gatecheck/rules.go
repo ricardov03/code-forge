@@ -1069,7 +1069,7 @@ func Evaluate(in Input) Result {
 	return evaluate(in, "", "")
 }
 
-// EvaluateTree also checks base/current file facts for fixture cleanup guard proof.
+// EvaluateTree also checks base/current file facts for fixture cleanup and repair proof.
 func EvaluateTree(top, base string, in Input) Result {
 	return evaluate(in, top, base)
 }
@@ -1283,7 +1283,7 @@ func evaluate(in Input, top, base string) Result {
 		for _, r := range g.mine {
 			stub := r["red_kind"] == "stub" && r["runner"] == "go" && r["red"] == "RED" && r["green"] == "GREEN" && (r["classification"] == "new_package" || r["classification"] == "new_api") && len(array(r["stubbed_symbols"])) > 0
 			selected := !goTest || r["runner"] == "go" && strings.SplitN(Text(r["test"]), "::", 2)[0] == f.File
-			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
+			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub || repairProof(r, f, top, base)) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
 		}
@@ -1370,4 +1370,33 @@ func OpenFindingIDs(v any) []string {
 		out = append(out, f.id)
 	}
 	return out
+}
+
+// Repair proof is test-only evidence, tied to the exact tip bytes and block
+// base. Even a signed repair row cannot confer production-source coverage.
+func repairProof(r Row, f File, top, base string) bool {
+	selection := strings.SplitN(Text(r["test"]), "::", 2)
+	covers, names := array(r["covers"]), array(r["repair_test_names"])
+	if !strings.HasSuffix(f.File, "_test.go") || r["red_kind"] != "repair" || r["runner"] != "go" || r["mechanism"] != "revert" || r["red"] != "RED" || r["green"] != "GREEN" || selection[0] != f.File || len(covers) != 1 || covers[0] != f.File || Text(r["repair_base_sha"]) == "" || len(Text(r["repair_base_test_hash"])) != 64 || r["repair_tip_test_hash"] != f.Hash || len(names) == 0 {
+		return false
+	}
+	for _, name := range names {
+		if Text(name) == "" {
+			return false
+		}
+	}
+	if len(selection) == 2 && (len(names) != 1 || names[0] != selection[1]) {
+		return false
+	}
+	if top != "" && base != "" {
+		sha, err := gitx.Run(top, "rev-parse", base+"^{commit}")
+		if err != nil || strings.TrimSpace(sha) != r["repair_base_sha"] {
+			return false
+		}
+		original, err := gitx.Run(top, "show", base+":"+f.File)
+		if err != nil || fmt.Sprintf("%x", sha256.Sum256([]byte(original))) != r["repair_base_test_hash"] {
+			return false
+		}
+	}
+	return true
 }
