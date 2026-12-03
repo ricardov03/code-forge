@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":159,\"checks\":318,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":161,\"checks\":322,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -2358,7 +2358,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]\n  --help, -h  Print this usage and exit without changing state.\n  --json      Print one JSON line on success instead of text.\n  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                       Human checks use {clause, kind: human_check} without tests.\n  --brief <file>       A file inside the repository, not inline text.\n                       Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                       each named parameter exists, else exit 2 with an api-fit: line.\n                       Its extends: lines (<file>: <symbol>) own that file for additive change.\n  --shared <files…>    Owned files another open block may also own when it names\n                       them --shared too (append-only: CHANGELOG.md, docs tables).\n  --allow-api-mismatch  Open anyway; print each api-fit: line as a note (native only).",
+      "usage": "usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--part-of <feature>] [--feature-parts <ids…>] [--json] [--help|-h]\n  --help, -h  Print this usage and exit without changing state.\n  --json      Print one JSON line on success instead of text.\n  --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.\n                       Human checks use {clause, kind: human_check} without tests.\n  --brief <file>       A file inside the repository, not inline text.\n                       Its uses: lines (<file>: <symbol>(<param names>)) must fit the base:\n                       each named parameter exists, else exit 2 with an api-fit: line.\n                       Its extends: lines (<file>: <symbol>) own that file for additive change.\n  --shared <files…>    Owned files another open block may also own when it names\n                       them --shared too (append-only: CHANGELOG.md, docs tables).\n  --allow-api-mismatch  Open anyway; print each api-fit: line as a note (native only).",
       "flags": [
         {
           "name": "--run",
@@ -2457,6 +2457,20 @@
           "type": "bool",
           "default": "off",
           "meaning": "Open even when the brief names an API the code does not have."
+        },
+        {
+          "name": "--part-of",
+          "value": "<feature>",
+          "type": "string",
+          "default": "not set",
+          "meaning": ""
+        },
+        {
+          "name": "--feature-parts",
+          "value": "<ids…>",
+          "type": "list",
+          "default": "not set",
+          "meaning": ""
         },
         {
           "name": "--json",
@@ -4555,7 +4569,7 @@
         {
           "command": "code-forge design --help",
           "exit": 0,
-          "output": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create the portable design tree without overwriting files\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
+          "output": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create portable designs and populate full-plan scope\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
         }
       ],
       "exit_codes": [
@@ -4581,13 +4595,21 @@
     },
     {
       "name": "design init",
-      "purpose": "Create the portable design tree without overwriting files.",
-      "when": "Create design/ once; existing files are preserved.",
+      "purpose": "Create portable designs and populate full-plan scope.",
+      "when": "Create missing design files; with --plan, fill scope from every full-plan page without changing screens or approvals.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge design init",
-      "flags": [],
+      "usage": "usage: code-forge design init [--plan <full-plan>]",
+      "flags": [
+        {
+          "name": "--plan",
+          "value": "<full-plan>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Full-scope plan with a page column; replaces scope with unique screen ids in plan order."
+        }
+      ],
       "examples": [
         {
           "command": "code-forge design init",
@@ -8016,7 +8038,7 @@
         {
           "command": "code-forge memory capture --run <run> --json",
           "exit": 0,
-          "output": "{\"captured\":0}"
+          "output": "{\"captured\":0,\"candidates\":[]}"
         }
       ],
       "exit_codes": [
@@ -8040,6 +8062,10 @@
           {
             "key": "captured",
             "type": "number"
+          },
+          {
+            "key": "candidates",
+            "type": "array (empty in the example)"
           }
         ]
       },
@@ -8097,6 +8123,120 @@
       "related": [
         "resolve",
         "init"
+      ]
+    },
+    {
+      "name": "mvp",
+      "purpose": "Plan an MVP time box.",
+      "when": "Propose an MVP cut before owner scope approval.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge mvp <command> [options]\ncommands: cut",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge mvp --help",
+          "exit": 0,
+          "output": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: cut\n\nAvailable commands:\n  mvp cut  Write a deterministic dependency-closed MVP scope\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "mvp cut",
+        "design status"
+      ]
+    },
+    {
+      "name": "mvp cut",
+      "purpose": "Write a deterministic dependency-closed MVP scope.",
+      "when": "Cut the full-scope plan into a dependency-closed first release with explicit capacity, buffer and skeleton risks.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]",
+      "flags": [
+        {
+          "name": "--plan",
+          "value": "<plan>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Full-scope plan with optional story, activity, moscow and page columns."
+        },
+        {
+          "name": "--hours",
+          "value": "24",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Time box hours (default 24)."
+        },
+        {
+          "name": "--coders",
+          "value": "4",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Coder ceiling (default 4)."
+        },
+        {
+          "name": "--out",
+          "value": "plans/<slug>/mvp-scope.md",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Output file."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge mvp cut --help",
+          "exit": 0,
+          "output": "Description:\n  Write a deterministic dependency-closed MVP scope\n\nUsage:\n  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]\n\nOptions:\n  --plan <plan>  Full-scope plan\n  --hours <n>    Time box hours (default 24)\n  --coders <n>   Coder ceiling (default 4)\n  --out <file>   Markdown path; JSON is written beside it\n  --json         Print one JSON line instead of text\n  -h, --help     Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "none",
+        "lines": "one",
+        "keys": [],
+        "note": "not run here: Needs a full-scope plan with page ids and all designs owner-approved (design status allApproved); the version 1 scope JSON is written beside the Markdown."
+      },
+      "related": [
+        "mvp",
+        "design status",
+        "plan check"
       ]
     },
     {
@@ -9787,13 +9927,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]",
+      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]",
       "flags": [],
       "examples": [
         {
           "command": "code-forge run --help",
           "exit": 0,
-          "output": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | h…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json]…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -9828,7 +9968,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]",
+      "usage": "usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>]\nusage: code-forge run start --add-worker --run <id>\nusage: code-forge run start --reattach --run <id> [--worker-pid <pid>]",
       "flags": [
         {
           "name": "--cwd",
@@ -9860,7 +10000,7 @@
         },
         {
           "name": "--mode",
-          "value": "plan|brief",
+          "value": "plan|brief|mvp",
           "type": "enum",
           "default": "not set",
           "meaning": "plan runs the whole pipeline; brief runs one brief."

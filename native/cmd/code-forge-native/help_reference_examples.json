@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":159,\"checks\":318,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":161,\"checks\":322,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -1481,7 +1481,7 @@
         {
           "args": "design --help",
           "exit": 0,
-          "out": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create the portable design tree without overwriting files\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
+          "out": "Description:\n  Review portable HTML designs and sign owner approvals\n\nUsage:\n  usage: code-forge design init|check|status|build|open|review import|approve [options]\n\nAvailable commands:\n  design approve        Sign exact screen versions after owner terminal confirmation (owner)\n  design build          Build the deterministic offline review gallery\n  design check          Check portability, scope, reviewed versions and approval hashes\n  design init           Create portable designs and populate full-plan scope\n  design open           Rebuild and open the gallery in the default browser\n  design review import  Validate and append a review from a file or stdin\n  design status         Report design approvals and the allApproved scope signal\n\n…"
         }
       ]
     },
@@ -2277,7 +2277,7 @@
         {
           "args": "memory capture --run {run} --json",
           "exit": 0,
-          "out": "{\"captured\":0}"
+          "out": "{\"captured\":0,\"candidates\":[]}"
         }
       ],
       "json": {
@@ -2287,6 +2287,10 @@
           {
             "key": "captured",
             "type": "number"
+          },
+          {
+            "key": "candidates",
+            "type": "array (empty in the example)"
           }
         ]
       }
@@ -2311,6 +2315,24 @@
           "args": "models",
           "exit": 0,
           "out": "[code-forge:info] anthropic:\n[code-forge:info]   claude-haiku-4-5-20251001\n[code-forge:info]   claude-sonnet-5\n[code-forge:info]   claude-opus-5-5\n[code-forge:info]   claude-fable-5-1\n[code-forge:info]   claude-fable-5-2\n[code-forge:info] openai:\n[code-forge:info]   gpt-6-luna\n[code-forge:info]   gpt-6-sol\n[code-forge:info]   gpt-6-astra\n[code-forge:info] xai:\n[code-forge:info]   grok-4.7\n[code-forge:info]   grok-4.7-build-fast\n[code-forge:info]   grok-4.6\n[code-forge:info]   grok-4.5"
+        }
+      ]
+    },
+    "mvp": {
+      "examples": [
+        {
+          "args": "mvp --help",
+          "exit": 0,
+          "out": "Description:\n  Plan an MVP time box\n\nUsage:\n  usage: code-forge mvp <command> [options]\n  commands: cut\n\nAvailable commands:\n  mvp cut  Write a deterministic dependency-closed MVP scope\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "mvp cut": {
+      "examples": [
+        {
+          "args": "mvp cut --help",
+          "exit": 0,
+          "out": "Description:\n  Write a deterministic dependency-closed MVP scope\n\nUsage:\n  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]\n\nOptions:\n  --plan <plan>  Full-scope plan\n  --hours <n>    Time box hours (default 24)\n  --coders <n>   Coder ceiling (default 4)\n  --out <file>   Markdown path; JSON is written beside it\n  --json         Print one JSON line instead of text\n  -h, --help     Show this help"
         }
       ]
     },
@@ -2838,7 +2860,7 @@
         {
           "args": "run --help",
           "exit": 0,
-          "out": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | h…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
+          "out": "Description:\n  Start, check, reload or end a run\n\nUsage:\n  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json]…\n\nAvailable commands:\n  run end           End a run\n  run human-checks  List the open human checks of a run, or clear one (owner)\n  run reload        Load the changed settings into a run\n  run start         Start a run, or add or reattach a worker\n  run status        Show the state of a run and whether its worker is alive\n\nOptions:\n  -h, --help  Show this help"
         }
       ]
     },

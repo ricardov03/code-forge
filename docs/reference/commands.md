@@ -31,6 +31,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [logs](#logs)
 - [memory](#memory)
 - [models](#models)
+- [mvp](#mvp)
 - [native-status](#native-status)
 - [outcome](#outcome)
 - [pipeline](#pipeline)
@@ -502,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":159,"checks":318,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":161,"checks":322,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -1814,7 +1815,7 @@ Usage:
 Start a block: owned files, acceptance tests, brief
 
 ```text
-usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--json] [--help|-h]
+usage: code-forge block open <id> --run <r> [--level L<n>] --owned <paths…> --acceptance <file> [--brief <file>] [--attempt <n>] [--base <sha>] [--lines <n>] [--kind code|docs|contract|light|trivial] [--tests <paths…>] [--shared <files…>] [--after <ids…>] [--after-outcome <ids…>] [--allow-api-mismatch] [--part-of <feature>] [--feature-parts <ids…>] [--json] [--help|-h]
   --help, -h  Print this usage and exit without changing state.
   --json      Print one JSON line on success instead of text.
   --acceptance <file>  JSON/YAML list [{clause, tests}]; tests is a nonempty list of test ids.
@@ -1850,6 +1851,8 @@ Start a block in a live run, with its owned files and acceptance tests.
 | `--after <ids…>` | list | not set | Open only after these blocks are closed. |
 | `--after-outcome <ids…>` | list | not set | Open only after these blocks have an outcome. |
 | `--allow-api-mismatch` | bool | off | Open even when the brief names an API the code does not have. |
+| `--part-of <feature>` | string | not set |  |
+| `--feature-parts <ids…>` | list | not set |  |
 | `--json` | bool | off | Print JSON instead of text. |
 
 #### Examples
@@ -3417,7 +3420,7 @@ Available commands:
   design approve        Sign exact screen versions after owner terminal confirmation (owner)
   design build          Build the deterministic offline review gallery
   design check          Check portability, scope, reviewed versions and approval hashes
-  design init           Create the portable design tree without overwriting files
+  design init           Create portable designs and populate full-plan scope
   design open           Rebuild and open the gallery in the default browser
   design review import  Validate and append a review from a file or stdin
   design status         Report design approvals and the allApproved scope signal
@@ -3441,19 +3444,21 @@ Available commands:
 
 ### design init
 
-Create the portable design tree without overwriting files
+Create portable designs and populate full-plan scope
 
 ```text
-usage: code-forge design init
+usage: code-forge design init [--plan <full-plan>]
 ```
 
 #### When to use
 
-Create design/ once; existing files are preserved.
+Create missing design files; with --plan, fill scope from every full-plan page without changing screens or approvals.
 
 #### Flags
 
-None.
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--plan <full-plan>` | string | not set | Full-scope plan with a page column; replaces scope with unique screen ids in plan order. |
 
 #### Examples
 
@@ -6484,7 +6489,7 @@ code-forge memory capture --run <run> --json
 Exit 0. Output:
 
 ```text
-{"captured":0}
+{"captured":0,"candidates":[]}
 ```
 
 #### Exit codes
@@ -6502,6 +6507,7 @@ Prints one JSON line: an object with these keys.
 | Key | Type |
 |---|---|
 | `captured` | number |
+| `candidates` | array (empty in the example) |
 
 #### Related
 
@@ -6565,6 +6571,123 @@ Exit 0. Output:
 
 - [`resolve`](#resolve)
 - [`init`](#init)
+
+## mvp
+
+Plan an MVP time box
+
+```text
+usage: code-forge mvp <command> [options]
+commands: cut
+```
+
+#### When to use
+
+Propose an MVP cut before owner scope approval.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge mvp --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Plan an MVP time box
+
+Usage:
+  usage: code-forge mvp <command> [options]
+  commands: cut
+
+Available commands:
+  mvp cut  Write a deterministic dependency-closed MVP scope
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`mvp cut`](#mvp-cut)
+- [`design status`](#design-status)
+
+### mvp cut
+
+Write a deterministic dependency-closed MVP scope
+
+```text
+usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]
+```
+
+#### When to use
+
+Cut the full-scope plan into a dependency-closed first release with explicit capacity, buffer and skeleton risks.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--plan <plan>` | string | not set | Full-scope plan with optional story, activity, moscow and page columns. |
+| `--hours 24` | string | not set | Time box hours (default 24). |
+| `--coders 4` | string | not set | Coder ceiling (default 4). |
+| `--out plans/<slug>/mvp-scope.md` | string | not set | Output file. |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge mvp cut --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Write a deterministic dependency-closed MVP scope
+
+Usage:
+  usage: code-forge mvp cut --plan <plan> [--hours 24] [--coders 4] [--out plans/<slug>/mvp-scope.md] [--json]
+
+Options:
+  --plan <plan>  Full-scope plan
+  --hours <n>    Time box hours (default 24)
+  --coders <n>   Coder ceiling (default 4)
+  --out <file>   Markdown path; JSON is written beside it
+  --json         Print one JSON line instead of text
+  -h, --help     Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: Needs a full-scope plan with page ids and all designs owner-approved (design status allApproved); the version 1 scope JSON is written beside the Markdown.
+
+#### Related
+
+- [`mvp`](#mvp)
+- [`design status`](#design-status)
+- [`plan check`](#plan-check)
 
 ## native-status
 
@@ -8007,7 +8130,7 @@ review-file: no live worker for run <run>; started worker pid <pid>
 Start, check, reload or end a run
 
 ```text
-usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]
+usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | human-checks list --run <id> [--json] | human-checks clear --run <id> --block <id> --clause <C<n>> --note <text> [--json]
 ```
 
 #### When to use
@@ -8031,7 +8154,7 @@ Description:
   Start, check, reload or end a run
 
 Usage:
-  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json] | h…
+  usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>] | start --add-worker --run <id> | start --reattach --run <id> [--worker-pid <pid>] | status --run <id> | reload --run <id> | end --run <id> [--json]…
 
 Available commands:
   run end           End a run
@@ -8067,7 +8190,7 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 Start a run, or add or reattach a worker
 
 ```text
-usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief | --brief | --plan] [--task <file>]
+usage: code-forge run start [--cwd <dir>] [--run <id>] [--engine <e>] [--worker-pid <pid>] [--mode plan|brief|mvp | --brief | --plan] [--task <file>]
 usage: code-forge run start --add-worker --run <id>
 usage: code-forge run start --reattach --run <id> [--worker-pid <pid>]
 ```
@@ -8084,7 +8207,7 @@ Before any block: start a run and its review worker. Without owner mode flags, c
 | `--run <id>` | string | not set | Run id (r-...). |
 | `--engine <e>` | string | not set | Engine that runs the coders. |
 | `--worker-pid <pid>` | number | not set | Pid of the worker that serves the run. |
-| `--mode plan\|brief` | enum | not set | plan runs the whole pipeline; brief runs one brief. |
+| `--mode plan\|brief\|mvp` | enum | not set | plan runs the whole pipeline; brief runs one brief. |
 | `--brief` | bool | off | Owner selects brief mode; no value. |
 | `--plan` | bool | off | Owner selects plan mode; no value. |
 | `--task <file>` | path | not set | Task brief file, relative to the workspace, for automatic mode classification. |
