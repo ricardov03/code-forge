@@ -31,6 +31,8 @@ func run(a *app, args []string, root string) int {
 		return siteDataMain(a, args[1:], root)
 	case "docs-block":
 		return docsBlockMain(a, args[1:], root)
+	case "changelog-merge-check":
+		return changelogMergeMain(a, args[1:], root)
 	case "changelog":
 		return changelogMain(a, args[1:], root)
 	case "config-doc":
