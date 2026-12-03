@@ -160,3 +160,21 @@ the target timestamp and remaining work. Facts are rebuilt from signed approval
 and current block completion, rather than a cached status snapshot. Reading
 status does not approve or change scope. A run without signed `mvp.approved`
 evidence exits 1 with `not an MVP run`.
+
+## Drop
+
+Only the owner, in a terminal outside a managed coder/delegate session, can run
+`code-forge mvp drop --run <r> --block <id,...> [--reason <text>]`. There is no
+`--yes`. The preview lists the requested In blocks and every transitive dependent
+in scope order. One confirmation moves the whole list to Out, phase 2, and
+removes it from the active autopilot planned queue and queued found work.
+Cancel, a disconnected terminal, unknown blocks or scope changes since the
+preview refuse without applying the drop. `scope:drop` is always denied to
+autopilot delegates. An owner terminal can drop scope while delivery is active.
+
+The command updates the approved JSON file and its same-stem Markdown file,
+and signs one `mvp.scope_drop` revision with the prior/new SHA, full revised
+scope, dropped list and reason (default `Dropped by owner`). It preserves the
+original `mvp.approved` row and clock start/target. Status uses signed revisions;
+editing the scope by hand is not an owner drop. If the queue becomes empty the
+command removes the active grant; the signed drop retains its grant id.

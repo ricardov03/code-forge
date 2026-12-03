@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue (B847).
+
 - Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).
 
 - Track soft MVP delivery targets with restart-safe four-hour reports, block-close burn lines, owner-only scope-drop proposals and overruns that keep work going (B845).

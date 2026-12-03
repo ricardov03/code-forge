@@ -1105,3 +1105,8 @@ schemas and the upgrade fixer support `mvp.report_hours` and `mvp.at_risk_factor
 `mvp status --run <r> [--json]` runs in Go and rebuilds the elapsed/target,
 done/In, expected/actual burn, at-risk proposal, ETA and estimate-source view
 from signed MVP approval and current block state (B846).
+
+`mvp drop --run <r> --block <id,...> [--reason <text>]` runs in Go (B847):
+owner terminal confirmation, transitive dependent preview, signed scope-drop
+revision, phase 2 scope artifacts and removal from the active autopilot queue.
+`scope:drop` is fixed-denied to delegates.

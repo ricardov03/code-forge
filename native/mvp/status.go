@@ -45,7 +45,21 @@ func ReadStatus(home, run string, now time.Time) (Status, error) {
 	if approval == nil || approval.ScopeSHA == "" {
 		return s, fmt.Errorf("not an MVP run")
 	}
-	s.Clock, _, err = ClockRows(record, rows, now)
+	effective, err := ApplyScopeDrops(*approval, rows)
+	if err != nil {
+		return s, err
+	}
+	// Feed the clock a derived approval; never publish another approval row.
+	clockRows := make([]map[string]any, 0, len(rows)+1)
+	for _, row := range rows {
+		if row["event"] != "mvp.approved" && row["event"] != "mvp.scope_drop" {
+			clockRows = append(clockRows, row)
+		}
+	}
+	current := approvalObject(effective).Map()
+	current["event"] = "mvp.approved"
+	clockRows = append(clockRows, current)
+	s.Clock, _, err = ClockRows(record, clockRows, now)
 	if err != nil {
 		return s, err
 	}
