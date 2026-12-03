@@ -198,6 +198,8 @@ and prints a `next:` land command with a larger `--max`, preserving the report a
 
 ### §5.1 Go gates, land, rebase, heal and the machine queue (0.22.0)
 
+For test infrastructure changes, `proof red-green` can sign `red_kind: fixture`: modified test files revert to base while added tests stay, assertion RED and tip GREEN prove only the selected tests and called fixture helpers; close verifies current hashes and compile failures never count as RED (B1174).
+
 **Changed-test selection (B404, B427).** `forge gates run --run <r> --block <id> --changed` stays
 in Go and never runs the full suite. It selects the block's `--tests`, its owned and stem-paired
 tests, every test that imports a changed file (a narrow import graph; `gates.import_graph.stop`

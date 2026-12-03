@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Prove test fixture fixes with signed base-helper assertion failures and tip passes; reject compile-only failures, stale hashes and unrelated fixture coverage (B1174).
+
 - Let the owner confirm dependency-closed MVP scope drops, sign scope revisions, move work to phase 2 and remove it from the autopilot queue; recover the revised scope on autopilot restart and worker clock ticks (B847).
 
 - Show signed MVP clock, progress, burn line, risk, ETA and estimate source in one text or JSON status screen (B846).

@@ -20,6 +20,11 @@ func (g *gate) cleanupGuard(top, base string, in Input, f File) bool {
 	if top == "" || base == "" {
 		return false
 	}
+	for _, r := range g.mine {
+		if r["run"] == in.Run && g.ok(r) && fixtureProof(r, f, top, base) {
+			return true
+		}
+	}
 	guard, companion := false, false
 	for _, r := range g.mine {
 		if r["run"] != in.Run || r["event"] != "proof" || r["step"] != "red-green" || r["runner"] != "go" || !g.ok(r) {
@@ -175,4 +180,57 @@ func cleanupShape(data []byte) ([]string, bool) {
 		out = append(out, tok.String()+":"+lit)
 	}
 	return out, true
+}
+
+// A fixture proof is tied to the selected test, block base and every reverted
+// helper's tip bytes. It cannot prove production sources or unrelated tests.
+func fixtureProof(r Row, f File, top, base string) bool {
+	if top == "" || base == "" || !strings.HasSuffix(f.File, "_test.go") || r["event"] != "proof" || r["step"] != "red-green" || r["runner"] != "go" || r["mechanism"] != "revert" || r["red_kind"] != "fixture" || r["proven"] != true || r["red"] != "RED" || r["green"] != "GREEN" {
+		return false
+	}
+	selected := strings.SplitN(Text(r["test"]), "::", 2)[0]
+	if !strings.HasSuffix(selected, "_test.go") || !slices.Contains(array(r["covers"]), any(selected)) || !slices.Contains(array(r["covers"]), any(f.File)) {
+		return false
+	}
+	sha, err := gitx.Run(top, "rev-parse", base+"^{commit}")
+	if err != nil || strings.TrimSpace(sha) != r["fixture_base_sha"] {
+		return false
+	}
+	hash, err := gitx.ContentHash(top, selected)
+	if err != nil || hash == gitx.DeletedHash || hash != r["test_hash"] {
+		return false
+	}
+	current, err := gitx.ContentHash(top, f.File)
+	if err != nil || current != f.Hash {
+		return false
+	}
+	hashes, ok := r["fixture_hashes"].(map[string]any)
+	if !ok || len(hashes) == 0 {
+		return false
+	}
+	fixtures := []string{}
+	for file, expected := range hashes {
+		if !strings.HasSuffix(file, "_test.go") {
+			return false
+		}
+		hash, err := gitx.ContentHash(top, file)
+		if err != nil || hash == gitx.DeletedHash || hash != expected {
+			return false
+		}
+		original, err := gitx.Run(top, "show", base+":"+file)
+		if err != nil {
+			return false
+		}
+		tip, err := gitx.ReadRegularFileNoFollow(top, file)
+		// gitx.Run preserves stdout, including trailing newlines from git show.
+		if err != nil || tip == nil || bytes.Equal(tip, []byte(original)) {
+			return false
+		}
+		fixtures = append(fixtures, file)
+	}
+	if f.File == selected {
+		return true
+	}
+	called, err := FixtureCoverage(top, selected, fixtures)
+	return err == nil && slices.Contains(called, f.File)
 }

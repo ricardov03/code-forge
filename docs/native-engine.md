@@ -871,6 +871,20 @@ the test must fail by assertion on those stubs and pass on tip. A stub pass is
 `classification: new_package|new_api` and `stubbed_symbols`; close accepts that
 complete evidence. Remaining compile errors and panics stay invalid.
 
+B1174 adds signed `red_kind: fixture` evidence when ordinary source reversion
+passes: the runner restores every owned modified `_test.go` file to the block base,
+keeps added test files, and runs the same selected regression tests. This includes
+restoring the selected file when it existed at base: a new or renamed function in
+a modified file may disappear and must then be classified invalid. The selected
+file is kept only when the file itself was added. `TestB1174FixtureProof` covers
+this boundary as `modified-selected`; preserving a modified selected file would
+violate the all-modified-files rule. Only an
+assertion failure followed by tip GREEN proves the fixture; compile failures remain
+invalid and a passing base fixture remains GUARD. Close checks the selected test
+hash, base commit and all reverted fixture hashes, and covers only reverted helper
+files referenced by that test file in the same package, using B1165's caller rule.
+Unrelated fixtures and production files receive no fixture coverage.
+
 A lane can also prove all new Go functions against a commit with the maintainer tool
 `native/cmd/cf-redgreen` (not shipped):
 
