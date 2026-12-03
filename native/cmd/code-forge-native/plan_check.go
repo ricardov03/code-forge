@@ -229,11 +229,12 @@ func forecastNumber(raw string, present bool) (float64, bool) {
 }
 
 type planBlock struct {
-	id, wave, level, acceptance string
-	testCommand                 string
-	dependsOn, owned, imports   []string
-	cases, lines                float64
-	hasCases, hasLines          bool
+	id, wave, level, acceptance   string
+	testCommand                   string
+	story, activity, moscow, page string
+	dependsOn, owned, imports     []string
+	cases, lines                  float64
+	hasCases, hasLines            bool
 }
 
 type planSection struct {
@@ -437,6 +438,10 @@ func parsePlan(text string) ([]planBlock, []planSection, []planDispatch) {
 				return 0, false
 			}
 			b := planBlock{id: id, wave: wave, acceptance: at(accCol)}
+			b.story = planPlain(at(col("story")))
+			b.activity = planPlain(at(col("activity")))
+			b.moscow = planPlain(at(col("moscow")))
+			b.page = planPlain(at(col("page")))
 			b.testCommand = strings.Trim(at(col("test_command")), "` ")
 			b.level = levelRe.FindString(planPlain(at(col("level"))))
 			b.dependsOn = []string{}

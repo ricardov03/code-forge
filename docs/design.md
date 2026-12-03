@@ -5,8 +5,8 @@ that opens locally, collect feedback, then sign exact screen versions in the
 owner's terminal before implementation. All commands run in Go.
 
 ```sh
-code-forge design init
-# Fill design/design.json.scope, then create screen HTML and metadata.
+code-forge design init --plan plans/full.md
+# Create screen HTML and metadata for every page in the full plan.
 code-forge design build
 code-forge design open
 code-forge design check --json
@@ -18,7 +18,10 @@ code-forge design approve --from design/reviews/<saved-session>.json
 code-forge design build
 ```
 
-`design init` preserves existing files. `design.json` names the project, scope,
+`design init` creates missing files and preserves existing files. With
+`--plan <full-plan>`, it replaces only `design.json.scope` with the full plan
+table's unique `page` ids in plan order, preserving screens and approval locks.
+Without `--plan`, fill scope manually. `design.json` names the project, scope,
 groups and preview widths. Screens live in `screens/<screen>/vN.html`, with a
 `screen.json` describing each version's tradeoff and answered comment ids.
 Directions live in `directions/<id>/index.html` with `direction.json`. Screen ids
@@ -67,8 +70,9 @@ no-autopilot guards still apply. Code waits through `--after DESIGN` or pipeline
 
 F010 consumes `design status --json`'s `allApproved` boolean for the full
 `design.json.scope`. Empty scope, missing approvals, stale hashes or check
-problems keep it false. The MVP cut's refusal is B1078 (1.0.0); private skill
-adapters are B1068. Safari's offline preview and dark-mode check remains an owner
+problems keep it false. `mvp cut` synchronizes scope from the full plan and
+refuses `mvp_design_not_approved` until it is true, including for deferred pages.
+Private skill adapters are B1068. Safari's offline preview and dark-mode check remains an owner
 manual check. Whether shared files remain allowed is pending owner confirmation.
 
 See the [command reference](reference/commands.md), [outcomes](outcomes.md),

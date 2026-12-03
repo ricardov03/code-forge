@@ -7,6 +7,11 @@ waits on a second real consumer (plan §10.4, Q17).
 ## [Unreleased]
 
 ### Added
+- Fill design scope from every full-plan page and refuse MVP cuts until all designs have current owner approval (B1078).
+
+- Propose deterministic MVP cuts with dependency closure, bounded Must effort, walking-skeleton risks, portable scope JSON and an extensible native command family (B843).
+
+- Estimate MVP blocks from a bounded lines-based default, switching after five closed project blocks to measured ledger pace (B842).
 
 - Configure lane block limits with `lane.max_blocks` or `lane start --max-blocks`, and pin existing runs with ancestry checks using `lane pin` (B1133).
 - Freeze feature-part membership, assemble delivered diffs across worktrees, queue one full review after the last close and hold land for its signed approval (B841).

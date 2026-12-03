@@ -40,6 +40,8 @@ var helpJSONOption = helpOption{"--json", "Print one JSON line instead of text"}
 var helpRunOption = helpOption{"--run <r>", "The run id"}
 
 var helpCommands = []helpEntry{
+	{name: "mvp", summary: "Plan an MVP time box", namespace: true},
+	{name: "mvp cut", summary: "Write a deterministic dependency-closed MVP scope", options: []helpOption{{"--plan <plan>", "Full-scope plan"}, {"--hours <n>", "Time box hours (default 24)"}, {"--coders <n>", "Coder ceiling (default 4)"}, {"--out <file>", "Markdown path; JSON is written beside it"}, helpJSONOption}},
 	{name: "architect", summary: "Record architecture decisions", options: []helpOption{{"--answers <yaml>", "Interview answers"}, {"--update", "Append revised decisions and retain history"}, helpJSONOption}},
 	{name: "architect packs", summary: "List embedded packs or show selected packages, rules and checks", options: []helpOption{{"--answers <yaml>", "Interview answers for selection"}, helpJSONOption}},
 	{name: "architect check", summary: "Validate architecture decisions", options: []helpOption{{"--file <path>", "Architecture decision file"}, helpJSONOption}},
@@ -104,7 +106,7 @@ var helpCommands = []helpEntry{
 		options: []helpOption{{"--quick", "Run the quick checks only"}, helpJSONOption, {"--cwd <dir>", "The project folder"}}},
 	{name: "facts", summary: "Build a facts sheet from a brief and the sources"},
 	{name: "design", summary: "Review portable HTML designs and sign owner approvals", namespace: true},
-	{name: "design init", summary: "Create the portable design tree without overwriting files"},
+	{name: "design init", summary: "Create portable designs and populate full-plan scope", options: []helpOption{{"--plan <full-plan>", "Fill scope from every unique page in the full plan"}}},
 	{name: "design check", summary: "Check portability, scope, reviewed versions and approval hashes", options: []helpOption{helpJSONOption}},
 	{name: "design status", summary: "Report design approvals and the allApproved scope signal", options: []helpOption{helpJSONOption}},
 	{name: "design build", summary: "Build the deterministic offline review gallery"},
