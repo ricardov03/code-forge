@@ -6,6 +6,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/owned"
 )
 
 // B404: gates run --changed, batch land and the land merge gates never run the
@@ -97,7 +98,7 @@ func gatesSelectFiles(cwd string, listed []string, s gatesSelection) []string {
 		}
 	}
 	for _, f := range s.owned {
-		if exact(f) && gates.IsTestName(f) {
+		if exact(f) && gates.IsTestName(f) && inList[f] {
 			add(f)
 		}
 	}
@@ -163,7 +164,7 @@ func gatesChangedSelect(cwd string, block ledger.Object, listed, changed []strin
 	if goOnly {
 		reason = "go_only"
 	}
-	return gates.Scope{Kind: "changed", Report: "related", Reason: reason, Files: files, Changed: []string{}, Dependents: []string{}}
+	return gates.Scope{Kind: "changed", Report: "related", Reason: reason, Files: files, Changed: append([]string{}, changed...), Dependents: []string{}}
 }
 
 // gatesRunnerFiles keeps the files the test command can take: gates.RunnerFiles
@@ -188,14 +189,12 @@ func gatesSelectedReason(reason string) bool {
 // gatesOwnedListed is the changed set when a block has no merge base: its
 // owned entries that name a listed file.
 func gatesOwnedListed(block ledger.Object, listed []string) []string {
-	inList := map[string]bool{}
-	for _, f := range listed {
-		inList[f] = true
-	}
+	entries, _ := block.Get("owned_files").([]any)
+	kinds, _ := block.Get("owned_kinds").(ledger.Object)
 	out := []string{}
-	for _, f := range gates.Strings(block.Get("owned_files")) {
-		if inList[f] {
-			out = append(out, f)
+	for _, file := range listed {
+		if owned.OwnsFile(entries, kinds, file) {
+			out = append(out, file)
 		}
 	}
 	return out

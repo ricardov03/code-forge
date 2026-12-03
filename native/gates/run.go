@@ -183,7 +183,7 @@ func prepare(p Plan, s Scope) ([]planned, error) {
 			case "{test_files}":
 				item.argv = append(item.argv, runner...)
 			case "{changed_files}":
-				if s.Kind == "changed" {
+				if s.Kind != "full" {
 					for _, f := range s.Changed {
 						if !SafeFile(f) {
 							return nil, fmt.Errorf("expandArgv: unsafe changed path")
