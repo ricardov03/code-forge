@@ -246,3 +246,9 @@ Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` 
 A late finding is resolved by a later signed `review.approved` row for the current content when the finding records a different content hash. The approval supplies the ruling evidence, provided no later review rejects those current bytes. An approval at the unchanged finding hash, an unsigned approval, or missing re-review leaves `late_unruled`; the sweep’s own approval does not clear its late nit.
 
 **Lane order (B1121).** Review, commit, then run `forge proof red-green <block> --run <r> --test <each new or changed _test.go>` while the block is open. Run the changed gates and close only after the signed rows exist. For an unproven Go test, close names the exact test file in its proof command. The maintainer script supports `lane-review.sh <worktree> <base> --proof-only --block <id>` with `CODE_FORGE_PROOF_RUN=<r>` and `CODE_FORGE=<binary>` before close; default combine review never reruns proof on a closed block.
+
+<!-- B1071 -->
+The offline CLI journey (`TestB1071Journey`) runs a real compiled binary and
+real git in a temporary repository: facts and authored plan, lane and plan
+check, block open, scripted review, gates, close and local land. Run it by
+name; see `docs/journey.md`. It needs no model credentials or network.

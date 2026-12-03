@@ -221,6 +221,13 @@ jobs:
           go build ./...
           go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
           bin-ci/darwin-host/code-forge-native version
+      # B1071: the reduced macOS matrix must exercise the entire CLI journey too.
+      - name: deterministic brief-to-land journey (macOS)
+        if: matrix.shard == 1
+        env:
+          GOFLAGS: -trimpath
+          GOMAXPROCS: 4
+        run: go test -count=1 -timeout 3m -run '^TestB1071Journey$' ./cmd/code-forge-native
       - name: go test (macOS shard ${{ matrix.shard }})
         env:
           SHARD: ${{ matrix.shard }}

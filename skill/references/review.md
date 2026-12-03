@@ -277,3 +277,13 @@ protected architecture categories cannot be waived by agents or autopilot.
 
 Architecture decisions form part of review-cache identity. Preserve a finding's
 `decision: A#` through frozen file checks and refutation.
+
+<!-- B1077 -->
+For human commits outside block worktrees, `code-forge hook install` installs
+an executable pre-commit that runs `code-forge review --staged`. It uses the
+normal reviewers, lenses, budgets and authenticated pass cache; findings,
+unavailability and timeout refuse the commit. A matching cached pass starts
+no model. Foreign hooks require explicit `--force` replacement. Blocks skip
+this hook and keep their own review gate. The next `run start` lists commits
+missing review receipts in the binnacle (including `--no-verify` bypasses).
+See `docs/hook.md` for scope, deadlines and the same-user cache boundary.

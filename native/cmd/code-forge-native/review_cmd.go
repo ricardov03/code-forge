@@ -25,7 +25,7 @@ import (
 // with a named reason before Go writes anything.
 func init() { routes["review"] = runReviewVerb }
 
-const reviewUsage = "usage: code-forge review [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]\n"
+const reviewUsage = "usage: code-forge review [--staged] [--base <ref>] [--files <path…>] [--acceptance <file> | --intent \"<text>\"] [--run <id>] [--max <seconds>] [--json] [--keep-run]\n"
 
 var (
 	reviewMaxRe   = regexp.MustCompile(`^[1-9]\d{0,5}s?$`)
@@ -48,7 +48,7 @@ func reviewQuote(s string) string {
 
 // reviewParse is parseReviewArgs: the parsed flags or Node's usage message.
 func reviewParse(args []string) (cliParsed, string) {
-	p, bad := cliParseFlags(args, cliSpec{values: []string{"base", "acceptance", "intent", "run", "max"}, multi: []string{"files"}, booleans: []string{"json", "keep-run", "help"}})
+	p, bad := cliParseFlags(args, cliSpec{values: []string{"base", "acceptance", "intent", "run", "max"}, multi: []string{"files"}, booleans: []string{"json", "keep-run", "help", "staged"}})
 	if bad != "" {
 		return p, bad
 	}
@@ -374,6 +374,9 @@ func runReviewVerb(args []string) int {
 	if len(args) > 0 && cliHelp(args[0]) {
 		fmt.Fprint(safeStdout, reviewUsage)
 		return 0
+	}
+	if parsed, bad := reviewParse(args); bad == "" && parsed.booleans["staged"] && !parsed.booleans["help"] {
+		return runReviewStaged(parsed)
 	}
 	home := os.Getenv("HOME")
 	if home == "" || !filepath.IsAbs(home) {
