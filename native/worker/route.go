@@ -631,6 +631,8 @@ func dateParse(v any) (float64, bool, error) {
 
 type modelStat struct {
 	sessions                                 int
+	missed, reverted                         int
+	recall                                   *float64
 	median                                   *float64
 	availability, findingsPerSession, waived float64
 }
@@ -842,6 +844,11 @@ func modelStats(rows []any, windowDays float64, nowT time.Time) (map[string]*mod
 		}
 		out[model] = st
 	}
+	recallRows := make([]any, 0, len(recent))
+	for _, r := range recent {
+		recallRows = append(recallRows, r.m)
+	}
+	applyRecallStats(recallRows, out)
 	return out, nil
 }
 
