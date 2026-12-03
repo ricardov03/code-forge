@@ -9,17 +9,11 @@ waits on a second real consumer (plan §10.4, Q17).
 ### Added
 
 - Wire the portable design workflow into command help, block gates and owner proof checks, with shared discovery, review validation and gallery freshness (B1067).
-
 - Approve exact portable screen versions in one owner-only terminal confirmation, seal transitive file hashes and sign the design outcome; refuse active autopilot grants (B1066).
-
-
 - Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
-
 - Initialize a portable design tree without overwriting files; discover versioned screens and directions with strict JSON contracts (B1061).
 - Import validated design review sessions from files or stdin into append-only review files, with comments, intents and terminal signing instructions (B1065).
-
 - Review offline design grids, versions and comparisons with keyboard actions, resilient drafts and portable review JSON exports (B1064).
-
 - Build and open a deterministic offline HTML design gallery with embedded metadata and explicit sandboxed preview themes; prove themes with real-time browser polling and an isolated keychain (B1063).
 
 ### Fixed
