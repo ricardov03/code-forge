@@ -26,6 +26,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Keep the `lane pin` help summary within the command list limit and refresh command summaries (B1133).
+
 - Read historical and rotated ledger shapes entirely in Go for reports, preserving found and waste while counting unknown rows in one warning (B1134).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).

@@ -138,7 +138,7 @@ var helpCommands = []helpEntry{
 	{name: "lane", summary: "Start a fast lane on a combine tip", namespace: true},
 	{name: "lane start", summary: "Pin a clean lane checkout with a frozen block limit",
 		options: []helpOption{{"--max-blocks <n>", "Maximum distinct blocks; defaults to lane.max_blocks (2)"}, {"--base <combine-tip>", "The pinned starting commit for the lane checkout"}, {"--cwd <dir>", "The existing lane checkout on its own branch"}, helpRunOption, {"--engine <e>", "The run engine"}, {"--worker-pid <pid>", "Pin an existing worker"}}},
-	{name: "lane pin", summary: "Pin an existing run after checking every block base descends from the supplied base", options: []helpOption{helpRunOption, {"--base <sha>", "An ancestor of HEAD and every recorded block base"}}},
+	{name: "lane pin", summary: "Pin an existing run after verifying every block's base ancestry", options: []helpOption{helpRunOption, {"--base <sha>", "An ancestor of HEAD and every recorded block base"}}},
 	{name: "lane ready", summary: "Verify a lane's committed review evidence, ownership and size", options: []helpOption{helpRunOption, helpJSONOption}},
 	{name: "lane combine", summary: "Merge ready lane runs locally with named tests and one regeneration", options: []helpOption{helpRunOption, {"--finish", "Review the signed combined tip, require its CI and fast-forward main"}}},
 	{name: "ledger", summary: "Read the ledger or record outcomes and spend", namespace: true},
