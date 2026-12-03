@@ -24,6 +24,21 @@ The signed row records `red_kind: stub`, `runner: go`, `red: RED`, `green: GREEN
 `classification: new_package|new_api` and nonempty `stubbed_symbols`; close accepts
 that shape as proven coverage. Stub construction refusals include `stub_error`.
 
+### Go module inputs (B1126)
+
+Both Go entry points use the tip's `go.mod` and `go.sum` on the temporary base,
+including when preparing zero-value API stubs. The signed runner excludes these
+module files from reverted implementation sources and proof coverage. An absent
+tip `go.sum` removes the base copy. Module files in the working tree stay unchanged.
+
+Go builds and stub import/type discovery pin `GOFLAGS=-trimpath -mod=readonly`,
+`GOPROXY=off`, `GOSUMDB=off`, `GOWORK=off`, `GOENV=off` and `GOTOOLCHAIN=local`.
+Ambient `-modfile`, workspace and proxy settings cannot select other versions.
+Readonly module mode bypasses an incomplete `vendor/` tree; exact dependencies
+must already be in the module cache or available through local replacements.
+Missing requirements, checksums or cached modules stay `RED_INVALID`; proof never
+updates module requirements or downloads a newly resolved version.
+
 **Mutation testing is not part of this product.** The question whether tool-made mutants on changed lines (Infection, Stryker) should be a user-facing proof tier was decided: **cut**. There is no `proof mutate`, no nightly mutation run, no `min_msi` floor, and no mutation-tool key in `.code-forge.yml`; a consumer that runs a mutation tool does so outside code-forge and never beside a coder's test run in the same tree. What replaces it as proof is the rule itself: one exact test per acceptance clause plus one negative or boundary where the clause has a failure mode — assertions that say **which** element and **how many**, never merely whether something exists — and the isolated per-file review with the convergence rule, which on this package's own build found the defects green suites had missed. The same holds for hand mutations by a coder: they cost about one test run each and a coder tends to pick mutants its own tests already kill, so a coder proves each new or changed test red→green (§2) instead; when a review finds a weak assertion, the fix is a stronger assertion, not a mutant.
 
 Proof scales with risk; do not add more than the acceptance asks for.
