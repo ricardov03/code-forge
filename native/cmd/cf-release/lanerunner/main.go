@@ -39,7 +39,7 @@ func runLane(args []string, root string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
-	log, err := os.Create(filepath.Join(out, lane+".log"))
+	log, err := os.OpenFile(filepath.Join(out, lane+".log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
@@ -58,11 +58,33 @@ func runLane(args []string, root string, stderr io.Writer) int {
 	// Close already accepts --transcript. Preserve pure Codex JSONL separately
 	// from setup/diagnostics so its scanner sees commands, not quoted prompts.
 	transcriptPath := filepath.Join(out, lane+".jsonl")
-	transcript, err := os.Create(transcriptPath)
+	// The worktree, rather than the queue name, identifies a continued lane.
+	// Keep the original path so a renamed continuation and close retries scan
+	// the earlier commands as well as the new stream, without changing run state.
+	canonical, err := filepath.EvalSymlinks(selected)
+	if err != nil {
+		return fail(err)
+	}
+	pointer := filepath.Join(canonical, ".code-forge", "lane-transcript")
+	if data, err := os.ReadFile(pointer); err == nil {
+		transcriptPath = strings.TrimSpace(string(data))
+		if !filepath.IsAbs(transcriptPath) {
+			return fail(fmt.Errorf("lane transcript pointer must name an absolute path"))
+		}
+	} else if !os.IsNotExist(err) {
+		return fail(err)
+	}
+	transcript, err := os.OpenFile(transcriptPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 	if err != nil {
 		return fail(err)
 	}
 	defer transcript.Close()
+	if err := os.MkdirAll(filepath.Dir(pointer), 0755); err != nil {
+		return fail(err)
+	}
+	if err := os.WriteFile(pointer, []byte(transcriptPath+"\n"), 0600); err != nil {
+		return fail(err)
+	}
 	quotedPath := "'" + strings.ReplaceAll(transcriptPath, "'", "'\"'\"'") + "'"
 	prompt = append(prompt, []byte("\n\nLane coder transcript: "+transcriptPath+
 		"\nFor every block close (including retries), pass --transcript "+quotedPath+

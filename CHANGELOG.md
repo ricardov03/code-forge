@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Append continuation coder transcripts across queue-name changes and close retries, retaining earlier commands for the block-close scanner (B1160).
+
 - Refuse duplicate staged block changelog entries before commit, including block worktrees, with line numbers, the exact fix and generated command references (B1151).
 
 - Accept signed closed work from other runs during lane readiness checks while refusing unowned committed edits, and document the frozen lane block limit (B1155).
