@@ -535,13 +535,18 @@ func readTests(fs *token.FileSet, dir string) ([]source, error) {
 // Infer variable types from tip export data, never by retaining/evaluating its
 // initializers in the base. go list only builds; no tip executable is run.
 func tipTypes(fs *token.FileSet, dir, rel, module string, src []source) (*types.Info, error) {
-	cmd := exec.Command("go", "list", "-e", "-export", "-deps", "-json", "-p=2", "./"+filepath.ToSlash(rel))
+	imports := tipImportPaths(src)
+	cmd := exec.Command("go", append([]string{"list", "-e", "-export", "-deps", "-json", "-p=2"}, imports...)...)
 	cmd.Dir = dir
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	data, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("stub type exports: %v %s", err, stderr.String())
+	var data []byte
+	var err error
+	if len(imports) > 0 {
+		data, err = cmd.Output()
+		if err != nil {
+			return nil, fmt.Errorf("stub type exports: %v %s", err, stderr.String())
+		}
 	}
 	exports := map[string]string{}
 	dec := json.NewDecoder(bytes.NewReader(data))
@@ -572,4 +577,24 @@ func tipTypes(fs *token.FileSet, dir, rel, module string, src []source) (*types.
 		return nil, fmt.Errorf("stub type inference: %w", err)
 	}
 	return info, nil
+}
+
+// Type-check the selected package from its AST. Only its imports need export
+// data; asking go list for the package itself builds a redundant tip copy.
+func tipImportPaths(src []source) []string {
+	paths := map[string]bool{}
+	for _, s := range src {
+		for _, imp := range s.file.Imports {
+			path, err := strconv.Unquote(imp.Path.Value)
+			if err == nil && path != "C" {
+				paths[path] = true
+			}
+		}
+	}
+	out := []string{}
+	for path := range paths {
+		out = append(out, path)
+	}
+	sort.Strings(out)
+	return out
 }

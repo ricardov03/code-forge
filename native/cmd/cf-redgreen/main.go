@@ -1,6 +1,6 @@
 // Command cf-redgreen is code-forge's own red→green proof for Go tests (B957; maintainer tool,
-// not shipped). `code-forge proof red-green` has no Go runner, so a lane's commit text was the
-// only claim that a new test was red on the base. cf-redgreen checks it:
+// not shipped). It shares assertion/stub classification with the signed Go
+// runner in `code-forge proof red-green` and checks the lane base explicitly:
 //
 //	go -C native run ./cmd/cf-redgreen --base <sha> [--out <file>] <test files...>
 //
@@ -17,7 +17,6 @@ package main
 import (
 	"archive/tar"
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,9 +30,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/redgreen"
-	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 func main() {
@@ -252,19 +249,9 @@ func redgreenProve(base string, files []string) (*redgreenResult, error) {
 		for _, i := range groups[k] {
 			names = append(names, result.Tests[i].Name)
 		}
-		baseResult, baseClean := redgreenGoResult(baseModule, k.pkg, names)
-		var stubs *redgreen.Stubs
-		stubError := ""
-		if baseResult.Invalid == "compile" {
-			if prepared, err := redgreen.Prepare(baseModule, filepath.Join(top, k.module), k.pkg); err == nil {
-				stubs = prepared
-				baseResult, baseClean = redgreenGoResult(baseModule, k.pkg, names)
-				stubs.Cleanup()
-			} else {
-				stubError = err.Error()
-			}
-		}
-		tipResult, _ := redgreenGoResult(filepath.Join(top, k.module), k.pkg, names)
+		// The runner holds the machine slot, isolates HOME and drops the enclosing
+		// run identity for both sides, including tests that launch a fixture CLI.
+		baseResult, baseClean, tipResult, stubs, stubError := redgreenSides(baseModule, filepath.Join(top, k.module), k.pkg, names, tmp)
 		for _, i := range groups[k] {
 			t := &result.Tests[i]
 			t.Base = redgreenOutcome(baseResult, t.Name)
@@ -405,42 +392,6 @@ func redgreenExtract(top, base, module, dest string) error {
 
 // redgreenGoTest runs only names in pkg of the module at dir and gives each name's outcome:
 // "pass", "fail" (an assertion), "panic", "build" (the package did not build) or "none".
-func redgreenGoResult(dir, pkg string, names []string) (redgreen.Result, bool) {
-	release, err := testslot.AcquireDefault(context.Background(), testslot.Request{Kind: testslot.Names, Label: "cf-redgreen"})
-	if err != nil {
-		return redgreen.Result{Invalid: "error"}, false
-	}
-	defer release()
-
-	cmd := exec.Command("go", "test", "-count=1", "-trimpath", "-p", "2", "-json", "-run", "^("+strings.Join(names, "|")+")$", pkg)
-	cmd.Dir = dir
-	env, cleanup, err := gates.CleanTestEnv(os.Environ())
-	if err != nil {
-		return redgreen.Result{Invalid: "error"}, false
-	}
-	defer cleanup()
-	// Keep the disposable HOME inside this proof tree, and never propagate the
-	// enclosing run identity into a test that starts another CLI.
-	if err := os.MkdirAll(filepath.Join(dir, ".code-forge"), 0700); err != nil {
-		return redgreen.Result{Invalid: "error"}, false
-	}
-	home, err := os.MkdirTemp(filepath.Join(dir, ".code-forge"), "redgreen-home-")
-	if err != nil {
-		return redgreen.Result{Invalid: "error"}, false
-	}
-	defer os.RemoveAll(home)
-	for _, kv := range env {
-		if !strings.HasPrefix(kv, "HOME=") && !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") {
-			cmd.Env = append(cmd.Env, kv)
-		}
-	}
-	cmd.Env = testslot.HeldEnv(append(cmd.Env, "HOME="+home))
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
-	err = cmd.Run()
-	_, exited := err.(*exec.ExitError)
-	return redgreen.Read(out.String(), stderr.String(), names, err != nil && !exited), err == nil
-}
 
 func redgreenOutcome(r redgreen.Result, name string) string {
 	switch r.Invalid {

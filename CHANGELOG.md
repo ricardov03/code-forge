@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Build each cf-redgreen package side once, prepare zero-value base stubs before compiling, and run selected names from those binaries without duplicate vet or selected-package export builds (B1111).
+
 - Serialize queued compiles under swap/compressor pressure, admit coders only after pressure clears, queue direct Go proof/test helpers, and vet only selected packages in this repository (B1109).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
