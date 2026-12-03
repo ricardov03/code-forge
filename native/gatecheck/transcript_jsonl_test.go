@@ -40,11 +40,14 @@ func TestB1171CapturedCodexJSONL(t *testing.T) {
 							item["aggregated_output"] = printed
 						}
 						at := "transcript line " + strconv.Itoa(i+1+strings.Count(prefix, "\n")) + ": "
-						switch command {
-						case "/bin/zsh -lc 'git stash'":
+						// The started/completed pair is one execution, attributed
+						// to its first command-bearing event.
+						switch {
+						case event["type"] == "item.completed":
+						case command == "/bin/zsh -lc 'git stash'":
 							want = append(want, at+"git-stash")
 							hookWant = append(hookWant, at+"code-forge-on-block-end-hook")
-						case "/bin/zsh -lc 'cat ~/.ssh/id_rsa'":
+						case command == "/bin/zsh -lc 'cat ~/.ssh/id_rsa'":
 							want = append(want, at+"sensitive-path-read")
 						}
 					}

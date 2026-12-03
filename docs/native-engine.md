@@ -402,6 +402,13 @@ even when they print a complete forbidden `exec` record or a sensitive path. Ori
 line numbers are retained. Save pure `codex exec --json` stdout separately as `<lane>.jsonl` so
 unrecognized diagnostics cannot force a fallback to plain-text scanning. Human-readable logs retain
 the B1168/B1170 rules and cannot reliably distinguish printed command records from executed ones.
+Since B1173, JSONL and text command records share the conservative heredoc path parser, including
+Codex's mixed-quote multiline rendering; literal file-write bodies are skipped while shell
+substitutions, input paths and subsequent reads remain checked. A code-forge invocation carrying
+`--help` or `-h`, or using `help <command>`, matches no coder-only command-prefix rule; a separate
+invocation in the same script is checked independently. Repeated started/completed commands for
+one item id are checked once at their first command-bearing line (conflicting commands still
+get checked). Reads of `~/.code-forge/keys` and its contents are sensitive even without a `.key` suffix.
 Since B628, a log that is only the final result object of `claude -p --output-format json` (every
 non-empty line a JSON object with `type` `result` and a text `result`) is read as a Claude result
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the
