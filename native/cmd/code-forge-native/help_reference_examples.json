@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":146,\"checks\":292,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -759,6 +759,24 @@
           "args": "autopilot waive --run {run} --block B1 --file src/a.txt --finding F1 --severity nit --reason r --decision d-missing",
           "exit": 1,
           "out": "autopilot waive: refused — finding F1 in src/a.txt has no verifiable recorded severity (not-recorded); critical findings are never delegated"
+        }
+      ]
+    },
+    "bench": {
+      "examples": [
+        {
+          "args": "bench --help",
+          "exit": 0,
+          "out": "Description:\n  Run frozen benchmarks\n\nUsage:\n  usage: code-forge bench <review> [options]\n\nAvailable commands:\n  bench review  Measure reviewer precision, recall, cost and latency\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "bench review": {
+      "examples": [
+        {
+          "args": "bench review --help",
+          "exit": 0,
+          "out": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n\nOptions:\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
         }
       ]
     },

@@ -6,6 +6,7 @@ This page lists every CLI command: its purpose, when to use it, its usage and fl
 - [audit](#audit)
 - [author](#author)
 - [autopilot](#autopilot)
+- [bench](#bench)
 - [block](#block)
 - [ci](#ci)
 - [cloud-coder](#cloud-coder)
@@ -499,7 +500,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":144,"checks":288,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":146,"checks":292,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -1551,6 +1552,117 @@ Prints one JSON line: an object with these keys.
 - [`autopilot found`](#autopilot-found)
 - [`autopilot binnacle`](#autopilot-binnacle)
 - [`block land`](#block-land)
+
+## bench
+
+Run frozen benchmarks
+
+```text
+usage: code-forge bench <review> [options]
+```
+
+#### When to use
+
+List benchmark subcommands.
+
+#### Flags
+
+None of its own; see its sub-commands.
+
+#### Examples
+
+```sh
+code-forge bench --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Run frozen benchmarks
+
+Usage:
+  usage: code-forge bench <review> [options]
+
+Available commands:
+  bench review  Measure reviewer precision, recall, cost and latency
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`bench review`](#bench-review)
+
+### bench review
+
+Measure reviewer precision, recall, cost and latency
+
+```text
+usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+```
+
+#### When to use
+
+Compare configured reviewer routes on frozen cases.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--cases <dir>` | path | not set | Frozen reviewer corpus directory |
+| `--models <a,b>` | list | not set | Comma-separated configured model names |
+| `--run <id>` | string | not set | Run id (r-...). |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge bench review --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Measure reviewer precision, recall, cost and latency
+
+Usage:
+  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]
+
+Options:
+  --cases <dir>   Frozen reviewer corpus directory
+  --models <a,b>  Filter configured reviewer models
+  --run <r>       The run id
+  --json          Print one JSON line instead of text
+  -h, --help      Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; not run here: A full run calls real reviewer CLIs; use fake CLIs for offline tests.
+
+#### Related
+
+- [`bench`](#bench)
+- [`review`](#review)
 
 ## block
 

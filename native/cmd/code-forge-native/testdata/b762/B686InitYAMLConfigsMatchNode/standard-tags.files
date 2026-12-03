@@ -8,6 +8,8 @@ review:
     - "12"
     - "true"
     - a
+  adaptive:
+    use_bench: false
   multimodel: false
   cache: true
   passive: []

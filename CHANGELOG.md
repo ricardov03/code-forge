@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Regenerate command references, help examples and init pins for `bench review` (B1074).
+
 - Capture escaped-review case drafts during worker history refreshes, keep drafts unscored, and validate raw spawn answers for recall collection (B1076).
 
 - Add opt-in benchmark recall scoring with authenticated recent route data and preserve existing scores when data is absent (B1075).

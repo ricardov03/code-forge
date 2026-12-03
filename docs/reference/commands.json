@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":144,\"checks\":288,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":146,\"checks\":292,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -2107,6 +2107,111 @@
         "autopilot found",
         "autopilot binnacle",
         "block land"
+      ]
+    },
+    {
+      "name": "bench",
+      "purpose": "Run frozen benchmarks.",
+      "when": "List benchmark subcommands.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": true,
+      "usage": "usage: code-forge bench <review> [options]",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge bench --help",
+          "exit": 0,
+          "output": "Description:\n  Run frozen benchmarks\n\nUsage:\n  usage: code-forge bench <review> [options]\n\nAvailable commands:\n  bench review  Measure reviewer precision, recall, cost and latency\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "bench review"
+      ]
+    },
+    {
+      "name": "bench review",
+      "purpose": "Measure reviewer precision, recall, cost and latency.",
+      "when": "Compare configured reviewer routes on frozen cases.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]",
+      "flags": [
+        {
+          "name": "--cases",
+          "value": "<dir>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "Frozen reviewer corpus directory"
+        },
+        {
+          "name": "--models",
+          "value": "<a,b>",
+          "type": "list",
+          "default": "not set",
+          "meaning": "Comma-separated configured model names"
+        },
+        {
+          "name": "--run",
+          "value": "<id>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Run id (r-...)."
+        },
+        {
+          "name": "--json",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Print JSON instead of text."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge bench review --help",
+          "exit": 0,
+          "output": "Description:\n  Measure reviewer precision, recall, cost and latency\n\nUsage:\n  usage: code-forge bench review [--cases <dir>] [--models <a,b>] [--run <id>] [--json]\n\nOptions:\n  --cases <dir>   Frozen reviewer corpus directory\n  --models <a,b>  Filter configured reviewer models\n  --run <r>       The run id\n  --json          Print one JSON line instead of text\n  -h, --help      Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": {
+        "kind": "none",
+        "lines": "one",
+        "keys": [],
+        "note": "not run here: A full run calls real reviewer CLIs; use fake CLIs for offline tests."
+      },
+      "related": [
+        "bench",
+        "review"
       ]
     },
     {
