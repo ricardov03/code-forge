@@ -167,14 +167,14 @@ func TestAutopilotVerbStatus(t *testing.T) {
 	}
 	code, out, _ = autopilotCall(t, "status", "--run", "r-none", "--json")
 	var none map[string]any
-	if code != 0 || json.Unmarshal([]byte(out), &none) != nil || none["state"] != "none" || none["grant_id"] != nil || len(none["fixed_deny"].([]any)) != 9 {
+	if code != 0 || json.Unmarshal([]byte(out), &none) != nil || none["state"] != "none" || none["grant_id"] != nil || len(none["fixed_deny"].([]any)) != 10 {
 		t.Fatalf("no grant json = %d %q", code, out)
 	}
 
 	code, out, errText = autopilotCall(t, "status", "--run", "r-link")
 	want := "autopilot run r-link: active · 2h 30m left (until 2026-11-11T12:30:00.000Z)\n" +
 		"  grant     ap-0000abcd\n  delegate  L2\n  allow     round:extra, waive:nit\n" +
-		"  deny      model:choose, waive:critical, waive:proof, reviews:skip, limits:change, plan:approve, design:approve, pr:merge, destructive, budget:raise\n" +
+		"  deny      model:choose, waive:critical, waive:proof, reviews:skip, limits:change, plan:approve, design:approve, mvp:approve, pr:merge, destructive, budget:raise\n" +
 		"  budget    coding 10.13 USD, review 5.00 USD · stop at 90%\n" +
 		"  spend     coding 1.23 of 10.13 USD, review 0.27 of 5.00 USD · paused review\n" +
 		"  link      https://example.com/doc\n"

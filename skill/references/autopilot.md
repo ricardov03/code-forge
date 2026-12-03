@@ -107,3 +107,17 @@ category thresholds. Legacy run `budget.warning` rows count as the 80%
 warning. Crossing several thresholds at once records each. Reservations do
 not count as spent. The run still refuses new sessions at 100%, and each
 category retains its configured `stop_at` (even when below a warning).
+
+MVP scope approval (`mvp:approve`) is always on the fixed deny list. Only the
+owner runs `mvp approve` at a terminal with no active grant. Start with `--mvp`
+after approval: it verifies the exact signed scope SHA and takes its In list as
+planned blocks. A changed scope or a substituted `--blocks` list is refused.
+
+An approved MVP uses its signed soft target with `autopilot start --mvp`.
+For other runs use `--until-done --target <ISO>` without a hard until/deadline.
+The target never expires the grant. Block close refreshes the burn line;
+worker ticks publish restart-safe `mvp.report` intervals (default four hours).
+`mvp.at_risk` leads status/binnacle when remaining estimate exceeds remaining
+hours × `mvp.at_risk_factor` (default 1.2); propose Could drops before Should,
+never apply them. `mvp.overrun` records unfinished blocks and ETA once while
+work and reports continue. `mvp.report_hours` controls the report interval.

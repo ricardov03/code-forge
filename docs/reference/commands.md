@@ -503,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":161,"checks":322,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":162,"checks":324,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -602,7 +602,7 @@ author: facts sheet required: run code-forge facts --brief plans/brief.md first,
 Let a delegate decide for the owner within a grant
 
 ```text
-usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--yes] | status --run <id> [--json] | stop --run <id> | ask --run <id> --scope <scope> --question <text> [--options a,b,…] [--context-file <path>] [--block <id>] [--file <path>] [--finding <id>] [--speed --fastest <option>] [--json] (options for an action: waive,fix · allow,deny · L1,L2) | waive --run <id> --block <id> --file <path> --finding <id> --severity <warning|nit> --reason <text> --decision <id> | round --run <id> --block <id> --file <path> --decision <id> | level --run <id> --block <id> --plan <file> --decision <id> | approve --run <id> --key <dot.path> --value <json> --until <ISO-8601 with offset> | binnacle --run <id> [--json|--markdown] [--link <https url>] | log --run <id> [--json|--markdown] | extend --run <id> --until <ISO-8601 with offset>|--deadline <ISO-8601 with offset> [--yes] | digest --run <id> [--json] | ratify <row-id> --run <id> [--json] | revert <row-id> --run <id> [--json] | found --run <id> (--source <gate|land|coder|flaky|handover|review|speed> --title <text> --evidence <text>|--evidence-file <path> [--label <label,…>] [--severity <normal|customer-breaking>] [--fingerprint <key>] | --report <file> | --list) [--from <block>] [--json] | step --run <id> --step <land|gate|coder|ci-wait> --ms <n> [--block <id>] [--json]
+usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--mvp] [--target <ISO-8601 with offset>] [--yes] | status --run <id> [--json] | stop --run <id> | ask --run <id> --scope <scope> --question <text> [--options a,b,…] [--context-file <path>] [--block <id>] [--file <path>] [--finding <id>] [--speed --fastest <option>] [--json] (options for an action: waive,fix · allow,deny · L1,L2) | waive --run <id> --block <id> --file <path> --finding <id> --severity <warning|nit> --reason <text> --decision <id> | round --run <id> --block <id> --file <path> --decision <id> | level --run <id> --block <id> --plan <file> --decision <id> | approve --run <id> --key <dot.path> --value <json> --until <ISO-8601 with offset> | binnacle --run <id> [--json|--markdown] [--link <https url>] | log --run <id> [--json|--markdown] | extend --run <id> --until <ISO-8601 with offset>|--deadline <ISO-8601 with offset> [--yes] | digest --run <id> [--json] | ratify <row-id> --run <id> [--json] | revert <row-id> --run <id> [--json] | found --run <id> (--source <gate|land|coder|flaky|handover|review|speed> --title <text> --evidence <text>|--evidence-file <path> [--label <label,…>] [--severity <normal|customer-breaking>] [--fingerprint <key>] | --report <file> | --list) [--from <block>] [--json] | step --run <id> --step <land|gate|coder|ci-wait> --ms <n> [--block <id>] [--json]
 ```
 
 #### When to use
@@ -626,7 +626,7 @@ Description:
   Let a delegate decide for the owner within a grant
 
 Usage:
-  usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--yes] | status --run <id> [--json] | stop --run …
+  usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--mvp] [--target <ISO-8601 with offset>] [--yes] …
 
 Available commands:
   autopilot approve   Change one setting until a set time (owner)
@@ -663,7 +663,7 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 Grant the autopilot a time window, scopes and budget
 
 ```text
-usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--yes]
+usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--mvp] [--target <ISO-8601 with offset>] [--yes]
 ```
 
 #### When to use
@@ -684,6 +684,8 @@ Before you leave a run alone: grant a delegate the scopes it may decide until a 
 | `--deny <scope,…>` | list | not set | Scopes the delegate may never decide. |
 | `--budget <category>=<usd>,…` | list | not set | Spend limit per category, in USD. |
 | `--stop-at <0..1>` | number | not set | Stop when this share of the budget is spent. |
+| `--mvp` | bool | off | Use the approved MVP scope and its soft delivery clock. |
+| `--target <ISO-8601 with offset>` | time | not set | Soft delivery target; unfinished work continues past it. |
 | `--yes` | bool | off | Answer yes to the confirmation. |
 
 #### Examples
@@ -741,7 +743,7 @@ code-forge autopilot status --run <run> --json
 Exit 0. Output:
 
 ```text
-{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","waive:proof","reviews:skip","limits:change","plan:approve","design:approve","pr:merge","destructive","budget:raise"]…
+{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","waive:proof","reviews:skip","limits:change","plan:approve","design:approve","mvp:approve","pr:merge","destructive","…
 ```
 
 #### Exit codes
@@ -3155,7 +3157,17 @@ code-forge config fix --dry-run
 Exit 0. Output:
 
 ```text
-<repo>/.code-forge.yml: config ok
+--- <repo>/.code-forge.yml
++++ <repo>/.code-forge.yml (fixed)
+@@ -38,0 +39,3 @@
++mvp:
++  report_hours: 4
++  at_risk_factor: 1.2
+would fix mvp-report_hours (add MVP soft-clock default)
+  MVP clock uses mvp.report_hours
+would fix mvp-at_risk_factor (add MVP soft-clock default)
+  MVP clock uses mvp.at_risk_factor
+dry run: nothing was written
 ```
 
 #### Exit codes
@@ -6580,7 +6592,7 @@ Plan an MVP time box
 
 ```text
 usage: code-forge mvp <command> [options]
-commands: cut
+commands: approve, cut
 ```
 
 #### When to use
@@ -6605,10 +6617,11 @@ Description:
 
 Usage:
   usage: code-forge mvp <command> [options]
-  commands: cut
+  commands: approve, cut
 
 Available commands:
-  mvp cut  Write a deterministic dependency-closed MVP scope
+  mvp approve  Approve an exact MVP scope and start its soft clock (owner)
+  mvp cut      Write a deterministic dependency-closed MVP scope
 
 Options:
   -h, --help  Show this help
@@ -6690,6 +6703,61 @@ Takes `--json`; not run here: Needs a full-scope plan with page ids and all desi
 - [`mvp`](#mvp)
 - [`design status`](#design-status)
 - [`plan check`](#plan-check)
+
+### mvp approve
+
+Approve an exact MVP scope and start its soft clock
+
+```text
+usage: code-forge mvp approve --run <r> --scope <file>
+```
+
+#### When to use
+
+Owner approves the exact cut at a terminal after plan, hardening, architecture and design approval.
+
+Only the owner runs it, at a terminal.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--run <r>` | string | not set | Run id (r-...). |
+| `--scope <file>` | path | not set | Scope JSON proposed by mvp cut. |
+
+#### Examples
+
+```sh
+code-forge mvp approve --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Approve an exact MVP scope and start its soft clock (owner)
+
+Usage:
+  usage: code-forge mvp approve --run <r> --scope <file>
+
+Options:
+  --run <r>       Active run
+  --scope <file>  Scope JSON proposed by mvp cut
+  -h, --help      Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`mvp cut`](#mvp-cut)
+- [`autopilot start`](#autopilot-start)
 
 ## native-status
 

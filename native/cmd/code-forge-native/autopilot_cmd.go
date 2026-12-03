@@ -31,7 +31,7 @@ import (
 // reasons, and so does a binnacle whose data Go cannot read the way Node does.
 func init() { routes["autopilot"] = runAutopilot }
 
-const autopilotUsage = "usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--yes] | status --run <id> [--json] | stop --run <id> | ask --run <id> --scope <scope> --question <text> [--options a,b,…] [--context-file <path>] [--block <id>] [--file <path>] [--finding <id>] [--speed --fastest <option>] [--json] (options for an action: waive,fix · allow,deny · L1,L2) | waive --run <id> --block <id> --file <path> --finding <id> --severity <warning|nit> --reason <text> --decision <id> | round --run <id> --block <id> --file <path> --decision <id> | level --run <id> --block <id> --plan <file> --decision <id> | approve --run <id> --key <dot.path> --value <json> --until <ISO-8601 with offset> | binnacle --run <id> [--json|--markdown] [--link <https url>] | log --run <id> [--json|--markdown] | extend --run <id> --until <ISO-8601 with offset>|--deadline <ISO-8601 with offset> [--yes] | digest --run <id> [--json] | ratify <row-id> --run <id> [--json] | revert <row-id> --run <id> [--json] | found --run <id> (--source <gate|land|coder|flaky|handover|review|speed> --title <text> --evidence <text>|--evidence-file <path> [--label <label,…>] [--severity <normal|customer-breaking>] [--fingerprint <key>] | --report <file> | --list) [--from <block>] [--json] | step --run <id> --step <land|gate|coder|ci-wait> --ms <n> [--block <id>] [--json]\n"
+const autopilotUsage = "usage: code-forge autopilot start --run <id> --until <ISO-8601 with offset>|--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>] --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>] [--mvp] [--target <ISO-8601 with offset>] [--yes] | status --run <id> [--json] | stop --run <id> | ask --run <id> --scope <scope> --question <text> [--options a,b,…] [--context-file <path>] [--block <id>] [--file <path>] [--finding <id>] [--speed --fastest <option>] [--json] (options for an action: waive,fix · allow,deny · L1,L2) | waive --run <id> --block <id> --file <path> --finding <id> --severity <warning|nit> --reason <text> --decision <id> | round --run <id> --block <id> --file <path> --decision <id> | level --run <id> --block <id> --plan <file> --decision <id> | approve --run <id> --key <dot.path> --value <json> --until <ISO-8601 with offset> | binnacle --run <id> [--json|--markdown] [--link <https url>] | log --run <id> [--json|--markdown] | extend --run <id> --until <ISO-8601 with offset>|--deadline <ISO-8601 with offset> [--yes] | digest --run <id> [--json] | ratify <row-id> --run <id> [--json] | revert <row-id> --run <id> [--json] | found --run <id> (--source <gate|land|coder|flaky|handover|review|speed> --title <text> --evidence <text>|--evidence-file <path> [--label <label,…>] [--severity <normal|customer-breaking>] [--fingerprint <key>] | --report <file> | --list) [--from <block>] [--json] | step --run <id> --step <land|gate|coder|ci-wait> --ms <n> [--block <id>] [--json]\n"
 
 const autopilotApproveNoYes = "autopilot approve: --yes is not accepted — only the owner approves a limit change, at a terminal; a flag could be passed by the orchestrator or a script, so approve always asks"
 
@@ -49,7 +49,7 @@ var autopilotSubUsage = func() map[string]string {
 var autopilotSubs = []string{"start", "status", "stop", "ask", "waive", "round", "level", "approve", "binnacle", "log", "extend", "digest", "ratify", "revert", "found", "step"}
 
 var autopilotSpecs = map[string][2][]string{
-	"start":    {{"run", "until", "deadline", "blocks", "delegate", "allow", "deny", "budget", "stop-at"}, {"yes", "until-done"}},
+	"start":    {{"run", "until", "deadline", "target", "blocks", "delegate", "allow", "deny", "budget", "stop-at"}, {"yes", "until-done", "mvp"}},
 	"status":   {{"run"}, {"json"}},
 	"stop":     {{"run"}, nil},
 	"ask":      {{"run", "scope", "question", "options", "context-file", "block", "file", "finding", "fastest"}, {"json", "speed"}},
@@ -488,6 +488,7 @@ var autopilotFixedDeny = ledger.Object{
 	{Key: "limits:change", Value: "change a limit or rule key (budget.*, review.budgets, review.block_budget_tokens, review.block_budget_usd, review.max_rounds_per_file, review.single_reviewer_max_risk, review.multimodel, review.closed_book, review.allow_open_book_codex, thresholds.*, escalation.*, proof.*, system1.*, production.*, autopilot.*)"},
 	{Key: "plan:approve", Value: "approve a plan"},
 	{Key: "design:approve", Value: "approve a design"},
+	{Key: "mvp:approve", Value: "approve an MVP scope and start its clock"},
 	{Key: "pr:merge", Value: "merge a pull request"},
 	{Key: "destructive", Value: "run a destructive action"},
 	{Key: "budget:raise", Value: "raise a budget"},
@@ -588,12 +589,16 @@ func autopilotStrings(v any) []string {
 }
 
 func autopilotStatus(o *runOut, home, runID string, flags autopilotFlags, now time.Time) int {
+	clock, err := mvpClockRefresh(home, runID, now)
+	if err != nil {
+		return autopilotReport(o, "status", err)
+	}
 	checked, err := autopilotCheckExpiry(home, runID, now)
 	if err != nil {
 		return autopilotReport(o, "status", err)
 	}
 	grant := checked.Grant
-	data := ledger.Object{{Key: "run", Value: runID}}
+	data := mvpClockStatus(ledger.Object{{Key: "run", Value: runID}}, clock)
 	if grant == nil {
 		data = append(data, ledger.Object{
 			{Key: "state", Value: "none"}, {Key: "grant_id", Value: nil}, {Key: "delegate", Value: nil}, {Key: "until", Value: nil},
@@ -718,6 +723,9 @@ func autopilotStatus(o *runOut, home, runID string, flags autopilotFlags, now ti
 		pausedText = strings.Join(paused, ", ")
 	}
 	deny := append(autopilotStrings(grant.Get("deny")), autopilotStrings(autopilotFixedDenyScopes())...)
+	if clock.AtRisk {
+		o.out("Scope at risk: owner proposal to drop " + strings.Join(clock.ProposedDrop, ", ") + "; approved scope unchanged\n")
+	}
 	o.out("autopilot run " + runID + ": " + head + "\n" +
 		"  grant     " + autopilotText(grant.Get("grant_id")) + "\n" +
 		"  delegate  " + autopilotText(grant.Get("delegate")) + "\n" +
@@ -1031,11 +1039,21 @@ func autopilotAmount(raw string) (float64, bool) {
 }
 
 func autopilotStart(o *runOut, home, runID string, flags autopilotFlags, now time.Time) int {
+	record, err := state.ReadRun(home, runID)
+	if err != nil {
+		return autopilotReport(o, "start", err)
+	}
+	if err = mvpStartCheck(home, runID, record, flags); err != nil {
+		return autopilotReport(o, "start", err)
+	}
+	if err = mvpDeliveryTarget(home, runID, record, flags, now); err != nil {
+		return autopilotReport(o, "start", err)
+	}
 	in, err := autopilotValidate(flags, now) // refuse bad input before asking anyone
 	if err != nil {
 		return autopilotReport(o, "start", err)
 	}
-	record, err := state.ReadRun(home, runID)
+	record, err = state.ReadRun(home, runID)
 	if err != nil {
 		return autopilotReport(o, "start", err)
 	}
@@ -1100,6 +1118,9 @@ func autopilotStart(o *runOut, home, runID string, flags autopilotFlags, now tim
 		{Key: "started_at", Value: ts}, {Key: "stopped_at", Value: nil}, {Key: "expired_at", Value: nil}, {Key: "link", Value: nil},
 	}...)
 	err = state.UpdateRun(home, runID, func(record *ledger.Object) error {
+		if err := mvpStartCheck(home, runID, *record, flags); err != nil {
+			return err
+		}
 		if record.Get("status") != "active" {
 			return &runFail{"run " + runID + " has ended", false}
 		}
@@ -1116,6 +1137,9 @@ func autopilotStart(o *runOut, home, runID string, flags autopilotFlags, now tim
 				return err
 			}
 		}
+		if err := mvpDeliveryTarget(home, runID, *record, flags, now); err != nil {
+			return err
+		}
 		// the row first: a grant stored without its signed row would act unrecorded
 		row := ledger.Object{
 			{Key: "event", Value: "autopilot.grant"}, {Key: "grant_id", Value: id}, {Key: "scopes", Value: in.scopes}, {Key: "deny", Value: in.deny},
@@ -1123,6 +1147,12 @@ func autopilotStart(o *runOut, home, runID string, flags autopilotFlags, now tim
 		}
 		row = append(row, in.endFields()...)
 		row = append(row, ledger.Object{{Key: "caps", Value: in.caps}, {Key: "stop_at", Value: in.stopAt}, {Key: "ts", Value: ts}}...)
+		if target := flags.values["target"]; target != "" {
+			row.Set("target", target)
+			record.Set("autopilot_target", ledger.Object{{Key: "grant_id", Value: id}, {Key: "target", Value: target}})
+		} else {
+			record.Delete("autopilot_target")
+		}
 		if _, err := autopilotWriteSigned(home, runID, row); err != nil {
 			return err
 		}

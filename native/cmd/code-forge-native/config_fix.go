@@ -101,7 +101,42 @@ var cfxRules = append([]cfxRule{
 			return "to run " + strconv.Quote(config.MaskSecrets(script)) + " as a gate, add it to gates.custom as {name, argv}"
 		},
 	},
-}, cfxArchitectureRules()...)
+}, append(cfxArchitectureRules(), cfxMVPClockRules()...)...)
+
+// Each new MVP key has a separate additive upgrade rule; existing values stay.
+func cfxMVPClockRules() []cfxRule {
+	rules := []cfxRule{}
+	for _, key := range []string{"report_hours", "at_risk_factor"} {
+		key := key
+		def := initMVPDefaults().Get(key)
+		rules = append(rules, cfxRule{
+			name: "mvp-" + key, reason: "add MVP soft-clock default", byHand: "add mvp." + key,
+			applies: func(cfg map[string]any) bool {
+				v, present := cfg["mvp"]
+				if !present {
+					return true
+				}
+				m, ok := v.(map[string]any)
+				if !ok {
+					return false
+				}
+				_, has := m[key]
+				return !has
+			},
+			edit: func(text string) (string, error) { return yamledit.SetSpliceFirst(text, []string{"mvp", key}, def) },
+			expect: func(cfg map[string]any) {
+				m, _ := cfg["mvp"].(map[string]any)
+				if m == nil {
+					m = map[string]any{}
+					cfg["mvp"] = m
+				}
+				m[key] = def
+			},
+			hint: func(map[string]any) string { return "MVP clock uses mvp." + key },
+		})
+	}
+	return rules
+}
 
 // cfxResult is one fixer pass over a config text.
 type cfxResult struct {

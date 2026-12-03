@@ -47,3 +47,13 @@ in plan order and refuses `mvp_design_not_approved` until the same report as
 `design status --json` has `allApproved: true`; it writes no cut on refusal.
 `design_sha` is that report's input hash. Missing page ids refuse
 `design_scope_missing`; use a `page` column with kebab-case screen ids.
+
+## Approval
+
+Have the owner run `mvp approve --run <r> --scope <scope.json>` at a terminal.
+The confirmation signs `mvp.approved` and starts the clock once. Before this,
+record approved plan and harden outcomes using `outcome record --step <plan_sha>`
+on this run; architecture must pass and the current full design must have its
+signed owner outcome. Use `autopilot start --mvp --until-done` for the approved
+In list. Current scope bytes must match the signed SHA. Never approve or trim
+scope as the delegate; `mvp:approve` is a fixed deny scope.

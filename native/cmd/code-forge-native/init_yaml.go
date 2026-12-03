@@ -352,3 +352,8 @@ func (w *initYAMLWriter) pair(key string, value any, indent string) (string, err
 func initArchitectureDefaults() ledger.Object {
 	return ledger.Object{{Key: "file", Value: "docs/architecture.md"}}
 }
+
+// initMVPDefaults is the soft-clock section of the init template.
+func initMVPDefaults() ledger.Object {
+	return ledger.Object{{Key: "report_hours", Value: float64(4)}, {Key: "at_risk_factor", Value: 1.2}}
+}

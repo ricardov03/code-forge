@@ -8,6 +8,14 @@
   "required": ["version", "provider", "levels"],
   "$comment": "version/provider/levels are REQUIRED with NO schema-level default (a config omitting them is refused here) — `migrate.mjs` fills a MISSING `version` to CURRENT_VERSION before this schema ever runs (so an on-disk file may omit `version`), but `provider` has no such auto-fill anywhere and must be present in the loaded document.",
   "properties": {
+    "mvp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "report_hours": {"type": "number", "exclusiveMinimum": 0, "default": 4},
+        "at_risk_factor": {"type": "number", "exclusiveMinimum": 0, "default": 1.2}
+      }
+    },
     "lane": {"type": "object", "additionalProperties": false, "properties": {"max_blocks": {"type": "integer", "minimum": 1, "default": 2, "description": "Maximum distinct blocks frozen at lane start; --max-blocks overrides this value."}}},
     "architecture": {
       "type": "object",

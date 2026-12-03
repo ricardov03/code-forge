@@ -1322,7 +1322,8 @@ func (b *bnBuild) binnacle(rows []ledger.Row, record ledger.Object, now time.Tim
 	item := func(name, value string) any {
 		return ledger.Object{{Key: "item", Value: name}, {Key: "value", Value: value}}
 	}
-	status := []any{item("Result", resultText)}
+	clock, clockStatus := mvpClockBinnacle(record)
+	status := append(clockStatus, item("Result", resultText))
 	if len(held) > 0 { // B633
 		status = append(status, item("Human checks", bnHumanChecksItem(runID, held)))
 	}
@@ -1354,6 +1355,9 @@ func (b *bnBuild) binnacle(rows []ledger.Row, record ledger.Object, now time.Tim
 		{Key: "status", Value: status}, {Key: "decisions", Value: decisions}, {Key: "blocks", Value: blocks},
 		{Key: "open_questions", Value: questions}, {Key: "owner_actions", Value: ownerActions},
 		{Key: "incidents", Value: incidents}, {Key: "timeline", Value: timeline},
+	}
+	if clock != nil {
+		out.Set("mvp_clock", clock)
 	}
 	if passes, err := rhcPasses(b.home, runID, record); err == nil && len(passes) > 0 {
 		out.Set("auto_passed", passes)
@@ -1434,6 +1438,8 @@ func bnRenderBinnacle(b ledger.Object, scrub func(string) string) string {
 	lines := []string{"# " + b.Get("title").(string), "", byline.Get("date").(string) + " · " + owner, ""}
 	lines = append(lines, "## Status at a glance", "")
 	lines = append(lines, bnTable([]string{"Item", "Value"}, bnRows(b.Get("status"), "item", "value"))...)
+	clock, _ := b.Get("mvp_clock").(ledger.Object)
+	lines = append(lines, mvpClockMarkdown(clock)...)
 	lines = append(lines, "## Decisions", "")
 	lines = append(lines, bnTable([]string{"Time", "Decision", "Why", "What would reverse it"}, bnRows(b.Get("decisions"), "time", "decision", "why", "reverse"))...)
 	lines = append(lines, "## Blocks", "")
@@ -1611,6 +1617,9 @@ func bnWriteFiles(home, runID string, rows []ledger.Row, record ledger.Object, n
 
 // bnRefresh is refreshAutopilotFiles.
 func bnRefresh(home, runID string, now time.Time) (string, string, error) {
+	if _, err := mvpClockRefresh(home, runID, now); err != nil {
+		return "", "", err
+	}
 	record, err := state.ReadRun(home, runID)
 	if err != nil {
 		return "", "", err
@@ -1750,6 +1759,9 @@ func autopilotBinnacle(o *runOut, home, runID, sub string, flags autopilotFlags)
 		}
 	}
 	now := clock()
+	if _, err := mvpClockRefresh(home, runID, now); err != nil {
+		return autopilotReport(o, sub, err)
+	}
 	if _, err := autopilotCheckExpiry(home, runID, now); err != nil {
 		return autopilotReport(o, sub, err)
 	}
