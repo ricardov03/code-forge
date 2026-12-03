@@ -54,6 +54,13 @@ lane before merging, rechecks each tip, uses the existing land merge precheck
 and conflict resolution, runs the full test set of every touched Go package (including examples and
 fuzz seeds, plus the CLI package for command vocabulary checks) in the combined trial
 tree after each merge, then runs `land.regenerate` once and commits its output.
+After the integration fast-forward succeeds, combine captures every merged lane run’s
+confirmed memory lessons into the integration store (unless `memory.enabled: false`).
+It verifies signed events and review payloads in the source lane workspace; replay
+uses the existing event counters, so prior capture never duplicates a lesson or hit.
+A capture error reports that the lanes are already merged. Fix the capture error
+and repeat the same combine command: already merged lanes replay only capture,
+without rerunning merges, tests or regeneration. Failed trial merges capture nothing.
 It fast-forwards only the integration branch after all local checks pass and
 signs `lane.combine`; lane branches are never rebased or moved. Conflicts and red
 tests leave the integration branch unchanged. Red tests use the existing single

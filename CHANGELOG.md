@@ -26,6 +26,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Capture confirmed lessons from every successfully tested lane merge into the integration memory store, reusing signed-event verification and idempotent event counters (B1158).
+
 - Resolve doctor reviewer pings and isolation checks through the configured review dispatch route instead of the coder L2 model (B1157).
 
 - Give queued Codex lanes a live JSONL command transcript and the existing block-close transcript argument, keeping diagnostic logs separate (B1146).
