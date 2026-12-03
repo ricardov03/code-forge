@@ -226,20 +226,23 @@ func browserProof(t *testing.T, p, script string) map[string]any {
 	if e = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: testPage}).String()), chromedp.Poll(`document.querySelector('#browser-proof')?.textContent.length > 0`, nil), chromedp.Text("#browser-proof", &payload)); e != nil {
 		t.Fatalf("headless Chrome: %v", e)
 	}
-	if e = chromedp.Cancel(ctx); e != nil {
-		t.Fatalf("Chrome shutdown: %v", e)
-	}
-	// chromedp's allocator waits for Chrome but discards cmd.Wait's error.
-	// Require an actual successful process exit as well as a rendered result.
-	if cmd == nil || cmd.ProcessState == nil || !cmd.ProcessState.Success() {
-		t.Fatalf("Chrome did not exit successfully: %v: %s", cmd, chromeErr.String())
-	}
 	var result map[string]any
-	if json.Unmarshal([]byte(payload), &result) != nil {
+	if json.Unmarshal([]byte(payload), &result) != nil || result == nil {
 		t.Fatalf("no browser result: %s", payload[:min(len(payload), 400)])
 	}
 	if result["error"] != nil {
 		t.Fatal(result["error"])
+	}
+	// Judge the rendered result before Chrome's process exit. Cancel and stop
+	// wait for the allocator, which discards cmd.Wait's error.
+	cancelErr := chromedp.Cancel(ctx)
+	stop()
+	note, exitErr := browserExitDecision(browserProcessState(cmd), chromeErr.String(), true, cancelErr)
+	if exitErr != nil {
+		t.Fatal(exitErr)
+	}
+	if note != "" {
+		t.Log(note)
 	}
 	return result
 }
