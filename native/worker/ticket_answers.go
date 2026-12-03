@@ -170,7 +170,7 @@ func (w *TicketRunner) ansDryPass(t ledger.Object, rec ledger.Object, cfg map[st
 	if err != nil || srcBytes == nil || ansSHA(srcBytes) != p.hash {
 		return ansOutcome("stale", "source-changed", nil), nil, nil
 	}
-	objs, err := w.readObjects()
+	objs, err := w.readRunObjects()
 	if err != nil {
 		if IsUnsupported(err) {
 			return nil, nil, err

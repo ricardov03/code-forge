@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/ricardov03/code-forge/native/config"
 	"os"
+	"path/filepath"
 
+	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/memory"
 )
 
@@ -94,21 +96,41 @@ func memoryCaptureCommand(args []string) int {
 	if err != nil {
 		return memoryError(err)
 	}
-	n := 0
+	report := memory.CaptureReport{Candidates: []memory.CaptureCandidate{}, Disabled: !memory.Enabled(cfg)}
 	if memory.Enabled(cfg) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return memoryError(err)
 		}
-		n, err = memory.CaptureRun(root, home, args[1], autopilotRedact)
+		report, err = memory.CaptureRunReport(root, home, args[1], autopilotRedact)
 		if err != nil {
 			return memoryError(err)
 		}
 	}
 	if len(args) == 3 {
-		fmt.Fprintf(safeStdout, "{\"captured\":%d}\n", n)
+		raw, _ := json.Marshal(report)
+		fmt.Fprintln(safeStdout, string(raw))
 	} else {
-		fmt.Fprintf(safeStdout, "memory: captured %d event(s)\n", n)
+		fmt.Fprintf(safeStdout, "memory: captured %d event(s)\n", report.Captured)
 	}
 	return 0
+}
+
+// End capture uses the run's frozen configuration and workspace, independent of
+// the shell directory. Failure is visible without undoing a completed run end.
+func memoryCaptureEndedRun(home, run string, record ledger.Object) error {
+	cfg, err := runConfigInForce(record)
+	if err != nil {
+		return err
+	}
+	settings, _ := runDeepMap(cfg).(map[string]any)
+	if !memory.Enabled(settings) {
+		return nil
+	}
+	workspace, ok := record.Get("workspace").(string)
+	if !ok || !filepath.IsAbs(workspace) {
+		return fmt.Errorf("memory: run workspace must be an absolute path")
+	}
+	_, err = memory.CaptureRun(config.ProjectRootFor(workspace), home, run, autopilotRedact)
+	return err
 }

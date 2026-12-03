@@ -61,6 +61,9 @@ waits on a second real consumer (plan §10.4, Q17).
 
 - Cancel busy reviewer jobs and stop their process groups on worker SIGTERM/SIGINT; register review fixture worker cleanup before launching children (B1130).
 - Read historical and rotated ledger shapes entirely in Go for reports, preserving found and waste while counting unknown rows in one warning (B1134).
+- Retain only the requested run in worker ledger views for run-local review decisions while keeping complete history for routing and history consumers (B1135).
+
+- Share lesson memory across linked Git worktrees, capture final lessons on run end, and explain each capture candidate’s disposition in JSON (B1132).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

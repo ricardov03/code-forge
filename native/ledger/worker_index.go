@@ -14,11 +14,13 @@ import (
 // it follows byte offsets and inodes across rotation. Unlike Refresh, it never
 // exposes an unterminated value or tolerates malformed complete JSON. Returned
 // values are read-only; the result slices belong to the caller.
-// Every call requests history, so rotations are loaded on the first call only.
+// Rotations are loaded once per selected full or run-filtered view.
 type CompleteIndex struct {
-	mu        sync.Mutex
-	files     map[string]*completeTail
-	bytesRead int64
+	mu             sync.Mutex
+	files          map[string]*completeTail
+	bytesRead      int64
+	dir, slug, run string
+	filtered       bool
 }
 
 type completeTail struct {
@@ -38,8 +40,22 @@ func (idx *CompleteIndex) BytesRead() int64 {
 // live-file order, as the worker's full reader. It retains both JSON views so
 // repeated ticket reads do no parsing. Non-object values appear only in rows.
 func (idx *CompleteIndex) Refresh(dir, slug string) ([]any, []Object, error) {
+	return idx.refresh(dir, slug, "", false)
+}
+
+// RefreshRun retains only objects whose run exactly matches run. All complete
+// lines are still parsed and validated, including rows of other runs. A changed
+// view releases the old retained rows before loading the requested view.
+func (idx *CompleteIndex) RefreshRun(dir, slug, run string) ([]any, []Object, error) {
+	return idx.refresh(dir, slug, run, true)
+}
+func (idx *CompleteIndex) refresh(dir, slug, run string, filtered bool) ([]any, []Object, error) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
+	if idx.dir != dir || idx.slug != slug || idx.run != run || idx.filtered != filtered {
+		idx.files = nil
+		idx.dir, idx.slug, idx.run, idx.filtered = dir, slug, run, filtered
+	}
 	names, err := ledgerNames(dir, slug)
 	if err != nil {
 		return nil, nil, err
@@ -104,6 +120,12 @@ func (idx *CompleteIndex) Refresh(dir, slug string) ([]any, []Object, error) {
 				if err != nil {
 					f.Close()
 					return nil, nil, fmt.Errorf("ledger line JSON.parse throws on: %w", err)
+				}
+				if filtered {
+					obj, ok := value.(Object)
+					if !ok || obj.Get("run") != run {
+						continue
+					}
 				}
 				added = append(added, completePlainValue(value))
 				if obj, ok := value.(Object); ok {

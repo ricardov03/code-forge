@@ -105,7 +105,7 @@ func (w *TicketRunner) lightDecide(p *lightPlan) (lightState, error) {
 		return lightState{}, err
 	}
 	st.signature = string(sig)
-	rows, err := w.readObjects()
+	rows, err := w.readRunObjects()
 	if err != nil {
 		return lightState{}, err
 	}
