@@ -219,8 +219,9 @@ type codexLine struct {
 }
 
 // codexLines is Node's Codex exec --json reading (B466): every non-empty line an object with a
-// string type, the first one thread.started (a trimmed stdin banner before the first JSON line is
-// allowed). isCodex false means Node scans the text as plain text. ok false: a scanned value Go
+// string type, the first one thread.started (a leading lane worktree preamble and a trimmed
+// stdin banner before the first JSON line are allowed). isCodex false means the transcript is
+// scanned as plain text. ok false: a scanned value Go
 // cannot render or split exactly like Node.
 func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 	type event struct {
@@ -232,6 +233,9 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 	for i, line := range lines {
 		trimmed := jsTrim(line)
 		if trimmed == "" {
+			continue
+		}
+		if i == 0 && strings.HasPrefix(trimmed, "lane worktree: ") {
 			continue
 		}
 		if beforeJSON && trimmed == "Reading additional input from stdin..." {

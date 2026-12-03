@@ -35,6 +35,7 @@ waits on a second real consumer (plan §10.4, Q17).
 - Exercise a deterministic offline brief-to-land CLI journey with real git and scripted models in existing Ubuntu and macOS CI jobs (B1071).
 
 ### Fixed
+- Recognize Codex JSONL after the lane log preamble so printed command records and sensitive output do not become transcript rule breaks (B1171).
 
 - Decode shell wrappers before scanning transcript paths so literal file-write heredocs do not trigger sensitive reads; retain real input paths and executable bodies (B1170).
 

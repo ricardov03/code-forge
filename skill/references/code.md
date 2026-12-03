@@ -87,6 +87,13 @@ with a string `type`, first event `thread.started`) is checked by its commands: 
 Agent messages, reasoning, command output (`aggregated_output`) and non-item events are skipped. Any other log
 is checked line by line, where a mention of a forbidden command or path is a hit.
 
+`--transcript` also accepts that JSONL stream with a leading `lane worktree: <path>` line and
+optional `Reading additional input from stdin...` banner (B1171). Commands or sensitive paths
+printed in `aggregated_output` stay output even if they look like complete `exec` records;
+the same text in an executed `command` still fails, with the original JSONL line number.
+Keep stdout in a separate `<lane>.jsonl` file and stderr in the text log. Human-readable Codex
+logs retain the B1168/B1170 rules; printed command records can still look like execution there.
+
 `block open` refuses a missing `--owned` or `--tests` entry containing whitespace or a comma outside a `{...}` brace group (exit 2: use spaces, not commas). A glob character does not exempt an outside comma: `src/*,lib` is refused when it is not an existing path. Brace globs like `src/{a,b}`, bracket paths like `app/[id]/page.tsx`, and new plain paths stay allowed under this check. Literal existing file and directory names remain valid.
 
 If `run start` cannot launch because another run still has a live worker, the error names that run, its pid and `code-forge run end --run <other-run>`, and nothing is recorded: no new run appears in `status` (B871). Process start-time probes use `/bin/ps` when present, falling back to `ps` on PATH.
