@@ -24,6 +24,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Wait for the gallery’s restored-state readiness marker and check reload restoration on a stable loopback origin while retaining offline and unavailable-storage coverage (B1148).
+
 - Keep Go testdata fixtures available through both sides of signed red-green proof while reverting production sources (B1153).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).

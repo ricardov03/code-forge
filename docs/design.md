@@ -75,3 +75,8 @@ See the [command reference](reference/commands.md), [outcomes](outcomes.md),
 [pipelines](pipelines.md), [coder workflow](../skill/references/code.md),
 [design commands](../skill/references/design.md) and
 [gallery workflow](../skill/references/design-gallery.md).
+
+Browser automation can wait for `html[data-review-state="restored"]` before
+checking a gallery after navigation or reload. The page sets this marker after
+restoring its local draft and rendering the initial view, including when browser
+storage is unavailable.

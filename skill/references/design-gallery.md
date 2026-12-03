@@ -73,3 +73,13 @@ See [portable design review](../../docs/design.md) for the complete workflow,
 [design checks and owner approval](design.md) for the companion commands.
 The shared-link policy is `design.SharedLinksAllowed`; gallery build delegates
 link validation to `design.LinkedFiles` and path containment to `design.Resolve`.
+
+Browser automation can wait for `html[data-review-state="restored"]` before
+checking a gallery after navigation or reload. The page sets this marker after
+restoring its local draft and rendering the initial view, including when browser
+storage is unavailable.
+
+The reload regression uses a loopback origin with the exact draft captured from
+the offline workflow. Chrome may lose file-URL storage across documents even
+after page initialization; offline actions and the storage-unavailable fallback
+are still checked from `file://`.

@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -34,7 +36,7 @@ func reviewChrome(t *testing.T) context.Context {
 		}
 		t.Skip("Chrome binary unavailable: offline review UI checks skipped")
 	}
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND"))
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.UserDataDir(t.TempDir()), chromedp.NoSandbox, chromedp.Flag("disable-background-networking", true), chromedp.Flag("host-resolver-rules", "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"))
 	alloc, stop := chromedp.NewExecAllocator(context.Background(), opts...)
 	ctx, cancel := chromedp.NewContext(alloc)
 	browserCtx := ctx
@@ -95,7 +97,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	})
 	if err = chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
 		return browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).WithDownloadPath(download).WithEventsEnabled(true).Do(cdp.WithExecutor(ctx, chromedp.FromContext(ctx).Browser))
-	}), chromedp.Navigate((&url.URL{Scheme: "file", Path: p}).String()), chromedp.WaitReady("body")); err != nil {
+	}), chromedp.Navigate((&url.URL{Scheme: "file", Path: p}).String()), chromedp.WaitReady(`html[data-review-state="restored"]`)); err != nil {
 		t.Fatal(err)
 	}
 	reviewEval(t, ctx, `check(location.protocol==='file:','requires file URL');check($('#grid')&&$('#grid').children.length===5,'review grid must show latest screens and direction');check($('#scope').textContent==='0/2 approved','scope count');check($('#grid').textContent.includes('rejected')&&$('#grid').textContent.includes('commented')&&$('#grid').textContent.includes('new'),'status badges');$('#group').value='Core';$('#group').dispatchEvent(new Event('change'));check($('#grid').children.length===1,'group filter');$('#group').value='all';$('#status').value='rejected';$('#status').dispatchEvent(new Event('change'));check($('#grid').children.length===1,'status filter');$('#status').value='all';$('#status').dispatchEvent(new Event('change'));[...$('#grid').querySelectorAll('button')].find(b=>b.textContent==='Home').click();check($('#viewer-title').textContent.includes('home@v2'),'latest viewer');check($('#tradeoff').textContent==='Denser'&&$('#answers').textContent.includes('c1'),'tradeoff and answers');$('#versions button').click();check($('#viewer-title').textContent.includes('home@v1'),'version tab');check($('#comments').textContent.includes('Tighter'),'imported comments');window.key=k=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));for(const [k,w]of [['1','390px'],['2','768px'],['3','1440px'],['0','100%']]){key(k);check($('#viewer-frame iframe').style.width===w,'width '+k)};key('j');check(!$('#viewer-title').textContent.includes('home@'),'next');key('k');check($('#viewer-title').textContent.includes('home@v2'),'previous');key('a');check($('#verdict').textContent.includes('approve intent'),'approve intent');window.prompt=()=>'';key('r');check($('#verdict').textContent.includes('approve intent'),'reject requires reason');window.prompt=()=> 'Too dense';key('r');check($('#verdict').textContent.includes('Too dense'),'reject reason');let prompts=['Fix heading','header'];window.prompt=()=>prompts.shift();key('c');check($('#comments').textContent.includes('Fix heading')&&$('#comments').textContent.includes('header'),'comment and where');$('#who').value='Owner';$('#who').dispatchEvent(new Event('input'));$('#add-compare').click();$('#versions button').click();$('#add-compare').click();key('s');check($('#compare-frames').children.length===2,'compare versions');$('#sync').click();check($('#sync').checked,'optional synced scroll');key('?');check($('#help-dialog').open,'keyboard help');$('#help-dialog [data-close]').click();`)
@@ -139,6 +141,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	// Read the stored draft through CDP before destroying the document. Fast
 	// file:// reloads otherwise race Chrome's storage handoff: diagnostics
 	// observed a valid draft before unload, then null in the reloaded page.
+	var storedDraft string
 	if err = chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
 		items, e := domstorage.GetDOMStorageItems(&domstorage.StorageID{SecurityOrigin: "file://", IsLocalStorage: true}).Do(ctx)
 		if e != nil {
@@ -149,6 +152,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 			if len(entry) != 2 || entry[0] != key {
 				continue
 			}
+			storedDraft = entry[1]
 			var stored map[string]any
 			if e = json.Unmarshal([]byte(entry[1]), &stored); e != nil {
 				return e
@@ -175,10 +179,25 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if err = chromedp.Run(ctx, chromedp.Reload(), chromedp.WaitReady("#grid")); err != nil {
+	// file:// storage may disappear across documents even after restoration
+	// finishes. Keep the offline workflow above, but check restoration of its
+	// exact saved draft on a stable origin, where storage has defined semantics.
+	server := httptest.NewServer(http.FileServer(http.Dir(root)))
+	t.Cleanup(server.Close)
+	draftJSON, err := json.Marshal(storedDraft)
+	if err != nil {
 		t.Fatal(err)
 	}
-	reviewEval(t, ctx, `check($('#who').value==='Owner','reviewer restored');$('#viewer-button').click();check($('#viewer-title').textContent.includes('account@v1'),'viewer defaults first screen');[...document.querySelectorAll('#grid button')];$('#grid-button').click();[...$('#grid').querySelectorAll('button')].find(b=>b.textContent==='Home').click();check($('#verdict').textContent.includes('Too dense')&&$('#comments').textContent.includes('Fix heading'),'draft restored');`)
+	// The grid exists in static HTML before the script restores the draft.
+	// Wait for restoration and the first render, including after a reload.
+	if err = chromedp.Run(ctx,
+		chromedp.Navigate(server.URL+"/index.html"),
+		chromedp.WaitReady(`html[data-review-state="restored"]`),
+		chromedp.Evaluate(`localStorage.setItem('code-forge.design-review:'+location.pathname, `+string(draftJSON)+`)`, nil),
+		chromedp.Reload(), chromedp.WaitReady(`html[data-review-state="restored"]`)); err != nil {
+		t.Fatal(err)
+	}
+	reviewEval(t, ctx, `check($('#who').value==='Owner','reviewer restored: '+JSON.stringify({who:$('#who').value,ready:document.documentElement.dataset.reviewState,stored:localStorage.getItem('code-forge.design-review:'+location.pathname),path:location.pathname}));$('#viewer-button').click();check($('#viewer-title').textContent.includes('account@v1'),'viewer defaults first screen');[...document.querySelectorAll('#grid button')];$('#grid-button').click();[...$('#grid').querySelectorAll('button')].find(b=>b.textContent==='Home').click();check($('#verdict').textContent.includes('Too dense')&&$('#comments').textContent.includes('Fix heading'),'draft restored');`)
 
 	reviewEval(t, ctx, `window.themes={};addEventListener('message',e=>{if(e.data.themeReady)window.themes[e.data.ref]=e.data});key('d');`)
 	if err = chromedp.Run(ctx, chromedp.Poll(`window.themes['home@v2']?.background==='rgb(1, 2, 3)'`, nil)); err != nil {
@@ -204,7 +223,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: approvedPage, Fragment: "screen=home&v=1&w=390&theme=dark"}).String()), chromedp.WaitReady("body")); err != nil {
+	if err = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: approvedPage, Fragment: "screen=home&v=1&w=390&theme=dark"}).String()), chromedp.WaitReady(`html[data-review-state="restored"]`)); err != nil {
 		t.Fatal(err)
 	}
 	reviewEval(t, ctx, `check($('#scope').textContent==='1/2 approved','signed scope');check($('#viewer-title').textContent.includes('home@v1')&&$('#viewer-frame iframe').style.width==='390px'&&$('#dark').getAttribute('aria-pressed')==='true','deep link');$('#grid-button').click();$('#status').value='approved';$('#status').dispatchEvent(new Event('change'));check($('#grid').children.length===1&&$('#grid').textContent.includes('approved'),'approved badge filter')`)
@@ -212,7 +231,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	if _, err = Build(approvedRoot); err != nil {
 		t.Fatal(err)
 	}
-	if err = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: approvedPage}).String()), chromedp.WaitReady("body")); err != nil {
+	if err = chromedp.Run(ctx, chromedp.Navigate((&url.URL{Scheme: "file", Path: approvedPage}).String()), chromedp.WaitReady(`html[data-review-state="restored"]`)); err != nil {
 		t.Fatal(err)
 	}
 	reviewEval(t, ctx, `check($('#scope').textContent==='0/2 approved','stale lock excluded');$('#status').value='stale';$('#status').dispatchEvent(new Event('change'));check($('#grid').children.length===1&&$('#grid').textContent.includes('stale'),'stale badge filter')`)
@@ -224,7 +243,7 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	if err = chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
 		_, e := page.AddScriptToEvaluateOnNewDocument(`Object.defineProperty(window,'localStorage',{get(){throw Error('blocked')}});Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{throw Error('blocked')}}});`).Do(ctx)
 		return e
-	}), chromedp.Reload(), chromedp.WaitReady("body")); err != nil {
+	}), chromedp.Reload(), chromedp.WaitReady(`html[data-review-state="restored"]`)); err != nil {
 		t.Fatal(err)
 	}
 	reviewEval(t, ctx, `check($('#grid')&&$('#grid').children.length===5,'grid works without storage');$('#viewer-button').click();$('#approve').click();$('#who').value='Offline';$('#copy').click();`)
