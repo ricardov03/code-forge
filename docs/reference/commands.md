@@ -4134,7 +4134,7 @@ code-forge gates scope --base <sha>
 Exit 0. Output:
 
 ```text
-{"tracked":[],"untracked":["design/design.json","design/index.html","design/screens/template.html","design/tokens/system.html","design/tokens/tokens.css"],"all":["design/design.json","design/index.html","design/screens/template.html","design/tokens/system.html","design/tokens/tokens.css"]}
+{"tracked":[],"untracked":[],"all":[]}
 ```
 
 #### Exit codes
@@ -7253,7 +7253,7 @@ code-forge release check --json
 Exit 1. Output:
 
 ```text
-{"ready":false,"root":"<repo>","branch":"main","head":"<sha>","package":"","current":"","bump":"patch","bump_reason":"no CHANGELOG.md","next":"","checks":[{"name":"tree","status":"fail","detail":"the working tree is not clean (2 changed):  M plans/outcome.json, ?? design/","fix":"commit or remove th…
+{"ready":false,"root":"<repo>","branch":"main","head":"<sha>","package":"","current":"","bump":"patch","bump_reason":"no CHANGELOG.md","next":"","checks":[{"name":"tree","status":"fail","detail":"the working tree is not clean (1 changed):  M plans/outcome.json","fix":"commit or remove the changes, t…
 ```
 
 ```sh
@@ -7391,7 +7391,7 @@ code-forge report --slug demo --json
 Exit 0. Output:
 
 ```text
-{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.2342,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.2342,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
+{"cost_per_block":[{"run":"<run>","block":"R-<id>","level":"L2","lane":null,"completed":false,"reviewUsd":0.0149,"coderUsd":0,"s1s2Usd":0,"factsUsd":0,"otherUsd":0,"proofTimeMs":0,"wallMs":0,"humanWaitMs":null,"totalUsd":0.0149,"unknownUsdSessions":0,"reviewTimeMs":0,"stopped":true},{"run":"<run>","…
 ```
 
 #### Exit codes
@@ -7509,22 +7509,12 @@ code-forge review --base HEAD --intent nothing --json --max 5
 Exit 1. Output:
 
 ```text
-{"ok":false,"base":"<sha>","base_from":"HEAD","run":"<run>","block":"R-<id>","files":[{"file":"design/design.json","result":"unavailable","reason":"exit","findings":[]},{"file":"design/index.html","result":"unavailable","reason":"exit","findings":[]},{"file":"design/screens/template.html","result":"…
-review: base 45585b9cf037 (HEAD) · 6 files · run <run>
-review: design/design.json  unavailable: exit
-review: design/design.json  session failed (exit 1); the provider CLI printed nothing on stderr
-review: design/index.html  unavailable: exit
-review: design/index.html  session failed (exit 1); the provider CLI printed nothing on stderr
-review: design/screens/template.html  unavailable: exit
-review: design/screens/template.html  session failed (exit 1); the provider CLI printed nothing on stderr
-review: design/tokens/system.html  unavailable: exit
-review: design/tokens/system.html  session failed (exit 1); the provider CLI printed nothing on stderr
-review: design/tokens/tokens.css  unavailable: exit
-review: design/tokens/tokens.css  session failed (exit 1); the provider CLI printed nothing on stderr
+{"ok":false,"base":"<sha>","base_from":"HEAD","run":"<run>","block":"R-<id>","files":[{"file":"plans/outcome.json","result":"unavailable","reason":"exit","findings":[]}],"skipped":[],"totals":{"files":1,"approved":0,"unchanged":0,"with_findings":0,"findings":0,"stopped":0,"unavailable":1}}
+review: base 45585b9cf037 (HEAD) · 1 file · run <run>
 review: plans/outcome.json  unavailable: exit
 review: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr
 next: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)
-…
+review: run end exited 1: run end: kill EPERM
 ```
 
 #### Exit codes
@@ -8106,7 +8096,7 @@ code-forge status --json
 Exit 0. Output:
 
 ```text
-{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.2342,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
+{"runs":[{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.5,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"closed":0,"stopped":0},{"run_id":"<run>","status":"active","mode":"plan","spent_usd":0.0149,"unknown_usd_sessions":0,"budget_usd":null,"blocks":[],"more":0,"clo…
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 run <run>: no live worker; fix: code-forge run start --add-worker --run <run>
 ```

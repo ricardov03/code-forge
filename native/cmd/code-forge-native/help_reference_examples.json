@@ -1762,7 +1762,7 @@
         {
           "args": "gates scope --base {head}",
           "exit": 0,
-          "out": "{\"tracked\":[],\"untracked\":[\"design/design.json\",\"design/index.html\",\"design/screens/template.html\",\"design/tokens/system.html\",\"design/tokens/tokens.css\"],\"all\":[\"design/design.json\",\"design/index.html\",\"design/screens/template.html\",\"design/tokens/system.html\",\"design/tokens/tokens.css\"]}"
+          "out": "{\"tracked\":[],\"untracked\":[],\"all\":[]}"
         }
       ]
     },
@@ -2534,7 +2534,7 @@
         {
           "args": "release check --json",
           "exit": 1,
-          "out": "{\"ready\":false,\"root\":\"<repo>\",\"branch\":\"main\",\"head\":\"<sha>\",\"package\":\"\",\"current\":\"\",\"bump\":\"patch\",\"bump_reason\":\"no CHANGELOG.md\",\"next\":\"\",\"checks\":[{\"name\":\"tree\",\"status\":\"fail\",\"detail\":\"the working tree is not clean (2 changed):  M plans/outcome.json, ?? design/\",\"fix\":\"commit or remove th…"
+          "out": "{\"ready\":false,\"root\":\"<repo>\",\"branch\":\"main\",\"head\":\"<sha>\",\"package\":\"\",\"current\":\"\",\"bump\":\"patch\",\"bump_reason\":\"no CHANGELOG.md\",\"next\":\"\",\"checks\":[{\"name\":\"tree\",\"status\":\"fail\",\"detail\":\"the working tree is not clean (1 changed):  M plans/outcome.json\",\"fix\":\"commit or remove the changes, t…"
         },
         {
           "args": "release check",
@@ -2615,7 +2615,7 @@
         {
           "args": "report --slug demo --json",
           "exit": 0,
-          "out": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.2342,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.2342,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
+          "out": "{\"cost_per_block\":[{\"run\":\"<run>\",\"block\":\"R-<id>\",\"level\":\"L2\",\"lane\":null,\"completed\":false,\"reviewUsd\":0.0149,\"coderUsd\":0,\"s1s2Usd\":0,\"factsUsd\":0,\"otherUsd\":0,\"proofTimeMs\":0,\"wallMs\":0,\"humanWaitMs\":null,\"totalUsd\":0.0149,\"unknownUsdSessions\":0,\"reviewTimeMs\":0,\"stopped\":true},{\"run\":\"<run>\",\"…"
         }
       ],
       "json": {
@@ -2719,7 +2719,7 @@
         {
           "args": "review --base HEAD --intent nothing --json --max 5",
           "exit": 1,
-          "out": "{\"ok\":false,\"base\":\"<sha>\",\"base_from\":\"HEAD\",\"run\":\"<run>\",\"block\":\"R-<id>\",\"files\":[{\"file\":\"design/design.json\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]},{\"file\":\"design/index.html\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]},{\"file\":\"design/screens/template.html\",\"result\":\"…\nreview: base 45585b9cf037 (HEAD) · 6 files · run <run>\nreview: design/design.json  unavailable: exit\nreview: design/design.json  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/index.html  unavailable: exit\nreview: design/index.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/screens/template.html  unavailable: exit\nreview: design/screens/template.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/tokens/system.html  unavailable: exit\nreview: design/tokens/system.html  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: design/tokens/tokens.css  unavailable: exit\nreview: design/tokens/tokens.css  session failed (exit 1); the provider CLI printed nothing on stderr\nreview: plans/outcome.json  unavailable: exit\nreview: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr\nnext: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)\n…"
+          "out": "{\"ok\":false,\"base\":\"<sha>\",\"base_from\":\"HEAD\",\"run\":\"<run>\",\"block\":\"R-<id>\",\"files\":[{\"file\":\"plans/outcome.json\",\"result\":\"unavailable\",\"reason\":\"exit\",\"findings\":[]}],\"skipped\":[],\"totals\":{\"files\":1,\"approved\":0,\"unchanged\":0,\"with_findings\":0,\"findings\":0,\"stopped\":0,\"unavailable\":1}}\nreview: base 45585b9cf037 (HEAD) · 1 file · run <run>\nreview: plans/outcome.json  unavailable: exit\nreview: plans/outcome.json  session failed (exit 1); the provider CLI printed nothing on stderr\nnext: code-forge doctor (checks each provider CLI and its login; code-forge logs --last 5 shows the error log)\nreview: run end exited 1: run end: kill EPERM"
         }
       ],
       "json": {
@@ -2888,7 +2888,7 @@
         {
           "args": "status --json",
           "exit": 0,
-          "out": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.2342,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
+          "out": "{\"runs\":[{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.5,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"closed\":0,\"stopped\":0},{\"run_id\":\"<run>\",\"status\":\"active\",\"mode\":\"plan\",\"spent_usd\":0.0149,\"unknown_usd_sessions\":0,\"budget_usd\":null,\"blocks\":[],\"more\":0,\"clo…\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>\nrun <run>: no live worker; fix: code-forge run start --add-worker --run <run>"
         }
       ],
       "json": {
