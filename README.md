@@ -19,8 +19,10 @@ Projects may opt in to automatic clearance of identical rebased binaries with a 
 source list and the `rebase:accept-identical` grant. See [approved binary sources](docs/autopilot.md#scopes-and-the-fixed-deny-list).
 
 For short Go tasks, `code-forge lane start --cwd . --base <combine-tip> --run <id>`
-starts a brief run in a clean lane branch at the tip you supply. A lane holds at most
-two blocks, runs Go gates by test name, and closes blocks locally for the wave
+starts a brief run in a clean lane branch at the tip you supply. A lane defaults to
+`lane.max_blocks: 2`; `--max-blocks <n>` overrides the limit. Pin an existing run with
+`code-forge lane pin --run <id> --base <sha>` after all block bases descend from that
+commit. Lanes run Go gates by test name and close blocks locally for the wave
 integrator. `code-forge lane ready --run <id>` verifies the committed evidence;
 `code-forge lane combine --run <integration-run> <lane-run>...` merges ready local
 lanes with the full test set of every touched Go package and one regeneration. Then
@@ -28,6 +30,11 @@ lanes with the full test set of every touched Go package and one regeneration. T
 tip in isolation, requires green CI for that SHA and fast-forwards local main.
 It may push a combined CI branch and open a draft PR; it never pushes main.
 See [fast lanes](docs/native-engine.md#fast-lanes).
+
+`code-forge report --slug <slug> [--json]` reads current and rotated ledgers in Go,
+including historical shapes. Unknown rows produce one stderr warning with counts;
+found and waste remain available in text, JSON and `--export <dir>`.
+See [report semantics](skill/references/ledger.md#2-forge-report---slug-slug---json---export-dir).
 
 Embedded [stack packs](docs/architecture-packs.md) describe architecture packages, rules and checks as data; the Go loader validates and selects recommendations without running installs. The shipped Laravel pack selects DTOs, Boost, Pest, Pint, Larastan and domain-specific money, tenancy and API defaults.
 
