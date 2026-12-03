@@ -14,8 +14,8 @@ import (
 
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/domstorage"
 	"github.com/chromedp/cdproto/page"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -56,6 +56,10 @@ func reviewEval(t *testing.T, ctx context.Context, script string) {
 }
 func TestGalleryReviewBrowser(t *testing.T) {
 	root := fixture(t)
+	// Run the shortcut probe inside the sandbox, whether Chrome puts the
+	// preview in the page process or an out-of-process iframe target.
+	preview := readBuilt(t, filepath.Join(root, "screens/home/v2.html"))
+	writeFixture(t, root, "screens/home/v2.html", string(preview)+`<script>addEventListener('message',e=>{if(e.source!==parent||e.data!=='check-shortcuts')return;let ok=true;for(const opts of [{ctrlKey:true},{metaKey:true},{altKey:true},{repeat:true}]){const key=new KeyboardEvent('keydown',{key:'c',bubbles:true,cancelable:true,...opts});document.body.dispatchEvent(key);ok=ok&&!key.defaultPrevented}const key=new KeyboardEvent('keydown',{key:'d',bubbles:true,cancelable:true});document.body.dispatchEvent(key);parent.postMessage({shortcutProof:ok&&key.defaultPrevented},'*')});</script>`)
 	// Latest versions, historical comments, signed approvals, stale and rejected states.
 	writeFixture(t, root, "reviews/two.json", `{"items":[{"ref":"home@v2","verdict":"reject","comments":[{"id":"old","text":"Please simplify"}]}]}`)
 	for _, id := range []string{"approved", "stale"} {
@@ -120,6 +124,45 @@ func TestGalleryReviewBrowser(t *testing.T) {
 	if err != nil || string(b) != exported {
 		t.Fatal("download differs from copy", err)
 	}
+	// Read the stored draft through CDP before destroying the document. Fast
+	// file:// reloads otherwise race Chrome's storage handoff: diagnostics
+	// observed a valid draft before unload, then null in the reloaded page.
+	if err = chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+		items, e := domstorage.GetDOMStorageItems(&domstorage.StorageID{SecurityOrigin: "file://", IsLocalStorage: true}).Do(ctx)
+		if e != nil {
+			return e
+		}
+		key := "code-forge.design-review:" + (&url.URL{Path: p}).EscapedPath()
+		for _, entry := range items {
+			if len(entry) != 2 || entry[0] != key {
+				continue
+			}
+			var stored map[string]any
+			if e = json.Unmarshal([]byte(entry[1]), &stored); e != nil {
+				return e
+			}
+			stored["kind"], stored["version"] = review.Kind, review.Version
+			var want map[string]any
+			if e = json.Unmarshal([]byte(exported), &want); e != nil {
+				return e
+			}
+			got, e := json.Marshal(stored)
+			if e != nil {
+				return e
+			}
+			w, e := json.Marshal(want)
+			if e != nil {
+				return e
+			}
+			if string(got) != string(w) {
+				return fmt.Errorf("stored draft differs from exported review: %s", got)
+			}
+			return nil
+		}
+		return fmt.Errorf("review draft missing from browser storage")
+	})); err != nil {
+		t.Fatal(err)
+	}
 	if err = chromedp.Run(ctx, chromedp.Reload(), chromedp.WaitReady("#grid")); err != nil {
 		t.Fatal(err)
 	}
@@ -130,29 +173,12 @@ func TestGalleryReviewBrowser(t *testing.T) {
 		t.Fatal("dark preview", err)
 	}
 
-	if err = chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
-		tree, e := page.GetFrameTree().Do(ctx)
-		if e != nil {
-			return e
-		}
-		if len(tree.ChildFrames) == 0 {
-			return fmt.Errorf("missing preview frames")
-		}
-		world, e := page.CreateIsolatedWorld(tree.ChildFrames[len(tree.ChildFrames)-1].Frame.ID).Do(ctx)
-		if e != nil {
-			return e
-		}
-		result, exception, e := runtime.Evaluate(`(()=>{for(const opts of [{ctrlKey:true},{metaKey:true},{altKey:true},{repeat:true}]){const e=new KeyboardEvent('keydown',{key:'c',bubbles:true,cancelable:true,...opts});document.body.dispatchEvent(e);if(e.defaultPrevented)return false}const e=new KeyboardEvent('keydown',{key:'d',bubbles:true,cancelable:true});document.body.dispatchEvent(e);return e.defaultPrevented})()`).WithContextID(world).WithReturnByValue(true).Do(ctx)
-		if e != nil {
-			return e
-		}
-		if exception != nil || string(result.Value) != "true" {
-			return fmt.Errorf("preview must preserve modified shortcuts: %s %v", result.Value, exception)
-		}
-		return nil
-	})); err != nil {
+	reviewEval(t, ctx, `window.shortcutProof=null;addEventListener('message',e=>{if(e.source===$('#viewer-frame iframe').contentWindow&&typeof e.data.shortcutProof==='boolean')window.shortcutProof=e.data.shortcutProof});$('#viewer-frame iframe').contentWindow.postMessage('check-shortcuts','*')`)
+	if err = chromedp.Run(ctx, chromedp.Poll(`window.shortcutProof!==null`, nil)); err != nil {
 		t.Fatal(err)
 	}
+	reviewEval(t, ctx, `check(window.shortcutProof===true,'preview must preserve modified shortcuts and forward unmodified shortcuts')`)
+
 	reviewEval(t, ctx, `$('#clear').click();$('#grid-button').click();$('#status').value='rejected';$('#status').dispatchEvent(new Event('change'));check($('#grid').children.length===1&&$('#grid').textContent.includes('Home'),'clearing draft preserves historical rejection');$('#status').value='all';$('#status').dispatchEvent(new Event('change'));`)
 
 	reviewEval(t, ctx, `$('#grid-button').click();for(const c of [...$('#grid').querySelectorAll('input[type=checkbox]')].reverse()){if(!c.checked)c.click()}key('s');check($('#compare-frames').children.length===4,'compare caps at four');check($('#compare-frames').textContent.includes('direction:calm'),'direction compare');`)
