@@ -82,3 +82,7 @@ land:
         argv: [sh, scripts/gen-commands-doc.sh]
       - path: docs/reference/config.md
         argv: [sh, scripts/cf-release.sh, config-doc]
+# Codex coder model used by levels L1/L2 (owner 2026-11-19); listed so validate knows the id.
+known_extra:
+  openai:
+    - gpt-6.1-sol
