@@ -1192,13 +1192,23 @@ func Evaluate(in Input) Result {
 			}
 		}
 	}
-	for _, r := range g.mine {
+	for i, r := range g.mine {
 		if r["event"] != "review.late_finding" {
 			continue
 		}
 		// Node reads late.file and late.finding as they are: undefined,
 		// null, a number or "" print as String(value).
 		fileV, idV := prop(r, "file"), prop(r, "finding")
+		// A later signed approval is the ruling evidence for repaired content.
+		// The sweep's own approval at the finding's unchanged hash is not a fix.
+		if file, ok := r["file"].(string); ok && nonEmptyText(prop(r, "content_hash")) && g.ok(r) {
+			if current, known := g.current[file]; known && current != r["content_hash"] {
+				latest := g.latestOf(file, current)
+				if latest.lastApproval > i && latest.denial == nil {
+					continue
+				}
+			}
+		}
 		if r["severity"] == "warning" || r["severity"] == "nit" {
 			if slices.ContainsFunc(g.mine, func(ruling Row) bool {
 				return ruling["event"] == "review.late_ruling" && g.matches(ruling, fileV, idV) && ruling["ruling"] == "nit" && g.ok(ruling)
