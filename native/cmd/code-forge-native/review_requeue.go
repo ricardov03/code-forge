@@ -166,7 +166,7 @@ func (o reviewRequeue) pass(dry bool) (map[string]string, error) {
 		if !gatecheck.Owns(prefix, entry, file) {
 			continue
 		}
-		rule, supported := reviewq.Exclusion(cfg, file)
+		rule, supported := reviewq.ExclusionAt(cfg, realTree, file)
 		if !supported {
 			return nil, errRequeueExclusion
 		}
