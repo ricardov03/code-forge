@@ -1192,13 +1192,23 @@ func Evaluate(in Input) Result {
 			}
 		}
 	}
-	for _, r := range g.mine {
+	for i, r := range g.mine {
 		if r["event"] != "review.late_finding" {
 			continue
 		}
 		// Node reads late.file and late.finding as they are: undefined,
 		// null, a number or "" print as String(value).
 		fileV, idV := prop(r, "file"), prop(r, "finding")
+		// A later signed approval is the ruling evidence for repaired content.
+		// The sweep's own approval at the finding's unchanged hash is not a fix.
+		if file, ok := r["file"].(string); ok && nonEmptyText(prop(r, "content_hash")) && g.ok(r) {
+			if current, known := g.current[file]; known && current != r["content_hash"] {
+				latest := g.latestOf(file, current)
+				if latest.lastApproval > i && latest.denial == nil {
+					continue
+				}
+			}
+		}
 		if r["severity"] == "warning" || r["severity"] == "nit" {
 			if slices.ContainsFunc(g.mine, func(ruling Row) bool {
 				return ruling["event"] == "review.late_ruling" && g.matches(ruling, fileV, idV) && ruling["ruling"] == "nit" && g.ok(ruling)
@@ -1242,13 +1252,17 @@ func Evaluate(in Input) Result {
 			}
 		}
 	}
+	// Gate execution is checked by closeTestGate in block_close.go;
+	// TestB1124SkippedGate covers skipped test steps. This evaluator owns
+	// proof verdicts, independently of gate execution and block identity.
 	for _, f := range in.ProofFiles {
 		if f.Hash == gitx.DeletedHash {
 			continue
 		}
-		high := owned.OwnsFile(in.HighPaths, nil, f.File)
+		goTest := strings.HasSuffix(f.File, "_test.go")
+		high := goTest || owned.OwnsFile(in.HighPaths, nil, f.File)
 		for _, r := range g.mine {
-			if r["file"] == f.File {
+			if r["file"] == f.File && (r["risk"] != nil || r["security_sensitive"] != nil) {
 				risk, _ := r["risk"].(float64)
 				high = high || !g.ok(r) || risk >= 2 || r["security_sensitive"] == true
 			}
@@ -1259,7 +1273,8 @@ func Evaluate(in Input) Result {
 		covered := false
 		for _, r := range g.mine {
 			stub := r["red_kind"] == "stub" && r["runner"] == "go" && r["red"] == "RED" && r["green"] == "GREEN" && (r["classification"] == "new_package" || r["classification"] == "new_api") && len(array(r["stubbed_symbols"])) > 0
-			if r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
+			selected := !goTest || r["runner"] == "go" && strings.SplitN(Text(r["test"]), "::", 2)[0] == f.File
+			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
 		}

@@ -539,8 +539,8 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 	// Node keeps a waived close's diagnostics ahead of its test gate: the test
 	// gate then runs after the reviews and the report.
 	var testCheck *closeCheck
-	if blockMap(cfg["gates"])["test"] != nil {
-		check, supported := closeTestGate(top, base, run, id, entry, rows)
+	if blockMap(cfg["gates"])["test"] != nil || closeOwnsGoTests(entry, files) {
+		check, supported := closeTestGate(top, base, run, id, entry, rows, files)
 		if !supported {
 			return fallback(hCloseTestGate)
 		}
@@ -1875,7 +1875,12 @@ func closeCoderTests(report any, id string, data []byte, readErr error) (command
 
 var closeGateTimestamp = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`)
 
-func closeTestGate(top, base, run, id string, entry ledger.Object, rows []gatecheck.Row) (closeCheck, bool) {
+func closeTestGate(top, base, run, id string, entry ledger.Object, rows []gatecheck.Row, fileSets ...[]gatecheck.File) (closeCheck, bool) {
+	var files []gatecheck.File
+	for _, set := range fileSets {
+		files = append(files, set...)
+	}
+	needsTests := closeOwnsGoTests(entry, files)
 	lastRebase := -1
 	for i, r := range rows {
 		if r["block"] == id && r["event"] == "block.rebase" {
@@ -1884,7 +1889,7 @@ func closeTestGate(top, base, run, id string, entry ledger.Object, rows []gatech
 	}
 	green := []gatecheck.Row{}
 	for i, r := range rows {
-		if i > lastRebase && r["block"] == id && r["event"] == "gate.done" && r["all_ok"] == true {
+		if i > lastRebase && r["block"] == id && r["event"] == "gate.done" && r["all_ok"] == true && (!needsTests || closeRanTestGate(r)) {
 			green = append(green, r)
 		}
 	}

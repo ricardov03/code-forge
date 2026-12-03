@@ -238,3 +238,11 @@ no preliminary failed base build, implicit vet pass, or export build of the
 selected tip package. Inferred new variables may need dependency export data.
 Both entry points retain the shared classifier and stub contract; signed
 `proof red-green` keeps its existing runner and signed evidence lifecycle.
+
+Shipped pack assets below a `pack.yml` remain high tier, including test-shaped PHP templates. The Go revert proof includes them as sources and checks each asset alone at base (or absent when newly added). Only an assertion RED and restored-tip GREEN add that asset to `covers`; an unread asset stays unproven. The signed row records `sources` for this check. Go `_test.go` files remain runner tests.
+
+Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID`, missing proof and guard rows do not cover changed tests. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
+
+A late finding is resolved by a later signed `review.approved` row for the current content when the finding records a different content hash. The approval supplies the ruling evidence, provided no later review rejects those current bytes. An approval at the unchanged finding hash, an unsigned approval, or missing re-review leaves `late_unruled`; the sweep’s own approval does not clear its late nit.
+
+**Lane order (B1121).** Review, commit, then run `forge proof red-green <block> --run <r> --test <each new or changed _test.go>` while the block is open. Run the changed gates and close only after the signed rows exist. For an unproven Go test, close names the exact test file in its proof command. The maintainer script supports `lane-review.sh <worktree> <base> --proof-only --block <id>` with `CODE_FORGE_PROOF_RUN=<r>` and `CODE_FORGE=<binary>` before close; default combine review never reruns proof on a closed block.

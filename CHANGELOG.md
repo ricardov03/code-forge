@@ -24,6 +24,13 @@ waits on a second real consumer (plan §10.4, Q17).
 - Build each cf-redgreen package side once, prepare zero-value base stubs before compiling, and run selected names from those binaries without duplicate vet or selected-package export builds (B1111).
 
 - Serialize queued compiles under swap/compressor pressure, admit coders only after pressure clears, queue direct Go proof/test helpers, and vet only selected packages in this repository (B1109).
+- Collect lane proof after commit and before close, keep combine reviews from rerunning closed-block proof, and name each missing Go test’s exact proof command (B1121).
+
+- Resolve late findings on repaired content through a later signed approval of the current bytes, while retaining unchanged or unreviewed findings as close blockers (B1116).
+
+- Require consistent signed proof for changed Go tests across all blocks, ignore session telemetry for source tiers, and refuse skipped test gates for blocks owning Go tests (B1124).
+
+- Prove shipped pack templates with Go tests that fail when each asset is reverted or absent; leave unread assets unproven (B1117).
 
 - Prove new Go packages and APIs against zero-value base stubs in both proof tools; require assertion failures, record stub evidence, and let close accept the signed proof (B1103).
 - Include the selected Go test file in proven revert proof coverage so high-tier tests can pass the close proof gate (B1123).

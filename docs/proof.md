@@ -20,11 +20,21 @@ A proven Go `revert` row also covers the selected `--test` file; unproven Go row
 
 A Go test that already passes on the block base is signed as `guard: true`,
 `red: GUARD` after a passing tip run. It remains `proven: false`: a guard does
-not supply red→green coverage for changed high-tier source. Lane review runs
-these proofs with `CODE_FORGE_PROOF_RUN` set to the lane run id.
+not supply red→green coverage for changed high-tier source or changed Go tests.
+The pre-close lane proof step uses `CODE_FORGE_PROOF_RUN` as the lane run id.
 
 Run the lane proof/review step after the block commit and before `block close`:
 `proof red-green` requires an open block. A combine review after close cannot
 create missing signed proof; it must use proof collected before close or leave
-that lane blocked. This script deliberately refuses missing/open-block proof
-instead of reopening a block or changing its acceptance.
+that lane blocked. Use `lane-review.sh <worktree> <base> --proof-only --block <id>`
+with `CODE_FORGE_PROOF_RUN=<run>` and `CODE_FORGE=<binary>` before close. The
+default script mode performs the later combine review without rerunning proof;
+close and the lane ledger check enforce the previously collected signed rows.
+
+Shipped pack assets below a `pack.yml` remain high tier, including test-shaped PHP templates. The Go revert proof includes them as sources and checks each asset alone at base (or absent when newly added). Only an assertion RED and restored-tip GREEN add that asset to `covers`; an unread asset stays unproven. The signed row records `sources` for this check. Go `_test.go` files remain runner tests.
+
+Close requires signed proven Go RED/GREEN coverage for every changed `_test.go` file in the owned proof set, independent of the block id or review risk. The row must select that test file (an exact `::TestName` label also matches); a companion file cannot inherit its proof. `RED_INVALID`, missing proof and guard rows do not cover changed tests. Unsigned session telemetry does not set a source file’s tier. If a block owns Go tests, a green gate that skipped its test step, or omitted the step, cannot satisfy close, including when the test gate is disabled.
+
+A late finding is resolved by a later signed `review.approved` row for the current content when the finding records a different content hash. The approval supplies the ruling evidence, provided no later review rejects those current bytes. An approval at the unchanged finding hash, an unsigned approval, or missing re-review leaves `late_unruled`; the sweep’s own approval does not clear its late nit.
+
+For an unproven `_test.go` file, close names its exact command: `code-forge proof red-green <block> --run <run> --test <file>`. It uses the missing file even when the block’s test metadata is absent or lists another test first.
