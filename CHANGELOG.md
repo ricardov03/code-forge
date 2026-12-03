@@ -36,6 +36,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Resolve warnings after the low-risk cap and L3 patch through the existing agent-waiver judge, persisting refused warnings in the next-release backlog without waiving criticals (B1102).
+
 - Persist automatic found-work intake in the next-release backlog exactly once per fingerprint (B1089).
 
 - Cover helper-only Go test files through every same-package caller’s signed current-hash assertion, stub or repair proof, retaining unproven blockers for missing callers and files declaring tests (B1165).

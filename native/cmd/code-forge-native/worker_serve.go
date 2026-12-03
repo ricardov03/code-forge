@@ -110,6 +110,9 @@ func workerServePlan(home string, a workerServeArgs) (*worker.TicketRunner, map[
 		return nil, nil, nil, hWorkerShape, nil
 	}
 	runner := &worker.TicketRunner{Home: home, RunID: a.runID, RepoRoot: root, Slug: slug}
+	runner.ResolveWarnings = func(t worker.FixLoopTicket, r worker.FixLoopRequest, outcome ledger.Object) (ledger.Object, error) {
+		return apfResolveWarnings(home, a.runID, t, r, outcome)
+	}
 	runner.Found = func(block string, entries []ledger.Object) {
 		apfFoundReview(safeStderr, home, a.runID, block, entries)
 	}

@@ -281,6 +281,9 @@ needs an active run, except for a temporary config change.
 
 ## Found work: backlog by default, customer-breaking joins the run
 
+After a low-risk file exhausts its fix-round cap and its one L3 patch check, the worker asks the existing L3 agent-waiver judge about remaining warnings (B1102). The packet carries the warning and current file content. Agreement records a signed `review.waived` row with `by: agent`; refusal or an unavailable judge records found work in the next-release backlog, leaving that file stopped while the worker continues other tickets. Repeated tickets for the same content reuse that decision. Critical findings stay stopped without a waiver; no open findings means no judge session. Protected paths retain ordinary review. An active autopilot grant is required, and existing owner waiver-acknowledgement settings still apply.
+
+
 Scope is fixed (B921): a problem found while the run works goes to the backlog (the next release)
 by default; only a customer-breaking finding becomes a block of the same run. Record it either way
 with `code-forge autopilot found` (Go engine, B800):
