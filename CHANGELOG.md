@@ -37,6 +37,9 @@ waits on a second real consumer (plan §10.4, Q17).
 - Build context packs from scratch Go binaries using checkout metadata without requiring an installed launcher (B1144).
 
 - Preserve user config bytes during project init; require explicit `-g` to save user preferences and name each changed user key (B1131).
+- Include approved Go review results and approval rows in git-revert scans so modern runs record escaped reviewer misses, preserving legacy rows and repeat-scan deduplication (B1142).
+
+- Capture escaped-review drafts immediately after failed gates and git-revert outcomes using authenticated approval history, without requiring another review ticket (B1141).
 
 - Release completed lanes’ worker and internal serve after fifteen idle minutes; add `worker.idle_exit_minutes` with explicit hours-only fallback and preserve automatic ticket restart (B1108).
 

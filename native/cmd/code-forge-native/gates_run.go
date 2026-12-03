@@ -1000,6 +1000,7 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		if slug != "" && !cancelled && r.Get("skipped") != true && r.Get("ok") != true {
 			row := owner.Clone()
 			row.Set("event", "gate.red")
+			row.Set("ts", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
 			row.Set("gate", r.Get("gate"))
 			row.Set("code", r.Get("code"))
 			gatesAdd(&row, gatesScopeOf(r))
@@ -1016,6 +1017,9 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 			}
 			if e := appendRow(row); e != nil {
 				return failure(e)
+			}
+			if e := ledgerCaptureReviewDrafts(cwd, filepath.Join(home, ".code-forge", "ledger"), slug, row); e != nil {
+				gatesErrf("gates run: warning: reviewer drafts: %s\n", e)
 			}
 		}
 	}

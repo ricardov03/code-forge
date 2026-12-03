@@ -117,10 +117,16 @@ The bench dispatcher registers this lane's `runBenchMVP` at combine time using
 Reviewer recall observations count judge-confirmed findings a reviewer missed.
 The worker records `review.recall` rows before session summaries drop findings.
 `ledger outcome --scan-git` supplies reverted outcomes; statistics associate each
-with the latest preceding review of its file and block. Repeated observations
+with the latest preceding review of its file and block. The scan recognizes
+legacy `review.done`, Go `review.approved`, and Go `review.result` rows with
+`approved: true`; failed Go review results do not supply revert attribution. Repeated observations
 and repeated revert scans count once. A revert is an escaped-bug signal, not a
 claim that every change in that file was wrong. Schema failures remain unavailable.
 Recall collection alone does not change adaptive routing.
+Escaped-review drafts are captured immediately after a failed gate or a newly
+recorded git-revert outcome, without waiting for another review ticket. Historical
+approvals must authenticate against their run signer; drafts stay unscored in
+`bench/review/drafts/` until manually confirmed and promoted.
 
 The scored corpus is `bench/review/cases.json`: 24 cases across three difficulty
 levels, including two clean controls, a B1027 closed-book routing recreation,
