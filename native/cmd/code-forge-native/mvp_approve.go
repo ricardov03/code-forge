@@ -11,12 +11,12 @@ import (
 	"github.com/ricardov03/code-forge/native/mvp"
 )
 
-const mvpApproveUsage = "usage: code-forge mvp approve --run <r> --scope <mvp-scope.json>\n"
+const mvpApproveUsage = "usage: code-forge mvp approve --run <r> --scope <file>\n"
 
 func init() {
 	mvpSubs["approve"] = runMVPApprove
 	helpCommands = append(helpCommands, helpEntry{name: "mvp approve", owner: true, summary: "Approve an exact MVP scope and start its soft clock", options: []helpOption{{"--run <r>", "Active run"}, {"--scope <file>", "Scope JSON proposed by mvp cut"}}})
-	helpRefs["mvp approve"] = helpRef{when: "Owner approves the exact cut at a terminal after plan, hardening, architecture and design approval.", related: []string{"mvp cut", "autopilot start"}, examples: []helpRefExample{helpRefEx("none", "mvp approve --help")}}
+	helpRefs["mvp approve"] = helpRef{when: "Owner approves the exact cut at a terminal after plan, hardening, architecture and design approval.", related: []string{"mvp cut", "autopilot start"}, flags: map[string]string{"--scope": "Scope JSON proposed by mvp cut."}, examples: []helpRefExample{helpRefEx("none", "mvp approve --help")}}
 }
 func runMVPApprove(args []string) int {
 	fail := func(err error) int { fmt.Fprintln(safeStderr, "mvp approve:", err); return 1 }

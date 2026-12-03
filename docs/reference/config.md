@@ -10,6 +10,9 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 
 | Key | Type | Required | Default | Notes |
 |---|---|---|---|---|
+| `mvp` | object |  | — |  |
+| `mvp.report_hours` | number |  | `4` | > 0 |
+| `mvp.at_risk_factor` | number |  | `1.2` | > 0 |
 | `lane` | object |  | — |  |
 | `lane.max_blocks` | integer |  | `2` | min 1; Maximum distinct blocks frozen at lane start; --max-blocks overrides this value. |
 | `architecture` | object |  | — | Architecture decisions used by plan check and architect apply; brief runs skip the plan check. |

@@ -481,3 +481,18 @@ follow-up work in this wave (B1013).
 Run `code-forge run human-checks audit --run <r> [--json]` to check every signed autopilot clause pass. Status is `ok`, `changed`, or `missing`; the audit checks the proof and each recorded evidence file, resolving relative evidence paths next to the proof. It writes nothing and retains historical passes for audit. JSON returns `{run, passes}` with `status` and `evidence_audit` per pass.
 
 After stopping an active grant, the owner can run `code-forge run human-checks reopen --run <r> --block <id> [--clause C<n>] --note "<reason>" [--json]`. It needs an active run and terminal confirmation, has no `--yes`, and refuses under an active grant. Omit `--clause` to reopen all passed autopilot checks of that block. A signed `human_check.reopened` row names the revoked decision. An unlanded closed block becomes `awaiting_human_check`; a landed block stays closed, with an open check and the instruction to stop or fix the block. Either holds `run end` until addressed. Design approvals remain owner-only (`design:approve` stays denied).
+
+## Soft delivery target
+
+`autopilot start --run <r> --until-done --target <ISO-8601 with offset>
+--delegate L2 --allow close:routine` records an advisory delivery target.
+It continues after the target with unfinished blocks. A target uses an
+until-done grant without a hard `--until` or `--deadline`.
+
+For an approved MVP, pass `--mvp`: its signed scope supplies both target and
+planned In blocks. A different target or shorter block list refuses. Only the
+owner may drop scope. Status and the binnacle expose the clock, expected versus
+completed blocks, and a scope-at-risk proposal with Could blocks first.
+`mvp.report_hours` defaults to 4; `mvp.at_risk_factor` defaults to 1.2.
+Clock refresh catches up signed report intervals and records an overrun once,
+with remaining blocks and ETA. Refresh never changes the approved scope or grant.

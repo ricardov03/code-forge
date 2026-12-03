@@ -36,6 +36,9 @@ gates:
     invariants: scripts/inv.sh # old
 review:
   close_wait_s: 3 # short
+mvp:
+  report_hours: 4
+  at_risk_factor: 1.2
 `
 
 // b791Fixed is b791Old with only the invariants line gone.
@@ -188,6 +191,9 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 	_, repo := smallProject(t, "")
 	file := filepath.Join(repo, ".code-forge.yml")
 	for name, text := range texts {
+		// Keep this audit focused on its legacy shapes; MVP upgrades have
+		// their own missing-key and preservation checks in B845.
+		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
 		b791Write(t, file, text)
 		code, out, errText := runCaptured(t, "config", "fix")
 		if code != 0 && code != 1 {

@@ -160,6 +160,8 @@ var helpRefFlagMeanings = map[string]string{
 	"--transcript":              "Coder transcript file.",
 	"--until":                   "End time of the grant.",
 	"--until-done":              "Keep the grant until the blocks are done.",
+	"--target":                  "Soft delivery target; unfinished work continues past it.",
+	"--mvp":                     "Use the approved MVP scope and its soft delivery clock.",
 	"--usd":                     "Amount in USD.",
 	"--value":                   "New value, as JSON.",
 	"--verb":                    "Only errors of this verb.",

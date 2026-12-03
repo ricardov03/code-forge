@@ -24,6 +24,7 @@ import (
 	"github.com/ricardov03/code-forge/native/autopilot"
 	"github.com/ricardov03/code-forge/native/blockops"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
@@ -46,6 +47,8 @@ type Loop struct {
 	// quiet hands the worker to Node.
 	ApprovalsServed func(record ledger.Object, now time.Time) bool
 	CheckApprovals  func(now time.Time) (handOver bool, err error)
+	// PublishClock refreshes the host's delivery report after a clock tick.
+	PublishClock func(now time.Time) error
 
 	mu      sync.Mutex
 	handoff string
@@ -188,27 +191,31 @@ func (l *Loop) ExpiryCheck() error {
 		l.autopilotUnsupported(AutopilotApprovalsUnsupported)
 		return nil
 	}
+	clock, clockErr := mvp.RefreshClock(home, run, now)
+	if clockErr == nil && clock.Target != "" && l.PublishClock != nil {
+		clockErr = l.PublishClock(now)
+	}
 	if err := autopilot.ExpireAny(home, run, now); err != nil {
 		if errors.Is(err, autopilot.ErrUnsupported) {
 			l.autopilotUnsupported(AutopilotGrantUnsupported) // the record changed between the reads
-			return nil
+			return clockErr
 		}
 		if !autopilot.IsNoRun(err) {
-			return err
+			return errors.Join(err, clockErr)
 		}
 	}
 	if l.CheckApprovals == nil {
-		return nil
+		return clockErr
 	}
 	handOver, err := l.CheckApprovals(now)
 	if handOver {
 		l.autopilotUnsupported(AutopilotApprovalsUnsupported)
-		return nil
+		return clockErr
 	}
 	if err == nil {
 		l.autopilotServed()
 	}
-	return err
+	return errors.Join(err, clockErr)
 }
 
 // approvalsQuiet: no approval is active (checkApprovals has nothing to do).

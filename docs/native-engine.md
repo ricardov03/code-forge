@@ -1095,3 +1095,9 @@ run in Go and expose the embedded pack's deterministic selection.
 `mvp approve` runs in Go: owner terminal confirmation, signed plan/harden/design
 prerequisites, architecture validation and a frozen scope SHA/start/target.
 `autopilot start --mvp` validates the signed cut and approved In list (B844).
+
+MVP soft delivery clocks run in Go (B845): `autopilot start --target`, signed
+`mvp.report` intervals, leading `mvp.at_risk` proposals and non-stopping
+`mvp.overrun` rows. Block-close publication refreshes the burn line; worker ticks
+refresh clock state and binnacle files without a status read. Config init,
+schemas and the upgrade fixer support `mvp.report_hours` and `mvp.at_risk_factor`.

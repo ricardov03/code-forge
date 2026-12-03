@@ -127,3 +127,24 @@ with `autopilot start --run <r> --mvp --until-done --delegate L2
 --allow close:routine`. MVP dispatch checks current scope bytes against the signed
 SHA and uses exactly the approved In blocks. Scope edits or a different block
 list refuse; only the owner may authorize a scope change.
+
+## Soft delivery clock
+
+Approval starts an advisory clock. `autopilot start --mvp` takes the target
+from the signed approval. A non-MVP grant can use `--until-done --target <ISO>`.
+Targets require an until-done grant without a hard `--until` or `--deadline`.
+Passing the target never expires the grant or removes approved work.
+
+Block close updates the burn line: elapsed hours, expected blocks done,
+actual blocks done, remaining estimate and ETA. Worker ticks, status and binnacle
+refreshes publish one signed `mvp.report` per `mvp.report_hours` (default 4).
+Signed interval ids prevent duplicate reports after restart and catch up missed
+intervals. The binnacle includes the report history.
+
+When remaining estimated hours exceed remaining hours times
+`mvp.at_risk_factor` (default 1.2), `mvp.at_risk` puts the alert first in status
+and the binnacle. Its proposed drop list names Could blocks before Should
+blocks and excludes Must blocks. Only the owner can change approved scope;
+the clock never applies its proposal. At the target with work left,
+`mvp.overrun` records the remaining blocks and a new ETA once; work and periodic
+reports continue. See [the config example](../examples/mvp.yml).

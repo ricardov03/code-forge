@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/gitx"
@@ -222,6 +223,9 @@ func CloseDeferring(home, run, id string, closeRows []ledger.Object, deferral De
 	})
 	if err == nil && result.OK {
 		err = mvp.PublishFeatures(home, run)
+	}
+	if err == nil && result.OK {
+		_, err = mvp.RefreshClock(home, run, time.Now())
 	}
 	return result, err
 }
