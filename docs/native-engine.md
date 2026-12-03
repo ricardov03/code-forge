@@ -993,6 +993,17 @@ list; the functions that use it stay in `handover_log.go`. `.gitattributes` merg
 `handover_reasons.go` with `merge=union`, so two such appends land without a
 conflict (B510, B513).
 
+### Coder memory admission (B1182)
+
+Foreground and detached coder sessions wait while swap usage exceeds 80% or
+compressed memory exceeds 25% of RAM; this supplements `caps.coders`.
+The wait announces free bytes, swap/compressor usage, the required thresholds,
+elapsed time and its limit on stderr, then reports elapsed time and the reason
+if the wait expires. The limit is the session timeout (30 minutes by default).
+Reviewers and other roles skip coder admission. Session unit tests use an
+unexported resource probe with fixed healthy counters; admission tests replace
+it with fake pressure, so host load cannot stall fake-coder tests.
+
 ### Named Go block gates (B1009)
 
 `gates run --run <r> --block <id> --changed` runs tests declared in the block’s changed

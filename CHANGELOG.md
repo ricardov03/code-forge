@@ -50,6 +50,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Fixed
 
+- Isolate fake-coder session tests from host memory pressure and report coder memory waits, thresholds and timeout reasons on stderr (B1182).
+
 - Accept automatic merges of files from multiple signed closed blocks without claiming them for the closing run; retain checks for later edits and unsigned merge resolutions (B1180).
 
 - Reuse block close's base-aware proof evaluation in lane readiness so signed fixture proofs count and truly unproven files still block (B1177).
