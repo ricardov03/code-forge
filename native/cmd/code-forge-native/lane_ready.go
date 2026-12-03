@@ -109,13 +109,41 @@ func laneVerify(home, run string) (*laneVerified, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Use the same signed foreign ownership evidence as close/dry-run/settle.
+	changed, err := gitx.Run(top, "log", "--format=", "--name-only", "-z", lane.base+".."+lane.head)
+	if err != nil {
+		return nil, err
+	}
+	foreignFiles := []string{}
+	for _, file := range strings.Split(changed, "\x00") {
+		if file = strings.TrimSpace(file); file != "" && !gates.Has(foreignFiles, file) {
+			foreignFiles = append(foreignFiles, file)
+		}
+	}
+	accounted := gatecheck.ClosedChanges(home, top, lane.base, run, record, foreignFiles)
 	byID := map[string]*laneVerifiedBlock{}
 	for _, line := range strings.Split(strings.TrimSpace(commits), "\n") {
 		fields := strings.SplitN(line, "\t", 3)
 		if len(fields) != 3 {
 			return nil, fmt.Errorf("lane has no block commits")
 		}
+		changed, err := gitx.Run(top, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", fields[0])
+		if err != nil {
+			return nil, err
+		}
 		match := laneCommitID.FindStringSubmatch(fields[2])
+		// Foreign commits never count toward this run's block limit. Each
+		// path must still match committed signed closed work at HEAD.
+		if match == nil || blocks.Get(match[1]) == nil {
+			files := strings.Split(strings.TrimSuffix(changed, "\x00"), "\x00")
+			trusted := changed != ""
+			for _, file := range files {
+				trusted = trusted && accounted[file]
+			}
+			if trusted {
+				continue
+			}
+		}
 		if match == nil {
 			return nil, fmt.Errorf("commit %s has no block id", fields[0])
 		}
@@ -143,10 +171,6 @@ func laneVerify(home, run string) (*laneVerified, error) {
 		}
 		if len(strings.Fields(parents)) != 2 {
 			return nil, fmt.Errorf("lane block commits cannot be merges")
-		}
-		changed, err := gitx.Run(top, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", b.last)
-		if err != nil {
-			return nil, err
 		}
 		for _, file := range strings.Split(changed, "\x00") {
 			if file == "" {
