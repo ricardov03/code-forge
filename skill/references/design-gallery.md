@@ -48,8 +48,8 @@ Storage failure never prevents review or export. Exports use the shared
 no browser action writes an approval lock. Deep links accept
 `#screen=home&v=2&w=390&theme=dark`.
 
-B1064 browser tests use chromedp v0.10.0 and file fixtures only. Until the combine
-refreshes native/vendor, use `GOFLAGS='-trimpath -mod=mod'` for Go commands.
+B1064 browser tests use chromedp v0.10.0 and file fixtures only. native/vendor
+carries chromedp v0.10.0 (B1067), so Go commands need no `-mod=mod`.
 
 Import a review (B1065): `code-forge design review import session.json`, or
 `pbpaste | code-forge design review import -`. Import validates the version 1
