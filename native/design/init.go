@@ -10,7 +10,7 @@ import (
 
 const ScreenTemplate = `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Screen title</title><link rel="stylesheet" href="../../tokens/tokens.css">
+<title>Screen title</title><link rel="stylesheet" href="../tokens/tokens.css">
 <script>document.documentElement.dataset.theme = new URLSearchParams(location.hash.slice(1)).get('theme') || '';</script>
 <body><main><h1>Screen title</h1><p>Describe this screen.</p></main></body></html>
 `

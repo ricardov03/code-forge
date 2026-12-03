@@ -8,6 +8,8 @@ waits on a second real consumer (plan §10.4, Q17).
 
 ### Added
 
+- Check portable design links, reviewed versions, manifest coverage and transitive approval hashes; report scope approval and stale gallery inputs (B1062).
+
 - Initialize a portable design tree without overwriting files; discover versioned screens and directions with strict JSON contracts (B1061).
 
 - Add the optional Go memory module and deterministic local JSONL lesson store with `memory.enabled` and `memory list` (B1057).

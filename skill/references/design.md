@@ -9,8 +9,8 @@ assets, directions, screens and reviews directories. Repeating init creates only
 missing files and never replaces existing bytes. Symlink directories are refused.
 
 List full-scope screen ids in `design.json.scope` (an array of kebab-case strings).
-Copy the template to `screens/<screen>/v1.html`; its token link is relative to that
-location. Each screen has `screen.json`: title, optional group/widths, and
+Copy the template to `screens/<screen>/v1.html` and change its token link from
+`../tokens/tokens.css` to `../../tokens/tokens.css`. Each screen has `screen.json`: title, optional group/widths, and
 `versions: [{"file":"v1.html","tradeoff":"Why this version","answers":[]}]`.
 Directions use `directions/<id>/index.html` plus `direction.json` with title,
 tradeoff and optional model/brief. The three contracts live in
@@ -20,3 +20,38 @@ tradeoff and optional model/brief. The three contracts live in
 Screens may link shared tokens and assets inside `design/`. Keep reviewed versions
 unchanged and put feedback in the next numbered version. Review files and the
 approval outcome belong in `reviews/` and `outcome.json` respectively.
+
+## design check
+
+`code-forge design check [--json]` checks all HTML/CSS and each artboard's local
+dependency chain. Remote URLs, absolute paths, escapes outside `design/` and
+symlinks out are errors, including in CSS imports and image srcsets. Inline data
+URLs and fragment links are allowed. `SharedLinksAllowed` in `native/design/links.go`
+is the single shared-file policy switch. Missing dark rules produce a warning.
+
+Check also validates scope and manifest/file sync, immutable reviewed versions,
+every approved file hash, and gallery freshness. It exits 1 on any problem and 0
+when only warnings remain. The JSON has `ok`, `problems` and `warnings` arrays
+(entries have `code`, `file`, `message`) plus the status fields below.
+
+Review files use the gallery export contract. Reviewed HTML is compared with the
+Git commit that first added its review; an uncommitted review uses HEAD. Commit
+screen versions before importing reviews: an untracked version has no immutable
+baseline and fails check. This check writes no baselines or review metadata.
+
+Gallery builders call `design.InputHash` (all tree files except root index.html)
+and embed `<!-- code-forge-design-input-sha256:<hash> -->` in the generated page.
+A missing gallery is allowed until the first build; an existing one must match.
+
+## design status
+
+`code-forge design status [--json]` reports discovered `screens` (numeric version
+order), `directions`, problems, warnings and `inputHash`. Each screen has its ref,
+file, title, tradeoff, `approved`, `stale`, `lockHash` and `files` hashes. The lock
+includes the HTML and every transitively linked local file, including shared
+tokens and assets. Outcome paths are project-relative (`design/screens/...`).
+
+`allApproved` is true only for a nonempty scope with a valid owner-approved
+version for every screen and no check problems. An empty scope is false. Status
+returns 0 for inspection even when it reports problems; automation should inspect
+`allApproved` or use `check` for an exit-code gate.
