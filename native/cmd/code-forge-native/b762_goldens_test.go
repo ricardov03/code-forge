@@ -17,6 +17,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/ledger"
 )
 
 // B762: checked-in goldens for the init/proof parity tables. Each golden in
@@ -54,6 +56,20 @@ func b762ArgsCase(args []string) string {
 	return slug + "-" + hex.EncodeToString(sum[:4])
 }
 
+// b762Fixed are product constants that look like a version: the init
+// template's default MVP tag (mvp-1.0.0). b762Norm keeps them as they are, so
+// a release whose package version equals one of them (1.0.0) does not mask the
+// constant into <VERSION> (B1191).
+func b762Fixed(t *testing.T) []string {
+	t.Helper()
+	release, _ := initMVPDefaults().Get("release").(ledger.Object)
+	tag, _ := release.Get("tag").(string)
+	if tag == "" {
+		t.Fatal("init template: no mvp.release.tag default")
+	}
+	return []string{tag}
+}
+
 // b762Norm masks the package root and version (see the file comment).
 func b762Norm(t *testing.T, text string) string {
 	t.Helper()
@@ -67,7 +83,15 @@ func b762Norm(t *testing.T, text string) string {
 		t.Fatalf("package.json version: %v", err)
 	}
 	text = strings.ReplaceAll(text, repo, "<PKG>")
-	return strings.ReplaceAll(text, pkg.Version, "<VERSION>")
+	fixed := b762Fixed(t)
+	for i, c := range fixed {
+		text = strings.ReplaceAll(text, c, "\x00b762fixed"+strconv.Itoa(i)+"\x00")
+	}
+	text = strings.ReplaceAll(text, pkg.Version, "<VERSION>")
+	for i, c := range fixed {
+		text = strings.ReplaceAll(text, "\x00b762fixed"+strconv.Itoa(i)+"\x00", c)
+	}
+	return text
 }
 
 // b762JSON is a stable, readable JSON text (sorted map keys, no HTML escapes).
