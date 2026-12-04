@@ -13,7 +13,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
-- The release preflight, `code-forge release check`, the `land.require_ci: github` land gate and the `block open` base check accept a HEAD with no green CI run yet when every commit since a green-CI ancestor (at most 20 back) changes docs files only (`docs/` except `docs/reference/`, root `*.md`, `skill/**/*.md` except `skill/scripts/`; never testdata or fixtures); they print the green base and the files, so a docs-only fix no longer waits 20 minutes for CI (B1190).
+- The release preflight, `code-forge release check`, the `land.require_ci: github` land gate and the `block open` base check accept a HEAD with no green CI run yet when every commit since a green-CI ancestor (at most 20 back) changes docs files only (`docs/` except `docs/reference/`, root `*.md`, `skill/**/*.md` except `skill/scripts/`; never testdata or fixtures) and those files pass the docs checks CI runs (the no-project-names sweep, the `[Unreleased]` shape, no line added under a released version); they print the green base and the files, so a docs-only fix no longer waits 20 minutes for CI (B1190).
 - `code-forge hook install` waits up to 300 seconds for the staged review by default (was 60): field data puts the 90th percentile at 121 s per file, so short limits refused good commits. `docs/hook.md` documents `--max` (B1199).
 
 ### Fixed

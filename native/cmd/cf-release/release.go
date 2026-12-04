@@ -947,7 +947,7 @@ func (a *app) ciCheck(root string) (string, error) {
 	if gherr == nil && st == docsonly.None {
 		git := func(args ...string) (string, error) { return a.gitOk(root, args...) }
 		probe := func(sha string) (docsonly.State, string, error) { return a.ciState(root, sha) }
-		found := docsonly.Find(git, probe, head)
+		found := docsonly.FindChecked(git, probe, head, releasecheck.DocsChecks)
 		if found.Base != "" {
 			a.ok(found.Note("HEAD " + head))
 			return "", nil

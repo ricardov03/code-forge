@@ -342,8 +342,14 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    `skill/scripts/`. A path with a `testdata`, `fixtures`, `__fixtures__`, `__snapshots__`,
    `golden`, `goldens`, `vendor` or `node_modules` folder is never a docs file, and neither is
    anything else (code, tests, `scripts/`, workflows, `package.json`, `native/` with its embedded
-   `.md` files). One such file, a red HEAD run, a red base, or no green base within 20 commits
-   keeps the old rule; the refusal then adds `; not docs-only: <why>`. `code-forge release check`,
+   `.md` files). Before it accepts, the gate runs the docs checks CI runs on those files: the
+   B690b no-project-names sweep (the same matcher as the CI test), and for `CHANGELOG.md` the
+   B785 `[Unreleased]` shape and the B516 rule of `changelog-check.py` (no line added under a
+   released version since the base). The generated-doc checks need no run: `docs/reference/` is
+   never docs-only, and its generators read only code and the schema. One non-docs file, a
+   failing docs check (`; not docs-only: a docs check CI runs fails: <the check's message>`), a
+   red HEAD run, a red base, or no green base within 20 commits keeps the old rule; the refusal
+   then adds `; not docs-only: <why>`. `code-forge release check`,
    `block land` with `land.require_ci: github` and the `block open` base check (B920) use the
    same rule.
    Nothing is written or tagged. After the version edits it builds the four native targets with
