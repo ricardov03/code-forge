@@ -1,6 +1,6 @@
 # Hands-off land wave (owner 2026-11-19): common rules for B795–B800
 Owner goal: "I need you fully autonomous when you get approval to finish work. All A problems should be closed in a single release."
-Read plans/tools/forge/p4/context.md first. Go only. Tests check behaviour, never source text. Red→green.
+Read plans/tools/forge/p4/context.md first (its "1.0.0 tools and rules" section wins over older steps here). Go only. Tests check behaviour, never source text. Red→green.
 
 Hard rules (a break stops the block):
 - NEVER move or write refs/heads/main: no `git branch -f main`, no `git fetch ...:main`, no update-ref, no checkout of main in the main tree. Use FETCH_HEAD.

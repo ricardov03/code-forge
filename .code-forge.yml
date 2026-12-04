@@ -35,6 +35,11 @@ review:
       level: L2
       provider: anthropic
       model: claude-opus-5-5
+  machine_parallel: 4
+  # 1.0.0 (B1075): reviewer routing by measured speed x benchmark recall (owner 2026-10-31
+  # "pick reviewer by performance and accuracy"). No effect until a `bench review` result exists.
+  adaptive:
+    use_bench: true
 engine: auto
 harnesses:
   - claude
@@ -86,3 +91,6 @@ land:
 known_extra:
   openai:
     - gpt-6.1-sol
+mvp:
+  report_hours: 4
+  at_risk_factor: 1.2
