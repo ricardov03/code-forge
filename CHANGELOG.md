@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-04
+
 ### Added
 
 - Ship `examples/recommended.yml`, the recommended config with a comment on each setting and every 1.0.0 setting added since 0.26 at its default; opt-in keys are commented out (B1192).
