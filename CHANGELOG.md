@@ -17,6 +17,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- `review-file`, `run start --add-worker` and `--reattach` no longer stop the worker they just started when one `ps` probe fails under load (it said "worker pid N is not running" and the next coder started a second worker): the pin uses the start time the live worker announced (B1194).
 - The pre-commit hook (`review --staged`) no longer refuses every commit when `context.rules` or `context.lessons` names a git-ignored file: the review copies those files from the main tree into its snapshot, their bytes join the staged cache key, and a missing one prints `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196).
 - The pre-commit hook no longer fails every commit with exit 127 after code-forge moves (an npm or nvm reinstall): it falls back to `code-forge` on `PATH`, or refuses with the old path and `Run: code-forge hook install` (B1197).
 
