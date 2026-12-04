@@ -3,11 +3,12 @@ package worker
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B507: testdata/b507_node_worker_error.golden is what Node's createWorker
@@ -187,7 +188,7 @@ func TestB507TreeCodes(t *testing.T) {
 
 func b507Git(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 	if out, err := cmd.CombinedOutput(); err != nil {

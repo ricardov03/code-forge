@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 const b799FakeGh = `#!/bin/sh
@@ -123,7 +125,7 @@ func (f *b799Fixture) git(args ...string) string { return f.gitIn(f.repo, args..
 
 func (f *b799Fixture) gitIn(dir string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

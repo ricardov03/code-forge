@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -20,6 +19,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/queue"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -41,7 +41,7 @@ func newCloseReviewFixture(t *testing.T, count int, projectConfig ...string) *cl
 	t.Setenv("CODE_FORGE_NODE", "/nonexistent")
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = f.top
 		data, err := cmd.CombinedOutput()
 		if err != nil {

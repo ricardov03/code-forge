@@ -2,12 +2,12 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // smallProject is a temp HOME and a git repository holding config, entered
@@ -22,7 +22,7 @@ func smallProject(t *testing.T, config string) (home, repo string) {
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", repo)
+	git := testexec.Command(t, "git", "init", "-q", repo)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

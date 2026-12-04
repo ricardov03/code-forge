@@ -14,6 +14,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/humanask"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B453 child: BLOCK_HV_ASK sets the terminal seam (notty, yes, no); the
@@ -50,7 +51,7 @@ type hvFixture struct {
 func newHVFixture(t *testing.T, block map[string]any, extra map[string]any) *hvFixture {
 	t.Helper()
 	f := &hvFixture{t: t, home: t.TempDir(), workspace: t.TempDir(), key: bytes.Repeat([]byte{7}, 32)}
-	if out, err := exec.Command("git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, "git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
 	f.dir = filepath.Join(f.home, ".code-forge", "runs")
@@ -152,7 +153,7 @@ func (f *hvFixture) runLogged(test, ask, args string) hvResult {
 func (f *hvFixture) runEnv(test, ask, args, logEnv string) hvResult {
 	f.t.Helper()
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(f.t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "BLOCK_HV_CHILD=1", "BLOCK_HV_ASK="+ask, "BLOCK_HV_ASKED="+asked, "BLOCK_HV_ARGS="+args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_HANDOVER_LOG=0", logEnv)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr

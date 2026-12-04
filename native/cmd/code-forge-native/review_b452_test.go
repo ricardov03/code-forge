@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b452EnqueueFixture is a repository with a live worker for run r-test and a
@@ -40,7 +40,7 @@ func b452EnqueueFixture(t *testing.T, worktree func(repo string) string) (repo, 
 
 func b452Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	git := exec.Command("git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
+	git := testexec.Command(t, "git", append([]string{"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false"}, args...)...)
 	git.Dir, git.Env = dir, gitx.ChildEnv()
 	out, err := git.CombinedOutput()
 	if err != nil {

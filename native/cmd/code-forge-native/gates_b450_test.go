@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B450: every gates run form runs in Go. Each former Node handover case runs
@@ -55,7 +56,7 @@ func (f b450Fixture) write(name, body string, mode os.FileMode) {
 
 func (f b450Fixture) git(args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir = f.repo
 	cmd.Env = gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()
@@ -72,7 +73,7 @@ func (f b450Fixture) call(env []string, args ...string) (int, string, string) {
 	encoded, _ := json.Marshal(args)
 	exe, err := os.Executable()
 	f.must(err)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(f.t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	base := []string{}
 	for _, kv := range envWithoutGit() {

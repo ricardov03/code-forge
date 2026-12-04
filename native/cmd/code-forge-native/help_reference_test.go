@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/diskguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B801: every command in the help table has a reference (when to use it,
@@ -142,7 +143,7 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 	// The binary finds its package root at native/bin/<target>/../../..;
 	// the package files are links to this checkout.
 	s.bin = filepath.Join(s.pkg, "native", "bin", "test", "code-forge-native")
-	build := exec.Command("go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", s.bin, ".")
+	build := testexec.Slow(t, "go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", s.bin, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if text, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, text)
@@ -245,7 +246,7 @@ func helpRefWrite(t *testing.T, path, text string, mode os.FileMode) {
 
 func (s *helpRefSandbox) git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir, cmd.Env = dir, s.env
 	out, err := cmd.CombinedOutput()
 	if err != nil {

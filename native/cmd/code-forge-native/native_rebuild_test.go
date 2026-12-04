@@ -13,6 +13,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b408Fixture is a code-forge-shaped repo (native/go.mod and
@@ -97,7 +98,7 @@ func (f *b408Fixture) env() []string {
 
 func (f *b408Fixture) git(dir string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = f.env()
 	out, err := cmd.CombinedOutput()
@@ -130,7 +131,7 @@ func (f *b408Fixture) call(extra []string, args ...string) (code int, stdout, st
 		f.t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(f.t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(f.env(), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NODE="+f.fakeNode,
 		"CF_B408_LOG="+f.log, "CF_B408_TREE="+f.tree, "PATH="+f.goDir+string(os.PathListSeparator)+os.Getenv("PATH"), "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
