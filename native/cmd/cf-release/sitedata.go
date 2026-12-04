@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/ricardov03/code-forge/native/runstatus"
 )
 
 const siteDataUsage = "usage: cf-release site-data --tag <vX.Y.Z> [--out <file>] [--ledger-dir <dir>]"
@@ -299,16 +296,6 @@ func sdParseRow(line string) (any, error) {
 	return v, nil
 }
 
-// sdRound2 is Math.round(n * 100) / 100.
-func sdRound2(n float64) float64 {
-	x := float64(n * 100)
-	floor := math.Floor(x)
-	if x-floor >= .5 {
-		floor++
-	}
-	return floor / 100
-}
-
 func sdProof(dir, date string) (*jsObject, error) {
 	bad := errors.New("cannot read ledger directory " + dir)
 	st, err := os.Stat(dir)
@@ -362,7 +349,6 @@ func sdProof(dir, date string) (*jsObject, error) {
 	}
 	runs := map[string]bool{}
 	blocks := map[[2]string]bool{}
-	sum := 0.0
 	for _, row := range rows {
 		run, _ := row["run"].(string)
 		if run != "" {
@@ -372,17 +358,11 @@ func sdProof(dir, date string) (*jsObject, error) {
 		if row["event"] == "block.close" && row["status"] == "complete" && run != "" && block != "" {
 			blocks[[2]string{run, block}] = true
 		}
-		// buildSpend(rows).total.usd: spend rows, never shadow; an unknown price counts 0.
-		if (row["event"] == "session" || row["event"] == "session.background") && row["source"] != "shadow" {
-			if cost, known := runstatus.RowUSD(row); known {
-				sum += cost
-			}
-		}
 	}
 	proof := &jsObject{vals: map[string]any{}}
 	proof.set("runs", jsNum(len(runs)))
 	proof.set("blocks", jsNum(len(blocks)))
-	proof.set("spend", jsNum(sdRound2(runstatus.RoundUSD(sum))))
+	// B1205: the site shows no money (owner 2026-12-04), so proof has no spend total.
 	proof.set("date", date)
 	sdpSamples(proof, rows)
 	return proof, nil

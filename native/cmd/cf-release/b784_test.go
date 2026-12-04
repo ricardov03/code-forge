@@ -50,11 +50,11 @@ func TestB784RunSamplesPickLatestEndedRun(t *testing.T) {
 	rows = append(rows, b784Run("r-one-a", "2026-11-03T00:00:00Z", "2026-11-03T00:10:00Z", []string{"B13"}, "1")...)
 	rows = append(rows, b784Run("r-one-b", "2026-11-04T10:00:00Z", "2026-11-04T10:13:19.900Z", []string{"B14"}, "1.72")...)
 	proof, _ := b784Proof(t, rows...)
-	want := b784Want(t, `{"run":"r-new3","date":"2026-10-20","wall_ms":4726000,"wall":"1h 18m 46s","usd":11.9205,"closed":3,"stopped":1}`)
+	want := b784Want(t, `{"run":"r-new3","date":"2026-10-20","wall_ms":4726000,"wall":"1h 18m 46s","closed":3,"stopped":1}`)
 	if !reflect.DeepEqual(proof["overnight"], want) {
 		t.Errorf("overnight %v\nwant %v", proof["overnight"], want)
 	}
-	want = b784Want(t, `{"run":"r-one-b","date":"2026-11-04","wall_ms":799900,"wall":"13m 19s","usd":1.72,"closed":1,"stopped":0}`)
+	want = b784Want(t, `{"run":"r-one-b","date":"2026-11-04","wall_ms":799900,"wall":"13m 19s","closed":1,"stopped":0}`)
 	if !reflect.DeepEqual(proof["single"], want) {
 		t.Errorf("single %v\nwant %v", proof["single"], want)
 	}
@@ -86,7 +86,7 @@ func TestB784StoppedBlockIsLatestStillStopped(t *testing.T) {
 		`{"event":"session","run":"r-d","block":"/Users/x/B9","usd":1,"ts":"2026-11-03T00:01:00Z"}`,
 		`{"event":"block.stop","run":"r-d","block":"/Users/x/B9","ts":"2026-11-03T00:05:00Z"}`,
 	)
-	want := b784Want(t, `{"run":"r-a","block":"B147","date":"2026-10-20","wall_ms":2351000,"wall":"39m 11s","usd":3.2928}`)
+	want := b784Want(t, `{"run":"r-a","block":"B147","date":"2026-10-20","wall_ms":2351000,"wall":"39m 11s"}`)
 	if !reflect.DeepEqual(proof["stopped"], want) {
 		t.Errorf("stopped %v\nwant %v", proof["stopped"], want)
 	}
@@ -151,12 +151,12 @@ func TestB784MissingSamplesAreNull(t *testing.T) {
 		`{"event":"run.start","run":"r-a","ts":"2026-10-10T00:00:00Z"}`,
 		`{"event":"session","run":"r-a","usd":2}`,
 	)
-	want := map[string]any{"runs": 1.0, "blocks": 0.0, "spend": 2.0, "date": "2026-11-06",
+	want := map[string]any{"runs": 1.0, "blocks": 0.0, "date": "2026-11-06",
 		"overnight": nil, "single": nil, "stopped": nil, "finding": nil, "gate": nil}
 	if !reflect.DeepEqual(proof, want) {
 		t.Errorf("proof %v\nwant %v", proof, want)
 	}
-	wantEnd := "  \"proof\": {\n    \"runs\": 1,\n    \"blocks\": 0,\n    \"spend\": 2,\n    \"date\": \"2026-11-06\",\n" +
+	wantEnd := "  \"proof\": {\n    \"runs\": 1,\n    \"blocks\": 0,\n    \"date\": \"2026-11-06\",\n" +
 		"    \"overnight\": null,\n    \"single\": null,\n    \"stopped\": null,\n    \"finding\": null,\n    \"gate\": null\n  }\n}\n"
 	if !strings.HasSuffix(text, wantEnd) {
 		t.Errorf("proof keys or order:\n%s", text[strings.Index(text, "\"proof\""):])

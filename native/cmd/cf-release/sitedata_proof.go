@@ -4,6 +4,7 @@ package main
 // docs/releasing.md). Every value is a count, a sum, a time or a short id that the ledger holds;
 // a sample with no matching rows is null and the page hides its card. No path, file name, prompt,
 // model or free text leaves the ledger: ids must match sdpIDRe, everything else is a number.
+// No money leaves it either (B1205): spend only picks the stopped sample, it is never written.
 
 import (
 	"math"
@@ -64,7 +65,6 @@ type sdpRun struct {
 	start, end              float64
 	hasStart, hasEnd, first bool
 	firstTS                 float64
-	usd                     float64
 	closed                  map[string]bool
 	stopped                 map[string]bool
 }
@@ -155,11 +155,6 @@ func sdpSamples(proof *jsObject, rows []map[string]any) {
 			}
 			if event == "run.end" {
 				r.hasEnd, r.end = true, ts
-			}
-		}
-		if sdpIsSpend(row) {
-			if cost, known := runstatus.RowUSD(row); known {
-				r.usd += cost
 			}
 		}
 		blockID, blockOK := row["block"].(string)
@@ -294,7 +289,7 @@ func sdpSamples(proof *jsObject, rows []map[string]any) {
 		}
 		wall := pick.end - pickStart
 		return sdpObj("run", pick.id, "date", sdpDate(pickStart), "wall_ms", jsNum(wall), "wall", sdpDuration(wall),
-			"usd", jsNum(runstatus.RoundUSD(pick.usd)), "closed", jsNum(len(pick.closed)), "stopped", jsNum(len(pick.stopped)))
+			"closed", jsNum(len(pick.closed)), "stopped", jsNum(len(pick.stopped)))
 	}
 	// overnight: 3 or more closed blocks within one night (12 hours at most); runs that stay
 	// open for days are not a batch. single: exactly one closed block and none stopped.
@@ -302,7 +297,7 @@ func sdpSamples(proof *jsObject, rows []map[string]any) {
 	proof.set("single", runSample(func(r *sdpRun, _ float64) bool { return len(r.closed) == 1 && len(r.stopped) == 0 }))
 
 	// Stopped block: its last state is block.stop, with a dispatch before the stop and spend
-	// recorded against it (the card shows that cost is kept when a block stops).
+	// recorded against it (a block that did real work); the spend itself is not written (B1205).
 	var stopped *sdpBlock
 	for _, b := range blockOrder {
 		if !b.isStopped || !b.hasDispatch || b.stop < b.dispatch || runstatus.RoundUSD(b.usd) <= 0 {
@@ -323,7 +318,7 @@ func sdpSamples(proof *jsObject, rows []map[string]any) {
 	} else {
 		wall := stopped.stop - stopped.dispatch
 		proof.set("stopped", sdpObj("run", stopped.run, "block", stopped.block, "date", sdpDate(stopped.stop),
-			"wall_ms", jsNum(wall), "wall", sdpDuration(wall), "usd", jsNum(runstatus.RoundUSD(stopped.usd))))
+			"wall_ms", jsNum(wall), "wall", sdpDuration(wall)))
 	}
 
 	if finding == nil {
