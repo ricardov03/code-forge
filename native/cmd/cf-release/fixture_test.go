@@ -95,6 +95,20 @@ exit 9
 const fakeGh = `#!/bin/sh
 echo "$(pwd) gh $*" >> "$FAKE_LOG"
 head=$(git rev-parse HEAD)
+# B1190: FAKE_GH_SHAS names a file of "<sha> <green|red|pending>" lines; the run list of a sha
+# that is not in it is empty.
+if [ -n "$FAKE_GH_SHAS" ]; then
+  sha=""; prev=""
+  for a in "$@"; do [ "$prev" = --commit ] && sha=$a; prev=$a; done
+  st=$(grep "^$sha " "$FAKE_GH_SHAS" | cut -d' ' -f2)
+  case "$st" in
+  green) printf '[{"headSha":"%s","status":"completed","conclusion":"success"}]\n' "$sha" ;;
+  red) printf '[{"headSha":"%s","status":"completed","conclusion":"failure"}]\n' "$sha" ;;
+  pending) printf '[{"headSha":"%s","status":"in_progress","conclusion":null}]\n' "$sha" ;;
+  *) echo '[]' ;;
+  esac
+  exit 0
+fi
 case "$FAKE_GH" in
 ''|green) printf '[{"headSha":"%s","status":"completed","conclusion":"success"}]\n' "$head" ;;
 red) printf '[{"headSha":"%s","status":"completed","conclusion":"failure"}]\n' "$head" ;;

@@ -235,9 +235,17 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 	var runs []ciRun
 	var running []string
 	var red []ciRun
+	docsChecked := false
 	for {
 		var gherr string
 		runs, running, red, gherr = landCIPoll(land, main, sha)
+		// B1190: a docs-only tip on a green ancestor lands with no CI wait.
+		if gherr == "" && !docsChecked && len(red) == 0 && (len(runs) == 0 || len(running) > 0) {
+			docsChecked = true
+			if note, ok := landCIDocsOnly(land, main, sha, "tip"); ok {
+				return []string{note}, "", ""
+			}
+		}
 		waiting := ""
 		switch {
 		case gherr != "":

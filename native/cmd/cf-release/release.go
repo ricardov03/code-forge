@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/docsonly"
 	"github.com/ricardov03/code-forge/native/releaseaudit"
 	"github.com/ricardov03/code-forge/native/releasecheck"
 )
@@ -925,51 +926,72 @@ func releaseOptionalPins(root string) map[string]string {
 // suite and typecheck are gone with Node), so a completed, successful run of HEAD stands for those
 // checks; the laptop runs no suite. It returns one line that
 // names HEAD and the run state when the run is missing, running or not green.
+//
+// B1190: a HEAD with no run yet (or a run still going) passes when every commit since the nearest
+// ancestor with a green CI run changes docs files only (docsonly.IsDocsPath); the green base and
+// the docs files are printed. A red HEAD, a red base or any other file keeps the old refusal.
 func (a *app) ciCheck(root string) (string, error) {
 	headOut, err := a.gitOk(root, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
 	}
 	head := jsTrim(headOut)
-	ci := runCmd(root, 60*time.Second, "gh", "run", "list", "--commit", head, "--workflow", "CI", "--limit", "1",
+	st, state, gherr := a.ciState(root, head)
+	if gherr != nil {
+		state = gherr.Error()
+	}
+	if gherr == nil && st == docsonly.Green {
+		a.ok("CI for HEAD " + head + ": completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)")
+		return "", nil
+	}
+	if gherr == nil && st == docsonly.None {
+		git := func(args ...string) (string, error) { return a.gitOk(root, args...) }
+		probe := func(sha string) (docsonly.State, string, error) { return a.ciState(root, sha) }
+		found := docsonly.Find(git, probe, head)
+		if found.Base != "" {
+			a.ok(found.Note("HEAD " + head))
+			return "", nil
+		}
+		state += "; not docs-only: " + found.Refusal
+	}
+	return "CI for HEAD " + head + " is not green: " + state + "; push HEAD and wait for a green CI run", nil
+}
+
+// ciState reads the latest CI workflow run of sha: Green, Red, or None (no run, or still running)
+// with the state text; err when gh cannot answer.
+func (a *app) ciState(root, sha string) (docsonly.State, string, error) {
+	ci := runCmd(root, 60*time.Second, "gh", "run", "list", "--commit", sha, "--workflow", "CI", "--limit", "1",
 		"--json", "headSha,status,conclusion")
-	state := ""
 	switch {
 	case ci.failed():
-		state = "gh run list could not run (" + ci.errMsg + ")"
+		return docsonly.None, "", errors.New("gh run list could not run (" + ci.errMsg + ")")
 	case ci.code != 0:
-		state = fmt.Sprintf("gh run list failed (exit %d): %s", ci.code, firstLine(jsTrim(or(ci.stderr, ci.stdout, "no output"))))
-	default:
-		runs, perr := jsParse(ci.stdout)
-		arr, isArr := runs.([]any)
-		switch {
-		case perr != nil || !isArr:
-			state = "gh run list printed no JSON list"
-		case len(arr) == 0:
-			state = "no CI run"
-		default:
-			o, isObj := arr[0].(*jsObject)
-			if !isObj {
-				o = &jsObject{vals: map[string]any{}}
-			}
-			sha, shaOK := o.get("headSha")
-			st, stOK := o.get("status")
-			concl, conclOK := o.get("conclusion")
-			switch {
-			case sha != head:
-				state = "no CI run (the latest run is for " + jsTemplate(sha, shaOK) + ")"
-			case st != "completed":
-				state = "run status " + jsTemplate(st, stOK)
-			case concl != "success":
-				state = "run completed with conclusion " + jsTemplate(concl, conclOK)
-			}
-		}
+		return docsonly.None, "", fmt.Errorf("gh run list failed (exit %d): %s", ci.code, firstLine(jsTrim(or(ci.stderr, ci.stdout, "no output"))))
 	}
-	if state != "" {
-		return "CI for HEAD " + head + " is not green: " + state + "; push HEAD and wait for a green CI run", nil
+	runs, perr := jsParse(ci.stdout)
+	arr, isArr := runs.([]any)
+	switch {
+	case perr != nil || !isArr:
+		return docsonly.None, "", errors.New("gh run list printed no JSON list")
+	case len(arr) == 0:
+		return docsonly.None, "no CI run", nil
 	}
-	a.ok("CI for HEAD " + head + ": completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)")
-	return "", nil
+	o, isObj := arr[0].(*jsObject)
+	if !isObj {
+		o = &jsObject{vals: map[string]any{}}
+	}
+	headSha, shaOK := o.get("headSha")
+	st, stOK := o.get("status")
+	concl, conclOK := o.get("conclusion")
+	switch {
+	case headSha != sha:
+		return docsonly.None, "no CI run (the latest run is for " + jsTemplate(headSha, shaOK) + ")", nil
+	case st != "completed":
+		return docsonly.None, "run status " + jsTemplate(st, stOK), nil
+	case concl != "success":
+		return docsonly.Red, "run completed with conclusion " + jsTemplate(concl, conclOK), nil
+	}
+	return docsonly.Green, "completed, success", nil
 }
 
 func jsTruthy(v any) bool {

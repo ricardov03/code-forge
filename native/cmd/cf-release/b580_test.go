@@ -178,7 +178,13 @@ func TestB580ReleaseNeedsGreenCI(t *testing.T) {
 			head := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD"))
 			before := f.state()
 			r := b580Run(f, map[string]string{"FAKE_GH": c.gh}, 0, "release", "patch", "--date", date)
-			want := "\nFAILED: CI for HEAD " + head + " is not green: " + c.state + "; push HEAD and wait for a green CI run\n" +
+			state := c.state
+			if c.gh != "red" && c.gh != "fail" {
+				// B1190: a HEAD with no green run looks for a docs-only path to a green base first
+				root := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD^"))
+				state += "; not docs-only: reached the first commit " + root[:12] + " with no green CI run"
+			}
+			want := "\nFAILED: CI for HEAD " + head + " is not green: " + state + "; push HEAD and wait for a green CI run\n" +
 				"rolled back 0 files; nothing was committed or tagged\n"
 			if r.code != 1 || r.stderr != want {
 				t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
