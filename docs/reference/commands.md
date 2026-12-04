@@ -4799,7 +4799,7 @@ Prints one JSON line: an array of objects with these keys.
 Manage local commit review hooks
 
 ```text
-usage: code-forge hook install [--force] [--max <seconds>]
+usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
        code-forge hook check-changelog
 ```
 
@@ -4900,7 +4900,7 @@ Options:
 Install staged review before human commits
 
 ```text
-usage: code-forge hook install [--force] [--max <seconds>]
+usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
        code-forge hook check-changelog
 ```
 
@@ -4914,6 +4914,7 @@ Install from the repository checkout; foreign hooks require explicit replacement
 |---|---|---|---|
 | `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
 | `--max <seconds>` | number | 60 | Review wait in seconds; default 60. Timeout refuses the commit. |
+| `--changelog-only` | bool | off | Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max. |
 
 #### Examples
 

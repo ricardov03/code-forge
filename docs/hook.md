@@ -15,6 +15,10 @@ first entry under its original heading, remove the second entry, then run
 unstaged edits and released history are excluded. Partial commits use Git's
 temporary index for the intended commit (B1151).
 
+`code-forge hook install --changelog-only` installs only this check: no staged
+review, no model and no cost. It cannot be combined with `--max`; a later plain
+`hook install` turns the review back on (B1198).
+
 The hook then runs `code-forge review --staged --max 60`.
 It uses the current project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;

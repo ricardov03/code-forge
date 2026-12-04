@@ -6123,7 +6123,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds>]\n       code-forge hook check-changelog",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook check-changelog",
       "flags": [],
       "examples": [
         {
@@ -6194,7 +6194,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds>]\n       code-forge hook check-changelog",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook check-changelog",
       "flags": [
         {
           "name": "--force",
@@ -6209,6 +6209,13 @@
           "type": "number",
           "default": "60",
           "meaning": "Review wait in seconds; default 60. Timeout refuses the commit."
+        },
+        {
+          "name": "--changelog-only",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max."
         }
       ],
       "examples": [

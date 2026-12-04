@@ -8,6 +8,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Added
 
 - Ship `examples/recommended.yml`, the recommended config with a comment on each setting and every 1.0.0 setting added since 0.26 at its default; opt-in keys are commented out (B1192).
+- `code-forge hook install --changelog-only` installs a pre-commit that runs only the staged changelog block-id check, with no staged review (B1198).
 - `code-forge init` writes `land.after: []`, `land.max_file_mb: 5` and `land.min_free_gb: 15`; a value already in the config stays (B1193).
 
 ### Fixed
