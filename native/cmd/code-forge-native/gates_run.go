@@ -469,6 +469,14 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 		n, _ := gatesNumber(v)
 		p.Rerun = n != 0
 	}
+	// B1211: the block's base commit names its own tests; one of them that
+	// passes only on a rerun is red, not a WARN.
+	if o.run != "" {
+		p.OwnBase, _ = block.Get("base_sha").(string)
+		if wt := gatesObj(block.Get("worktree")); wt.Get("base_sha") != nil {
+			p.OwnBase, _ = wt.Get("base_sha").(string)
+		}
+	}
 	kind, _ := gatesKind(block)
 	// A kind list that is not an array, and a kind Node does not know, are
 	// left alone as in Node; its non-string names never match a gate.

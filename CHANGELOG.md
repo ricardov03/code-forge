@@ -15,6 +15,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- A test that fails and then passes on the gate's rerun no longer turns the gate green when it is one of the block's own tests (a test file changed or added since the block's base commit): the gate is red with `reason: flaky-own-test`, names the test as flaky and writes a `test.flaky_own` row, so the block fixes it or proves it stable; flaky tests outside the block's change keep the WARN and finding (B1211).
 - The release preflight, `code-forge release check`, the `land.require_ci: github` land gate and the `block open` base check accept a HEAD with no green CI run yet when every commit since a green-CI ancestor (at most 20 back) changes docs files only (`docs/` except `docs/reference/`, root `*.md`, `skill/**/*.md` except `skill/scripts/`; never testdata or fixtures) and those files pass the docs checks CI runs (the no-project-names sweep, the `[Unreleased]` shape, no line added under a released version); they print the green base and the files, so a docs-only fix no longer waits 20 minutes for CI (B1190).
 - `cf-release site-data` (run by `npm run release:site`) no longer writes money to the site data: the proof section drops the `spend` total and the `usd` field of the `overnight`, `single` and `stopped` samples; runs, blocks, times and counts stay (B1205).
 

@@ -942,6 +942,19 @@ prints `gates: N flaky tests in run <run> (<package.Test>, ...), more than 3: th
 writes a `test.flaky_limit` row `{tests, max}` and adds `flaky_limit` to its JSON. In `block land`
 the block's gate fails with the same text. A later gate with no flaky test is not affected.
 
+## Flaky own tests are red (B1211)
+
+A test that passes only on a rerun is red, not a WARN, when it is one of the block's own tests.
+The block's own tests are the test files in its diff against its base commit (`base_sha`, the
+worktree's when it has one), committed or untracked: a Go test is own when a changed `_test.go`
+file of the failed package declares it as a top-level function; a rerun test file (node, pest) is
+own when it is one of the changed files. The gate is red (`allOk: false`, exit 1) with
+`reason: flaky-own-test`, `flaky_own: [names]` and a `message`, prints
+`gates: flaky test <name> (<pkgs>) is in the block's own changed tests: it failed, then passed on rerun; the gate is red. Fix the test, or prove it stable, before the block lands (B1211)`
+and writes a `test.flaky_own` row `{test, packages, gate}`. No `test.flaky` row or finding is
+written for it. A flaky test outside the block's change keeps B798: green, WARN, finding. A block
+with no base commit keeps B798 for every test. `block land` batches use the same rule.
+
 ## Land fast checks (B964)
 
 `block land` (batch and the single-block `--merge` path) runs four quick checks on each block before

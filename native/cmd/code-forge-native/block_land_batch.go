@@ -880,6 +880,7 @@ func landBatchChanged(ctx context.Context, home, workspace, run string, block *l
 	if n, ok := gatesNumber(configured["rerun_failed"]); ok {
 		p.Rerun = n != 0
 	}
+	p.OwnBase = blockString(block.entry.Get("base_sha")) // B1211: the block's own tests
 	if n, ok := gatesNumber(configured["repeat_new_tests"]); ok {
 		p.Repeat = &gates.Repeat{N: int(n), Base: blockString(block.entry.Get("base_sha")), Block: block.entry}
 	}
