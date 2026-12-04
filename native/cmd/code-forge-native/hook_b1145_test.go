@@ -14,8 +14,8 @@ func TestB1145HookTimeoutDefault(t *testing.T) {
 			timeout = flag
 		}
 	}
-	if timeout.Default != "60" || timeout.Type != "number" {
-		t.Fatalf("hook timeout reference = %+v, want default 60 seconds", timeout)
+	if timeout.Default != "300" || timeout.Type != "number" {
+		t.Fatalf("hook timeout reference = %+v, want default 300 seconds (B1199)", timeout)
 	}
 	code, out, errs := runCaptured(t, "hook", "install", "--help")
 	if code != 0 || errs != "" || !strings.Contains(out, "(default "+timeout.Default+")") {

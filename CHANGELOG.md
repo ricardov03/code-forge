@@ -11,6 +11,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - `code-forge hook install --changelog-only` installs a pre-commit that runs only the staged changelog block-id check, with no staged review (B1198).
 - `code-forge init` writes `land.after: []`, `land.max_file_mb: 5` and `land.min_free_gb: 15`; a value already in the config stays (B1193).
 
+### Changed
+
+- `code-forge hook install` waits up to 300 seconds for the staged review by default (was 60): field data puts the 90th percentile at 121 s per file, so short limits refused good commits. `docs/hook.md` documents `--max` (B1199).
+
 ### Fixed
 
 - The pre-commit hook (`review --staged`) no longer refuses every commit when `context.rules` or `context.lessons` names a git-ignored file: the review copies those files from the main tree into its snapshot, their bytes join the staged cache key, and a missing one prints `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196).

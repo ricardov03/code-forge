@@ -296,7 +296,7 @@ Duplicate `[Unreleased]` entries refuse with both line numbers and the fix: merg
 the second entry into the first under its original heading, remove the duplicate,
 and `git add CHANGELOG.md`. It preserves staged and unstaged bytes (B1151). It uses the
 normal reviewers, lenses, budgets and authenticated pass cache; findings,
-unavailability and timeout refuse the commit. A matching cached pass starts
+unavailability and timeout refuse the commit; `--max` defaults to 300 s (p90 review 121 s per file, B1199). A matching cached pass starts
 no model. Git-ignored `context.rules`/`context.lessons` files are read from the main tree and
 keyed into that cache; a missing one names its path (B1196). A hook whose pinned
 binary moved uses `code-forge` on `PATH`, else refuses with `Run: code-forge hook install` (B1197). `hook install --changelog-only` installs only the changelog check, no review (B1198). Foreign hooks require explicit `--force` replacement. Blocks run the changelog check, skip

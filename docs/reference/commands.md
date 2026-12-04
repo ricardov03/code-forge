@@ -4913,7 +4913,7 @@ Install from the repository checkout; foreign hooks require explicit replacement
 | Flag | Type | Default | Meaning |
 |---|---|---|---|
 | `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
-| `--max <seconds>` | number | 60 | Review wait in seconds; default 60. Timeout refuses the commit. |
+| `--max <seconds>` | number | 300 | Review wait in seconds; default 300. Timeout refuses the commit. |
 | `--changelog-only` | bool | off | Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max. |
 
 #### Examples

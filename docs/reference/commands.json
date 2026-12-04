@@ -6207,8 +6207,8 @@
           "name": "--max",
           "value": "<seconds>",
           "type": "number",
-          "default": "60",
-          "meaning": "Review wait in seconds; default 60. Timeout refuses the commit."
+          "default": "300",
+          "meaning": "Review wait in seconds; default 300. Timeout refuses the commit."
         },
         {
           "name": "--changelog-only",

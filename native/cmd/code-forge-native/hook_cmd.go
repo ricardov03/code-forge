@@ -12,7 +12,7 @@ import (
 
 const hookUsage = "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook check-changelog\n"
 const hookTag = "# code-forge staged review (B1077)"
-const hookDefaultMaxSeconds = "60"
+const hookDefaultMaxSeconds = "300"
 
 func init() {
 	routes["hook"] = runHookVerb

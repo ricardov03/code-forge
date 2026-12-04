@@ -19,7 +19,7 @@ temporary index for the intended commit (B1151).
 review, no model and no cost. It cannot be combined with `--max`; a later plain
 `hook install` turns the review back on (B1198).
 
-The hook then runs `code-forge review --staged --max 60`.
+The hook then runs `code-forge review --staged --max 300`.
 It uses the current project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
@@ -29,9 +29,18 @@ git-ignored or untracked ones (`AGENTS.md`, `.claude/` files) work; a rules file
 that is staged is read as staged. Their bytes are part of the pass-cache key, so
 editing one reviews again. A missing one refuses the commit with
 `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196). A finding, unavailable reviewer or timeout refuses
-the commit. `hook install --max 120` changes the review wait to 120 seconds.
-The default is 60 seconds in both `hook install --help` and the command
-reference's `--max` data; the installed hook uses the same default.
+the commit.
+
+### Time limit (`--max`)
+
+`--max` is the longest the hook waits for the review, in seconds; a review
+that is not done by then refuses the commit (`timeout; commit refused`). The
+default is 300 seconds in `hook install --help`, the command reference's
+`--max` data and the installed hook (B1199; it was 60). Field data from real
+hook runs: the median review takes 29 s and the 90th percentile 121 s per file,
+so `--max 120` refuses about 1 commit in 10. Keep 300 or more; lower it only
+for small, fast commits. `hook install --max 600` changes the wait to 600
+seconds. A cached approval answers at once, whatever the limit.
 An outer deadline also bounds the review process startup and cleanup
 (review wait plus 10 seconds); local snapshot git operations each have a
 30-second deadline.
