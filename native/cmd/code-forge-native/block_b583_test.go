@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b583Node runs the same close through Node (CODE_FORGE_NATIVE=0 ./bin/code-forge)
@@ -25,7 +26,7 @@ func b583Node(t *testing.T, build func() *closeReviewFixture, extra ...string) {
 		t.Fatal(err)
 	}
 	args := append([]string{"block", "close", "B1", "--run", "r-close-fixture", "--report", f.report, "--transcript", f.transcript}, extra...)
-	cmd := exec.Command(bin, args...)
+	cmd := testexec.Command(t, bin, args...)
 	cmd.Dir = f.top
 	env := []string{}
 	for _, kv := range os.Environ() {

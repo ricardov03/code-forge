@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b870Fixture is the customer's case (Laravel 13 + Pest, several coders):
@@ -36,7 +37,7 @@ func newB870Fixture(t *testing.T, worktreeA bool) b870Fixture {
 	}
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
 		out, err := cmd.CombinedOutput()
@@ -111,7 +112,7 @@ func (f b870Fixture) gates(t *testing.T, flags ...string) (int, string, string) 
 	}
 	_ = os.Remove(f.log)
 	encoded, _ := json.Marshal(append([]string{"gates", "run", "--run", "shop-run", "--block", "A"}, flags...))
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(os.Environ(), "PATH="+f.bin+string(os.PathListSeparator)+os.Getenv("PATH"), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var stdout, stderr strings.Builder

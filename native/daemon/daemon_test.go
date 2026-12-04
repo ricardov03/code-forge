@@ -6,13 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func writeObject(t *testing.T, file string, value object) {
@@ -138,7 +139,7 @@ func TestRefreshRejectsScopeMismatchRepeatedly(t *testing.T) {
 func TestWorkerLiveIdentityAndHeartbeat(t *testing.T) {
 	s := &server{run: "r-test"}
 	s.queue.Dir = t.TempDir()
-	cmd := exec.Command("/bin/ps", "-o", "lstart=", "-p", strconv.Itoa(os.Getpid()))
+	cmd := testexec.Command(t, "/bin/ps", "-o", "lstart=", "-p", strconv.Itoa(os.Getpid()))
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	out, err := cmd.Output()
 	if err != nil {
@@ -187,7 +188,7 @@ func TestWorkerLiveEPERM(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can signal all processes; no EPERM fixture")
 	}
-	out, err := exec.Command("/bin/ps", "-axo", "pid=").Output()
+	out, err := testexec.Command(t, "/bin/ps", "-axo", "pid=").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,13 +3,13 @@ package review
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b683OpenIDs is the Node generator's openIds: the ids listed under the
@@ -124,7 +124,7 @@ func b683RunCase(t *testing.T, c, want ledger.Object) {
 	in := Input{RepoRoot: repo, File: file, Cfg: cfg, WorkDir: work,
 		RulesDigest: "rule one\nrule two", FactsExcerpt: "facts here"}
 	if c.Get("base") == true {
-		out, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD").Output()
+		out, err := testexec.Command(t, "git", "-C", repo, "rev-parse", "HEAD").Output()
 		if err != nil {
 			t.Fatal(err)
 		}

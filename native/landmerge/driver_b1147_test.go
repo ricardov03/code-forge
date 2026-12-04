@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/pkgroot"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1147RefusalPreservesBothSides(t *testing.T) {
@@ -93,7 +94,7 @@ func TestB1147EnsureUnionDriver(t *testing.T) {
 			}
 			runGit := func(args ...string) string {
 				t.Helper()
-				cmd := exec.Command(git, append([]string{"-C", repo}, args...)...)
+				cmd := testexec.Command(t, git, append([]string{"-C", repo}, args...)...)
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("git %v: %v %s", args, err, out)
@@ -126,7 +127,7 @@ func TestB1147EnsureUnionDriver(t *testing.T) {
 			if err != nil || changed != tc.changed {
 				t.Errorf("ensure = %v, %v; want changed=%v", changed, err, tc.changed)
 			}
-			cmd := exec.Command(git, "-C", repo, "config", "--get", "merge.union.driver")
+			cmd := testexec.Command(t, git, "-C", repo, "config", "--get", "merge.union.driver")
 			out, _ := cmd.Output()
 			got := strings.TrimSpace(string(out))
 			want := before
@@ -176,7 +177,7 @@ func TestB1147IsolatedPathExcludesHostInstall(t *testing.T) {
 	if err := os.Mkdir(repo, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command(git, "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, git, "-C", repo, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
 	if err := os.WriteFile(filepath.Join(repo, ".gitattributes"), []byte("CHANGELOG.md merge=union\n"), 0644); err != nil {
@@ -194,18 +195,18 @@ func TestB1147IsolatedPathExcludesHostInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command(git, "-C", repo, "config", "--get", "merge.union.driver").Output()
+	out, err := testexec.Command(t, git, "-C", repo, "config", "--get", "merge.union.driver").Output()
 	if err != nil || strings.TrimSpace(string(out)) != UnionDriverLine(real) {
 		t.Fatalf("simulated host driver: %q %v", out, err)
 	}
-	if out, err := exec.Command(git, "-C", repo, "config", "--unset", "merge.union.driver").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, git, "-C", repo, "config", "--unset", "merge.union.driver").CombinedOutput(); err != nil {
 		t.Fatalf("unset driver: %v %s", err, out)
 	}
 	t.Setenv("PATH", pathDir)
 	if changed, err := EnsureUnionDriver(repo, scratch); changed || err != nil {
 		t.Fatalf("host install leaked: %v %v", changed, err)
 	}
-	if out, err := exec.Command(git, "-C", repo, "config", "--get", "merge.union.driver").Output(); err == nil || len(out) != 0 {
+	if out, err := testexec.Command(t, git, "-C", repo, "config", "--get", "merge.union.driver").Output(); err == nil || len(out) != 0 {
 		t.Fatalf("unexpected driver: %q %v", out, err)
 	}
 }

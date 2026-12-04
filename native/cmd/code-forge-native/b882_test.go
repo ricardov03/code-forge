@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestB882RunEndStopsTheDetachedWorkerOfItsTest: a test-built binary runs
@@ -20,7 +22,7 @@ import (
 func TestB882RunEndStopsTheDetachedWorkerOfItsTest(t *testing.T) {
 	binary := b511BuildNative(t)
 	home, repo, tmpRoot := t.TempDir(), t.TempDir(), t.TempDir()
-	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, "git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
 	b828Exclude(t, repo) // B828: run start refuses a workspace where git would see .code-forge/
@@ -31,7 +33,7 @@ func TestB882RunEndStopsTheDetachedWorkerOfItsTest(t *testing.T) {
 	env := append(os.Environ(), "HOME="+home, "CODE_FORGE_KEY_BACKEND=file", "CODE_FORGE_KEY_JEV=", "CODE_FORGE_NO_ERROR_LOG=1",
 		"CODE_FORGE_TMP_ROOT="+tmpRoot, "CODE_FORGE_NODE="+filepath.Join(home, "missing-node"))
 	call := func(args ...string) (int, string) {
-		cmd := exec.Command(binary, args...)
+		cmd := testexec.Command(t, binary, args...)
 		cmd.Dir = repo
 		cmd.Env = env
 		out, err := cmd.CombinedOutput()
@@ -59,7 +61,7 @@ func TestB882RunEndStopsTheDetachedWorkerOfItsTest(t *testing.T) {
 	worker, _ = strconv.Atoi(m[1])
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		ppid, _ := exec.Command("/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(worker)).Output()
+		ppid, _ := testexec.Command(t, "/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(worker)).Output()
 		if strings.TrimSpace(string(ppid)) == "1" {
 			break
 		}

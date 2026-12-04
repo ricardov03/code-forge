@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1122LaneRunnerIsolation(t *testing.T) {
@@ -25,7 +26,7 @@ func TestB1122LaneRunnerIsolation(t *testing.T) {
 	root = canonicalRoot
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		c := exec.Command("git", args...)
+		c := testexec.Command(t, "git", args...)
 		c.Dir = dir
 		c.Env = laneChildEnv()
 		out, err := c.CombinedOutput()

@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B617: a full doctor with a Codex (openai) coder, an open-book Codex
@@ -106,7 +106,7 @@ func b617Setup(t *testing.T, c b617Case) *b525Env {
 			{"-c", "user.email=t@e", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "init"},
 			{"worktree", "add", "-q", "-b", "cf/r-b617/B1", filepath.Join(e.base, "repo-worktrees", "B1")},
 		} {
-			git := exec.Command("git", append([]string{"-C", e.repo}, args...)...)
+			git := testexec.Command(t, "git", append([]string{"-C", e.repo}, args...)...)
 			git.Env = gitx.ChildEnv()
 			if out, err := git.CombinedOutput(); err != nil {
 				t.Fatalf("git %v: %s: %v", args, out, err)

@@ -17,6 +17,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/blockstate"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B612 parity: every waive --yes and reopen --yes case runs on the same
@@ -142,7 +143,7 @@ func (f *b612Fixture) node(root, verdict, args string) hvResult {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
+	cmd := testexec.Command(f.t, filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
 	cmd.Dir = f.workspace
 	cmd.Env = []string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "CODE_FORGE_NO_ERROR_LOG=1", "PATH=" + f.bin + ":" + filepath.Dir(nodeBin) + ":/usr/bin:/bin",
 		"TMPDIR=" + f.tmp, "CODE_FORGE_TMP_ROOT=", "FAKE_DIR=" + f.fake, "FAKE_VERDICT=" + verdict}

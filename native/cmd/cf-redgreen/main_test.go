@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B957 tests: a throwaway git repository with its own Go module (no dependencies). The base
@@ -43,7 +44,7 @@ func redgreenRepo(t *testing.T, baseCode string) (string, string) {
 	}
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd := testexec.Command(t, "git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...)
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -190,12 +191,12 @@ func TestB957DirtyTipMarked(t *testing.T) {
 	if got := read(); !got.Dirty || got.Tip != base {
 		t.Fatalf("uncommitted tip: dirty=%v tip=%s, want dirty at HEAD %s", got.Dirty, got.Tip, base)
 	}
-	cmd := exec.Command("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qam", "tip")
+	cmd := testexec.Command(t, "git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qam", "tip")
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("commit: %v: %s", err, out)
 	}
-	head, _ := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	head, _ := testexec.Command(t, "git", "-C", dir, "rev-parse", "HEAD").Output()
 	if got := read(); got.Dirty || got.Tip != strings.TrimSpace(string(head)) {
 		t.Fatalf("committed tip: dirty=%v tip=%s, want clean at %s", got.Dirty, got.Tip, head)
 	}
@@ -206,7 +207,7 @@ func TestB957UnbornHeadRefused(t *testing.T) {
 	// an empty tip.
 	dir, base := redgreenRepo(t, redgreenBuggy)
 	redgreenWrite(t, filepath.Join(dir, "sub/m_test.go"), redgreenNewTest(redgreenAssert))
-	if out, err := exec.Command("git", "-C", dir, "checkout", "-q", "--orphan", "unborn").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, "git", "-C", dir, "checkout", "-q", "--orphan", "unborn").CombinedOutput(); err != nil {
 		t.Fatalf("orphan: %v: %s", err, out)
 	}
 	code, output := redgreenRun(t, "--base", base, "sub/m_test.go")

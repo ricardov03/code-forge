@@ -3,13 +3,13 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B473 fixtures: testdata/b473 holds the run records and ledger rows that
@@ -48,7 +48,7 @@ func b473Setup(t *testing.T, record, reloadCfg string, edit func(map[string]any)
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", f.ws)
+	git := testexec.Command(t, "git", "init", "-q", f.ws)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

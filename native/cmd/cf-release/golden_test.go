@@ -27,6 +27,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 type parityCase struct {
@@ -144,7 +146,7 @@ func (f *fixture) runNode(repoRoot string, c parityCase) runResult {
 	if err != nil {
 		f.t.Fatal("CF_RELEASE_NODE_GOLDENS needs node on PATH")
 	}
-	cmd := exec.Command(node, append([]string{script}, c.args[1:]...)...)
+	cmd := testexec.Command(f.t, node, append([]string{script}, c.args[1:]...)...)
 	cmd.Dir = f.repo
 	cmd.Env = f.environ(c.env)
 	var out, errb bytes.Buffer

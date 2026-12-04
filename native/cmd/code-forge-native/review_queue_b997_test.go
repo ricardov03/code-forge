@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B997: one repository has one live worker. A second `code-forge review`
@@ -33,7 +35,7 @@ type b997Out struct {
 
 func b997Exec(t *testing.T, f b553Fix, env []string, argv ...string) b997Out {
 	t.Helper()
-	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd := testexec.Command(t, argv[0], argv[1:]...)
 	cmd.Dir = f.repo
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 type browserExitState struct{ success bool }
@@ -57,7 +58,7 @@ func watchdogBrowserChild(t *testing.T, childEnv, testName string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(binary, "-test.run=^"+testName+"$", "-test.v")
+	cmd := testexec.Slow(t, binary, "-test.run=^"+testName+"$", "-test.v")
 	for _, entry := range os.Environ() {
 		if !strings.HasPrefix(entry, "CODE_FORGE_RUN_ID=") && !strings.HasPrefix(entry, childEnv+"=") {
 			cmd.Env = append(cmd.Env, entry)

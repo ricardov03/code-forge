@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b988FakeMake plays a non-go gate program (make test) that prints the go
@@ -86,7 +88,7 @@ func b988Gates(t *testing.T, f b798Fix) (int, map[string]any, string) {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal([]string{"gates", "run", "--run", "fixture", "--block", "B1", "--json"})
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "B667_GO_LOG="+f.log, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var stdout, stderr bytes.Buffer

@@ -2,11 +2,12 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B970: `review` is ok only when every file was reviewed. A named file with
@@ -16,7 +17,7 @@ import (
 func TestB970NamedFileWithoutChangeIsNotReviewed(t *testing.T) {
 	bin := b553Binary(t)
 	f := b553Fixture(t, "approve")
-	cmd := exec.Command("git", "checkout", "-q", "--", "src/b.txt")
+	cmd := testexec.Command(t, "git", "checkout", "-q", "--", "src/b.txt")
 	cmd.Dir = f.repo
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.home}
 	if out, err := cmd.CombinedOutput(); err != nil {

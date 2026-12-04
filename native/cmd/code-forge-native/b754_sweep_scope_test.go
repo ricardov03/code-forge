@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestB754Sleeper is the helper process of the tests below (this test
@@ -28,11 +30,11 @@ func TestB754Sleeper(t *testing.T) {
 // signal it.
 func b754Orphan(t *testing.T, home string) int {
 	t.Helper()
-	gone := exec.Command("/usr/bin/true")
+	gone := testexec.Command(t, "/usr/bin/true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("/bin/sh", "-c", `"$B754_SELF" -test.run='^TestB754Sleeper$' >/dev/null 2>&1 </dev/null & echo $!`)
+	cmd := testexec.Command(t, "/bin/sh", "-c", `"$B754_SELF" -test.run='^TestB754Sleeper$' >/dev/null 2>&1 </dev/null & echo $!`)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "B754_SELF=" + os.Args[0], "B754_SLEEPER=1", "CODE_FORGE_OWNER_PID=" + strconv.Itoa(gone.Process.Pid), "CODE_FORGE_OWNER_START_TIME=unknown"}
 	if home != "" {
 		cmd.Env = append(cmd.Env, "HOME="+home)
@@ -48,7 +50,7 @@ func b754Orphan(t *testing.T, home string) int {
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		ppid, _ := exec.Command("/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+		ppid, _ := testexec.Command(t, "/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
 		if strings.TrimSpace(string(ppid)) == "1" {
 			return pid
 		}
@@ -72,7 +74,7 @@ func b754Worker(t *testing.T, home string) int {
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		command, _ := exec.Command("/bin/ps", "-ww", "-o", "command=", "-p", strconv.Itoa(cmd.Process.Pid)).Output()
+		command, _ := testexec.Command(t, "/bin/ps", "-ww", "-o", "command=", "-p", strconv.Itoa(cmd.Process.Pid)).Output()
 		if strings.HasPrefix(string(command), "code-forge-native worker --run r-b754-none") {
 			return cmd.Process.Pid
 		}

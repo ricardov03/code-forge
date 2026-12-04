@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // Compat tests present in every fixture repo; the go_only scope picks from them by name.
@@ -40,7 +41,7 @@ func newGoOnlyFixture(t *testing.T, owned []string, withNodeTest bool) goOnlyFix
 	}
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = f.repo
 		cmd.Env = gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -88,7 +89,7 @@ func (f goOnlyFixture) run(t *testing.T) (int, string) {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal([]string{"gates", "run", "--run", "fixture", "--block", "B1", "--changed"})
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(envWithoutGit(), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	out, err := cmd.CombinedOutput()

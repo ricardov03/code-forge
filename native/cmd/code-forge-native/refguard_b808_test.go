@@ -2,13 +2,13 @@ package main
 
 import (
 	"encoding/json"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/refguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B808: doctor without .code-forge.yml shows the ref guard row too, in the
@@ -17,7 +17,7 @@ func TestB808DoctorNoConfigShowsTheRefGuard(t *testing.T) {
 	_, repo := b504NoConfig(t)
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = repo, gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)

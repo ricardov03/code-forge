@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B969: a run started in a linked git worktree (`run start --cwd .`) and
@@ -25,7 +27,7 @@ import (
 func b969Lane(t *testing.T, f b553Fix) string {
 	t.Helper()
 	git := func(dir string, args ...string) {
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = dir
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.home}
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -43,7 +45,7 @@ func b969Lane(t *testing.T, f b553Fix) string {
 
 func b969Exec(t *testing.T, dir string, env []string, argv ...string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd := testexec.Command(t, argv[0], argv[1:]...)
 	cmd.Dir = dir
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer

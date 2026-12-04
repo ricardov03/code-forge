@@ -3,7 +3,6 @@ package blockopen
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // The reporter's shape (issue #35 P5/G3): a shared Kotlin composable that a
@@ -33,7 +33,7 @@ func newFitFixture(t *testing.T) fitFixture {
 	repo, home := t.TempDir(), t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = repo
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
@@ -171,7 +171,7 @@ func TestAPIFitLanguageDefinitions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cmd := exec.Command("sh", "-c", "git add . && git -c user.name=F -c user.email=f@example.invalid -c commit.gpgsign=false commit -qm langs && git rev-parse HEAD")
+	cmd := testexec.Command(t, "sh", "-c", "git add . && git -c user.name=F -c user.email=f@example.invalid -c commit.gpgsign=false commit -qm langs && git rev-parse HEAD")
 	cmd.Dir = repo.repo
 	cmd.Env = gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()

@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // captureStderr swaps os.Stderr for a pipe while body runs and returns what
@@ -67,7 +68,7 @@ func makeLock(t *testing.T, home, run string, owner map[string]any) string {
 // deadPid returns the pid of a child that has already exited and been reaped.
 func deadPid(t *testing.T) int {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", "exit 0")
+	cmd := testexec.Command(t, "/bin/sh", "-c", "exit 0")
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}

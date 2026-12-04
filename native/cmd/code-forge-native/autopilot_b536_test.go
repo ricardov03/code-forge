@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/humanask"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B536 fixtures: testdata/b536 holds what Node's approveChange and
@@ -46,7 +46,7 @@ func b536Setup(t *testing.T) b536Fixture {
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", f.ws)
+	git := testexec.Command(t, "git", "init", "-q", f.ws)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

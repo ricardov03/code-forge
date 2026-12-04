@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // contextFixture is a HOME with one run whose workspace is a git repository,
@@ -30,7 +31,7 @@ func newContextFixture(t *testing.T, blocks map[string]any, config string) *cont
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", f.workspace)
+	git := testexec.Command(t, "git", "init", "-q", f.workspace)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

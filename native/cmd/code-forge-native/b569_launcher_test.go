@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B569 (P4-0): the sh launcher bin/code-forge requires the Go binary and never
@@ -95,7 +97,7 @@ type b569Result struct {
 func (p b569Pkg) run(file string, env []string, args ...string) b569Result {
 	p.t.Helper()
 	_ = os.Remove(p.nodeLog)
-	cmd := exec.Command(file, args...)
+	cmd := testexec.Command(p.t, file, args...)
 	cmd.Dir = p.home
 	cmd.Env = append([]string{"HOME=" + p.home, "PATH=" + p.fakeBin + ":/usr/bin:/bin"}, env...)
 	var stdout, stderr strings.Builder
@@ -270,7 +272,7 @@ func TestB569InstallRealBinary(t *testing.T) {
 	if err := os.Remove(p.binary); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.Command("go", "build", "-ldflags", "-X main.version="+b569Version, "-o", p.binary, ".")
+	build := testexec.Slow(t, "go", "build", "-ldflags", "-X main.version="+b569Version, "-o", p.binary, ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)

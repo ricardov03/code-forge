@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B451: block open, claim, stop, close and land serve help, flags, errors and
@@ -250,11 +250,11 @@ func TestB451LandReadRunErrorIsNative(t *testing.T) {
 func TestB451LightLimits(t *testing.T) {
 	top := t.TempDir()
 	for _, argv := range [][]string{{"init", "-q"}, {"config", "user.email", "u@example.com"}, {"config", "user.name", "u"}, {"commit", "-q", "--allow-empty", "-m", "base"}} {
-		if out, err := exec.Command("git", append([]string{"-C", top}, argv...)...).CombinedOutput(); err != nil {
+		if out, err := testexec.Command(t, "git", append([]string{"-C", top}, argv...)...).CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", argv, err, out)
 		}
 	}
-	base, err := exec.Command("git", "-C", top, "rev-parse", "HEAD").Output()
+	base, err := testexec.Command(t, "git", "-C", top, "rev-parse", "HEAD").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/refguard"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestBlockLandNativeUsage(t *testing.T) {
@@ -117,7 +117,7 @@ func blockLandChain(t *testing.T, shape string) {
 	}
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = dir
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
@@ -525,7 +525,7 @@ func blockLandChain(t *testing.T, shape string) {
 			t.Errorf("land reflog entry=%q, want the code-forge land action", got)
 		}
 		// The coder worktree still cannot move main without the token.
-		cmd := exec.Command("git", "update-ref", "refs/heads/main", base)
+		cmd := testexec.Command(t, "git", "update-ref", "refs/heads/main", base)
 		cmd.Dir = tree
 		for _, v := range gitx.ChildEnv() {
 			if !strings.HasPrefix(v, refguard.TokenEnv+"=") {
@@ -728,7 +728,7 @@ func TestLandClaimFilesRequiresCheckedScope(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = repo, gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
 		if err != nil {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B602: the worker's daemon (internal serve) shares the worker's process
@@ -97,7 +98,7 @@ func TestB602DaemonReleasesLazyRootUnderRepeatedSigterm(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "-c", "init.defaultBranch=main", "init", "-q")
+	git := testexec.Command(t, "git", "-c", "init.defaultBranch=main", "init", "-q")
 	git.Dir = repo
 	git.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home}
 	if out, err := git.CombinedOutput(); err != nil {

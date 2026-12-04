@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // fakeNodeScript stands in for the worker run start launches
@@ -48,7 +48,7 @@ func newStartFixture(t *testing.T, config string) startFixture {
 	t.Helper()
 	f := startFixture{runFixture: newRunFixture(t), repo: t.TempDir(), tmpRoot: t.TempDir()}
 	f.pids = filepath.Join(f.home, "fake-pids")
-	if out, err := exec.Command("git", "-C", f.repo, "init", "-q").CombinedOutput(); err != nil {
+	if out, err := testexec.Command(t, "git", "-C", f.repo, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
 	b828Exclude(t, f.repo) // B828: run start refuses while git would see .code-forge/
@@ -319,7 +319,7 @@ func TestRunStartRefusals(t *testing.T) {
 func TestRunStartSweep(t *testing.T) {
 	t.Run("removes a dead root", func(t *testing.T) {
 		f := newStartFixture(t, "project:\n  slug: unit\ntmp:\n  root: TMPROOT\n")
-		gone := exec.Command("true")
+		gone := testexec.Command(t, "true")
 		if err := gone.Run(); err != nil {
 			t.Fatal(err)
 		}

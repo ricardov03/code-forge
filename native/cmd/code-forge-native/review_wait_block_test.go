@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestReviewWaitBlockProcess(t *testing.T) {
@@ -22,7 +22,7 @@ func TestReviewWaitBlockProcess(t *testing.T) {
 
 func TestReviewWaitBlockDaemonRoute(t *testing.T) {
 	repo := t.TempDir()
-	initRepo := exec.Command("git", "init", "-q", repo)
+	initRepo := testexec.Command(t, "git", "init", "-q", repo)
 	initRepo.Dir, initRepo.Env = repo, gitx.ChildEnv()
 	if out, err := initRepo.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
@@ -73,7 +73,7 @@ func TestReviewWaitBlockDaemonRoute(t *testing.T) {
 		}
 		finished <- scan.Err()
 	}()
-	cmd := exec.Command(os.Args[0], "-test.run=^TestReviewWaitBlockProcess$")
+	cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestReviewWaitBlockProcess$")
 	cmd.Dir = repo
 	for _, e := range os.Environ() {
 		if !strings.HasPrefix(e, "HOME=") && !strings.HasPrefix(e, "GIT_") && !strings.HasPrefix(e, "CODE_FORGE_NATIVE=") && !strings.HasPrefix(e, "CODE_FORGE_NODE=") {

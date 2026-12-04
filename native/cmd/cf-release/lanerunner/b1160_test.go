@@ -15,6 +15,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1160ContinueRunTranscriptClose(t *testing.T) {
@@ -117,7 +118,7 @@ exit 0
 	// should refuse only the transcript rules, proving it reached the scanner.
 	write(filepath.Join(wt, "owned.txt"), "after\n")
 	home := os.Getenv("HOME")
-	started, err := exec.Command("ps", "-p", strconv.Itoa(os.Getpid()), "-o", "lstart=").Output()
+	started, err := testexec.Command(t, "ps", "-p", strconv.Itoa(os.Getpid()), "-o", "lstart=").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

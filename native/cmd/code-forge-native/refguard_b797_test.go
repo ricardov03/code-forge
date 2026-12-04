@@ -2,13 +2,13 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/refguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B797: every context pack carries the generated git rules: the moves the
@@ -16,7 +16,7 @@ import (
 func TestB797ContextPackListsGitRules(t *testing.T) {
 	config := "version: 1\ncontext:\n  commands:\n    test: [go, test]\n"
 	f := newContextFixture(t, map[string]any{"B1": map[string]any{"status": "open", "level": "L1", "base_branch": "main", "worktree": map[string]any{"branch": "forge/r-ctx/B1"}}}, config)
-	remote := exec.Command("git", "remote", "add", "origin", "git@github.com:acme/widgets.git")
+	remote := testexec.Command(t, "git", "remote", "add", "origin", "git@github.com:acme/widgets.git")
 	remote.Dir, remote.Env = f.workspace, gitx.ChildEnv()
 	if out, err := remote.CombinedOutput(); err != nil {
 		t.Fatalf("remote add: %s %v", out, err)
@@ -45,7 +45,7 @@ func TestB797DoctorShowsTheRefGuard(t *testing.T) {
 	e := b525Setup(t, b525Case{mode: "ok", config: "provider: anthropic\n" + b474Levels, fakes: []string{"claude", "grok"}}, "")
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = e.repo, gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)

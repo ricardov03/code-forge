@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 type landBatchFixture struct {
@@ -112,7 +112,7 @@ func (f *landBatchFixture) write(dir, name, content string) {
 
 func (f *landBatchFixture) git(dir string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -530,7 +530,7 @@ func (f *landBatchFixture) heads() map[string]string {
 
 func (f *landBatchFixture) onMain(sha string) bool {
 	f.t.Helper()
-	cmd := exec.Command("git", "merge-base", "--is-ancestor", sha, "main")
+	cmd := testexec.Command(f.t, "git", "merge-base", "--is-ancestor", sha, "main")
 	cmd.Dir, cmd.Env = f.repo, gitx.ChildEnv()
 	return cmd.Run() == nil
 }

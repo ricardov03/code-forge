@@ -12,6 +12,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B498: close reads an object decision with the ledger line's property order
@@ -151,7 +152,7 @@ func b498SharedClose(t *testing.T, f *closeReviewFixture, extra ...string) (int,
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(append([]string{"block", "close", "B1", "--run", "r-close-fixture", "--report", f.report, "--transcript", f.transcript}, extra...))
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.top
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var both bytes.Buffer

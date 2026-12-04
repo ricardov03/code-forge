@@ -3,13 +3,13 @@ package gates
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B450: the formatter batching and the gate refusals of Node's gates run.
@@ -28,7 +28,7 @@ func TestB450FormatFilesSelectsSupportedGitFiles(t *testing.T) {
 	}
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = cwd
 		cmd.Env = gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {

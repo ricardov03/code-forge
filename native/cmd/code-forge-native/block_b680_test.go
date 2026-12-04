@@ -14,6 +14,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockstate"
 	"github.com/ricardov03/code-forge/native/queue"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -151,7 +152,7 @@ func (f *b612Fixture) b680Args(extra string) string {
 func (f *b612Fixture) b680Go(test, ask, args string) hvResult {
 	f.t.Helper()
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(f.t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "BLOCK_HV_CHILD=1", "BLOCK_HV_ASK="+ask, "BLOCK_HV_ASKED="+asked, "BLOCK_HV_ARGS="+args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_NO_ERROR_LOG=1",
 		"PATH="+f.bin+":/usr/bin:/bin", "TMPDIR="+f.tmp, "CODE_FORGE_TMP_ROOT=")
 	return b680Exec(f.t, cmd, asked)
@@ -168,7 +169,7 @@ func (f *b612Fixture) b680Node(root, ask, args string) hvResult {
 		f.t.Fatal(err)
 	}
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
+	cmd := testexec.Command(f.t, nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
 	cmd.Dir = f.workspace
 	cmd.Env = []string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "CODE_FORGE_NO_ERROR_LOG=1", "PATH=" + f.bin + ":" + filepath.Dir(nodeBin) + ":/usr/bin:/bin", "TMPDIR=" + f.tmp, "CODE_FORGE_TMP_ROOT="}
 	return b680Exec(f.t, cmd, asked)

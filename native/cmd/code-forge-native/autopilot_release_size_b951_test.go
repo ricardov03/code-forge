@@ -2,11 +2,12 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b951Commits gives the fixture's workspace a CHANGELOG.md, a v1.0.0 tag and
@@ -15,7 +16,7 @@ func b951Commits(t *testing.T, ws string, n int) {
 	t.Helper()
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", ws}, args...)...)
+		cmd := testexec.Command(t, "git", append([]string{"-C", ws}, args...)...)
 		cmd.Env = append(envWithoutGit(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
 		if out, err := cmd.CombinedOutput(); err != nil {

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 	"unsafe"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B703: a pseudo-terminal test driver (Go standard library and system
@@ -52,7 +54,7 @@ func b703RunPTY(t *testing.T, r b703PTYRun) ([]byte, int) {
 	if _, _, errno := syscall.Syscall(syscall.SYS_IOCTL, slave.Fd(), syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&ws))); errno != 0 {
 		t.Fatalf("set pty size: %v", errno)
 	}
-	cmd := exec.Command(r.argv[0], r.argv[1:]...)
+	cmd := testexec.Command(t, r.argv[0], r.argv[1:]...)
 	cmd.Env, cmd.Dir = r.env, r.dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}

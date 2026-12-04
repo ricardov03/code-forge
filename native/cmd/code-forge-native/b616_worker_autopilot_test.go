@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -10,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/worker"
 )
 
@@ -60,7 +60,7 @@ func b616Setup(t *testing.T, c string) string {
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", ws)
+	git := testexec.Command(t, "git", "init", "-q", ws)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/healq"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // ciFixture: a repo with a merge commit whose subjects name B501 and B502, a
@@ -29,7 +30,7 @@ func newCIFixture(t *testing.T, runs []string, log string) *ciFixture {
 	t.Setenv("CODE_FORGE_NO_ERROR_LOG", "1")
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = f.repo, gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
 		if err != nil {

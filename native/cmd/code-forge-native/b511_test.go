@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B511/B512: plain `run start` and `run start --add-worker` launch this
@@ -51,7 +53,7 @@ func b511BuildNative(t *testing.T) string {
 		for attempt := 1; attempt <= 2; attempt++ {
 			// B529: a binary built for a test refuses every signal to a process the
 			// test did not start, even when it runs with an environment of its own.
-			cmd := exec.Command("go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", out, ".")
+			cmd := testexec.Slow(t, "go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", out, ".")
 			cmd.Dir = pkg
 			cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 			text, err := cmd.CombinedOutput()

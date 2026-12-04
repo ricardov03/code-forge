@@ -2,19 +2,19 @@ package worker
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1149WorkerDraftsStayCleanAndScoped(t *testing.T) {
 	root := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		c := exec.Command("git", args...)
+		c := testexec.Command(t, "git", args...)
 		c.Dir = root
 		out, err := c.CombinedOutput()
 		if err != nil {

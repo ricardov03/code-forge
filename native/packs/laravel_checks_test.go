@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func b833Write(t *testing.T, dir, name, body string, mode os.FileMode) {
@@ -44,7 +46,7 @@ func b833Copy(t *testing.T, p *Pack, dir, name string) {
 }
 func b833Run(t *testing.T, dir, command string) (string, error) {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", command)
+	cmd := testexec.Command(t, "sh", "-c", command)
 	cmd.Dir = dir
 	for _, v := range os.Environ() {
 		if !strings.HasPrefix(v, "CODE_FORGE_RUN_ID=") {
@@ -144,7 +146,7 @@ func TestB833PHPTemplatesLint(t *testing.T) {
 			continue
 		}
 		b833Copy(t, p, dir, name)
-		cmd := exec.Command(php, "-l", filepath.Join(dir, name))
+		cmd := testexec.Command(t, php, "-l", filepath.Join(dir, name))
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %s %v", name, out, err)
 		}

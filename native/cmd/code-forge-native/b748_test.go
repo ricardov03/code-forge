@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B748: run start's sweep reads the process table once per dead temp root and
@@ -62,7 +64,7 @@ func TestB748SweepRootsSkipsEmptyRegistry(t *testing.T) {
 // TestB748SweepRootsRegistryStillChecked: a dead root with a registered pid
 // that has exited still reads the table and drops the entry with the root.
 func TestB748SweepRootsRegistryStillChecked(t *testing.T) {
-	gone := exec.Command("true")
+	gone := testexec.Command(t, "true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}

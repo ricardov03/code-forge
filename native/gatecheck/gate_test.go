@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b365Gate builds the B365 fixture: block B1 owns src/a.mjs and src/b.mjs,
@@ -42,7 +42,7 @@ func b365Gate(t *testing.T, prepare func(repo, baseHash string) []Row) ([]string
 			t.Fatal(err)
 		}
 	}
-	gitInit := exec.Command("git", "init", "-q", repo)
+	gitInit := testexec.Command(t, "git", "init", "-q", repo)
 	gitInit.Dir = repo
 	gitInit.Env = gitx.ChildEnv()
 	if out, err := gitInit.CombinedOutput(); err != nil {
@@ -146,7 +146,7 @@ func TestB365UnchangedFileWithFindingIsRefused(t *testing.T) {
 // no_changes; a refusal row of the same bytes keeps the file as work.
 func TestB365NoChangeOnlyIsNoWork(t *testing.T) {
 	repo := t.TempDir()
-	gitInit := exec.Command("git", "init", "-q", repo)
+	gitInit := testexec.Command(t, "git", "init", "-q", repo)
 	gitInit.Dir = repo
 	gitInit.Env = gitx.ChildEnv()
 	if out, err := gitInit.CombinedOutput(); err != nil {

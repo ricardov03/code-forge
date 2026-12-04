@@ -3,13 +3,13 @@ package worker
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1050PassiveReview(t *testing.T) {
@@ -92,7 +92,7 @@ func TestB1050PassiveReview(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, args := range [][]string{{"add", "a.txt"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "instruction baseline"}} {
-					cmd := exec.Command("git", append([]string{"-C", fx.root}, args...)...)
+					cmd := testexec.Command(t, "git", append([]string{"-C", fx.root}, args...)...)
 					if out, err := cmd.CombinedOutput(); err != nil {
 						t.Fatalf("git: %v %s", err, out)
 					}

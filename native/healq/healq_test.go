@@ -3,7 +3,6 @@ package healq
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/filelock"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // fixture gives a temp HOME, a fake verb script and a fake clock.
@@ -136,7 +136,7 @@ func TestRunStopsOnNonRetryableFailure(t *testing.T) {
 
 func deadPID(t *testing.T) int {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", "exit 0")
+	cmd := testexec.Command(t, "/bin/sh", "-c", "exit 0")
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}

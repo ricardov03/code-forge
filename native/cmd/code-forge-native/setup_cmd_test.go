@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestSetupProcess runs the public router in a child process whose executable
@@ -67,7 +69,7 @@ func (f setupFixture) call(binaryVersion string, args ...string) (int, string, s
 	f.t.Helper()
 	encoded, _ := json.Marshal(append([]string{"setup"}, args...))
 	home := f.t.TempDir()
-	cmd := exec.Command(f.exe, "-test.run=^TestSetupProcess$")
+	cmd := testexec.Slow(f.t, f.exe, "-test.run=^TestSetupProcess$")
 	cmd.Dir = home
 	cmd.Env = append(os.Environ(), "HOME="+home, "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NO_ERROR_LOG=1",
 		"CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_SETUP_PROCESS=1", "CF_SETUP_ARGS="+string(encoded),

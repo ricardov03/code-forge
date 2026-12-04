@@ -2,19 +2,20 @@ package worker
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B529: the orphan sweep with its real signal path (no Kill seam) never stops
 // a process outside this test, even one its table proves an orphan of the
 // run: a `sleep 30` whose parent is init.
 func TestB529OrphanSweepLeavesForeignProcess(t *testing.T) {
-	out, err := exec.Command("/bin/sh", "-c", "/bin/sleep 30 >/dev/null 2>&1 </dev/null & echo $!").Output()
+	out, err := testexec.Command(t, "/bin/sh", "-c", "/bin/sleep 30 >/dev/null 2>&1 </dev/null & echo $!").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +26,8 @@ func TestB529OrphanSweepLeavesForeignProcess(t *testing.T) {
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	start := ""
 	for i := 0; i < 500 && start == ""; i++ {
-		ppid, _ := exec.Command("/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
-		lstart, _ := exec.Command("/bin/ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
+		ppid, _ := testexec.Command(t, "/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+		lstart, _ := testexec.Command(t, "/bin/ps", "-o", "lstart=", "-p", strconv.Itoa(pid)).Output()
 		if strings.TrimSpace(string(ppid)) == "1" {
 			start = strings.Join(strings.Fields(string(lstart)), " ")
 		} else {
@@ -56,7 +57,7 @@ func TestB529OrphanSweepLeavesForeignProcess(t *testing.T) {
 	if syscall.Kill(pid, 0) != nil {
 		t.Fatal("the orphan sweep stopped a process outside the test")
 	}
-	state, _ := exec.Command("/bin/ps", "-o", "state=", "-p", strconv.Itoa(pid)).Output()
+	state, _ := testexec.Command(t, "/bin/ps", "-o", "state=", "-p", strconv.Itoa(pid)).Output()
 	if strings.HasPrefix(strings.TrimSpace(string(state)), "Z") || len(strings.TrimSpace(string(state))) == 0 {
 		t.Fatalf("foreign process state %q", state)
 	}

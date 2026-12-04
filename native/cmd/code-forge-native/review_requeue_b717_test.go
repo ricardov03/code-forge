@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B717: a block join restarts a changed stopped review in Go
@@ -48,7 +50,7 @@ var b717Cases = []struct{ name, setup, args string }{
 func (f *b612Fixture) b717Setup(test, setup string) {
 	f.t.Helper()
 	git := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-C", f.workspace, "-c", "user.email=t@t", "-c", "user.name=t"}, args...)...)
+		cmd := testexec.Command(f.t, "git", append([]string{"-C", f.workspace, "-c", "user.email=t@t", "-c", "user.name=t"}, args...)...)
 		// a fixed date keeps the base sha the same in every run
 		cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z")
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -60,7 +62,7 @@ func (f *b612Fixture) b717Setup(test, setup string) {
 	}
 	git("add", ".gitignore")
 	git("commit", "-q", "-m", "base")
-	head, err := exec.Command("git", "-C", f.workspace, "rev-parse", "HEAD").Output()
+	head, err := testexec.Command(f.t, "git", "-C", f.workspace, "rev-parse", "HEAD").Output()
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -170,7 +172,7 @@ func (f *b612Fixture) b717Report(r hvResult, before int) string {
 func (f *b612Fixture) b717Go(test, args string) hvResult {
 	f.t.Helper()
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(f.t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Dir = f.workspace
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "BLOCK_HV_CHILD=1", "BLOCK_HV_ASK=yes", "BLOCK_HV_ASKED="+asked, "BLOCK_HV_ARGS="+args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_NO_ERROR_LOG=1",
 		"PATH="+f.bin+":/usr/bin:/bin", "TMPDIR="+f.tmp, "CODE_FORGE_TMP_ROOT=")
@@ -188,7 +190,7 @@ func (f *b612Fixture) b717Node(root, args string) hvResult {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
+	cmd := testexec.Command(f.t, filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
 	cmd.Dir = f.workspace
 	cmd.Env = []string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "CODE_FORGE_NO_ERROR_LOG=1", "PATH=" + f.bin + ":" + filepath.Dir(nodeBin) + ":/usr/bin:/bin", "TMPDIR=" + f.tmp, "CODE_FORGE_TMP_ROOT="}
 	var out, stderr bytes.Buffer

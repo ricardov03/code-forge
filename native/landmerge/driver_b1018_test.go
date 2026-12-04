@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1018MergeDriverDuplicateBlocks(t *testing.T) {
@@ -67,7 +69,7 @@ func TestB1018DriverKeepsRefusal(t *testing.T) {
 		}
 	}
 	line := strings.NewReplacer("%O", shellQuote(base), "%A", shellQuote(ours), "%B", shellQuote(theirs), "%P", "CHANGELOG.md").Replace(UnionDriverLine(exe))
-	out, err := exec.Command("sh", "-c", line).CombinedOutput()
+	out, err := testexec.Command(t, "sh", "-c", line).CombinedOutput()
 	if e, ok := err.(*exec.ExitError); !ok || e.ExitCode() != 1 || !strings.Contains(string(out), "duplicate block B998") {
 		t.Fatalf("status=%v out=%s", err, out)
 	}

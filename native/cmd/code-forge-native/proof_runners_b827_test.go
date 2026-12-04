@@ -14,6 +14,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -620,9 +621,9 @@ func TestB827LiveLaravel(t *testing.T) {
 	home, repo := b827Fixture(t, "", func(t *testing.T, repo string) {
 		var cmd *exec.Cmd
 		if app != "" {
-			cmd = exec.Command("cp", "-R", app+"/.", repo)
+			cmd = testexec.Command(t, "cp", "-R", app+"/.", repo)
 		} else {
-			cmd = exec.Command("sh", "-c", `composer create-project laravel/laravel:^13.0 app --no-interaction --prefer-dist --quiet && cd app && composer remove phpunit/phpunit --dev --no-interaction --quiet && composer require pestphp/pest:^4.0 pestphp/pest-plugin-laravel:^4.0 --dev -W --no-interaction --quiet && ./vendor/bin/pest --init --no-interaction >/dev/null && cp -R . "$0"`, repo)
+			cmd = testexec.Slow(t, "sh", "-c", `composer create-project laravel/laravel:^13.0 app --no-interaction --prefer-dist --quiet && cd app && composer remove phpunit/phpunit --dev --no-interaction --quiet && composer require pestphp/pest:^4.0 pestphp/pest-plugin-laravel:^4.0 --dev -W --no-interaction --quiet && ./vendor/bin/pest --init --no-interaction >/dev/null && cp -R . "$0"`, repo)
 			cmd.Dir = t.TempDir()
 		}
 		if out, err := cmd.CombinedOutput(); err != nil {

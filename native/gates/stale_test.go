@@ -2,20 +2,20 @@ package gates
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestStaleBaseOnlyWhenTheBranchMovedPastTheRecordedBase(t *testing.T) {
 	repo := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = repo
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()

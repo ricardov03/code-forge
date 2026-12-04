@@ -1,9 +1,10 @@
 package main
 
 import (
-	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // Run the maintainer script's behavioral fixtures through the repository's
@@ -18,7 +19,7 @@ func ledgerPythonTest(t *testing.T, file, class string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("python3", filepath.Join(root, "plans/tools/forge/p4", file), class)
+	cmd := testexec.Command(t, "python3", filepath.Join(root, "plans/tools/forge/p4", file), class)
 	cmd.Env = append(laneChildEnv(), "PYTHONDONTWRITEBYTECODE=1")
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B551r: a Codex (openai) coder step runs in Go like Node: `codex exec -s
@@ -122,7 +124,7 @@ func TestB551rSpawnCodexCoderMatchesNode(t *testing.T) {
 				if err := os.Symlink(filepath.Join(nodeBin, "node"), filepath.Join(w, "bin", "node")); err != nil {
 					t.Fatal(err)
 				}
-				cmd := exec.Command(node, append([]string{"spawn"}, tc.args...)...)
+				cmd := testexec.Command(t, node, append([]string{"spawn"}, tc.args...)...)
 				cmd.Env = append(os.Environ(), "CODE_FORGE_NATIVE=0")
 				var so, se strings.Builder
 				cmd.Stdout, cmd.Stderr = &so, &se
@@ -164,7 +166,7 @@ func TestB551rSpawnCodexCoderMatchesNode(t *testing.T) {
 // finish: the fake touches codex.done last, then the session log settles.
 func b551rWaitDone(t *testing.T, w string) {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", `i=0; while [ ! -e "$1/log/codex.done" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; sleep 0.5`, "sh", w)
+	cmd := testexec.Command(t, "/bin/sh", "-c", `i=0; while [ ! -e "$1/log/codex.done" ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; sleep 0.5`, "sh", w)
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}

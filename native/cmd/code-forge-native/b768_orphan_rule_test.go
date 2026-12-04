@@ -2,11 +2,11 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"syscall"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/worker"
 )
 
@@ -17,7 +17,7 @@ import (
 // the markers are fakes (seams); only listing runs, nothing is signalled.
 func TestB768ThreeSweepsAgree(t *testing.T) {
 	home, other := t.TempDir(), t.TempDir()
-	gone := exec.Command("/usr/bin/true")
+	gone := testexec.Command(t, "/usr/bin/true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}

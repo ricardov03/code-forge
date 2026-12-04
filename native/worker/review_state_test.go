@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // testdata/review_state_golden.json "saves" is Node's real saveState (key
@@ -35,7 +35,7 @@ func TestSaveStateMatchesNode(t *testing.T) {
 		t.Run(sc.Get("name").(string), func(t *testing.T) {
 			home := t.TempDir()
 			repo := t.TempDir()
-			cmd := exec.Command("git", "init", "-q", repo)
+			cmd := testexec.Command(t, "git", "init", "-q", repo)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("git init: %v %s", err, out)
 			}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gosafe"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b509GoroutinePanic is the test seam's panic, raised inside the goroutine
@@ -84,7 +85,7 @@ func TestB509GoroutinePanicStopsWritingVerb(t *testing.T) {
 			if err := os.WriteFile(fakeBin+"/node", []byte("#!/bin/sh\n: > "+record+"\nexit 0\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command(os.Args[0], "-test.run=^TestB509PanicChild$", "-test.count=1")
+			cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestB509PanicChild$", "-test.count=1")
 			cmd.Env = append(os.Environ(), "B509_CHILD="+c.shape, "B509_HOME="+home, "B509_PANIC_GOROUTINE="+c.goroutine, "PATH="+fakeBin+":"+os.Getenv("PATH"))
 			var stdout, stderr strings.Builder
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr

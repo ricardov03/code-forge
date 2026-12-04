@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B728: readers that handed over a lone surrogate escape (\udXXX) now keep it
@@ -43,7 +45,7 @@ func b728NodeGolden(t *testing.T, extraEnv []string, args ...string) (code int, 
 	bin := filepath.Join(b728Dir(t), "..", "..", "..", "bin", "code-forge")
 	// the fixture's PATH hides node: B728_NODE names it
 	node := os.Getenv("B728_NODE")
-	cmd := exec.Command(bin, args...)
+	cmd := testexec.Command(t, bin, args...)
 	env := []string{}
 	for _, kv := range os.Environ() {
 		if strings.HasPrefix(kv, "CODE_FORGE_NODE=") || strings.HasPrefix(kv, "CODE_FORGE_NATIVE=") || strings.HasPrefix(kv, "PATH=") {
@@ -235,7 +237,7 @@ func TestB728AcceptHitCodexLoneSurrogateIDs(t *testing.T) {
 				script := `const { prepareAcceptHit } = await import(process.argv[1]);
 const { rows } = await prepareAcceptHit({ runId: 'r-test', id: 'B1', flags: { line: process.argv[2], transcript: process.argv[3], reason: 'ok' }, positionals: ['B1'] });
 process.stdout.write(rows.map((r) => r.rule + ' ' + r.line + ' ' + r.line_sha256 + '\n').join(''));`
-				cmd := exec.Command(os.Getenv("B728_NODE"), "--input-type=module", "-e", script, src, line, transcript)
+				cmd := testexec.Command(t, os.Getenv("B728_NODE"), "--input-type=module", "-e", script, src, line, transcript)
 				cmd.Env = append(os.Environ(), "HOME="+f.home)
 				out, err := cmd.CombinedOutput()
 				if err != nil {

@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB995SignedGoGuard(t *testing.T) {
@@ -46,7 +47,7 @@ func TestB995LaneReviewGoProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	// B1121 moved signed proof to the explicit pre-close lane step.
-	cmd := exec.Command("sh", script, repo, base, "--proof-only", "--block", "B995")
+	cmd := testexec.Command(t, "sh", script, repo, base, "--proof-only", "--block", "B995")
 	cmd.Env = append(os.Environ(), "CODE_FORGE="+fake, "CODE_FORGE_PROOF_RUN=r-lane", "C31_CALLS="+log)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("lane proof: %s %v", out, err)

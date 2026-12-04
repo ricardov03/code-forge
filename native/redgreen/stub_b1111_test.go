@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1111StubTypeWithoutPackageBuild(t *testing.T) {
@@ -78,7 +80,7 @@ func TestB1111StubTypeWithoutPackageBuild(t *testing.T) {
 		}
 	}
 	// Inspect preparation independently, then execute the typed zero declaration.
-	cmd := exec.Command("go", "test", "-trimpath", "-p", "2", "-run", "^TestZero$", "-count=1", "./pkg")
+	cmd := testexec.Slow(t, "go", "test", "-trimpath", "-p", "2", "-run", "^TestZero$", "-count=1", "./pkg")
 	cmd.Dir = base
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("base did not have typed zero variable: %v %s", err, out)

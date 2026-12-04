@@ -20,6 +20,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/session"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestB688Child is the copied binary's body: B688_CHILD picks what it does.
@@ -108,7 +109,7 @@ func b688Package(t *testing.T, name string) (root, binary string) {
 
 func b688Run(t *testing.T, binary, mode string, env []string, args ...string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(binary, append([]string{"-test.run=^TestB688Child$", "--"}, args...)...)
+	cmd := testexec.Slow(t, binary, append([]string{"-test.run=^TestB688Child$", "--"}, args...)...)
 	cmd.Env = append([]string{"B688_CHILD=" + mode, "PATH=/usr/bin:/bin"}, env...)
 	cmd.Dir = filepath.Dir(binary)
 	var stdout, stderr bytes.Buffer

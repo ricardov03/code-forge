@@ -14,6 +14,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/session"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1130BusyWorkerSIGTERM(t *testing.T) {
@@ -94,7 +95,7 @@ func TestB1130BusyWorkerSIGTERM(t *testing.T) {
 		t.Fatalf("stop took %s; want the two-second TERM grace preserved and exit within five seconds", elapsed)
 	}
 	for _, pid := range children {
-		out, _ := exec.Command("/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
+		out, _ := testexec.Command(t, "/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
 		if state := strings.TrimSpace(string(out)); state != "" && !strings.HasPrefix(state, "Z") {
 			t.Errorf("reviewer process %d still alive: %s", pid, state)
 		}

@@ -2,9 +2,10 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // envWithoutGit is the parent environment without GIT_* variables. Tests that
@@ -74,7 +75,7 @@ func TestEnvWithoutGitDropsOnlyGitVars(t *testing.T) {
 // child with GIT_DIR, GIT_INDEX_FILE and GIT_WORK_TREE pointing nowhere; each
 // must still pass.
 func TestGitFixturesIgnoreInheritedGitEnv(t *testing.T) {
-	cmd := exec.Command(os.Args[0], "-test.count=1", "-test.v", "-test.run=^("+strings.Join(gitFixtureTests, "|")+")$")
+	cmd := testexec.Slow(t, os.Args[0], "-test.count=1", "-test.v", "-test.run=^("+strings.Join(gitFixtureTests, "|")+")$")
 	cmd.Env = append(envWithoutGit(), "GIT_DIR=/nonexistent-git-dir", "GIT_INDEX_FILE=/nonexistent-index", "GIT_WORK_TREE=/nonexistent-wt")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

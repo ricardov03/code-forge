@@ -2,18 +2,19 @@ package refguard
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // git runs git in dir with a clean environment (no global config), extra
 // env appended; it returns combined output and the error.
 func git(t *testing.T, dir string, env []string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir = dir
 	base := []string{}
 	for _, v := range os.Environ() {
@@ -167,7 +168,7 @@ func TestUnsafeListsMainMovesSinceTheLastLand(t *testing.T) {
 		t.Fatalf("refusal = %q", text)
 	}
 	// A land merge marks the point the next check starts from.
-	cmd := exec.Command("git", "merge", "-q", "--ff-only", next)
+	cmd := testexec.Command(t, "git", "merge", "-q", "--ff-only", next)
 	cmd.Dir = repo
 	cmd.Env = append(LandEnv("B1"), "HOME="+os.Getenv("HOME"))
 	if out, err := cmd.CombinedOutput(); err != nil {

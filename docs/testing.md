@@ -26,7 +26,9 @@ is killed and the test fails with its name and the command line, so one stuck
 child no longer hangs the package until `-timeout` with no name. A 10-second
 `WaitDelay` closes the output pipes when a grandchild keeps them open.
 Background children that a test starts and stops itself keep their own
-cleanup (see above).
+cleanup (see above). One-off children written inline in a test (a single
+`git`, `ps`, `sh` or test-binary call that the test waits on) use
+`testexec` too, not bare `exec.Command` (B1201).
 
 ## Run cmd/code-forge-native in shards
 

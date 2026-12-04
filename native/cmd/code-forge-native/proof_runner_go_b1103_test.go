@@ -3,10 +3,11 @@ package main
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // Both public Go proof entry points run the same offline git fixtures. Building
@@ -16,7 +17,7 @@ func TestB1103GoProofParity(t *testing.T) {
 	t.Setenv("GOPROXY", "off")
 	t.Setenv("GOSUMDB", "off")
 	tool := filepath.Join(t.TempDir(), "cf-redgreen")
-	build := exec.Command("go", "build", "-trimpath", "-o", tool, "../cf-redgreen")
+	build := testexec.Slow(t, "go", "build", "-trimpath", "-o", tool, "../cf-redgreen")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build tool: %v %s", err, out)
 	}
@@ -69,7 +70,7 @@ func TestB1103GoProofParity(t *testing.T) {
 			})
 			base := strings.TrimSpace(b462Git(t, repo, "rev-parse", "HEAD"))
 			outFile := filepath.Join(t.TempDir(), "result.json")
-			cmd := exec.Command(tool, "--base", base, "--out", outFile, "lib/value_test.go")
+			cmd := testexec.Slow(t, tool, "--base", base, "--out", outFile, "lib/value_test.go")
 			cmd.Dir = repo
 			output, toolErr := cmd.CombinedOutput()
 			data, err := os.ReadFile(outFile)
