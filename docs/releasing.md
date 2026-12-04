@@ -441,27 +441,27 @@ the description before the first fence and the usage in that fence (`TestB801Sit
 
 Proof reads `code-forge.jsonl` and its numbered rotations in `~/.code-forge/ledger`; use
 `--ledger-dir <dir>` for another directory. A missing directory fails. It exports only distinct
-run counts, distinct run/block pairs with a `block.close` status of `complete`, and estimated
-USD using the report's `buildSpend` pricing, rounded to two decimals. Unknown-price sessions
-contribute no spend. Proof uses the release date. Identical tag and ledger inputs give identical
+run counts (`runs`) and distinct run/block pairs with a `block.close` status of `complete`
+(`blocks`). The site shows no money (owner 2026-12-04), so proof holds no money field: no
+`spend` total and no `usd` on any sample, even when the ledger records costs (B1205). Proof uses the release date. Identical tag and ledger inputs give identical
 bytes. It includes all supplied ledger history, including work after the tag. No other ledger
 fields are copied. The script is excluded from the npm package.
 
 Proof also holds the samples the site's `/proof` page shows (B784). Each is picked by a fixed
 rule; a sample with no matching rows is `null`, and the page hides its card instead of showing a
-made-up number. Durations use the report's text (`45s`, `13m 19s`, `1h 18m 46s`), `usd` is
-rounded to four decimals, and `date` is the UTC day. Only ids that look like `r-...`, `B123` or
+made-up number. Durations use the report's text (`45s`, `13m 19s`, `1h 18m 46s`), and `date`
+is the UTC day. Only ids that look like `r-...`, `B123` or
 `F1` (letters, digits, `-` and `_`, no slash, at most 64 characters) are exported; a row with
 any other id is skipped, and no file name, path, prompt, model or finding text leaves the ledger.
 
 - `overnight`: the latest-started ended run (it has `run.end`; its start is `run.start`, else its
   first timed row) with 3 or more blocks closed `complete` and a wall time of 12 hours at most.
-  Fields: `run`, `date`, `wall_ms`, `wall`, `usd` (the run's spend), `closed`, `stopped` (blocks
+  Fields: `run`, `date`, `wall_ms`, `wall`, `closed`, `stopped` (blocks
   with `block.stop` and no later complete close in that run).
 - `single`: the latest-started ended run with exactly 1 block closed and none stopped; same fields.
 - `stopped`: the latest stop of a block whose last state row is `block.stop`, with a `dispatch`
-  before it and spend above $0. Fields: `run`, `block`, `date`, `wall_ms` and `wall` (dispatch to
-  stop), `usd`.
+  before it and recorded spend above zero (the spend picks the block; it is not exported).
+  Fields: `run`, `block`, `date`, `wall_ms` and `wall` (dispatch to stop).
 - `finding`: the latest review where a file had an open `warning` finding, a later
   `review.result` approved that file, the finding was not waived, and the block closed
   `complete`. Fields: `run`, `block`, `finding` (its id), `severity`, `rounds` (review rounds of

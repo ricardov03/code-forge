@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Changed
+
+- `cf-release site-data` (run by `npm run release:site`) no longer writes money to the site data: the proof section drops the `spend` total and the `usd` field of the `overnight`, `single` and `stopped` samples; runs, blocks, times and counts stay (B1205).
+
 ## [1.1.0] — 2026-12-04
 
 ### Added
