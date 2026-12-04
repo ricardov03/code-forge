@@ -31,7 +31,11 @@ reference's `--max` data; the installed hook uses the same default.
 An outer deadline also bounds the review process startup and cleanup
 (review wait plus 10 seconds); local snapshot git operations each have a
 30-second deadline.
-The hook pins the installing binary's absolute path; reinstall after moving it.
+The hook pins the installing binary's absolute path. When that file is gone (an
+npm or nvm reinstall moved it), the hook uses `code-forge` on `PATH` and says so;
+with none on `PATH` it refuses the commit with the old path and
+`Run: code-forge hook install` instead of a bare exit 127. Run
+`code-forge hook install` again to pin the new path (B1197).
 
 An exact approved index/base/config/lens/intent match uses the authenticated
 B1048 pass cache before starting a worker or model. The cached path has no

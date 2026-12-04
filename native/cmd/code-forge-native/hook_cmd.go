@@ -32,6 +32,40 @@ func init() {
 	helpRefs["review"] = ref
 }
 func hookQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+// hookResolve finds the binary when the hook runs (B1197): the pinned path,
+// else code-forge on PATH (an npm or nvm reinstall moved it), else a clear
+// refusal that says how to fix it, never a bare exit 127.
+func hookResolve(binary string) string {
+	pinned := hookQuote(binary)
+	return "cf=" + pinned + `
+if [ ! -x "$cf" ]; then
+  cf=$(command -v code-forge 2>/dev/null) || cf=
+  if [ -z "$cf" ]; then
+    echo "code-forge pre-commit: the code-forge binary this hook was installed with is gone: "` + pinned + `" (moved or reinstalled), and code-forge is not on PATH. Run: code-forge hook install" >&2
+    exit 1
+  fi
+  echo "code-forge pre-commit: "` + pinned + `" is gone; using $cf. Run code-forge hook install to pin it again." >&2
+fi
+`
+}
+
+// hookScript is the installed pre-commit; an empty max installs only the
+// changelog check (B1198).
+func hookScript(binary, max string) string {
+	script := "#!/bin/sh\n" + hookTag + "\nunset CODE_FORGE_RUN_ID\n" + hookResolve(binary)
+	if max == "" {
+		return script + "# changelog check only (hook install --changelog-only)\nexec \"$cf\" hook check-changelog\n"
+	}
+	return script + `"$cf" hook check-changelog || exit $?
+# Blocks have their own review gate; do not launch a reviewer here.
+marker=$(git rev-parse --git-path code-forge-guard.conf) || exit 1
+[ ! -f "$marker" ] || exit 0
+branch=$(git symbolic-ref --quiet --short HEAD) || branch=
+case "$branch" in forge/*) exit 0 ;; esac
+unset CODE_FORGE_RUN_ID
+exec "$cf" review --staged --max ` + max + "\n"
+}
 func hookGitPath(root string, args ...string) (string, error) {
 	out, err := gitx.Run(root, append([]string{"rev-parse"}, args...)...)
 	if err != nil {
@@ -129,13 +163,7 @@ func runHookVerb(args []string) int {
 	if err != nil {
 		return fail(1, err.Error())
 	}
-	script := "#!/bin/sh\n" + hookTag + "\nunset CODE_FORGE_RUN_ID\n" + hookQuote(binary) + " hook check-changelog || exit $?\n" + `# Blocks have their own review gate; do not launch a reviewer here.
-marker=$(git rev-parse --git-path code-forge-guard.conf) || exit 1
-[ ! -f "$marker" ] || exit 0
-branch=$(git symbolic-ref --quiet --short HEAD) || branch=
-case "$branch" in forge/*) exit 0 ;; esac
-unset CODE_FORGE_RUN_ID
-exec ` + hookQuote(binary) + " review --staged --max " + max + "\n"
+	script := hookScript(binary, max)
 	if err = os.MkdirAll(hooks, 0755); err != nil {
 		return fail(1, err.Error())
 	}
