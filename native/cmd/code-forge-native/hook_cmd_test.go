@@ -151,11 +151,13 @@ func TestB1077StagedReviewAndCache(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// B1209: HEAD's committed config judges the commit, so an unstaged budget
+	// edit changes nothing: the cached approval stands and a note says why.
 	b460Write(t, filepath.Join(f.repo, ".code-forge.yml"), string(cfg)+"budget:\n  usd: 10\n")
-	code, text := f.call(t, f.repo, "review", "--staged", "--max", "30")
+	code, text := f.call(t, f.repo, "review", "--staged", "--json", "--max", "30")
 	afterBudget, _ := os.ReadFile(packets)
-	if code == 0 || strings.Contains(text, `"source":"cache"`) || strings.Count(string(afterBudget), "unexpected") <= strings.Count(string(second), "unexpected") {
-		t.Fatalf("changed reviewer budget did not call model: %d %s\n%s", code, text, afterBudget)
+	if code != 0 || !strings.Contains(text, `"source":"cache"`) || !strings.Contains(text, ".code-forge.yml differs from HEAD") || string(afterBudget) != string(second) {
+		t.Fatalf("an unstaged config edit changed the staged review: %d %s\n%s", code, text, afterBudget)
 	}
 	b460Write(t, filepath.Join(f.repo, ".code-forge.yml"), string(cfg))
 	// New staged bytes cannot reuse the old approval.

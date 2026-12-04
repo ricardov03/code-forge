@@ -20,14 +20,25 @@ review, no model and no cost. It cannot be combined with `--max`; a later plain
 `hook install` turns the review back on (B1198).
 
 The hook then runs `code-forge review --staged --max 300`.
-It uses the current project's configured reviewers, lenses and budgets through
+It uses the project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
 state are excluded from review, like ordinary discovered review.
-The `context.rules` and `context.lessons` files are read from the main tree, so
-git-ignored or untracked ones (`AGENTS.md`, `.claude/` files) work; a rules file
-that is staged is read as staged. Their bytes are part of the pass-cache key, so
-editing one reviews again. A missing one refuses the commit with
+
+A commit cannot relax the checks that judge it (B1209). The review reads
+`.code-forge.yml` from HEAD (`git show HEAD:.code-forge.yml`), never the staged
+or working-tree copy, and the `context.rules` and `context.lessons` files that
+HEAD tracks are also read from HEAD. A staged or unstaged edit of any of them
+prints `note: <file> differs from HEAD; this commit is judged by HEAD's copy,
+the change takes effect after it is committed`, and is used from the next
+commit on. Context files HEAD does not track (git-ignored or untracked ones
+such as `AGENTS.md` or `.claude/` files) are read from the main tree; a new
+rules file staged in this commit is read as staged. With no `.code-forge.yml`
+in HEAD, or one that does not load, the working-tree copy judges the commit and
+a note says so; commit the config to pin it. Before the first commit there is
+no HEAD and the working tree is read (the review itself still needs an initial
+commit, below). The bytes used are part of the pass-cache key, so editing an
+untracked rules file, or committing a change, reviews again. A missing one refuses the commit with
 `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196). A finding, unavailable reviewer or timeout refuses
 the commit.
 
