@@ -53,12 +53,21 @@ func b1113FixtureProcesses(t *testing.T, home, binary string) []int {
 	}
 	var pids []int
 	rows := worker.ParseProcesses(out)
+	ppids := map[int]int{}
+	for _, p := range rows {
+		ppids[p.PID] = p.PPID
+	}
 	matched := map[int]bool{}
 	for _, p := range rows {
 		if p.UID != os.Getuid() || p.PID <= 1 || p.PID == os.Getpid() || strings.HasPrefix(p.State, "Z") {
 			continue
 		}
-		ownBinary := binary != "" && strings.HasPrefix(p.Command, binary+" ")
+		// B1202: the same binary also runs as sibling shards (cf-gotest runs
+		// one pkg.test several times at once). Only a descendant of this test,
+		// or a detached process this test root owns (procguard's OwnedEnv
+		// verdict), is this test's fixture.
+		ownBinary := binary != "" && strings.HasPrefix(p.Command, binary+" ") &&
+			(b1202Descends(ppids, p.PID, os.Getpid()) || procguard.Allowed(p.PID, syscall.SIGTERM))
 		// Only inspect possible worker/serve processes, not arbitrary user programs.
 		if !ownBinary && !strings.Contains(p.Command, "worker") && !strings.Contains(p.Command, "internal serve") && (home == "" || !strings.Contains(p.Command, filepath.Dir(home)+string(os.PathSeparator))) {
 			continue
@@ -88,6 +97,23 @@ func b1113FixtureProcesses(t *testing.T, home, binary string) []int {
 		}
 	}
 	return pids
+}
+
+// b1202Descends reports whether pid's parent chain reaches top (pid != top).
+func b1202Descends(ppids map[int]int, pid, top int) bool {
+	seen := map[int]bool{}
+	for cur := pid; cur > 1 && !seen[cur]; {
+		seen[cur] = true
+		ppid, ok := ppids[cur]
+		if !ok {
+			return false
+		}
+		if ppid == top {
+			return true
+		}
+		cur = ppid
+	}
+	return false
 }
 
 func b1113ReapFixture(t *testing.T, home, binary string) {
