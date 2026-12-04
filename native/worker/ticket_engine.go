@@ -259,9 +259,10 @@ func (w *TicketRunner) planEngineDry(t ledger.Object, rec ledger.Object, cfg map
 	digest, err := contextpack.ReviewDigest(contentRoot, cfg, func(s string) string { return gates.Mask(s, w.secrets()) })
 	if err != nil {
 		if _, ok := err.(*contextpack.Error); ok {
-			// reviewWith's mapping of the engine's {status, reason, approved, engine, sessions}
+			// reviewWith's mapping of the engine's {status, reason, approved, engine, sessions};
+			// B1196: message keeps the context error (the path and why).
 			return ledger.Object{{Key: "event", Value: "review.result"}, {Key: "status", Value: "unavailable"}, {Key: "approved", Value: false},
-				{Key: "engine", Value: "adaptive"}, {Key: "reason", Value: "context-unreadable"}, {Key: "sessions", Value: []any{}}}, nil, nil
+				{Key: "engine", Value: "adaptive"}, {Key: "reason", Value: "context-unreadable"}, {Key: "message", Value: err.Error()}, {Key: "sessions", Value: []any{}}}, nil, nil
 		}
 		return nil, nil, unsupported("the context digest: " + err.Error())
 	}

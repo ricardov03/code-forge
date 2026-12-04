@@ -561,7 +561,14 @@ func rvfClassify(file string, waited any) rvfOutcome {
 	if rStatus == "reviewed" && len(findings) > 0 {
 		return out("findings", nil)
 	}
-	o := out("unavailable", str(runJSString(rvfCoalesce(r, []string{"reason", "status"}, "not approved"))))
+	reason := runJSString(rvfCoalesce(r, []string{"reason", "status"}, "not approved"))
+	// B1196: a context file the reviewer could not read names its path.
+	if message, _ := rvfGet(r, "message"); reason == "context-unreadable" {
+		if text, _ := message.(string); text != "" {
+			reason += " (" + text + ")"
+		}
+	}
+	o := out("unavailable", str(reason))
 	o.why = rvfProviderWhy(r)
 	return o
 }

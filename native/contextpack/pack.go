@@ -314,6 +314,24 @@ func ReviewDigest(root string, cfg map[string]any, mask func(string) string) (st
 	return digest, nil
 }
 
+// ReviewSourceFiles lists the repository-relative files ReviewDigest reads:
+// each context.rules entry, then context.lessons (B1196). A bad `context`
+// value is the same *Error ReviewDigest returns.
+func ReviewSourceFiles(root string, cfg map[string]any) ([]string, error) {
+	if cfg["context"] == nil {
+		return nil, nil
+	}
+	s, err := settingsFor(cfg, root)
+	if err != nil || s == nil {
+		return nil, err
+	}
+	files := append([]string{}, s.rules...)
+	if s.lessons != "" {
+		files = append(files, s.lessons)
+	}
+	return files, nil
+}
+
 func reviewSourceDigest(root string, cfg map[string]any, mask func(string) string) (string, error) {
 	if cfg["context"] == nil {
 		return "", nil

@@ -297,7 +297,8 @@ the second entry into the first under its original heading, remove the duplicate
 and `git add CHANGELOG.md`. It preserves staged and unstaged bytes (B1151). It uses the
 normal reviewers, lenses, budgets and authenticated pass cache; findings,
 unavailability and timeout refuse the commit. A matching cached pass starts
-no model. Foreign hooks require explicit `--force` replacement. Blocks run the changelog check, skip
+no model. Git-ignored `context.rules`/`context.lessons` files are read from the main tree and
+keyed into that cache; a missing one names its path (B1196). Foreign hooks require explicit `--force` replacement. Blocks run the changelog check, skip
 staged review and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
 See `docs/hook.md` for scope, deadlines and the same-user cache boundary.

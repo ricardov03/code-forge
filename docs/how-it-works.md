@@ -533,7 +533,11 @@ The review packets carry the same rules and lessons in their project-rules slot 
 the rules first, then `### lessons`, trimmed together under that one cap), read from the main tree
 when the ticket is reviewed. A rules or lessons file that is missing, outside the repository or
 unreadable at that moment makes the ticket `unavailable` with `reason: context-unreadable` (see
-the review results below). Without a `context` key the packets are exactly as before.
+the review results below); the result's `message` and the `review` line name the key, the path and
+why (B1196). `review --staged` (the pre-commit hook) reviews an index snapshot: it copies each
+rules or lessons file the index does not hold (git-ignored or untracked) from the main tree into
+that snapshot, and the files' bytes are part of its pass-cache key. Without a `context` key the
+packets are exactly as before.
 
 `context` is not authority: code-forge reads the live config for it, not the copy fixed at
 `run start`, and `run reload` accepts a change to it (the next review ticket uses it; the next

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/reviewcache"
@@ -66,8 +67,109 @@ func stagedCacheFields(root, head, tree string, cfg map[string]any, p cliParsed)
 		}
 		acceptance = string(data)
 	}
-	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: config.Hash(lenses), Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v1", head, tree}), Acceptance: config.Hash([]string{intent, acceptance})}, nil
+	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: config.Hash(lenses), Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v2", head, tree, stagedContextHash(root, cfg)}), Acceptance: config.Hash([]string{intent, acceptance})}, nil
 }
+
+// stagedContextSource reads one context.rules / context.lessons file from the
+// main tree (B1196): a regular file inside the repository, never a final
+// symlink, the same boundary contextpack's reader keeps.
+func stagedContextSource(root, rel string) ([]byte, bool) {
+	if rel == "" || filepath.IsAbs(rel) || strings.ContainsAny(rel, "\x00\n\r") {
+		return nil, false
+	}
+	for _, segment := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if segment == ".." {
+			return nil, false
+		}
+	}
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, false
+	}
+	full := filepath.Join(physical, rel)
+	st, err := os.Lstat(full)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil, false
+	}
+	real, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		return nil, false
+	}
+	if inside, err := filepath.Rel(physical, real); err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return nil, false
+	}
+	data, err := os.ReadFile(full)
+	return data, err == nil
+}
+
+// stagedContextFiles is the context file list; a bad context value lists
+// nothing here and is refused by the review itself.
+func stagedContextFiles(root string, cfg map[string]any) []string {
+	files, err := contextpack.ReviewSourceFiles(root, cfg)
+	if err != nil {
+		return nil
+	}
+	return files
+}
+
+// stagedContextHash is the cache identity of the main tree's context files
+// (B1196): a rules or lessons edit, even of a git-ignored file, invalidates a
+// cached staged approval.
+func stagedContextHash(root string, cfg map[string]any) string {
+	parts := []string{}
+	for _, rel := range stagedContextFiles(root, cfg) {
+		if data, ok := stagedContextSource(root, rel); ok {
+			parts = append(parts, rel, config.Hash(string(data)))
+		} else {
+			parts = append(parts, rel, "absent")
+		}
+	}
+	return config.Hash(parts)
+}
+
+// stagedCopyContext copies each context file that the index does not hold
+// (git-ignored or untracked) from the main tree into the snapshot, so the
+// review reads it as the docs say (B1196). A staged copy wins: it is what is
+// committed. A staged non-directory on the path is never followed.
+func stagedCopyContext(root, snapshot string, cfg map[string]any) error {
+	for _, rel := range stagedContextFiles(root, cfg) {
+		data, ok := stagedContextSource(root, rel)
+		if !ok {
+			continue
+		}
+		dest := filepath.Join(snapshot, filepath.FromSlash(rel))
+		if _, err := os.Lstat(dest); err == nil || !os.IsNotExist(err) {
+			continue
+		}
+		parts := strings.Split(filepath.ToSlash(filepath.Dir(filepath.Clean(rel))), "/")
+		cur, safe := snapshot, true
+		for _, part := range parts {
+			if part == "." || part == "" {
+				continue
+			}
+			cur = filepath.Join(cur, part)
+			st, err := os.Lstat(cur)
+			if os.IsNotExist(err) {
+				if err = os.Mkdir(cur, 0755); err != nil {
+					return err
+				}
+				continue
+			}
+			if err != nil || !st.IsDir() {
+				safe = false
+				break
+			}
+		}
+		if !safe {
+			continue
+		}
+		if err := os.WriteFile(dest, data, 0644); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func runReviewStaged(p cliParsed) int {
 	fail := func(code int, message string) int { fmt.Fprintln(safeStderr, "review --staged: "+message); return code }
 	for _, name := range []string{"base", "run"} {
@@ -182,6 +284,9 @@ func runReviewStaged(p cliParsed) int {
 	}
 	if err = os.WriteFile(filepath.Join(snapshot, ".git/info/exclude"), []byte(".code-forge/\n"), 0600); err != nil {
 		return fail(1, err.Error())
+	}
+	if err = stagedCopyContext(root, snapshot, cfg); err != nil {
+		return fail(1, "cannot copy context files: "+err.Error())
 	}
 	// Review-only mode must use the caller's reviewer, lens and budget config,
 	// including unstaged config edits, exactly like ordinary review.

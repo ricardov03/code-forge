@@ -19,7 +19,12 @@ The hook then runs `code-forge review --staged --max 60`.
 It uses the current project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
-state are excluded from review, like ordinary discovered review. A finding, unavailable reviewer or timeout refuses
+state are excluded from review, like ordinary discovered review.
+The `context.rules` and `context.lessons` files are read from the main tree, so
+git-ignored or untracked ones (`AGENTS.md`, `.claude/` files) work; a rules file
+that is staged is read as staged. Their bytes are part of the pass-cache key, so
+editing one reviews again. A missing one refuses the commit with
+`unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196). A finding, unavailable reviewer or timeout refuses
 the commit. `hook install --max 120` changes the review wait to 120 seconds.
 The default is 60 seconds in both `hook install --help` and the command
 reference's `--max` data; the installed hook uses the same default.
