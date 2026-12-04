@@ -306,7 +306,7 @@ file with its size; remove it from the commits or raise the key. Never commit a 
 **Require green CI (B765).** `land.require_ci: github` (default `off`) makes `--merge` and a batch
 land merge a block only when GitHub CI is green for the block's own tip (`gh run list --commit
 <sha>`, `gh` from `PATH`; `land.ci_workflow` limits it to one workflow). No run, a running or red
-run, or no `gh` stops at step `ci` with exit 1; nothing is merged or written. B796: a tip with no CI
+run, or no `gh` stops at step `ci` with exit 1; nothing is merged or written. **Docs-only tips (B1190).** A tip with no CI run yet, or with runs still going and none red, lands with no CI wait when every commit since its nearest first-parent ancestor with green CI (at most 20 commits back) changes docs files only; land prints `ci: CI for tip <sha8>: docs-only since green base <sha> (<n> commit(s), CI green on the base): <files>`. Docs files are `docs/**` except `docs/reference/`, root `*.md` and `skill/**/*.md` except `skill/scripts/`; a path with a `testdata`, `fixtures`, `golden`, `vendor` or `node_modules` folder never counts. Any other file, a red tip or a red base keeps the rule above. `block open` treats a docs-only base on a green ancestor as green the same way and prints the same note with `base`. B796: a tip with no CI
 run is pushed (never forced) to `ci-<block>` or, after a rebase, a new `ci-<block>-<n>` with a draft
 PR that replaces and closes the old one (`land.ci_branch_prefix`, `land.ci_remote`); land then waits
 for CI on that sha up to `land.ci_wait` (default `30m`, one progress line a minute) and a timeout

@@ -11,6 +11,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Go test helpers no longer hang the whole package on a stuck child: the shared `native/testexec` helper gives fixture git, go build and CLI children a deadline (5 min, 15 min for heavy children) and a 10 s pipe `WaitDelay`, and a child past its deadline is killed and fails the test with the test name and the command line. `docs/testing.md` shows the 4-shard local run of `cmd/code-forge-native` (B1195).
 - One-off child commands in Go tests (inline `git`, `ps`, `sh`, Node and test-binary calls the test waits on) now use `native/testexec` too, so a stuck child fails its own test with a name instead of hanging the package (B1201).
 
+### Changed
+
+- The release preflight, `code-forge release check`, the `land.require_ci: github` land gate and the `block open` base check accept a HEAD with no green CI run yet when every commit since a green-CI ancestor (at most 20 back) changes docs files only (`docs/` except `docs/reference/`, root `*.md`, `skill/**/*.md` except `skill/scripts/`; never testdata or fixtures); they print the green base and the files, so a docs-only fix no longer waits 20 minutes for CI (B1190).
+
 ## [1.1.0] — 2026-12-04
 
 ### Added

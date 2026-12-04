@@ -808,7 +808,7 @@ that ran it (`push`, `pull_request`, …), when one of its completed runs for th
 and names the red one as `CI (push)`. It prints `ci: tip <sha8> green (<n> runs)`. A red run, a failing `gh` call or no `gh` on
 `PATH` stops the land at step `ci` with exit 1 (`--json`: `event: refused`, `step: ci`); nothing is
 merged and no state is written. A red refusal names the failed jobs (`gh run view <id> --json jobs`)
-and its next command is `gh run view <id> --log-failed`.
+and its next command is `gh run view <id> --log-failed`. **Docs-only tips (B1190).** A tip with no CI run yet, or with runs still going and none red, lands with no CI wait when every commit since its nearest first-parent ancestor with green CI (at most 20 commits back) changes docs files only; land prints `ci: CI for tip <sha8>: docs-only since green base <sha> (<n> commit(s), CI green on the base): <files>`. Docs files are `docs/**` except `docs/reference/`, root `*.md` and `skill/**/*.md` except `skill/scripts/`; a path with a `testdata`, `fixtures`, `golden`, `vendor` or `node_modules` folder never counts. Any other file, a red tip or a red base keeps the rule above. `block open` treats a docs-only base on a green ancestor as green the same way and prints the same note with `base`.
 
 Both batch land and single-block `block land --merge` skip the block's local test gate
 when its tip is the sha CI proved green (B910, B979). Lint, types and format still run.

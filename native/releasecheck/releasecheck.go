@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/docsonly"
 )
 
 // Exec is one finished command: Code -1 and Err when it could not start or timed out.
@@ -411,7 +413,26 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 		}
 	}
 	label := func(x ghRun) string { return or(x.WorkflowName, x.Name, "run") }
+	// B1190: no run yet, or runs still going and none red: a HEAD whose commits since the nearest
+	// green ancestor change docs files only is ready on that base.
+	docsOnly := func() (Check, bool) {
+		git := func(args ...string) (string, error) {
+			x := run(root, 60*time.Second, append([]string{"git"}, args...)...)
+			if x.Code != 0 {
+				return x.Stdout, fmt.Errorf("git %s: %s", args[0], firstLine(or(x.Stderr, x.Err, "failed")))
+			}
+			return x.Stdout, nil
+		}
+		found := docsonly.Find(git, func(sha string) (docsonly.State, string, error) { return ciState(run, root, sha) }, head)
+		if found.Base == "" {
+			return Check{}, false
+		}
+		return Check{Name: "ci", Status: OK, Detail: found.Note("HEAD " + short(head))}, true
+	}
 	if len(mine) == 0 {
+		if c, ok := docsOnly(); ok {
+			return c
+		}
 		fix := "wait for CI to start: " + watch
 		if !pushed {
 			fix = "push HEAD, then wait for CI: " + watch
@@ -434,9 +455,49 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 			Fix: "fix the failure, push, and check again (" + watch + " names the failed tests)"}
 	}
 	if len(running) > 0 {
+		if c, ok := docsOnly(); ok {
+			return c
+		}
 		return Check{Name: "ci", Status: Fail, Detail: "CI for HEAD " + short(head) + " is still running: " + strings.Join(running, ", "), Fix: "wait for it: " + watch}
 	}
 	return Check{Name: "ci", Status: OK, Detail: "CI for HEAD " + short(head) + " is green: " + strings.Join(green, ", ")}
+}
+
+// ciState is the CI state of one commit for docsonly.Find: Red when a run of it failed, None when
+// it has no run or a run still going, Green when every run of it passed.
+func ciState(run Runner, root, sha string) (docsonly.State, string, error) {
+	gh := run(root, 60*time.Second, "gh", "run", "list", "--commit", sha, "--limit", "50", "--json", "headSha,status,conclusion,name,workflowName")
+	switch {
+	case gh.Code == -1:
+		return docsonly.None, "", fmt.Errorf("gh could not run: %s", gh.Err)
+	case gh.Code != 0:
+		return docsonly.None, "", fmt.Errorf("gh run list failed (exit %d): %s", gh.Code, firstLine(or(gh.Stderr, gh.Stdout, "no output")))
+	}
+	var runs []ghRun
+	if err := json.Unmarshal([]byte(gh.Stdout), &runs); err != nil {
+		return docsonly.None, "", fmt.Errorf("gh run list printed no JSON list")
+	}
+	seen, going := false, false
+	for _, x := range runs {
+		if x.HeadSha != sha {
+			continue
+		}
+		seen = true
+		switch {
+		case x.Status != "completed":
+			going = true
+		case x.Conclusion == "success" || x.Conclusion == "skipped" || x.Conclusion == "neutral":
+		default:
+			return docsonly.Red, or(x.WorkflowName, x.Name, "run") + " " + or(x.Conclusion, "no conclusion"), nil
+		}
+	}
+	switch {
+	case !seen:
+		return docsonly.None, "no CI run", nil
+	case going:
+		return docsonly.None, "still running", nil
+	}
+	return docsonly.Green, "green", nil
 }
 
 // steps lists the release commands in order, from what the project has: its release script (or

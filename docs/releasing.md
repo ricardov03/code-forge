@@ -257,7 +257,8 @@ The native code is pure Go and standard library only; builds and compatibility t
 force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller configuration.
 
 1. Every landed block has a CHANGELOG entry under `## [Unreleased]`. `code-forge release check`
-   checks the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, the
+   checks the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha (or HEAD is
+   docs-only on a green base, B1190, see step 4), the
    `[Unreleased]` shape and `npm ls`; it prints the bump (`### Added` entries: minor, else patch)
    and every step below in order, and exits 0 only when every check passes (`--json` for scripts).
    It also counts the blocks since the last `v*` tag (B951): release every 5–8 blocks. From
@@ -278,7 +279,7 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    - A major release: the committed `docs/audits/audit-<version>.md` ([below](#major-release-run-the-full-audit)).
 4. Commit the stamp last: `npm run docs-block -- stamp`, then commit `docs/release-docs.json`.
 5. Push `main` and wait for green main CI on that stamp commit (`release check` refuses
-   otherwise). A docs-only fix after the stamp needs green CI on the new HEAD again.
+   otherwise). A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
 6. `npm run release -- <bump> --dry-run` passes, and read the README and CHANGELOG diffs.
 7. `npm run release -- <bump>`.
 8. `npm publish dist/npm/<target>` for each of the four targets, then `npm publish`, then
@@ -331,6 +332,20 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    A missing, running or failed run, or a `gh` error,
    refuses with exit 1 and one line that names HEAD and the run state, for example
    `CI for HEAD <sha> is not green: run status in_progress; push HEAD and wait for a green CI run`.
+   **Docs-only HEAD (B1190).** When HEAD has no green run yet (no run, or its run still going)
+   but every commit since its nearest ancestor with a green `CI` run changes docs files only, the
+   release goes on with no CI wait and prints the base and the files:
+   `CI for HEAD <sha>: docs-only since green base <base sha> (<n> commit(s), CI green on the base): <files>`.
+   The walk follows first parents and looks at most 20 commits back. Docs files are: any file
+   under `docs/` except `docs/reference/` (generated and checked by CI); a `.md` file at the
+   repository root (`README.md`, `CHANGELOG.md`, ...); and a `.md` file under `skill/` except
+   `skill/scripts/`. A path with a `testdata`, `fixtures`, `__fixtures__`, `__snapshots__`,
+   `golden`, `goldens`, `vendor` or `node_modules` folder is never a docs file, and neither is
+   anything else (code, tests, `scripts/`, workflows, `package.json`, `native/` with its embedded
+   `.md` files). One such file, a red HEAD run, a red base, or no green base within 20 commits
+   keeps the old rule; the refusal then adds `; not docs-only: <why>`. `code-forge release check`,
+   `block land` with `land.require_ci: github` and the `block open` base check (B920) use the
+   same rule.
    Nothing is written or tagged. After the version edits it builds the four native targets with
    `go build` (the same targets, flags and output lines as `sh scripts/cf-release.sh build-native`;
    no Node version is stamped and no `node --version` runs (B690d)), then writes one platform package per target to

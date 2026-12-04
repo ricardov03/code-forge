@@ -104,6 +104,13 @@ func openBaseCICheck(cfg map[string]any, cwd string, warn io.Writer) func(string
 			return nil
 		}
 		v := openBaseCIRead(blockMap(cfg["land"]), cwd, sha)
+		// B1190: a docs-only base on a green ancestor is a green base.
+		if v.err == "" && len(v.red) == 0 && (v.runs == 0 || len(v.running) > 0) {
+			if note, ok := landCIDocsOnly(blockMap(cfg["land"]), cwd, sha, "base"); ok {
+				fmt.Fprintln(warn, note)
+				return nil
+			}
+		}
 		switch {
 		case v.err != "":
 			if required {
