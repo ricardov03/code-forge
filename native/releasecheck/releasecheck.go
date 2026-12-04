@@ -423,7 +423,7 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 			}
 			return x.Stdout, nil
 		}
-		found := docsonly.Find(git, func(sha string) (docsonly.State, string, error) { return ciState(run, root, sha) }, head)
+		found := docsonly.FindChecked(git, func(sha string) (docsonly.State, string, error) { return ciState(run, root, sha) }, head, DocsChecks)
 		if found.Base == "" {
 			return Check{}, false
 		}

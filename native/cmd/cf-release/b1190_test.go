@@ -107,6 +107,21 @@ func TestB1190ReleaseRefusesRedDocsHead(t *testing.T) {
 	}
 }
 
+// A docs-only HEAD whose files fail a docs check CI runs (here the B690b no-project-names sweep)
+// keeps the old rule: CI would go red on it.
+func TestB1190ReleaseRefusesDocsThatFailACheck(t *testing.T) {
+	f := newFixture(t, fixtureOpts{native: true})
+	base := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD"))
+	head := b1190Commit(f, "docs: fix", map[string]string{"docs/guide/start.md": "# Start\n\nAs in " + "Condo" + "mera.\n"})
+	shas := b1190Shas(f, map[string]string{base: "green"})
+	r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
+	want := "\nFAILED: CI for HEAD " + head + " is not green: no CI run; not docs-only: a docs check CI runs fails: docs/guide/start.md names a project " +
+		"code-forge never names (B690b no-project-names sweep); push HEAD and wait for a green CI run\n"
+	if r.code != 1 || !strings.HasPrefix(r.stderr, want) {
+		t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
+	}
+}
+
 // A docs-only HEAD whose own run is still going passes on the green base too.
 func TestB1190ReleaseDocsOnlyWhileHeadRuns(t *testing.T) {
 	f := newFixture(t, fixtureOpts{native: true})

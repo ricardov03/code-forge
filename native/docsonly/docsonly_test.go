@@ -118,6 +118,34 @@ func probeOf(states map[string]State, calls *[]string) Probe {
 	}
 }
 
+// FindChecked runs the checker on what Find accepted, and a failing check refuses.
+func TestFindCheckedRunsTheDocsChecks(t *testing.T) {
+	var calls []string
+	r := newFindRepo(t)
+	base := r.commit("native/x.go")
+	clean := r.commit("docs/a.md")
+	got := FindChecked(r.git, probeOf(map[string]State{base: Green}, &calls), clean, NamesCheck)
+	if got.Base != base || got.Refusal != "" {
+		t.Fatalf("clean docs: got %+v", got)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, "docs", "a.md"), []byte("for "+"finance"+"360\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bad := r.commit()
+	got = FindChecked(r.git, probeOf(map[string]State{base: Green}, &calls), bad, NamesCheck)
+	if got.Base != "" || got.Refusal != "a docs check CI runs fails: docs/a.md names a project code-forge never names (B690b no-project-names sweep)" {
+		t.Fatalf("banned name: got %+v", got)
+	}
+	var seen []string
+	got = FindChecked(r.git, probeOf(map[string]State{base: Green}, &calls), r.commit("native/y.go"), func(_ Git, _, _ string, files []string) string {
+		seen = files
+		return ""
+	})
+	if got.Base != "" || seen != nil {
+		t.Fatalf("a non-docs refusal ran the checker: got %+v, checker saw %v", got, seen)
+	}
+}
+
 func TestFindDocsOnlyOnGreenBase(t *testing.T) {
 	r := newFindRepo(t)
 	r.commit("native/x.go")

@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/ricardov03/code-forge/native/docsonly"
 )
 
 // The CHANGELOG rules of plans/tools/forge/p4/changelog-check.py (B516, B785) and of the
@@ -139,6 +141,12 @@ func changelogOutside(git func(...string) Exec, text string) []string {
 	if diff.Code != 0 {
 		return nil
 	}
+	return addedOutside(text, oldSet, diff.Stdout, tag)
+}
+
+// addedOutside lists the lines diff (-U0, old to text) added under a released version of text
+// that the old CHANGELOG did not hold (a moved line is fine); since names the old side.
+func addedOutside(text string, oldSet map[string]bool, diff, since string) []string {
 	lines := strings.Split(text, "\n")
 	firstRel := len(lines) + 1
 	for i, l := range lines {
@@ -148,7 +156,7 @@ func changelogOutside(git func(...string) Exec, text string) []string {
 		}
 	}
 	var out []string
-	for _, m := range clHunkRe.FindAllStringSubmatch(diff.Stdout, -1) {
+	for _, m := range clHunkRe.FindAllStringSubmatch(diff, -1) {
 		from, _ := strconv.Atoi(m[1])
 		n := 1
 		if m[2] != "" {
@@ -160,11 +168,56 @@ func changelogOutside(git func(...string) Exec, text string) []string {
 				if r := []rune(l); len(r) > 80 {
 					l = string(r[:80]) + "…"
 				}
-				out = append(out, "CHANGELOG.md line "+strconv.Itoa(ln)+" was added under a released version, not [Unreleased] (since "+tag+"): "+l)
+				out = append(out, "CHANGELOG.md line "+strconv.Itoa(ln)+" was added under a released version, not [Unreleased] (since "+since+"): "+l)
 			}
 		}
 	}
 	return out
+}
+
+// clNoEntries is the ChangelogFaults line a release needs and a docs commit does not.
+const clNoEntries = `"## [Unreleased]" has no entries: there is nothing to release`
+
+// DocsChecks is the docsonly.Checker of every B1190 gate: the docs checks CI runs on a
+// docs-only range base..head, on the files as head has them. The B690b no-project-names sweep on
+// every file; for CHANGELOG.md the B785 shape of ## [Unreleased] (TestB785RepoChangelogShape) and
+// the B516 rule of changelog-check.py (no line added under a released version). docs/reference/
+// is never docs-only, so the generated-doc checks (config-doc, gen-commands-doc) have no input a
+// docs-only range can change. "" when every check passes, else the first failure.
+func DocsChecks(git docsonly.Git, base, head string, files []string) string {
+	if msg := docsonly.NamesCheck(git, base, head, files); msg != "" {
+		return msg
+	}
+	for _, f := range files {
+		if f != "CHANGELOG.md" {
+			continue
+		}
+		text, err := git("show", head+":CHANGELOG.md")
+		if err != nil {
+			return "CHANGELOG.md is gone at " + short(head) + " (TestB785RepoChangelogShape reads it)"
+		}
+		for _, fault := range ChangelogFaults(text) {
+			if fault != clNoEntries {
+				return fault
+			}
+		}
+		old, err := git("show", base+":CHANGELOG.md")
+		if err != nil {
+			continue
+		}
+		oldSet := map[string]bool{}
+		for _, l := range strings.Split(old, "\n") {
+			oldSet[l] = true
+		}
+		diff, err := git("diff", "-U0", base, head, "--", "CHANGELOG.md")
+		if err != nil {
+			return "cannot diff CHANGELOG.md since " + short(base) + ": " + firstLine(err.Error())
+		}
+		if out := addedOutside(text, oldSet, diff, short(base)); len(out) > 0 {
+			return out[0]
+		}
+	}
+	return ""
 }
 
 // ChangelogRepeats lists the ### kinds (lower case) that appear more than once in

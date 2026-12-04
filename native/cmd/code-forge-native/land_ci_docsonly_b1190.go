@@ -5,6 +5,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/docsonly"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/releasecheck"
 )
 
 // B1190: a tip (or base) with no CI run yet, or with runs still going and
@@ -26,7 +27,7 @@ func landCIDocsOnly(land map[string]any, main, sha, what string) (note string, o
 		}
 		return docsonly.Green, "green", nil
 	}
-	found := docsonly.Find(git, probe, sha)
+	found := docsonly.FindChecked(git, probe, sha, releasecheck.DocsChecks)
 	if found.Base == "" {
 		return "", false
 	}

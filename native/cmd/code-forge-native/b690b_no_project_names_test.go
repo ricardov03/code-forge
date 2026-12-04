@@ -5,22 +5,22 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/docsonly"
 )
 
 // B690b: test/no-project-names.test.mjs in Go. code-forge never names the
-// real project it must never touch, in any package content. The names are
-// built from parts so this file never holds either one; docs/design is the
-// maintainer's private note (root ruling 2026-09-25) and never ships.
-
-var b690bNamePattern = regexp.MustCompile("(?i)" + strings.Join([]string{"condo" + "mera", "finance" + "360"}, "|"))
+// real project it must never touch, in any package content. The names and
+// the skipped docs/design note (the maintainer's private note, root ruling
+// 2026-09-25) live in package docsonly, which the B1190 docs-only CI gate
+// runs on the same files.
 
 // b690bSweptRoots are the package and repo content swept for a name.
 var b690bSweptRoots = []string{"bin", "schema", "skill", "docs", "examples", "test", "scripts", "native", "README.md", "CHANGELOG.md", "package.json"}
 
-func b690bNameHits(text []byte) int { return len(b690bNamePattern.FindAllIndex(text, -1)) }
+func b690bNameHits(text []byte) int { return docsonly.ProjectNameHits(text) }
 
 func TestB690bNameMatcherCatchesAControlLine(t *testing.T) {
 	first := "condo" + "mera"
@@ -47,7 +47,7 @@ func TestB690bNoProjectNamesInContent(t *testing.T) {
 			rel, _ := filepath.Rel(root, path)
 			rel = filepath.ToSlash(rel)
 			if d.IsDir() {
-				if d.Name() == "node_modules" || d.Name() == ".git" || rel == "docs/design" {
+				if d.Name() == "node_modules" || d.Name() == ".git" || docsonly.ProjectNamesSkipped(rel) {
 					return filepath.SkipDir
 				}
 				return nil

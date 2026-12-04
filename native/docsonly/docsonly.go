@@ -9,6 +9,7 @@ package docsonly
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -140,3 +141,52 @@ func short(sha string) string {
 }
 
 func firstLine(s string) string { return strings.SplitN(strings.TrimSpace(s), "\n", 2)[0] }
+
+// Checker runs the checks CI runs on docs files against the docs-only range base..head (files
+// are Result.Files). It returns "" when they pass, else the first failure.
+type Checker func(git Git, base, head string, files []string) string
+
+// FindChecked is Find, then check on what Find accepted: docs-only acceptance never skips the
+// docs checks CI would run on those files. A failing check refuses, and the caller keeps its old
+// rule (a green run for the exact commit).
+func FindChecked(git Git, probe Probe, head string, check Checker) Result {
+	r := Find(git, probe, head)
+	if r.Base == "" || check == nil {
+		return r
+	}
+	if msg := check(git, r.Base, head, r.Files); msg != "" {
+		return Result{Refusal: "a docs check CI runs fails: " + msg}
+	}
+	return r
+}
+
+// projectNames matches the names of the real projects code-forge never names in any package or
+// repository content (B690b). They are built from parts so no file holds either one.
+var projectNames = regexp.MustCompile("(?i)" + strings.Join([]string{"condo" + "mera", "finance" + "360"}, "|"))
+
+// ProjectNameHits counts the excluded project names in text (B690b).
+func ProjectNameHits(text []byte) int { return len(projectNames.FindAllIndex(text, -1)) }
+
+// ProjectNamesSkipped reports whether the B690b sweep skips a repository path: docs/design is the
+// maintainer's private note and never ships.
+func ProjectNamesSkipped(p string) bool {
+	return p == "docs/design" || strings.HasPrefix(p, "docs/design/")
+}
+
+// NamesCheck is the B690b sweep on the docs files as head has them: a file that names an
+// excluded project refuses. A file head deleted has nothing to sweep.
+func NamesCheck(git Git, _, head string, files []string) string {
+	for _, f := range files {
+		if ProjectNamesSkipped(f) {
+			continue
+		}
+		body, err := git("show", head+":"+f)
+		if err != nil {
+			continue
+		}
+		if ProjectNameHits([]byte(body)) > 0 {
+			return f + " names a project code-forge never names (B690b no-project-names sweep)"
+		}
+	}
+	return ""
+}

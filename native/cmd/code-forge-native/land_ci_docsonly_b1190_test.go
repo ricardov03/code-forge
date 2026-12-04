@@ -146,6 +146,38 @@ func TestB1190LandGateRefusals(t *testing.T) {
 	}
 }
 
+// A docs-only tip that adds an excluded project name fails the B690b sweep CI runs, so the gate
+// keeps the old rule; the same tip without the name lands.
+func TestB1190LandGateDocsCheckFails(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		lands      bool
+	}{{"banned name", "see " + "condo" + "mera\n", false}, {"clean", "see the guide\n", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newB1190Repo(t)
+			base := r.commit("native/x.go")
+			landWrite(t, filepath.Join(r.dir, "docs", "a.md"), c.text)
+			r.git("add", "-A")
+			r.git("commit", "-q", "-m", "docs")
+			tip := r.git("rev-parse", "HEAD")
+			gh := b1190FakeGh(t, map[string]string{base: b1190Green})
+			notes, refusal, _ := landCIGate(b1190Cfg, r.dir, "B9", tip, "main", "", io.Discard)
+			if c.lands {
+				if refusal != "" || len(notes) != 1 || !strings.Contains(notes[0], "docs-only since green base "+base) {
+					t.Fatalf("notes=%q refusal=%q, want the docs-only land", notes, refusal)
+				}
+				return
+			}
+			if len(notes) != 0 || !strings.HasPrefix(refusal, "cannot list the CI pull requests of block B9") {
+				t.Fatalf("notes=%q refusal=%q, want the old no-run path", notes, refusal)
+			}
+			if calls := strings.Join(landCICalls(t, gh), "\n"); !strings.Contains(calls, "pr list") {
+				t.Fatalf("gh calls %q, want the CI branch push of the old rule", calls)
+			}
+		})
+	}
+}
+
 // A red tip stays red even when it is docs-only on a green base.
 func TestB1190LandGateRedDocsTipRefused(t *testing.T) {
 	r := newB1190Repo(t)
@@ -161,13 +193,13 @@ func TestB1190LandGateRedDocsTipRefused(t *testing.T) {
 func TestB1190OpenBaseDocsOnly(t *testing.T) {
 	r := newB1190Repo(t)
 	green := r.commit("native/x.go")
-	base := r.commit("CHANGELOG.md")
+	base := r.commit("docs/guide.md")
 	b1190FakeGh(t, map[string]string{green: b1190Green})
 	var warn strings.Builder
 	if err := openBaseCICheck(b1190Cfg, r.dir, &warn)(base); err != nil {
 		t.Fatalf("err=%v, want the docs-only base accepted", err)
 	}
-	if want := "ci: CI for base " + landCIShort(base) + ": docs-only since green base " + green + " (1 commit(s), CI green on the base): CHANGELOG.md\n"; warn.String() != want {
+	if want := "ci: CI for base " + landCIShort(base) + ": docs-only since green base " + green + " (1 commit(s), CI green on the base): docs/guide.md\n"; warn.String() != want {
 		t.Fatalf("printed %q, want %q", warn.String(), want)
 	}
 	code := r.commit("scripts/x.sh")
