@@ -9,7 +9,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -23,6 +22,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B462: proof lock, unlock, restore and export --remove run in Go. Before
@@ -84,7 +84,7 @@ func b462Fixture(t *testing.T, c b462Case) (home, repo string) {
 
 func b462Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir, cmd.Env = dir, append(gitx.ChildEnv(), "GIT_AUTHOR_DATE=2026-11-11T00:00:00Z", "GIT_COMMITTER_DATE=2026-11-11T00:00:00Z")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

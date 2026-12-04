@@ -3,12 +3,12 @@ package worker
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // testdata/b496_fixloop_golden.json is Node's real fixLoopRound
@@ -51,7 +51,7 @@ func fixLoopGoldenScenarios(t *testing.T, path string) []ledger.Object {
 
 func b496Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=g", "GIT_AUTHOR_EMAIL=g@x", "GIT_COMMITTER_NAME=g", "GIT_COMMITTER_EMAIL=g@x",
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)

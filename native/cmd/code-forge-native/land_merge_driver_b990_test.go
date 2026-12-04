@@ -3,10 +3,11 @@ package main
 import (
 	"flag"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B990: `code-forge land merge-driver` as git's merge.union.driver folds the
@@ -27,7 +28,7 @@ func TestB990DriverChild(t *testing.T) {
 
 func b990Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

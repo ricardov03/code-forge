@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 const fakeNpm = `#!/bin/sh
@@ -408,9 +410,9 @@ func (f *fixture) environ(extra map[string]string) []string {
 
 func (f *fixture) git(cwd string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command(filepath.Join(f.bin, "git"), args...)
+	cmd := testexec.Command(f.t, filepath.Join(f.bin, "git"), args...)
 	if _, err := os.Stat(cmd.Path); err != nil {
-		cmd = exec.Command("git", args...)
+		cmd = testexec.Command(f.t, "git", args...)
 	}
 	cmd.Dir = cwd
 	cmd.Env = f.environ(nil)

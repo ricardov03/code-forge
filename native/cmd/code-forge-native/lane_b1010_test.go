@@ -11,11 +11,12 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func b1010Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	c := exec.Command("git", args...)
+	c := testexec.Command(t, "git", args...)
 	c.Dir = dir
 	c.Env = envWithoutGit()
 	out, err := c.CombinedOutput()

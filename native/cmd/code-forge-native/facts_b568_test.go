@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestB568GlobMatchesNode: fcMatchesGlob against path.matchesGlob results
@@ -107,7 +109,7 @@ func fcAppend(t *testing.T, file, text string) {
 
 func fcGit(t *testing.T, dir string, argv ...string) {
 	t.Helper()
-	cmd := exec.Command("git", argv...)
+	cmd := testexec.Command(t, "git", argv...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v %s", argv, err, out)
