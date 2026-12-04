@@ -14,6 +14,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/contextpack"
+	"github.com/ricardov03/code-forge/native/diskguard"
 	"github.com/ricardov03/code-forge/native/docsync"
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/gitx"
@@ -999,7 +1000,8 @@ func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
 
 // initNewKeys is the land, autopilot and release part of a new config (owner
 // rule: a new key goes into the default config): land.require_main_ci (B962),
-// land.regenerate (B959b, an empty list),
+// land.regenerate (B959b, an empty list), land.after (B1193, an empty list),
+// land.max_file_mb (5) and land.min_free_gb (15),
 // autopilot.step_budgets.margin and .min_samples (B950) and release.max_blocks
 // (B951), each with its default. A value already in the config stays; a
 // section the config holds as something other than a map is left alone.
@@ -1012,7 +1014,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		name string
 		keys []key
 	}{
-		{"land", []key{{[]string{"require_main_ci"}, false}, {[]string{"regenerate"}, []any{}}}},
+		{"land", []key{{[]string{"require_main_ci"}, false}, {[]string{"regenerate"}, []any{}}, {[]string{"after"}, []any{}}, {[]string{"max_file_mb"}, float64(landBigFileDefaultMB)}, {[]string{"min_free_gb"}, float64(diskguard.DefaultMinGB)}}},
 		{"autopilot", []key{{[]string{"step_budgets", "margin"}, stepbudget.DefaultMargin}, {[]string{"step_budgets", "min_samples"}, float64(stepbudget.DefaultMinSamples)}}},
 		{"release", []key{{[]string{"max_blocks"}, float64(releasecheck.DefaultMaxBlocks)}}},
 		{"human_check", []key{{[]string{"autopilot", "enabled"}, false}, {[]string{"autopilot", "require_proof"}, true}, {[]string{"autopilot", "proof_dirs"}, []any{}}, {[]string{"autopilot", "exclude_waits_for"}, []any{}}, {[]string{"autopilot", "require_separate_prover"}, true}}},

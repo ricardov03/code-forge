@@ -55,6 +55,9 @@ autonomy:
 land:
   require_main_ci: false
   regenerate: []
+  after: []
+  max_file_mb: 5
+  min_free_gb: 15
 autopilot:
   step_budgets:
     margin: 0.5
