@@ -3,10 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B564 end to end: `code-forge worker --run r1 --once` serves the fix ticket
@@ -41,7 +42,7 @@ func TestB564WorkerRecheckWithPeersServesInGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	git := func(args ...string) string {
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = f.root
 		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 			"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",

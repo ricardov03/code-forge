@@ -2,12 +2,13 @@ package procguard
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestB882Helper is the orphan's body: this test binary sleeps 30 s. A
@@ -24,7 +25,7 @@ func TestB882Helper(t *testing.T) {
 // extra is added to its env.
 func b882Orphan(t *testing.T, extra ...string) int {
 	t.Helper()
-	cmd := exec.Command("/bin/sh", "-c", `"$0" -test.run='^TestB882Helper$' >/dev/null 2>&1 </dev/null & echo $!`, os.Args[0])
+	cmd := testexec.Command(t, "/bin/sh", "-c", `"$0" -test.run='^TestB882Helper$' >/dev/null 2>&1 </dev/null & echo $!`, os.Args[0])
 	cmd.Env = append(append(os.Environ(), "B882_HELPER=1"), extra...)
 	out, err := cmd.Output()
 	if err != nil {
@@ -37,7 +38,7 @@ func b882Orphan(t *testing.T, extra ...string) int {
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		ppid, _ := exec.Command("/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+		ppid, _ := testexec.Command(t, "/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
 		if strings.TrimSpace(string(ppid)) == "1" {
 			return pid
 		}

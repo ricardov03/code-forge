@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestExecuteSignalNames(t *testing.T) {
@@ -74,7 +76,7 @@ func runGateSignalStateHelper(t *testing.T, ignore, block string) string {
 		t.Skip("perl not found")
 	}
 	setup := `use POSIX; $SIG{$_} = "IGNORE" for split / /, $ENV{B721_IGNORE}; sigprocmask(SIG_BLOCK, POSIX::SigSet->new(map { eval "SIG$_" } split / /, $ENV{B721_BLOCK})) or die "sigprocmask: $!"; exec @ARGV or die "exec: $!"`
-	cmd := exec.Command("perl", "-e", setup, os.Args[0], "-test.count=1", "-test.run=^TestExecuteGateSignalStateHelper$")
+	cmd := testexec.Slow(t, "perl", "-e", setup, os.Args[0], "-test.count=1", "-test.run=^TestExecuteGateSignalStateHelper$")
 	cmd.Env = append(os.Environ(), "CODE_FORGE_B721_HELPER=1", "B721_IGNORE="+ignore, "B721_BLOCK="+block)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -149,7 +151,7 @@ func TestExecuteDoesNotSearchParentPATH(t *testing.T) {
 
 func niceOf(t *testing.T, pid int) int {
 	t.Helper()
-	out, err := exec.Command("/bin/ps", "-o", "nice=", "-p", strconv.Itoa(pid)).Output()
+	out, err := testexec.Command(t, "/bin/ps", "-o", "nice=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		t.Fatal(err)
 	}

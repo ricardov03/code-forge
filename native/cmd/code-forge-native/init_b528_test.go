@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B528: the interactive init wizard in Go. Each case feeds the keystrokes
@@ -146,7 +148,7 @@ func b528Setup(t *testing.T) (string, string, string) {
 	if err := os.Mkdir(cwd, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	init := exec.Command(git, "init", "-q")
+	init := testexec.Command(t, git, "init", "-q")
 	init.Dir = cwd
 	init.Env = []string{"HOME=" + home, "PATH=" + filepath.Dir(git)}
 	if out, err := init.CombinedOutput(); err != nil {

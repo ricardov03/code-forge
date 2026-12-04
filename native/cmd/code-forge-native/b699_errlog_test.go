@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B699 goldens: recorded from Node's src/util/error-log.mjs (buildEntry for a
@@ -179,7 +181,7 @@ func b699Call(f *preflightFixture, args ...string) (int, string, string) {
 		f.t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(f.t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=", "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var out, errOut strings.Builder

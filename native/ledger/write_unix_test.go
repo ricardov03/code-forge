@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestAppendRecoversOldUnidentifiedLocks(t *testing.T) {
@@ -46,7 +47,7 @@ func TestAppendRecoversOldUnidentifiedLocks(t *testing.T) {
 }
 
 func TestAppendWaitsForFreshOrLiveLock(t *testing.T) {
-	cmd := exec.Command("ps", "-o", "lstart=", "-p", fmt.Sprint(os.Getpid()))
+	cmd := testexec.Command(t, "ps", "-o", "lstart=", "-p", fmt.Sprint(os.Getpid()))
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	start, err := cmd.Output()
 	if err != nil || strings.TrimSpace(string(start)) == "" {
@@ -210,7 +211,7 @@ func fakeAppendPS(t *testing.T, script string) {
 // run time on a loaded host is unbounded and is not what they test (B693).
 func appendLstart(t *testing.T) string {
 	t.Helper()
-	cmd := exec.Command("/bin/ps", "-o", "lstart=", "-p", fmt.Sprint(os.Getpid()))
+	cmd := testexec.Command(t, "/bin/ps", "-o", "lstart=", "-p", fmt.Sprint(os.Getpid()))
 	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	out, err := cmd.Output()
 	start := strings.Join(strings.Fields(string(out)), " ")

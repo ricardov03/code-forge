@@ -3,10 +3,11 @@ package main
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1119MergePreservesParents(t *testing.T) {
@@ -14,7 +15,7 @@ func TestB1119MergePreservesParents(t *testing.T) {
 	root := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		c := exec.Command("git", args...)
+		c := testexec.Command(t, "git", args...)
 		c.Dir, c.Env = root, gitChildEnv()
 		out, err := c.CombinedOutput()
 		if err != nil {

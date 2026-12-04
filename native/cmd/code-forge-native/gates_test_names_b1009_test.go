@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gates"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func b1009Gate(t *testing.T, f b667GateFixture, flags ...string) (int, string) {
@@ -22,7 +23,7 @@ func b1009Gate(t *testing.T, f b667GateFixture, flags ...string) (int, string) {
 	}
 	args := append([]string{"gates", "run", "--run", "fixture", "--block", "B1", "--changed", "--json"}, flags...)
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, "CODE_FORGE_RUN_ID=") }), "HOME="+f.home, "B667_GO_LOG="+f.log, "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NO_ERROR_LOG=1", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	out, err := cmd.CombinedOutput()

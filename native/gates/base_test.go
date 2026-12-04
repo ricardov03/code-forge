@@ -2,7 +2,6 @@ package gates
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,13 +9,14 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestBaseDeltaRetainsOwnedSideOfRename(t *testing.T) {
 	cwd := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = cwd
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()

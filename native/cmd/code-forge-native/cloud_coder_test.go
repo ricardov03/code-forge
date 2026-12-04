@@ -15,6 +15,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 type cloudFixture struct {
@@ -45,7 +46,7 @@ func newCloudFixture(t *testing.T, edits map[string]string, fetchBody string, cl
 	}
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = dir
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()

@@ -1,12 +1,12 @@
 package landmerge
 
 import (
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B815: this repository's .code-forge.yml makes land re-generate
@@ -56,7 +56,7 @@ func TestB815RepoConfigRegeneratesReferenceDocs(t *testing.T) {
 			t.Fatalf("staged %s = %q, want %q", file, got, body)
 		}
 	}
-	if out, err := exec.Command("git", "-C", repo, "diff", "--name-only", "--diff-filter=U").Output(); err != nil || len(out) != 0 {
+	if out, err := testexec.Command(t, "git", "-C", repo, "diff", "--name-only", "--diff-filter=U").Output(); err != nil || len(out) != 0 {
 		t.Fatalf("unmerged left: %q %v", out, err)
 	}
 }

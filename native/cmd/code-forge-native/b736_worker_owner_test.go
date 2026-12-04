@@ -1,13 +1,13 @@
 package main
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/worker"
 )
 
@@ -25,7 +25,7 @@ func TestB736KeptRunWorkerIsNoOrphanOfItsDeadCaller(t *testing.T) {
 	bin := b553Binary(t)
 	f := b553Fixture(t, "approve")
 	env := b553Env(f, "CODE_FORGE_HANDOVER_LOG=1", "CODE_FORGE_NODE="+filepath.Join(f.dir, "missing-node"))
-	cmd := exec.Command(bin, "review", "--files", "src/a.txt", "--max", "60", "--keep-run")
+	cmd := testexec.Command(t, bin, "review", "--files", "src/a.txt", "--max", "60", "--keep-run")
 	cmd.Dir, cmd.Env = f.repo, env
 	out, err := cmd.CombinedOutput()
 	defer b553Reap(t, f)
@@ -79,7 +79,7 @@ func TestB736KeptRunWorkerIsNoOrphanOfItsDeadCaller(t *testing.T) {
 // b736Processes is the live process table (ps, C locale).
 func b736Processes(t *testing.T) []worker.ProcInfo {
 	t.Helper()
-	cmd := exec.Command("/bin/ps", "-A", "-ww", "-o", "uid=,pid=,ppid=,stat=,rss=,lstart=,command=")
+	cmd := testexec.Command(t, "/bin/ps", "-A", "-ww", "-o", "uid=,pid=,ppid=,stat=,rss=,lstart=,command=")
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C", "LANG=C")
 	out, err := cmd.Output()
 	if err != nil {

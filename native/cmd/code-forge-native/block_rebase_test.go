@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/reviewq"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B431: `block rebase <id> --run <r>` of an open worktree block runs in Go.
@@ -64,7 +64,7 @@ func (f *rebaseCmdFixture) write(dir, name, body string) {
 
 func (f *rebaseCmdFixture) git(dir string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -186,7 +186,7 @@ func TestBlockRebaseOpenBlockConflictText(t *testing.T) {
 	if status := f.git(f.tree, "status", "--porcelain"); status != "" {
 		t.Fatalf("worktree not clean after the refusal: %q", status)
 	}
-	verify := exec.Command("git", "-C", f.tree, "rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD")
+	verify := testexec.Command(t, "git", "-C", f.tree, "rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD")
 	verify.Env = gitx.ChildEnv()
 	if out, err := verify.CombinedOutput(); err == nil {
 		t.Fatalf("cherry-pick left in progress: CHERRY_PICK_HEAD=%s", out)

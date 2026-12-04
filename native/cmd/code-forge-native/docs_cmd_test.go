@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestDocsProcess runs the public router in a child process whose executable
@@ -78,7 +80,7 @@ func newDocsFixture(t *testing.T, packed string) docsFixture {
 func (f docsFixture) call(url string, args ...string) (int, string, string) {
 	f.t.Helper()
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(f.exe, "-test.run=^TestDocsProcess$")
+	cmd := testexec.Slow(f.t, f.exe, "-test.run=^TestDocsProcess$")
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "CODE_FORGE_DOCS_URL="+url, "CODE_FORGE_HANDOVER_LOG=0",
 		"CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_DOCS_PROCESS=1", "CF_DOCS_ARGS="+string(encoded))
 	var stdout, stderr bytes.Buffer

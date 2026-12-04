@@ -10,6 +10,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B690d: no verb starts node. B585 asked `node --version` once per process
@@ -137,12 +138,12 @@ func TestB690dBinaryFailuresStartNoNode(t *testing.T) {
 			home := b690dLogHome(t)
 			log := b690dFakeNode(t)
 			work := t.TempDir()
-			git := exec.Command("git", "init", "-q", work)
+			git := testexec.Command(t, "git", "init", "-q", work)
 			git.Env = envWithoutGit()
 			if out, err := git.CombinedOutput(); err != nil {
 				t.Fatalf("git init: %s: %v", out, err)
 			}
-			cmd := exec.Command(binary, tc.args...)
+			cmd := testexec.Command(t, binary, tc.args...)
 			cmd.Dir = work
 			cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=", "CODE_FORGE_TEST_QUEUE=off")
 			out, err := cmd.CombinedOutput()

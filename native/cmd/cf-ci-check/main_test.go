@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // TestMain runs the real command when the test re-executes itself, so the tests check what
@@ -24,7 +26,7 @@ func runCheck(t *testing.T, workflow string) (int, string) {
 	if err := os.WriteFile(path, []byte(workflow), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(os.Args[0], path)
+	cmd := testexec.Slow(t, os.Args[0], path)
 	cmd.Env = append(os.Environ(), "CF_CI_CHECK_MAIN=1")
 	out, err := cmd.CombinedOutput()
 	if exit, ok := err.(*exec.ExitError); ok {

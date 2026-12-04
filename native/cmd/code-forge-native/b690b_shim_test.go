@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B690b: skill/scripts/forge (the POSIX shim) never runs Node. These cases
@@ -69,7 +71,7 @@ func b690bShimCopy(t *testing.T, dir string) string {
 
 func b690bShimRun(t *testing.T, shim string, env []string, args ...string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(shim, args...)
+	cmd := testexec.Command(t, shim, args...)
 	cmd.Env = env
 	var out, errb strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errb

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B649: Go never hands a command to Node while a run it names holds a live
@@ -43,7 +45,7 @@ func b649Run(t *testing.T, test, home, dir, args string) b649Result {
 	if err := os.WriteFile(fakeNode, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HOME="+home, "B649_CHILD=1", "B649_ARGS="+args, "CODE_FORGE_NODE="+fakeNode, "CODE_FORGE_NO_ERROR_LOG=1",
 		"BLOCK_HV_CHILD=", "CODE_FORGE_HANDOVER_LOG=")

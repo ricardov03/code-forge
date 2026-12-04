@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B582: a facts call whose levels.L0 ladder has a Codex (openai) step runs in
@@ -125,7 +127,7 @@ func b582Workspace(t *testing.T, c b582Case) string {
 // b582Node runs Node's facts verb (record mode only).
 func b582Node(t *testing.T, launcher, base string, args []string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command(launcher, args...)
+	cmd := testexec.Command(t, launcher, args...)
 	cmd.Dir = filepath.Join(base, "repo")
 	cmd.Env = append(os.Environ(), "CODE_FORGE_NATIVE=0")
 	var out, errOut bytes.Buffer

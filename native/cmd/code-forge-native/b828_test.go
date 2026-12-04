@@ -11,6 +11,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B828: the customer case. A Laravel 13 + Pest repository with untracked
@@ -25,7 +26,7 @@ const b828LaravelIgnore = "/.phpunit.cache\n/node_modules\n/public/build\n/publi
 
 func b828Git(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()
 	return string(out), err

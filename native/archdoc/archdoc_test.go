@@ -2,10 +2,11 @@ package archdoc
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // Exercise the parser through the public CLI so the same behavior test runs
@@ -18,7 +19,7 @@ func TestB836ArchdocThroughCLI(t *testing.T) {
 		if err := os.WriteFile(file, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.Command("go", "run", "../cmd/code-forge-native", "architect", "check", "--file", file, "--json")
+		cmd := testexec.Slow(t, "go", "run", "../cmd/code-forge-native", "architect", "check", "--file", file, "--json")
 		for _, kv := range os.Environ() {
 			if !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") {
 				cmd.Env = append(cmd.Env, kv)

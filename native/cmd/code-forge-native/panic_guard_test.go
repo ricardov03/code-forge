@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 const b508Secret = "sk-test-SECRET-do-not-print"
@@ -220,7 +222,7 @@ func TestB508LauncherWithPanickingBinary(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(pkg, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.Command("go", "build", "-tags", "cfpanicseam", "-o", filepath.Join(binDir, "code-forge-native"), ".")
+	build := testexec.Slow(t, "go", "build", "-tags", "cfpanicseam", "-o", filepath.Join(binDir, "code-forge-native"), ".")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
@@ -241,7 +243,7 @@ func TestB508LauncherWithPanickingBinary(t *testing.T) {
 	}
 	launch := func(args ...string) (int, string, string, string) {
 		_ = os.Remove(record)
-		cmd := exec.Command(filepath.Join(pkg, "bin", "code-forge"), args...)
+		cmd := testexec.Command(t, filepath.Join(pkg, "bin", "code-forge"), args...)
 		cmd.Dir = pkg
 		cmd.Env = []string{"HOME=" + home, "PATH=" + fakeBin + ":/usr/bin:/bin", "CODE_FORGE_TEST_PANIC=1", "CODE_FORGE_NO_ERROR_LOG=1"}
 		var stdout, stderr strings.Builder

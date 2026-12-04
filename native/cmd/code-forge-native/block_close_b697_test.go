@@ -15,6 +15,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B697: the close cases B684 left to Node run in Go: human_checks of any
@@ -261,7 +262,7 @@ func TestB697AutoClaimCloseMatchesNode(t *testing.T) {
 					t.Fatal(err)
 				}
 				asked := filepath.Join(t.TempDir(), "asked")
-				cmd := exec.Command(nodeBin, append([]string{driver, record, c.ask, asked}, strings.Split(args, "|")...)...)
+				cmd := testexec.Command(t, nodeBin, append([]string{driver, record, c.ask, asked}, strings.Split(args, "|")...)...)
 				cmd.Dir = f.top
 				cmd.Env = []string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "CODE_FORGE_NO_ERROR_LOG=1", "PATH=" + filepath.Dir(nodeBin) + ":/usr/bin:/bin"}
 				r = b680Exec(t, cmd, asked)

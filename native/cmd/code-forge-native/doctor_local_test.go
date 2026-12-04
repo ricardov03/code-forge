@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B504: the ported doctor checks return Node's rows. Each want list is the
@@ -150,7 +150,7 @@ func TestB504WorktreeIndexingRow(t *testing.T) {
 	top := filepath.Join(base, "top")
 	git := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", top, "-c", "user.email=a@b", "-c", "user.name=a"}, args...)...)
+		cmd := testexec.Command(t, "git", append([]string{"-C", top, "-c", "user.email=a@b", "-c", "user.name=a"}, args...)...)
 		cmd.Env = gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %s", args, out)

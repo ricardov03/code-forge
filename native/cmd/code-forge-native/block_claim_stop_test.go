@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestBlockClaimStopUsage(t *testing.T) {
@@ -27,7 +28,7 @@ func TestBlockClaimStopUsage(t *testing.T) {
 		{"block|stop|B1|--run|r-test|--json=true", "block stop: --json takes no value\n"},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
-			cmd := exec.Command(os.Args[0], "-test.run=^TestBlockClaimStopUsage$")
+			cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestBlockClaimStopUsage$")
 			cmd.Env = append(os.Environ(), "BLOCK_USAGE_CHILD=1", "BLOCK_USAGE_ARGS="+tc.args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_NO_ERROR_LOG=1")
 			var out, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &stderr
@@ -56,7 +57,7 @@ func TestBlockClaimStopUsage(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, args := range []string{"block|claim|B1|new|--run|r-test", "block|stop|B1|--run|r-test|--reason|done"} {
-			cmd := exec.Command(os.Args[0], "-test.run=^TestBlockClaimStopUsage$")
+			cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestBlockClaimStopUsage$")
 			cmd.Env = append(os.Environ(), "HOME="+home, "BLOCK_USAGE_CHILD=1", "BLOCK_USAGE_ARGS="+args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_NO_ERROR_LOG=1")
 			out, err := cmd.CombinedOutput()
 			if err != nil {

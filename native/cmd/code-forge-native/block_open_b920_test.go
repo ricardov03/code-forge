@@ -2,13 +2,13 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B920 tests: block open checks the CI of the base a new block builds on.
@@ -116,7 +116,7 @@ func b920Origin(t *testing.T, f *landBatchFixture) {
 	t.Helper()
 	bare := filepath.Join(t.TempDir(), "origin.git")
 	for _, args := range [][]string{{"init", "-q", "--bare", bare}, {"-C", f.repo, "remote", "add", "origin", bare}} {
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Env = gitx.ChildEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %s: %v", args, out, err)

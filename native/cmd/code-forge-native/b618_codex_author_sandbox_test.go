@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B618: the last Codex (openai) hand-overs of author, s2 and spawn run in
@@ -104,7 +106,7 @@ func b618Record(t *testing.T, w, node, nodeBin string, args []string, bg bool) (
 	if err := os.Symlink(filepath.Join(nodeBin, "node"), filepath.Join(w, "bin", "node")); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(node, args...)
+	cmd := testexec.Command(t, node, args...)
 	cmd.Env = append(os.Environ(), "CODE_FORGE_NATIVE=0")
 	var so, se strings.Builder
 	cmd.Stdout, cmd.Stderr = &so, &se

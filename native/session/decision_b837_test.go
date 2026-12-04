@@ -3,7 +3,6 @@ package session
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/review"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB837OptionalDecisionAcrossReviewPaths(t *testing.T) {
@@ -38,7 +38,7 @@ func TestB837OptionalDecisionAcrossReviewPaths(t *testing.T) {
 						}
 					}
 					for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base"}} {
-						cmd := exec.Command("git", args...)
+						cmd := testexec.Command(t, "git", args...)
 						cmd.Dir = repo
 						if out, err := cmd.CombinedOutput(); err != nil {
 							t.Fatalf("git: %v %s", err, out)

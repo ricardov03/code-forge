@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -92,7 +92,7 @@ func TestB1121LaneProofFlow(t *testing.T) {
 	t.Setenv("CODE_FORGE", tool)
 	t.Setenv("CODE_FORGE_PROOF_RUN", "lane-run")
 	t.Setenv("B1121_COMMANDS", log)
-	cmd := exec.Command("sh", script, repo, base, "--proof-only", "--block", "B1")
+	cmd := testexec.Command(t, "sh", script, repo, base, "--proof-only", "--block", "B1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("pre-close proof: %v %s", err, out)
 	}
@@ -104,7 +104,7 @@ func TestB1121LaneProofFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The combine's later review cannot request a new proof of a closed block.
-	cmd = exec.Command("sh", script, repo, base)
+	cmd = testexec.Command(t, "sh", script, repo, base)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("combine review: %v %s", err, out)
 	}

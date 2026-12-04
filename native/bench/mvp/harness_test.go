@@ -6,12 +6,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func b1069Digest(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
@@ -199,7 +200,7 @@ exit 0`}, nil, cleanEnv())
 		}
 		pid := strings.TrimSpace(string(raw))
 		// A zombie has exited; Linux init may reap it asynchronously.
-		cmd := exec.Command("ps", "-o", "stat=", "-p", pid)
+		cmd := testexec.Command(t, "ps", "-o", "stat=", "-p", pid)
 		cmd.Env = cleanEnv()
 		stat, _ := cmd.Output()
 		if state := strings.TrimSpace(string(stat)); state != "" && !strings.HasPrefix(state, "Z") {

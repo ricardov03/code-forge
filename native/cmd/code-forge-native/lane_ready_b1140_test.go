@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1140CloseAndReadyAgreeOnRepairedLateFinding(t *testing.T) {
@@ -74,7 +74,7 @@ func TestB1140LedgerDirectoryAndGlobOwnership(t *testing.T) {
 			b1010bApprove(t, f, file, "corpus\n", true)
 			fake := filepath.Join(t.TempDir(), "code-forge")
 			b462Write(t, fake, []byte("#!/bin/sh\nexec cat \"$C33_RUN_RECORD\"\n"), 0755)
-			cmd := exec.Command("python3", "-I", script, f.repo, base, "--run", "r-lane", "--json")
+			cmd := testexec.Command(t, "python3", "-I", script, f.repo, base, "--run", "r-lane", "--json")
 			cmd.Env = append(os.Environ(), "CODE_FORGE="+fake, "CODE_FORGE_RUN_ID=", "C33_RUN_RECORD="+filepath.Join(f.home, ".code-forge/runs/r-lane.json"))
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("ledger disagrees with close directory/glob ownership: %v %s", err, out)

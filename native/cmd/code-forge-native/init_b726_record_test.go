@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B726: the Unicode data and the expected values of the init wizard's text
@@ -192,7 +194,7 @@ func b726RecordUnicode(t *testing.T, node string) {
 	repo := b458Repo(t)
 	widths, wraps, nfc := b726Corpus()
 	in, _ := json.Marshal(map[string]any{"widths": widths, "wraps": wraps, "nfc": nfc})
-	cmd := exec.Command(node, "--input-type=module", "-e", b726NodeScript)
+	cmd := testexec.Command(t, node, "--input-type=module", "-e", b726NodeScript)
 	cmd.Dir = repo
 	cmd.Stdin = bytes.NewReader(in)
 	var stderr bytes.Buffer

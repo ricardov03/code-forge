@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B884, the customer's case end to end (Laravel + Pest, 0.25.1): a worker
@@ -96,7 +97,7 @@ func (f b884Fix) initFiles(t *testing.T) {
 
 func (f b884Fix) sh(t *testing.T, script string) (int, string, string) {
 	t.Helper()
-	cmd := exec.Command("/bin/bash", "-c", script)
+	cmd := testexec.Command(t, "/bin/bash", "-c", script)
 	cmd.Dir = f.repo
 	cmd.Env = f.env
 	var stdout, stderr bytes.Buffer

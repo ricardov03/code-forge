@@ -10,6 +10,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B986 tests: built binaries are ignored, and land refuses to push or merge
@@ -21,14 +22,14 @@ func TestB986BuiltBinariesIgnored(t *testing.T) {
 		t.Skip("not inside the code-forge git checkout")
 	}
 	for _, path := range []string{"native/code-forge-native", "native/cf-gotest", "native/cf-release", "native/cmd/code-forge-native/code-forge-native", "native/cmd/cf-release/cf-release"} {
-		cmd := exec.Command("git", "check-ignore", "-q", "--no-index", path)
+		cmd := testexec.Command(t, "git", "check-ignore", "-q", "--no-index", path)
 		cmd.Dir, cmd.Env = top, gitx.ChildEnv()
 		if err := cmd.Run(); err != nil {
 			t.Errorf("%s is not ignored: a go build in native/ would leave it for a commit (%v)", path, err)
 		}
 	}
 	// Source next to the binaries stays visible.
-	cmd := exec.Command("git", "check-ignore", "-q", "--no-index", "native/cmd/code-forge-native/main.go")
+	cmd := testexec.Command(t, "git", "check-ignore", "-q", "--no-index", "native/cmd/code-forge-native/main.go")
 	cmd.Dir, cmd.Env = top, gitx.ChildEnv()
 	if cmd.Run() == nil {
 		t.Errorf("native/cmd/code-forge-native/main.go must not be ignored")
@@ -41,7 +42,7 @@ func b986Repo(t *testing.T) (repo, bare string, git func(dir string, args ...str
 	repo, bare = t.TempDir(), t.TempDir()
 	git = func(dir string, args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
 		if err != nil {

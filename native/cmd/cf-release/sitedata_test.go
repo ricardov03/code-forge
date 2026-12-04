@@ -7,11 +7,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 const b690dChangelog = "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- Future secret.\n\n" +
@@ -27,7 +28,7 @@ type b690dSite struct{ dir, repo, ledger string }
 
 func b690dGit(t *testing.T, cwd string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir = cwd
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %s: %v", args, out, err)

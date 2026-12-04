@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/healq"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // healFixture is a run "fixture" with one open block B1 in a temp HOME and a
@@ -38,7 +39,7 @@ func healFixture(t *testing.T) (repo, home string, call func(...string) (int, st
 	call = func(args ...string) (int, string, string) {
 		t.Helper()
 		encoded, _ := json.Marshal(args)
-		cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+		cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 		cmd.Dir = repo
 		cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 		var stdout, stderr strings.Builder

@@ -11,6 +11,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // preflightFixture is a run with one open worktree block B1 that changed its
@@ -71,7 +72,7 @@ func (f *preflightFixture) write(dir, name, text string) {
 
 func (f *preflightFixture) git(dir string, args ...string) string {
 	f.t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(f.t, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(gitx.ChildEnv(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
 	out, err := cmd.CombinedOutput()
@@ -118,7 +119,7 @@ func (f *preflightFixture) call(args ...string) (code int, stdout, stderr string
 		f.t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(f.t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = f.repo
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var out, errOut strings.Builder

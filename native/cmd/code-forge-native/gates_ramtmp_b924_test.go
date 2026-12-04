@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ramtmp"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b924FakeMac is a darwin ramtmp.Options under root: hdiutil and diskutil
@@ -69,7 +70,7 @@ func b924Call(t *testing.T, f b450Fixture, mac string, env []string, args ...str
 	encoded, _ := json.Marshal(args)
 	exe, err := os.Executable()
 	f.must(err)
-	cmd := exec.Command(exe, "-test.run=^TestB924GatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestB924GatesProcess$")
 	cmd.Dir = f.repo
 	base := []string{}
 	for _, kv := range envWithoutGit() {

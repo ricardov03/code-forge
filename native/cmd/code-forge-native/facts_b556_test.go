@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B556: the facts session runs in Go. Each testdata/b556/<case>.txt is Node's
@@ -84,7 +86,7 @@ func fcWorkspace(t *testing.T, provider, brief string) string {
 		}
 	}
 	for _, argv := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.email=a@b", "-c", "user.name=n", "commit", "-qm", "init"}} {
-		cmd := exec.Command("git", argv...)
+		cmd := testexec.Command(t, "git", argv...)
 		cmd.Dir = repo
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", argv, err, out)

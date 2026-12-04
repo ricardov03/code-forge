@@ -2,9 +2,10 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b753Leakers are the tests that ran a verb in-process which makes the CLI's
@@ -25,7 +26,7 @@ func TestB753TestBinaryLeavesNoRunRootInTmpdir(t *testing.T) {
 		t.Skip("child run")
 	}
 	tmp := t.TempDir()
-	cmd := exec.Command(os.Args[0], "-test.run", "^("+strings.Join(b753Leakers, "|")+")$", "-test.count=1")
+	cmd := testexec.Slow(t, os.Args[0], "-test.run", "^("+strings.Join(b753Leakers, "|")+")$", "-test.count=1")
 	// a top-level `go test` run: no parent test's TMPDIR marker
 	env := []string{"TMPDIR=" + tmp + "/", "CODE_FORGE_B753_CHILD=1"}
 	for _, kv := range os.Environ() {

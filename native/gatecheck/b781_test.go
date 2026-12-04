@@ -3,11 +3,12 @@ package gatecheck
 import (
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B781: the customer's config shapes (issue 2026-11-18 block-close
@@ -87,7 +88,7 @@ func b781Repo(t *testing.T, base, current string) (string, string) {
 	dir := t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -184,7 +185,7 @@ func BenchmarkB781HighPaths(b *testing.B) {
 	b.Setenv("HOME", b.TempDir())
 	dir := b.TempDir()
 	for _, args := range [][]string{{"init", "-q"}} {
-		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		if out, err := testexec.Command(b, "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			b.Fatalf("%s %v", out, err)
 		}
 	}
@@ -193,7 +194,7 @@ func BenchmarkB781HighPaths(b *testing.B) {
 		b.Fatal(err)
 	}
 	for _, args := range [][]string{{"add", "."}, {"-c", "user.name=b", "-c", "user.email=b@example.invalid", "commit", "-qm", "base"}} {
-		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+		if out, err := testexec.Command(b, "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			b.Fatalf("%s %v", out, err)
 		}
 	}

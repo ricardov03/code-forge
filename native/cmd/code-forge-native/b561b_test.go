@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B561b: `code-forge review` of several files and of a test-like file runs in
@@ -103,7 +105,7 @@ func TestB561bReviewSeveralAndTestLikeFilesGo(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(f.repo, ".code-forge.yml"), []byte(cfg), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			commit := exec.Command("git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "--only", "-qm", "fixture review policy", "--", ".code-forge.yml")
+			commit := testexec.Command(t, "git", "-c", "user.name=t", "-c", "user.email=t@e", "-c", "commit.gpgsign=false", "commit", "--only", "-qm", "fixture review policy", "--", ".code-forge.yml")
 			commit.Dir, commit.Env = f.repo, b553Env(f)
 			if out, err := commit.CombinedOutput(); err != nil {
 				t.Fatalf("commit review policy: %v: %s", err, out)

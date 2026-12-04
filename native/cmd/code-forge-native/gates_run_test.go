@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // Exercise the public router in a fresh process; a handover must never replace
@@ -45,7 +46,7 @@ func TestGatesChangedTextOnlyAffectedGates(t *testing.T) {
 			}
 			git := func(args ...string) {
 				t.Helper()
-				cmd := exec.Command("git", args...)
+				cmd := testexec.Command(t, "git", args...)
 				cmd.Dir = repo
 				cmd.Env = gitx.ChildEnv()
 				if out, err := cmd.CombinedOutput(); err != nil {
@@ -97,7 +98,7 @@ func TestGatesChangedTextOnlyAffectedGates(t *testing.T) {
 					args = append(args, "--changed")
 				}
 				encoded, _ := json.Marshal(args)
-				cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+				cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 				cmd.Dir = repo
 				cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 				out, err := cmd.CombinedOutput()
@@ -194,7 +195,7 @@ func TestGatesNativeRoute(t *testing.T) {
 	call := func(args ...string) (int, string) {
 		t.Helper()
 		encoded, _ := json.Marshal(args)
-		cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+		cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 		cmd.Dir = repo
 		cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 		out, err := cmd.CombinedOutput()
@@ -264,7 +265,7 @@ func TestGatesRunExpandsTestClasses(t *testing.T) {
 	must(err)
 	for _, tc := range []struct{ block, stdout string }{{"B1", "[run][-Pclass=a.b.FooTest,a.b.BarTest]"}, {"B2", "[run]"}} {
 		encoded, _ := json.Marshal([]string{"gates", "run", "--run", "fixture", "--block", tc.block})
-		cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+		cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 		cmd.Dir = repo
 		cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 		// B870: stderr may carry the shared-tree line; the JSON is stdout.
@@ -313,7 +314,7 @@ func TestGatesRunRedPreGateSkipsTest(t *testing.T) {
 	exe, err := os.Executable()
 	must(err)
 	encoded, _ := json.Marshal([]string{"gates", "run", "--run", "fixture", "--block", "B1"})
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = repo
 	cmd.Env = append(envWithoutGit(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded))
 	var stdout strings.Builder

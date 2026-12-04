@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/filelock"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // sweepChild is a process this test started (its own process group), shown
@@ -68,7 +69,7 @@ func (w *sweepWorld) spawn(t *testing.T, ignoreTerm bool, ppid int, command stri
 	t.Cleanup(func() { _ = syscall.Kill(c.pid, syscall.SIGKILL); <-c.done })
 	// the start time once the shell has become sleep (exec keeps the pid)
 	for i := 0; i < 200; i++ {
-		if out, err := exec.Command("/bin/ps", "-o", "comm=", "-p", strconv.Itoa(c.pid)).Output(); err == nil && len(out) > 0 && filepath.Base(string(out[:len(out)-1])) == "sleep" {
+		if out, err := testexec.Command(t, "/bin/ps", "-o", "comm=", "-p", strconv.Itoa(c.pid)).Output(); err == nil && len(out) > 0 && filepath.Base(string(out[:len(out)-1])) == "sleep" {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -189,7 +190,7 @@ func waitGone(t *testing.T, c *sweepChild) {
 
 func deadPid(t *testing.T) int {
 	t.Helper()
-	gone := exec.Command("true")
+	gone := testexec.Command(t, "true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}

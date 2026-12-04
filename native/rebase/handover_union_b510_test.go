@@ -2,10 +2,11 @@ package rebase
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B510: the hand-over reason list (native/cmd/code-forge-native/handover_reasons.go since B513)
@@ -94,7 +95,7 @@ func goCheck(t *testing.T, dir string) (failure, out string) {
 	t.Helper()
 	pkg := filepath.Join(dir, filepath.Dir(handoverPath))
 	run := func(name string, args ...string) (string, error) {
-		cmd := exec.Command(name, args...)
+		cmd := testexec.Command(t, name, args...)
 		cmd.Dir = pkg
 		cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS=-mod=mod")
 		b, err := cmd.CombinedOutput()
@@ -239,7 +240,7 @@ func TestB510UnionNonAppendEditsFailTheGate(t *testing.T) {
 
 func gofmtSource(t *testing.T, src string) string {
 	t.Helper()
-	cmd := exec.Command("gofmt")
+	cmd := testexec.Command(t, "gofmt")
 	cmd.Stdin = strings.NewReader(src)
 	out, err := cmd.Output()
 	if err != nil {

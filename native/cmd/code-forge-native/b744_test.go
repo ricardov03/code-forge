@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"encoding/hex"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B744: cases where Go refused but Node exits with its own text. Each golden in
@@ -220,7 +221,7 @@ func b744CloseNode(t *testing.T, f *closeReviewFixture) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(bin, "block", "close", "B1", "--run", "r-close-fixture", "--report", f.report, "--transcript", f.transcript)
+	cmd := testexec.Command(t, bin, "block", "close", "B1", "--run", "r-close-fixture", "--report", f.report, "--transcript", f.transcript)
 	cmd.Dir = f.top
 	env := []string{}
 	for _, kv := range os.Environ() {

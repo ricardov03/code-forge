@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B584: `block rebase` runs Node's expiry checks (grant expiry, due
@@ -116,7 +117,7 @@ func TestB584RebaseHandoverPrintsExpiryLinesOnce(t *testing.T) {
 			f := b584Fixture(t)
 			rebaseB578Record(f, tc.change(t))
 			tc.setup(f)
-			cmd := exec.Command(os.Args[0], "-test.run=^TestB584RebaseChild$")
+			cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestB584RebaseChild$")
 			cmd.Dir = f.repo
 			cmd.Env = append(os.Environ(), "B584_REBASE_CHILD=1", "CODE_FORGE_NODE=/nonexistent-b584-node", "CODE_FORGE_HANDOVER_LOG=1")
 			var stdout, stderr bytes.Buffer

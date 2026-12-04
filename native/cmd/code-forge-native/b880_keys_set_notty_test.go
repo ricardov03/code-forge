@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B880 (B801 audit P15): `keys set <name>` with no terminal on stdin refuses
@@ -55,7 +57,7 @@ func TestB880KeysSetNoTTYRefuses(t *testing.T) {
 func TestB880KeysSetNoTTYBinary(t *testing.T) {
 	bin := b553Binary(t)
 	home := t.TempDir()
-	cmd := exec.Command(bin, "keys", "set", "jev")
+	cmd := testexec.Command(t, bin, "keys", "set", "jev")
 	cmd.Dir = t.TempDir()
 	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "CODE_FORGE_KEY_BACKEND=file", "CODE_FORGE_NO_ERROR_LOG=1", "TERM=xterm-256color"}
 	var stdout, stderr bytes.Buffer

@@ -16,6 +16,7 @@ import (
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/diskguard"
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B553: `code-forge review` with a file to review runs the whole flow in Go
@@ -130,7 +131,7 @@ func b553Fixture(t *testing.T, mode string) b553Fix {
 	write(filepath.Join(f.repo, "src", "a.txt"), "hello\nworld\nthree\n", 0o644)
 	write(filepath.Join(f.repo, "src", "b.txt"), "one\n", 0o644)
 	git := func(args ...string) {
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = f.repo
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.home, "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z"}
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -164,7 +165,7 @@ func b553Env(f b553Fix, extra ...string) []string {
 
 func b553Run(t *testing.T, f b553Fix, argv []string, env []string) b553Side {
 	t.Helper()
-	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd := testexec.Command(t, argv[0], argv[1:]...)
 	cmd.Dir = f.repo
 	cmd.Env = env
 	var stdout, stderr bytes.Buffer
@@ -216,7 +217,7 @@ func b553Go(t *testing.T, bin string, mode string, args []string, extra ...strin
 
 func b553Base(t *testing.T, f b553Fix) string {
 	t.Helper()
-	cmd := exec.Command("git", "rev-parse", "HEAD")
+	cmd := testexec.Command(t, "git", "rev-parse", "HEAD")
 	cmd.Dir = f.repo
 	out, err := cmd.Output()
 	if err != nil {

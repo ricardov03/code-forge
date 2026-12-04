@@ -9,6 +9,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/landmerge"
 	"github.com/ricardov03/code-forge/native/pkgroot"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B990b: code-forge sets merge.union.driver itself (run start, block land),
@@ -17,7 +18,7 @@ import (
 
 func b990bDriver(t *testing.T, dir string) string {
 	t.Helper()
-	out, _ := exec.Command("git", "-C", dir, "config", "--local", "--get", "merge.union.driver").Output()
+	out, _ := testexec.Command(t, "git", "-C", dir, "config", "--local", "--get", "merge.union.driver").Output()
 	return strings.TrimRight(string(out), "\n")
 }
 

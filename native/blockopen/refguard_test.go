@@ -1,13 +1,13 @@
 package blockopen
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/refguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/worktree"
 )
 
@@ -24,7 +24,7 @@ func TestBlockOpenGuardsTheCoderWorktree(t *testing.T) {
 	}
 	tree := object(result.Block.Get("worktree")).Get("path").(string)
 	git := func(dir string, args ...string) (string, error) {
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
 		return strings.TrimSpace(string(out)), err

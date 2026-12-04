@@ -2,12 +2,13 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b767Orphan starts a real orphan of this uid (parent init, the test binary
@@ -15,11 +16,11 @@ import (
 // process and whose HOME is home ("" for no HOME).
 func b767Orphan(t *testing.T, home string) int {
 	t.Helper()
-	gone := exec.Command("/usr/bin/true")
+	gone := testexec.Command(t, "/usr/bin/true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("/bin/sh", "-c", `"$B767_SELF" -test.run='^TestB754Sleeper$' >/dev/null 2>&1 </dev/null & echo $!`)
+	cmd := testexec.Command(t, "/bin/sh", "-c", `"$B767_SELF" -test.run='^TestB754Sleeper$' >/dev/null 2>&1 </dev/null & echo $!`)
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "B767_SELF=" + os.Args[0], "B754_SLEEPER=1", "CODE_FORGE_OWNER_PID=" + strconv.Itoa(gone.Process.Pid), "CODE_FORGE_OWNER_START_TIME=unknown"}
 	if home != "" {
 		cmd.Env = append(cmd.Env, "HOME="+home)

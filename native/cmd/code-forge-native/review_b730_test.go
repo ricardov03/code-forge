@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/testexec"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -107,7 +108,7 @@ func (f *b612Fixture) b730Env() []string {
 func (f *b612Fixture) b730Go(test, ask, args string) hvResult {
 	f.t.Helper()
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(f.t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Dir = f.workspace
 	cmd.Env = append(append(os.Environ(), "HOME="+f.home, "BLOCK_HV_CHILD=1", "BLOCK_HV_ASK="+ask, "BLOCK_HV_ASKED="+asked, "BLOCK_HV_ARGS="+args, "CODE_FORGE_NODE=/nonexistent",
 		"PATH="+f.bin+":/usr/bin:/bin"), f.b730Env()...)
@@ -129,9 +130,9 @@ func (f *b612Fixture) b730Node(root, ask, args string) hvResult {
 		if err := os.WriteFile(driver, []byte(b680NodeDriver), 0o600); err != nil {
 			f.t.Fatal(err)
 		}
-		cmd = exec.Command(nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
+		cmd = testexec.Command(f.t, nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
 	} else {
-		cmd = exec.Command(filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
+		cmd = testexec.Command(f.t, filepath.Join(root, "bin", "code-forge"), strings.Split(args, "|")...)
 	}
 	cmd.Dir = f.workspace
 	cmd.Env = append([]string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "PATH=" + f.bin + ":" + filepath.Dir(nodeBin) + ":/usr/bin:/bin"}, f.b730Env()...)

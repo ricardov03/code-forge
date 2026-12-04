@@ -16,6 +16,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // sameJSONLine reports whether out is one JSON line (one trailing newline)
@@ -407,7 +408,7 @@ func TestRunVerbReattach(t *testing.T) {
 	})
 	t.Run("without --worker-pid re-pins the live worker", func(t *testing.T) {
 		f := newRunFixture(t)
-		if out, err := exec.Command("git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
+		if out, err := testexec.Command(t, "git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
 			t.Fatalf("git init: %v %s", err, out)
 		}
 		f.record(t, "r-test", "active", `,"blocks":{}`)

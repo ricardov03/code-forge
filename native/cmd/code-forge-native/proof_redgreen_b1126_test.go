@@ -7,12 +7,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func b1126Tool(t *testing.T) string {
 	t.Helper()
 	tool := filepath.Join(t.TempDir(), "cf-redgreen")
-	cmd := exec.Command("go", "build", "-trimpath", "-o", tool, "../cf-redgreen")
+	cmd := testexec.Slow(t, "go", "build", "-trimpath", "-o", tool, "../cf-redgreen")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build tool: %v %s", err, out)
 	}
@@ -62,7 +64,7 @@ func b1126Proof(t *testing.T, tool string, checkEnv, missingRequirement bool) {
 			t.Setenv("GOWORK", "off")
 		}
 	}
-	cmd := exec.Command(tool, "--base", base, "lib/added/value_test.go")
+	cmd := testexec.Slow(t, tool, "--base", base, "lib/added/value_test.go")
 	cmd.Dir = repo
 	out, err := cmd.CombinedOutput()
 	if !missingRequirement && (err != nil || !strings.Contains(string(out), "cf-redgreen: PROVEN")) {

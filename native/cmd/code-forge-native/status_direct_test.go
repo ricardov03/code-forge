@@ -17,6 +17,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestStatusMapConversionErrors(t *testing.T) {
@@ -56,7 +57,7 @@ func TestStatusDirectSources(t *testing.T) {
 	if err := os.Mkdir(workspace, 0700); err != nil {
 		t.Fatal(err)
 	}
-	git := exec.Command("git", "init", "-q", workspace)
+	git := testexec.Command(t, "git", "init", "-q", workspace)
 	git.Dir, git.Env = workspace, gitx.ChildEnv()
 	if output, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", output, err)

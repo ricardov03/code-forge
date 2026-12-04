@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,11 +11,12 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestClaimAutoSymlinkedWorkspaceOverlap(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
-	cmd := exec.Command("git", "init", "-q", repo)
+	cmd := testexec.Command(t, "git", "init", "-q", repo)
 	cmd.Dir = repo
 	cmd.Env = gitx.ChildEnv()
 	if out, err := cmd.CombinedOutput(); err != nil {

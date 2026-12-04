@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB1138SourceOnlyVet(t *testing.T) {
@@ -43,7 +43,7 @@ func TestB1138SourceOnlyVet(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(t.TempDir(), "cf-gotest")
-	build := exec.Command("go", "build", "-trimpath", "-o", bin, "./cmd/cf-gotest")
+	build := testexec.Slow(t, "go", "build", "-trimpath", "-o", bin, "./cmd/cf-gotest")
 	build.Dir = filepath.Clean(filepath.Join(wd, "../.."))
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build cf-gotest: %v %s", err, out)

@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func panicky() { panic("value that must not reach the handler: sk-test-SECRET") }
@@ -54,7 +56,7 @@ func TestGoWithoutHandlerRepanics(t *testing.T) {
 		<-done
 		select {}
 	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestGoWithoutHandlerRepanics$")
+	cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestGoWithoutHandlerRepanics$")
 	cmd.Env = append(os.Environ(), "GOSAFE_CHILD=1")
 	out, err := cmd.CombinedOutput()
 	exit, ok := err.(*exec.ExitError)

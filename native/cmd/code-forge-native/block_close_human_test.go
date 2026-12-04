@@ -20,6 +20,7 @@ import (
 	"github.com/ricardov03/code-forge/native/humanask"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B684: the owner's close paths at a terminal run in Go: --no-require-reviews
@@ -57,7 +58,7 @@ func newB684Fixture(t *testing.T, s b684Setup) *b684Fixture {
 	f := &b684Fixture{t: t, home: t.TempDir(), repo: repo, run: "r-b684", tmp: t.TempDir()}
 	git := func(dir string, args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -220,7 +221,7 @@ func (f *b684Fixture) goRun(test, ask, args string) hvResult {
 	f.t.Helper()
 	b528Unset(f.t, "CODE_FORGE_RUN_ID")
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(os.Args[0], "-test.run=^"+test+"$")
+	cmd := testexec.Slow(f.t, os.Args[0], "-test.run=^"+test+"$")
 	cmd.Dir = f.repo
 	cmd.Env = append(os.Environ(), "HOME="+f.home, "BLOCK_HV_CHILD=1", "BLOCK_HV_ASK="+ask, "BLOCK_HV_ASKED="+asked, "BLOCK_HV_ARGS="+args, "CODE_FORGE_NODE=/nonexistent", "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NATIVE=1",
 		"TMPDIR="+f.tmp, "CODE_FORGE_TMP_ROOT=")
@@ -236,7 +237,7 @@ func (f *b684Fixture) nodeRun(root, ask, args string) hvResult {
 	driver := filepath.Join(f.t.TempDir(), "b684-driver.mjs")
 	f.must(os.WriteFile(driver, []byte(b680NodeDriver), 0o600))
 	asked := filepath.Join(f.t.TempDir(), "asked")
-	cmd := exec.Command(nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
+	cmd := testexec.Command(f.t, nodeBin, append([]string{driver, root, ask, asked}, strings.Split(args, "|")[1:]...)...)
 	cmd.Dir = f.repo
 	cmd.Env = []string{"HOME=" + f.home, "CODE_FORGE_NATIVE=0", "CODE_FORGE_NO_ERROR_LOG=1", "PATH=" + filepath.Dir(nodeBin) + ":/usr/bin:/bin", "TMPDIR=" + f.tmp, "CODE_FORGE_TMP_ROOT="}
 	return b680Exec(f.t, cmd, asked)

@@ -2,7 +2,6 @@ package mvp_test
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,13 +12,14 @@ import (
 	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 func TestB841ThreePartsQueueOnce(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	git := func(args ...string) string {
 		t.Helper()
-		cmd := exec.Command("git", args...)
+		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = root
 		cmd.Env = gitx.ChildEnv()
 		out, err := cmd.CombinedOutput()

@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/releasecheck"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B813: a CHANGELOG.md merge git finishes without a conflict can leave two
@@ -22,7 +22,7 @@ const b813Changelog = "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- old fix 
 
 func b813Git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := testexec.Command(t, "git", args...)
 	cmd.Dir, cmd.Env = dir, gitx.ChildEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // This digest is the identity of solid-base-v1, including all task briefs,
@@ -262,7 +264,7 @@ func b1031Flow(t *testing.T, bin string, task b1031Task) b1031Measurement {
 	}
 	env = append(env, "HOME="+home, "PATH="+fake+":/usr/bin:/bin:/usr/sbin:/sbin", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GOTOOLCHAIN=local", "GOFLAGS=-trimpath", "CODE_FORGE_KEY_BACKEND=file", "CODE_FORGE_KEY_JEV=", "CODE_FORGE_TEST_QUEUE=off", "CODE_FORGE_NO_ERROR_LOG=1")
 	call := func(program string, args ...string) ([]byte, error) {
-		cmd := exec.Command(program, args...)
+		cmd := testexec.Command(t, program, args...)
 		cmd.Dir, cmd.Env = repo, env
 		return cmd.CombinedOutput()
 	}

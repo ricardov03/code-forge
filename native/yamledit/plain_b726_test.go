@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // B726: StringifyPlain writes strings beyond printable ASCII (CJK, emoji
@@ -93,7 +94,7 @@ let input = '';
 for await (const chunk of process.stdin) input += chunk;
 const values = JSON.parse(input);
 process.stdout.write(JSON.stringify({ node: process.version, out: values.map((v) => stringify(v, { lineWidth: 0 })) }));`
-	cmd := exec.Command(node, "--input-type=module", "-e", script)
+	cmd := testexec.Command(t, node, "--input-type=module", "-e", script)
 	cmd.Env = append(os.Environ(), "YAML_JS="+b726YAMLJS(t))
 	cmd.Stdin = strings.NewReader(string(values))
 	cmd.Stderr = os.Stderr

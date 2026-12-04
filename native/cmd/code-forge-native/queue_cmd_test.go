@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // queueProc runs the public router (TestGatesProcess) in a child process with
@@ -23,7 +25,7 @@ func queueProc(t *testing.T, home, dir string, args ...string) *exec.Cmd {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(args)
-	cmd := exec.Command(exe, "-test.run=^TestGatesProcess$")
+	cmd := testexec.Slow(t, exe, "-test.run=^TestGatesProcess$")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HOME="+home, "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_NODE=/nonexistent-code-forge-node",
 		"CF_GATES_PROCESS=1", "CF_GATES_ARGS="+string(encoded), "CODE_FORGE_TEST_QUEUE=", "CODE_FORGE_TEST_QUEUE_HELD=")

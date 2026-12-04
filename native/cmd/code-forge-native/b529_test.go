@@ -13,6 +13,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b529Foreign starts `sleep 3600` the way a stranger's daemon runs: its shell
@@ -22,7 +23,7 @@ import (
 // 30 s under load, which read as "stopped by the code under test").
 func b529Foreign(t *testing.T) (int, string) {
 	t.Helper()
-	out, err := exec.Command("/bin/sh", "-c", "/bin/sleep 3600 >/dev/null 2>&1 </dev/null & echo $!").Output()
+	out, err := testexec.Command(t, "/bin/sh", "-c", "/bin/sleep 3600 >/dev/null 2>&1 </dev/null & echo $!").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func b529Foreign(t *testing.T) (int, string) {
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		ppid, _ := exec.Command("/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
+		ppid, _ := testexec.Command(t, "/bin/ps", "-o", "ppid=", "-p", strconv.Itoa(pid)).Output()
 		if strings.TrimSpace(string(ppid)) == "1" {
 			break
 		}
@@ -104,7 +105,7 @@ func TestB529GuardRefusesForeignAllowsOwn(t *testing.T) {
 		t.Fatalf("own child not stopped by SIGTERM: %v", state)
 	}
 
-	gone := exec.Command("true")
+	gone := testexec.Command(t, "true")
 	if err := gone.Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestB529BuiltBinaryRefusesWithoutEnv(t *testing.T) {
 	pid, started := b529Foreign(t)
 	f := newRunFixture(t)
 	f.record(t, "r-b529", "active", fmt.Sprintf(`,"worker":{"pid":%d,"started_at":%q},"blocks":{}`, pid, started))
-	cmd := exec.Command(binary, "run", "end", "--run", "r-b529")
+	cmd := testexec.Command(t, binary, "run", "end", "--run", "r-b529")
 	cmd.Env = []string{"HOME=" + f.home, "PATH=/usr/bin:/bin", "CODE_FORGE_NODE=" + filepath.Join(f.home, "missing-node"), "CODE_FORGE_NO_ERROR_LOG=1"}
 	out, _ := cmd.CombinedOutput()
 	time.Sleep(50 * time.Millisecond)

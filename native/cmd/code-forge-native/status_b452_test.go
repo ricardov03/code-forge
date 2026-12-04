@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 // b452StatusFixture is a HOME with a run ledger and a git workspace. The
@@ -24,7 +25,7 @@ func b452StatusFixture(t *testing.T) (home, ws string) {
 			t.Fatal(err)
 		}
 	}
-	git := exec.Command("git", "init", "-q", ws)
+	git := testexec.Command(t, "git", "init", "-q", ws)
 	git.Env = gitx.ChildEnv()
 	if out, err := git.CombinedOutput(); err != nil {
 		t.Fatalf("git init: %s: %v", out, err)

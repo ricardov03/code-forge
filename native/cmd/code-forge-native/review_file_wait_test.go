@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 type reviewWaitTrace struct {
@@ -58,7 +59,7 @@ func TestReviewWaitWorkerDownLogging(t *testing.T) {
 	for _, mode := range []string{"default", "0", "1", "unwritable"} {
 		t.Run(mode, func(t *testing.T) {
 			repo, home := t.TempDir(), t.TempDir()
-			git := exec.Command("git", "init", "-q", repo)
+			git := testexec.Command(t, "git", "init", "-q", repo)
 			git.Dir, git.Env = repo, gitx.ChildEnv()
 			if out, err := git.CombinedOutput(); err != nil {
 				t.Fatalf("git init: %v: %s", err, out)
@@ -76,7 +77,7 @@ func TestReviewWaitWorkerDownLogging(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			cmd := exec.Command(os.Args[0], "-test.run=^TestReviewWaitProcess$")
+			cmd := testexec.Slow(t, os.Args[0], "-test.run=^TestReviewWaitProcess$")
 			cmd.Dir = repo
 			traceFile := filepath.Join(t.TempDir(), "trace.json")
 			cmd.Env = append(reviewWaitTestEnv(home), "CODE_FORGE_NODE=/nonexistent-code-forge-node", "REVIEW_WAIT_TEST_CHILD=1", "REVIEW_WAIT_TEST_TRACE="+traceFile)
@@ -166,7 +167,7 @@ type reviewFileRun struct {
 // B690a refusal (exit 1); Node is never reachable here.
 func reviewFileExec(t *testing.T, dir, home string, logging bool, args ...string) reviewFileRun {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], append([]string{"-test.run=^TestReviewFileChild$", "--"}, args...)...)
+	cmd := testexec.Slow(t, os.Args[0], append([]string{"-test.run=^TestReviewFileChild$", "--"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = append(reviewWaitTestEnv(home), "CODE_FORGE_NODE=/nonexistent-code-forge-node", "CODE_FORGE_NATIVE=1", "REVIEW_FILE_TEST_CHILD=1", "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir))
 	if !logging {
@@ -192,7 +193,7 @@ func reviewFileRepo(t *testing.T, home string) string {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "base"}} {
-		git := exec.Command("git", args...)
+		git := testexec.Command(t, "git", args...)
 		git.Dir, git.Env = repo, gitx.ChildEnv()
 		if out, err := git.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)
@@ -314,7 +315,7 @@ func TestReviewFileWaitBlockLocalJoinIsNative(t *testing.T) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	head := exec.Command("git", "rev-parse", "HEAD")
+	head := testexec.Command(t, "git", "rev-parse", "HEAD")
 	head.Dir, head.Env = repo, gitx.ChildEnv()
 	base, err := head.Output()
 	if err != nil {
@@ -361,7 +362,7 @@ func TestReviewFileWaitBlockStoppedReviewHandsOver(t *testing.T) {
 		t.Run(findings, func(t *testing.T) {
 			home := t.TempDir()
 			repo := reviewFileRepo(t, home)
-			head := exec.Command("git", "rev-parse", "HEAD")
+			head := testexec.Command(t, "git", "rev-parse", "HEAD")
 			head.Dir, head.Env = repo, gitx.ChildEnv()
 			base, err := head.Output()
 			if err != nil {
