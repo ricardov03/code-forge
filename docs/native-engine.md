@@ -907,7 +907,11 @@ assertion failure followed by tip GREEN proves the fixture; compile failures rem
 invalid and a passing base fixture remains GUARD. Close checks the selected test
 hash, base commit and all reverted fixture hashes, and covers only reverted helper
 files referenced by that test file in the same package, using B1165's caller rule.
-Unrelated fixtures and production files receive no fixture coverage.
+An existing `Test*` function the selected test names explicitly (a call or
+`t.Run("x", TestY)`) also counts, so a test-only change that edits the body of
+that Test function is covered by the fixture proof (B1189). A reverted file whose
+Test functions the selected test never names, including a new or renamed one,
+gets no coverage. Unrelated fixtures and production files receive no fixture coverage.
 
 A lane can also prove all new Go functions against a commit with the maintainer tool
 `native/cmd/cf-redgreen` (not shipped):

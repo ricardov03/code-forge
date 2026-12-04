@@ -159,6 +159,10 @@ func helperReferences(tree *ast.File, names, methods map[string]bool) bool {
 
 // FixtureCoverage uses the same package and unresolved-reference rule as
 // helper-only proof. Merely reverting an unrelated fixture gives no coverage.
+// B1189: an existing Test function the caller names explicitly (a call or
+// t.Run("x", TestY)) counts too, so a test-only change that edits the body of
+// that Test function is covered. A Test declaration the caller never names
+// still gives no coverage.
 func FixtureCoverage(top, caller string, fixtures []string) ([]string, error) {
 	read := func(file string) (*ast.File, error) {
 		data, err := gitx.ReadRegularFileNoFollow(top, file)
@@ -184,6 +188,11 @@ func FixtureCoverage(top, caller string, fixtures []string) ([]string, error) {
 			continue
 		}
 		names, methods, _ := helperDeclarations(tree, true)
+		for _, decl := range tree.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && strings.HasPrefix(fn.Name.Name, "Test") {
+				names[fn.Name.Name] = true
+			}
+		}
 		if helperReferences(selected, names, methods) {
 			covered = append(covered, file)
 		}
