@@ -67,20 +67,109 @@ func stagedCacheFields(root, head, tree string, cfg map[string]any, p cliParsed)
 		}
 		acceptance = string(data)
 	}
-	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: config.Hash(lenses), Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v2", head, tree, stagedContextHash(root, cfg)}), Acceptance: config.Hash([]string{intent, acceptance})}, nil
+	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: config.Hash(lenses), Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v2", head, tree, stagedContextHash(root, head, cfg)}), Acceptance: config.Hash([]string{intent, acceptance})}, nil
+}
+
+// stagedRelOK is the path boundary of a context file name: relative, one
+// line, never above the repository.
+func stagedRelOK(rel string) bool {
+	if rel == "" || filepath.IsAbs(rel) || strings.ContainsAny(rel, "\x00\n\r") {
+		return false
+	}
+	for _, segment := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if segment == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// stagedTreeBlob returns rel's bytes in treeish (a commit or tree) when it is
+// a regular file there (B1209). A symlink, submodule or folder is not, and
+// nothing is when treeish is empty (no HEAD yet).
+func stagedTreeBlob(root, treeish, rel string) ([]byte, bool) {
+	if treeish == "" || !stagedRelOK(rel) {
+		return nil, false
+	}
+	rel = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(rel)), "./")
+	env := append(gitx.ChildEnv(), "GIT_LITERAL_PATHSPECS=1")
+	out, err := gitx.WithEnv(root, env, "ls-tree", "-z", "--full-tree", treeish, "--", rel)
+	if err != nil {
+		return nil, false
+	}
+	for _, record := range strings.Split(out, "\x00") {
+		meta, path, found := strings.Cut(record, "\t")
+		fields := strings.Fields(meta)
+		if !found || path != rel || len(fields) != 3 || fields[1] != "blob" || (fields[0] != "100644" && fields[0] != "100755") {
+			continue
+		}
+		data, err := gitx.Run(root, "cat-file", "blob", fields[2])
+		if err != nil {
+			return nil, false
+		}
+		return []byte(data), true
+	}
+	return nil, false
+}
+
+// stagedContextBytes is the copy of one context file that judges a staged
+// commit (B1209): HEAD's when HEAD tracks it, so a commit cannot relax the
+// rules that review it; else the main tree's (B1196: git-ignored or untracked
+// rules files, and every file before the first commit).
+func stagedContextBytes(root, head, rel string) ([]byte, bool) {
+	if data, ok := stagedTreeBlob(root, head, rel); ok {
+		return data, true
+	}
+	return stagedContextSource(root, rel)
+}
+
+// stagedConfig loads the configuration that judges a staged commit (B1209):
+// HEAD's committed .code-forge.yml, so staged or unstaged edits cannot relax
+// the review of the commit that holds them. With no HEAD yet, no committed
+// copy, or a committed copy that does not load, the working tree's copy is
+// used; each case returns a note, as does any config or context file that
+// differs from HEAD.
+func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
+	if head == "" {
+		cfg, err := config.Load(root)
+		return cfg, []string{"note: no HEAD yet (first commit); .code-forge.yml and context files are read from the working tree"}, err
+	}
+	committed, ok := stagedTreeBlob(root, head, config.Filename)
+	if !ok {
+		cfg, err := config.Load(root)
+		return cfg, []string{"note: .code-forge.yml is not in HEAD; this commit is judged by the working-tree copy. Commit it: from then on a config edit takes effect after it is committed"}, err
+	}
+	cfg, err := config.LoadText(string(committed), filepath.Join(root, config.Filename))
+	if err != nil {
+		cfg, err = config.Load(root)
+		return cfg, []string{"note: HEAD's .code-forge.yml does not load; this commit is judged by the working-tree copy"}, err
+	}
+	notes := []string{}
+	staged, inIndex := stagedTreeBlob(root, tree, config.Filename)
+	working, readErr := os.ReadFile(filepath.Join(root, config.Filename))
+	if !inIndex || !bytes.Equal(staged, committed) || readErr != nil || !bytes.Equal(working, committed) {
+		notes = append(notes, "note: .code-forge.yml differs from HEAD; this commit is judged by HEAD's copy, the change takes effect after it is committed")
+	}
+	for _, rel := range stagedContextFiles(root, cfg) {
+		headCopy, ok := stagedTreeBlob(root, head, rel)
+		if !ok {
+			continue
+		}
+		staged, inIndex := stagedTreeBlob(root, tree, rel)
+		working, inTree := stagedContextSource(root, rel)
+		if !inIndex || !bytes.Equal(staged, headCopy) || !inTree || !bytes.Equal(working, headCopy) {
+			notes = append(notes, "note: "+rel+" differs from HEAD; this commit is judged by HEAD's copy, the change takes effect after it is committed")
+		}
+	}
+	return cfg, notes, nil
 }
 
 // stagedContextSource reads one context.rules / context.lessons file from the
 // main tree (B1196): a regular file inside the repository, never a final
 // symlink, the same boundary contextpack's reader keeps.
 func stagedContextSource(root, rel string) ([]byte, bool) {
-	if rel == "" || filepath.IsAbs(rel) || strings.ContainsAny(rel, "\x00\n\r") {
+	if !stagedRelOK(rel) {
 		return nil, false
-	}
-	for _, segment := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
-		if segment == ".." {
-			return nil, false
-		}
 	}
 	physical, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -112,13 +201,13 @@ func stagedContextFiles(root string, cfg map[string]any) []string {
 	return files
 }
 
-// stagedContextHash is the cache identity of the main tree's context files
-// (B1196): a rules or lessons edit, even of a git-ignored file, invalidates a
-// cached staged approval.
-func stagedContextHash(root string, cfg map[string]any) string {
+// stagedContextHash is the cache identity of the context files that judge
+// the commit (B1196, B1209): a rules or lessons edit, even of a git-ignored
+// file, invalidates a cached staged approval.
+func stagedContextHash(root, head string, cfg map[string]any) string {
 	parts := []string{}
 	for _, rel := range stagedContextFiles(root, cfg) {
-		if data, ok := stagedContextSource(root, rel); ok {
+		if data, ok := stagedContextBytes(root, head, rel); ok {
 			parts = append(parts, rel, config.Hash(string(data)))
 		} else {
 			parts = append(parts, rel, "absent")
@@ -127,18 +216,23 @@ func stagedContextHash(root string, cfg map[string]any) string {
 	return config.Hash(parts)
 }
 
-// stagedCopyContext copies each context file that the index does not hold
-// (git-ignored or untracked) from the main tree into the snapshot, so the
-// review reads it as the docs say (B1196). A staged copy wins: it is what is
-// committed. A staged non-directory on the path is never followed.
-func stagedCopyContext(root, snapshot string, cfg map[string]any) error {
+// stagedCopyContext puts the context files that judge the commit into the
+// snapshot. HEAD's copy of a tracked file replaces the staged one (B1209): a
+// commit cannot edit or delete the rules that review it. A file HEAD does not
+// track comes from the main tree when the index does not hold it (git-ignored
+// or untracked, B1196); a staged new file is read as staged. A staged
+// non-directory on the path is never followed.
+func stagedCopyContext(root, snapshot, head string, cfg map[string]any) error {
 	for _, rel := range stagedContextFiles(root, cfg) {
-		data, ok := stagedContextSource(root, rel)
-		if !ok {
-			continue
+		data, fromHead := stagedTreeBlob(root, head, rel)
+		if !fromHead {
+			var ok bool
+			if data, ok = stagedContextSource(root, rel); !ok {
+				continue
+			}
 		}
 		dest := filepath.Join(snapshot, filepath.FromSlash(rel))
-		if _, err := os.Lstat(dest); err == nil || !os.IsNotExist(err) {
+		if _, err := os.Lstat(dest); !fromHead && (err == nil || !os.IsNotExist(err)) {
 			continue
 		}
 		parts := strings.Split(filepath.ToSlash(filepath.Dir(filepath.Clean(rel))), "/")
@@ -162,6 +256,11 @@ func stagedCopyContext(root, snapshot string, cfg map[string]any) error {
 		}
 		if !safe {
 			continue
+		}
+		if fromHead {
+			if err := os.RemoveAll(dest); err != nil {
+				return err
+			}
 		}
 		if err := os.WriteFile(dest, data, 0644); err != nil {
 			return err
@@ -222,7 +321,12 @@ func runReviewStaged(p cliParsed) int {
 		}
 		return 0
 	}
-	cfg, err := config.Load(root)
+	// B1209: HEAD's config and rules judge the commit, never staged or
+	// unstaged edits of them.
+	cfg, notes, err := stagedConfig(root, head, tree)
+	for _, note := range notes {
+		fmt.Fprintln(safeStderr, "review --staged: "+note)
+	}
 	if err != nil {
 		return fail(2, err.Error())
 	}
@@ -285,11 +389,11 @@ func runReviewStaged(p cliParsed) int {
 	if err = os.WriteFile(filepath.Join(snapshot, ".git/info/exclude"), []byte(".code-forge/\n"), 0600); err != nil {
 		return fail(1, err.Error())
 	}
-	if err = stagedCopyContext(root, snapshot, cfg); err != nil {
+	if err = stagedCopyContext(root, snapshot, head, cfg); err != nil {
 		return fail(1, "cannot copy context files: "+err.Error())
 	}
-	// Review-only mode must use the caller's reviewer, lens and budget config,
-	// including unstaged config edits, exactly like ordinary review.
+	// Review-only mode uses the reviewer, lens and budget config that judges
+	// the commit: HEAD's committed copy (B1209), never staged or unstaged edits.
 	data, err := json.Marshal(cfg)
 	if err != nil {
 		return fail(1, err.Error())

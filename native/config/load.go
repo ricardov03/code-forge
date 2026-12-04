@@ -47,6 +47,21 @@ func LoadFile(path string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return checkLoaded(mapping, path)
+}
+
+// LoadText is LoadFile on config text already read, such as a committed copy
+// from `git cat-file` (B1209); path names the file in errors and its folder
+// anchors the merge-gate link check.
+func LoadText(source, path string) (map[string]any, error) {
+	mapping, _, err := ParseTextOrdered(source, path)
+	if err != nil {
+		return nil, err
+	}
+	return checkLoaded(mapping, path)
+}
+
+func checkLoaded(mapping map[string]any, path string) (map[string]any, error) {
 	settings, err := MergeGateSettings(mapping)
 	if err == nil {
 		err = ValidateMergeGateLinks(filepath.Dir(path), settings)
