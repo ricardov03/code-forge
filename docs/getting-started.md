@@ -203,6 +203,17 @@ in `node_modules/.bin`, so every command on these pages works with `npx` in fron
 unscoped package. The `init` line keeps the scope for the same reason. The version
 is pinned in `package.json` and the lockfile.
 
+## Recommended config
+
+[`examples/recommended.yml`](../examples/recommended.yml) is the file `init` writes, with a
+one-line comment on each setting. It lists every setting added since 0.26 at its default (review
+cache, passive review, machine review slots, benchmark routing, land disk and file-size guards,
+step budgets, release size, evidence passes, memory, worker idle exit, lane size, MVP clock and
+run check, among others). Opt-in and cost settings with no default (fixed step budgets,
+`architecture.pack`) are commented out: remove the `# ` to turn one on. Copy what you need;
+a missing key takes the default shown. Check the result with `code-forge validate`. Every key
+with its type and default: [config reference](reference/config.md).
+
 ## Check the setup
 
 ```bash

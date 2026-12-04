@@ -117,6 +117,8 @@ When ready, use `--jev-ref <1Password item ID|link|op://vault/item/field>` or
   [references](skill/references/). Model IDs, efforts, commands, thresholds, and paths come from
   config or the CLI.
 - A JSON Schema for `.code-forge.yml` and its generated [configuration reference](docs/reference/config.md).
+- A [recommended config](examples/recommended.yml): the `init` file with a comment on each setting
+  and every setting added since 0.26 at its default.
 - A generated [command reference](docs/reference/commands.md): per command its purpose, when to use it,
   flags, examples with real output, exit codes, the `--json` shape and related commands; agents read the
   same data in [commands.json](docs/reference/commands.json).

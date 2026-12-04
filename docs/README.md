@@ -74,6 +74,7 @@ Maintainer pages (developing code-forge itself): [testing.md](testing.md),
 | [../CHANGELOG.md](../CHANGELOG.md) | what changed in each version; `## [Unreleased]` is the next one |
 | [release-0.27.0-audit.md](release-0.27.0-audit.md) | the 55 v0.27.0 entries, their documentation pages and code |
 | [reference/config.md](reference/config.md) | every `.code-forge.yml` key, its type and default. Generated from `schema/code-forge.schema.json` |
+| [../examples/recommended.yml](../examples/recommended.yml) | the recommended `.code-forge.yml`: the `init` file with a comment on each setting and every setting added since 0.26 at its default |
 | [outcomes.md](outcomes.md) | specialist result fields, approval statuses, and the outcome seal and check commands |
 | [pipelines.md](pipelines.md) | specialist steps, dependencies, and the pipeline status and next commands |
 | [reference/blocks.json](reference/blocks.json) | the build blocks of this package and what each one owns |

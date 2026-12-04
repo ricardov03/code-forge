@@ -1,0 +1,109 @@
+# Recommended .code-forge.yml for code-forge 1.0.0 (B1192).
+# It is the file `code-forge init` writes, with a comment on each setting and
+# every setting added since 0.26 at its default. Copy what you need, keep the
+# rest out: a missing key takes the default shown here. Check your file with
+# `code-forge validate`; `code-forge config fix` rewrites old shapes.
+# Lines that start with "# " followed by a key are opt-in or cost settings:
+# remove the "# " to turn one on. Full key list: docs/reference/config.md.
+version: 1
+project:
+  name: my-project
+  slug: my-project # ledger name; default is the project folder name
+provider: anthropic
+levels:
+  L0:
+    model: claude-haiku-4-5-20251001
+  L1:
+    model: claude-sonnet-5
+  L2:
+    model: claude-opus-5-5
+  L3:
+    model: claude-fable-5-2
+caps:
+  coders: 1 # parallel coders; above 2 is allowed but recorded as a deviation
+review:
+  multimodel: false
+  adaptive:
+    # Cost: also weigh reviewers by fresh benchmark recall (needs bench runs).
+    use_bench: false
+  cache: true # reuse a passing review when content, diff and context match
+  passive: [] # opt-in prose globs reviewed without model sessions, e.g. ["docs/**/*.md"]
+  max_rounds_low_risk: 2 # fix rounds for light/trivial blocks before the one L3 patch
+  machine_parallel: 4 # Anthropic review sessions at once across workers on this machine (1-16)
+engine: auto
+harnesses:
+  - claude
+system1:
+  fallback: rules
+gates:
+  test: null # your test command; null until set
+  lint: null
+  types: null
+  format: null
+  ram_tmp: off # "auto" (opt-in) runs gates with TMPDIR on a macOS RAM disk; measured slower
+  ram_tmp_mb: 2048 # RAM disk size when ram_tmp is auto
+  coder_test_parallel: 2 # the -p value coders use for their own test runs
+proof:
+  tiers:
+    high:
+      paths: []
+  isolation: export
+  export:
+    link_dirs: []
+    copy_untracked: []
+autonomy:
+  coder_may_push: false
+  coder_may_open_draft_pr: false
+land:
+  require_main_ci: false # true refuses a land while main's newest push CI run is red
+  regenerate: [] # commands a batch land runs once after the merge, e.g. regen docs
+  after: [] # commands block land runs after the merge and before the push
+  max_file_mb: 5 # largest file a land may merge or push
+  min_free_gb: 15 # free disk land, gates and run start need; 0 turns the check off
+autopilot:
+  step_budgets:
+    margin: 0.5 # share added to the measured median step time
+    min_samples: 5 # samples a measured budget needs
+    # Fixed budgets in minutes, in place of the measured ones:
+    # coder: 30
+    # gate: 10
+    # land: 10
+    # ci_wait: 20
+release:
+  max_blocks: 8 # blocks a release holds; release check says RELEASE NOW at this count
+human_check:
+  autopilot:
+    # Opt-in evidence passes need the owner: set enabled true and list proof_dirs.
+    enabled: false
+    require_proof: true
+    proof_dirs: [] # proof roots outside the worktree; required when enabled
+    exclude_waits_for: [] # waits_for values only the owner may pass
+    require_separate_prover: true
+context:
+  skills: [] # SKILL.md paths or globs listed in coder context packs
+coder:
+  read_deny: [] # extra sensitive path globs coders may not read
+rebase:
+  approved_binary_sources: [] # opt-in binary paths rebase may accept when identical
+trivial:
+  enabled: true # risk-zero trivial lane; only a human turns it back on
+architecture:
+  file: docs/architecture.md # decision file for plan check; "" disables the check
+  # Stack pack for architect apply; detected when absent:
+  # pack: laravel
+memory:
+  enabled: true # project lesson memory in context packs
+  budget_lines: 40
+  age_after_runs: 20
+worker:
+  idle_exit_minutes: 15 # stop an idle lane worker; 0 disables
+lane:
+  max_blocks: 2 # blocks a lane freezes at start; --max-blocks overrides
+mvp:
+  report_hours: 4 # MVP progress report interval
+  at_risk_factor: 1.2 # forecast over target times this marks the MVP at risk
+  release:
+    tag: mvp-1.0.0 # local MVP release tag; never pushed
+  run_check:
+    command: "" # set your local smoke command before an MVP release; empty refuses
+    timeout: 2m
