@@ -412,6 +412,16 @@ func runStartWorkerBlocked(workspace, runID string) string {
 // runPinLocked is reattachWorker under the run lock (add: worker.add, the pin
 // joins the list and history is kept).
 func runPinLocked(home, runID string, pid float64, add bool) (ledger.Object, error) {
+	return runPinAnnounced(home, runID, pid, add, "")
+}
+
+// runPinAnnounced is runPinLocked for a worker whose announcement names its
+// start time (announced, "" when none). B1194: under load one `ps` probe can
+// fail for a live process (fork failure or the probe timeout); the pin of a
+// worker this call just launched read that as "not running" and stopped the
+// healthy worker, and the next caller started a second one. A pid that is
+// alive keeps the start time it announced (the worker probed itself).
+func runPinAnnounced(home, runID string, pid float64, add bool, announced string) (ledger.Object, error) {
 	if _, ok := runSignalable(pid); !ok {
 		return nil, &runFail{"worker pid must be an integer > 1", false}
 	}
@@ -425,6 +435,9 @@ func runPinLocked(home, runID string, pid float64, add bool) (ledger.Object, err
 			return &runFail{fmt.Sprintf("run %s has ended", runID), false}
 		}
 		started := runProbe(pid)
+		if started == nil && announced != "" && announced != "unknown" && runAlive(pid) {
+			started = &announced
+		}
 		if started == nil {
 			return &runFail{fmt.Sprintf("worker pid %s is not running", runNumber(pid)), false}
 		}
@@ -510,7 +523,8 @@ func runRepin(home, runID, repoRoot string, expect float64, add bool) (ledger.Ob
 	if live.Get("pid") != expect {
 		return nil, &runFail{fmt.Sprintf("the queue announces worker pid %s, not the launched pid %s", runNumber(live.Get("pid")), runNumber(expect)), false}
 	}
-	return runPinLocked(home, runID, expect, add)
+	announced, _ := live.Get("start_time").(string)
+	return runPinAnnounced(home, runID, expect, add, announced)
 }
 
 // runStopLaunched is stopLaunched: stop a launched worker that was not pinned

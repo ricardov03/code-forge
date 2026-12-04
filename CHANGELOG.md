@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Fixed
+
+- `review-file`, `run start --add-worker` and `--reattach` no longer stop the worker they just started when one `ps` probe fails under load (it said "worker pid N is not running" and the next coder started a second worker): the pin uses the start time the live worker announced (B1194).
+
 ## [1.1.0] — 2026-12-04
 
 ### Added
