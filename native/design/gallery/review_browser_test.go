@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,10 @@ import (
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
+
+// reviewChromeShutdown bounds the graceful close. It must exceed Chrome's own
+// teardown watchdog, so Chrome reports its exit instead of being killed.
+const reviewChromeShutdown = 60 * time.Second
 
 func reviewChrome(t *testing.T) (context.Context, func()) {
 	t.Helper()
@@ -50,8 +55,15 @@ func reviewChrome(t *testing.T) (context.Context, func()) {
 		// Close gracefully and wait for Chrome before TempDir removes the
 		// profile. Cancelling the allocator first can leave renderer writes
 		// racing profile cleanup, even after the parent process exits.
-		shutdown, done := context.WithTimeout(browserCtx, 10*time.Second)
+		// B1203: under machine load Chrome's macOS teardown took 10.5 s and
+		// then exited through its own teardown watchdog. A 10 s limit here
+		// killed it first, which hid that tolerated note. Wait long enough
+		// for Chrome to exit by itself, and name a kill by this limit.
+		shutdown, done := context.WithTimeout(browserCtx, reviewChromeShutdown)
 		err := chromedp.Cancel(shutdown)
+		if err == nil && errors.Is(shutdown.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("Chrome still running %s after close; killed", reviewChromeShutdown)
+		}
 		done()
 		cancel()
 		stop()
