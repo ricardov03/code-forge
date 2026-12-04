@@ -21,13 +21,16 @@ type Command struct {
 	Formatter    string
 }
 type Plan struct {
-	Stack       string
-	Commands    map[string]*Command
-	Kind        string
-	Names       []string
-	Restricted  bool
-	Custom      []Custom
-	Rerun       bool
+	Stack      string
+	Commands   map[string]*Command
+	Kind       string
+	Names      []string
+	Restricted bool
+	Custom     []Custom
+	Rerun      bool
+	// OwnBase is the block's base commit (B1211): a test that passes only
+	// on a rerun and is in a test file changed since OwnBase is red.
+	OwnBase     string
 	Repeat      *Repeat
 	Light       []string
 	ReuseTest   bool

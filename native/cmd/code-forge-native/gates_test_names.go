@@ -382,7 +382,7 @@ func gatesNamesRun(ctx context.Context, p gates.Plan, s *gatesNamedSelection, cw
 			// Preserve the first failure's summary even as remaining packages run.
 			if !failedPackage {
 				test.Set("argv", r.Get("argv"))
-				for _, key := range []string{"code", "reason", "timed_out", "cancelled", "flaky", "repeats", "message"} {
+				for _, key := range []string{"code", "reason", "timed_out", "cancelled", "flaky", "repeats", "message", "flaky_own", "flaky_own_tests"} {
 					if v := r.Get(key); v != nil {
 						test.Set(key, v)
 					}

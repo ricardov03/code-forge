@@ -48,3 +48,18 @@ when any shard fails. To run one shard by hand (shard index 0 to 3), from
 ```sh
 go test ./cmd/code-forge-native -count=1 -timeout 30m -run "$(sh ../scripts/ci-shards.sh regex 0 4)"
 ```
+
+## Flaky tests in a block's own change (B1211)
+
+A gate test that fails and then passes on its rerun (B798) is red when the
+test is one of the block's own: a test file changed or added since the
+block's base commit. The red names the test as flaky
+(`reason: flaky-own-test`, `flaky_own`); fix the test, or prove it stable,
+before the block lands. A rerun is not a fix. A flaky test outside the
+block's change still passes with a WARN and a `flaky-test` finding for a
+later fix block. See `docs/native-engine.md` (B1211).
+
+A test of this rule must not be flaky itself: make the fixture test fail on
+its first run only, by a counter file in a temp dir
+(`native/cmd/code-forge-native/b1211_flaky_own_test.go`), not by timing or
+load.

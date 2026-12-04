@@ -33,6 +33,29 @@ func gatesFlakyGo(home string, owner ledger.Object, results []any, write func(le
 	flaky := false
 	for _, v := range results {
 		r, _ := v.(ledger.Object)
+		// B1211: a block's own changed test that passed only on a rerun
+		// made the gate red; say so and write a test.flaky_own row.
+		own, _ := r.Get("flaky_own_tests").([]any)
+		for _, t := range own {
+			test, _ := t.(ledger.Object)
+			name, _ := test.Get("test").(string)
+			pkgs, _ := test.Get("packages").([]string)
+			where := ""
+			if len(pkgs) > 0 {
+				where = " (" + strings.Join(pkgs, ", ") + ")"
+			}
+			gatesErrf("gates: %s\n", gates.FlakyOwnMessage([]string{name + where}))
+			row := owner.Clone()
+			row.Set("event", "test.flaky_own")
+			row.Set("gate", r.Get("gate"))
+			row.Set("test", name)
+			if len(pkgs) > 0 {
+				row.Set("packages", pkgs)
+			}
+			if e := write(row); e != nil {
+				return e
+			}
+		}
 		tests, _ := r.Get("flaky_tests").([]any)
 		for _, t := range tests {
 			test, _ := t.(ledger.Object)

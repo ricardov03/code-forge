@@ -412,6 +412,7 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 			r.Set("env_keys", keys)
 		}
 		if item.name == "test" && r.Get("ok") != true && r.Get("code") != nil && outcome.Get("reason") == nil && p.Rerun && ctx.Err() == nil {
+			failedCode := r.Get("code")
 			files := failedTestFiles(fmt.Sprint(r.Get("stdout"))+"\n"+fmt.Sprint(r.Get("stderr")), cwd)
 			reruns := [][]string{}
 			for _, f := range files {
@@ -457,6 +458,8 @@ func Run(ctx context.Context, p Plan, cwd, run string, timeout float64, s Scope)
 					}
 				}
 			}
+			// B1211: the block's own changed tests may not pass on a rerun.
+			flakyOwnRed(&r, cwd, p.OwnBase, failedCode)
 		}
 		if item.name == "test" && r.Get("ok") == true && p.Repeat != nil && ctx.Err() == nil {
 			skip := func(message string) {
