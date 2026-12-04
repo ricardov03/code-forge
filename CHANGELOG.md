@@ -17,6 +17,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- A `red_kind: fixture` proof now covers a test file whose existing `Test*` function the selected test runs by name (`t.Run("x", TestY)` or `TestY(t)`), so a test-only change that edits that Test function's body no longer needs a separate repair proof; a reverted Test file the selected test never names stays unproven (B1189).
 - The pre-commit hook (`review --staged`) no longer refuses every commit when `context.rules` or `context.lessons` names a git-ignored file: the review copies those files from the main tree into its snapshot, their bytes join the staged cache key, and a missing one prints `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196).
 - The pre-commit hook no longer fails every commit with exit 127 after code-forge moves (an npm or nvm reinstall): it falls back to `code-forge` on `PATH`, or refuses with the old path and `Run: code-forge hook install` (B1197).
 
