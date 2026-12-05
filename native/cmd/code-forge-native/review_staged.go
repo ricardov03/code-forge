@@ -166,29 +166,35 @@ func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
 
 // stagedContextSource reads one context.rules / context.lessons file from the
 // main tree (B1196): a regular file inside the repository, never a final
-// symlink, the same boundary contextpack's reader keeps.
+// symlink, never through a folder that leads outside (B1221: the same
+// boundary the block worktree's fallback keeps).
 func stagedContextSource(root, rel string) ([]byte, bool) {
 	if !stagedRelOK(rel) {
 		return nil, false
 	}
-	physical, err := filepath.EvalSymlinks(root)
+	data, problem := contextpack.WorkingTreeFile(root, rel)
+	return data, problem == ""
+}
+
+// stagedContextProblem is the first context file HEAD does not track whose
+// working-tree copy cannot be used for a reason other than a missing file
+// (B1221: a `.claude` symlink to a folder outside the repository): the
+// refusal and its fix line. A missing file is left to the review, which
+// names it.
+func stagedContextProblem(root, head string, cfg map[string]any) (string, string) {
+	sources, err := contextpack.ReviewSources(root, cfg)
 	if err != nil {
-		return nil, false
+		return "", ""
 	}
-	full := filepath.Join(physical, rel)
-	st, err := os.Lstat(full)
-	if err != nil || !st.Mode().IsRegular() {
-		return nil, false
+	for _, s := range sources {
+		if _, tracked := stagedTreeBlob(root, head, s.Rel); tracked {
+			continue
+		}
+		if _, problem := contextpack.WorkingTreeFile(root, s.Rel); problem != "" && problem != contextpack.ProblemMissing {
+			return contextpack.SourceRefusal(s.Key, s.Rel, problem), contextpack.SourceFix(problem)
+		}
 	}
-	real, err := filepath.EvalSymlinks(full)
-	if err != nil {
-		return nil, false
-	}
-	if inside, err := filepath.Rel(physical, real); err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
-		return nil, false
-	}
-	data, err := os.ReadFile(full)
-	return data, err == nil
+	return "", ""
 }
 
 // stagedContextFiles is the context file list; a bad context value lists
@@ -329,6 +335,13 @@ func runReviewStaged(p cliParsed) int {
 	}
 	if err != nil {
 		return fail(2, err.Error())
+	}
+	if why, fix := stagedContextProblem(root, head, cfg); why != "" {
+		fail(2, why)
+		if fix != "" {
+			fail(2, fix)
+		}
+		return fail(2, "commit refused")
 	}
 	if path, ok := p.values["acceptance"]; ok {
 		p.values["acceptance"] = runResolve(cwd, path)

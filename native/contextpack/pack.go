@@ -296,7 +296,18 @@ const DigestLessonsHeading = "### lessons"
 // "" without a `context` key (or a null one). A bad `context` value or a file
 // that cannot be read is an *Error (Node's ContextError).
 func ReviewDigest(root string, cfg map[string]any, mask func(string) string) (string, error) {
-	digest, err := reviewSourceDigest(root, cfg, mask)
+	return ReviewDigestIn(root, "", cfg, mask)
+}
+
+// ReviewDigestIn is ReviewDigest for a review root that may not be the main
+// working tree (B1221): a block worktree, which git builds without ignored or
+// untracked files. A context file that is absent from root is read from
+// workspace (the run's working tree) when it is a regular file inside it;
+// else the refusal says why (WorkingTreeFile). A file root holds (one the
+// base commit tracks) is read from root as before. workspace "" or the same
+// folder as root reads root only.
+func ReviewDigestIn(root, workspace string, cfg map[string]any, mask func(string) string) (string, error) {
+	digest, err := reviewSourceDigest(root, workspace, cfg, mask)
 	if err != nil {
 		return "", err
 	}
@@ -332,7 +343,125 @@ func ReviewSourceFiles(root string, cfg map[string]any) ([]string, error) {
 	return files, nil
 }
 
-func reviewSourceDigest(root string, cfg map[string]any, mask func(string) string) (string, error) {
+// ReviewSource is one context file a review reads: its config key
+// (context.rules or context.lessons) and its repository-relative path.
+type ReviewSource struct{ Key, Rel string }
+
+// ReviewSources is ReviewSourceFiles with each file's config key (B1221).
+func ReviewSources(root string, cfg map[string]any) ([]ReviewSource, error) {
+	if cfg["context"] == nil {
+		return nil, nil
+	}
+	s, err := settingsFor(cfg, root)
+	if err != nil || s == nil {
+		return nil, err
+	}
+	out := []ReviewSource{}
+	for _, rel := range s.rules {
+		out = append(out, ReviewSource{"context.rules", rel})
+	}
+	if s.lessons != "" {
+		out = append(out, ReviewSource{"context.lessons", s.lessons})
+	}
+	return out, nil
+}
+
+// Context file problems WorkingTreeFile names (B1221).
+const (
+	ProblemMissing = "does not exist"
+	ProblemOutside = "leads outside the repository"
+	ProblemSymlink = "is a symlink"
+	ProblemNotFile = "is not a file"
+	problemAbove   = "is outside the repository (give a path relative to the repository root)"
+)
+
+// WorkingTreeFile reads one context file from the main working tree (B1196,
+// B1221): a regular file inside root, never a final symlink and never a path
+// that leads outside root through a symlinked folder. problem is "" or why
+// the file cannot be used (a Problem* text, or "cannot be read (...)").
+func WorkingTreeFile(root, rel string) ([]byte, string) {
+	if rel == "" || control(rel) || filepath.IsAbs(rel) {
+		return nil, problemAbove
+	}
+	for _, segment := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if segment == ".." {
+			return nil, problemAbove
+		}
+	}
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, "cannot be read (" + errno(err) + ")"
+	}
+	full := filepath.Join(physical, rel)
+	if !inside(physical, walkLinks(full)) {
+		return nil, ProblemOutside
+	}
+	st, err := os.Lstat(full)
+	if os.IsNotExist(err) {
+		return nil, ProblemMissing
+	}
+	if err != nil {
+		return nil, "cannot be read (" + errno(err) + ")"
+	}
+	if st.Mode()&os.ModeSymlink != 0 {
+		return nil, ProblemSymlink
+	}
+	if !st.Mode().IsRegular() {
+		return nil, ProblemNotFile
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return nil, "cannot be read (" + errno(err) + ")"
+	}
+	return data, ""
+}
+
+// SourceRefusal is the context-unreadable text for one file and problem:
+// `context.rules: "<path>" <problem>`.
+func SourceRefusal(key, rel, problem string) string { return key + ": " + quote(rel) + " " + problem }
+
+// SourceFix is the one fix line for a WorkingTreeFile problem the user can
+// fix by moving the file ("" for any other problem).
+func SourceFix(problem string) string {
+	switch problem {
+	case ProblemOutside:
+		return "fix: keep the file inside the repository: make its folder a real folder there (not a symlink to elsewhere), or point the context entry in .code-forge.yml at a file inside the repository"
+	case ProblemSymlink:
+		return "fix: replace the symlink with the file itself (a regular file inside the repository)"
+	case ProblemNotFile:
+		return "fix: point the context entry in .code-forge.yml at a regular file"
+	}
+	return ""
+}
+
+// readSource reads one context file for the review digest: from root, or,
+// when root lacks it and workspace is another folder, from workspace's
+// working tree (B1221).
+func readSource(root, workspace, rel, key string, mask func(string) string) ([]string, error) {
+	lines, err := readLinesMasked(root, rel, key, mask)
+	if err == nil || workspace == "" {
+		return lines, err
+	}
+	if _, statErr := os.Lstat(filepath.Join(root, rel)); !os.IsNotExist(statErr) {
+		return nil, err
+	}
+	a, errA := filepath.EvalSymlinks(root)
+	b, errB := filepath.EvalSymlinks(workspace)
+	if errA != nil || errB != nil || a == b {
+		return nil, err
+	}
+	data, problem := WorkingTreeFile(workspace, rel)
+	if problem != "" {
+		return nil, refusal(SourceRefusal(key, rel, problem))
+	}
+	text := DecodeUTF8(data)
+	if mask != nil {
+		text = mask(text)
+	}
+	return split(trimEnd(text)), nil
+}
+
+func reviewSourceDigest(root, workspace string, cfg map[string]any, mask func(string) string) (string, error) {
 	if cfg["context"] == nil {
 		return "", nil
 	}
@@ -342,14 +471,14 @@ func reviewSourceDigest(root string, cfg map[string]any, mask func(string) strin
 	}
 	out := []string{}
 	for _, rel := range s.rules {
-		lines, err := readLinesMasked(root, rel, "context.rules", mask)
+		lines, err := readSource(root, workspace, rel, "context.rules", mask)
 		if err != nil {
 			return "", err
 		}
 		out = append(out, lines...)
 	}
 	if s.lessons != "" {
-		lines, err := readLinesMasked(root, s.lessons, "context.lessons", mask)
+		lines, err := readSource(root, workspace, s.lessons, "context.lessons", mask)
 		if err != nil {
 			return "", err
 		}

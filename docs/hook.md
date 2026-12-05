@@ -42,6 +42,21 @@ untracked rules file, or committing a change, reviews again. A missing one refus
 `unavailable: context-unreadable (context.rules: "<path>" does not exist)` (B1196). A finding, unavailable reviewer or timeout refuses
 the commit.
 
+The main tree is the source of a git-ignored or untracked context file under
+every `proof.isolation` mode, including `worktree`, where the review runs in a
+block worktree that git builds without ignored files (B1221). The review prints
+one line per such file: `note: <path> is git-ignored; read from the working
+tree` (or `is not tracked`). The file must be a regular file inside the
+repository. When it is not, the commit is refused with the true reason and one
+fix line instead of "does not exist":
+
+- `context.rules: "<path>" leads outside the repository`, when a folder on the
+  path (for example `.claude`) is a symlink to a folder elsewhere. Fix: make the
+  folder a real folder in the repository, or point the context entry at a file
+  inside it.
+- `context.rules: "<path>" is a symlink`, when the file itself is a symlink.
+  Fix: replace the symlink with the file.
+
 ### Time limit (`--max`)
 
 `--max` is the longest the hook waits for the review, in seconds; a review
