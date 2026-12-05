@@ -9939,7 +9939,7 @@
         {
           "command": "code-forge release --help",
           "exit": 0,
-          "output": "Description:\n  Check a project is ready to release\n\nUsage:\n  usage: code-forge release check [--cwd <dir>] [--json]\n\nAvailable commands:\n  release check  Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Check a project is ready to release\n\nUsage:\n  usage: code-forge release check [--cwd <dir>] [--json]\n\nAvailable commands:\n  release check  Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -9969,7 +9969,7 @@
     },
     {
       "name": "release check",
-      "purpose": "Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps.",
+      "purpose": "Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps.",
       "when": "Before `npm run release`: check the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, CHANGELOG [Unreleased] has one heading per kind, every docs/ path that README.md, skill/ and the CHANGELOG section being released name is in the npm package (B1224) and `npm ls` is clean; it suggests the bump and prints the release steps in order. It only reads; it never releases.",
       "owner_only": false,
       "hidden": false,

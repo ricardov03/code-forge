@@ -178,7 +178,7 @@ var helpCommands = []helpEntry{
 	{name: "queue status", summary: "Show the test queue (the same as queue)"},
 	{name: "queue run", summary: "Run a test command in a queue slot"},
 	{name: "release", summary: "Check a project is ready to release", namespace: true},
-	{name: "release check", summary: "Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps",
+	{name: "release check", summary: "Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps",
 		options: []helpOption{{"--cwd <dir>", "The project folder"}, helpJSONOption}},
 	{name: "remove", summary: "Remove skill installations"},
 	{name: "report", summary: "Show or export the project ledger report"},

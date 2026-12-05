@@ -8326,7 +8326,7 @@ Usage:
   usage: code-forge release check [--cwd <dir>] [--json]
 
 Available commands:
-  release check  Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps
+  release check  Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps
 
 Options:
   -h, --help  Show this help
@@ -8352,7 +8352,7 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 
 ### release check
 
-Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps
+Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps
 
 ```text
 usage: code-forge release check [--cwd <dir>] [--json]

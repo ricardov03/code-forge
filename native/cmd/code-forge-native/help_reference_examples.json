@@ -2911,7 +2911,7 @@
         {
           "args": "release --help",
           "exit": 0,
-          "out": "Description:\n  Check a project is ready to release\n\nUsage:\n  usage: code-forge release check [--cwd <dir>] [--json]\n\nAvailable commands:\n  release check  Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps\n\nOptions:\n  -h, --help  Show this help"
+          "out": "Description:\n  Check a project is ready to release\n\nUsage:\n  usage: code-forge release check [--cwd <dir>] [--json]\n\nAvailable commands:\n  release check  Check tree, push, CI, CHANGELOG, shipped docs, npm ls; print bump, steps\n\nOptions:\n  -h, --help  Show this help"
         }
       ]
     },
