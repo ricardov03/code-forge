@@ -4824,7 +4824,7 @@ Description:
   Manage local commit review hooks
 
 Usage:
-  usage: code-forge hook install [--force] [--max <seconds>]
+  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook check-changelog
 
 Available commands:
@@ -4929,13 +4929,14 @@ Description:
   Install staged review before human commits
 
 Usage:
-  usage: code-forge hook install [--force] [--max <seconds>]
+  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook check-changelog
 
 Options:
-  --force          Replace a foreign pre-commit hook
-  --max <seconds>  Review wait in seconds (default 60)
-  -h, --help       Show this help
+  --force           Replace a foreign pre-commit hook
+  --max <seconds>   Review wait in seconds (default 300)
+  --changelog-only  Install only the changelog check, no staged review
+  -h, --help        Show this help
 ```
 
 #### Exit codes
@@ -8249,7 +8250,7 @@ Usage:
   usage: code-forge release check [--cwd <dir>] [--json]
 
 Available commands:
-  release check  Check tree, push, CI, CHANGELOG and npm ls; print the bump and steps
+  release check  Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps
 
 Options:
   -h, --help  Show this help
@@ -8275,7 +8276,7 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 
 ### release check
 
-Check tree, push, CI, CHANGELOG and npm ls; print the bump and steps
+Check tree, push, CI, CHANGELOG, shipped docs and npm ls; print the bump and steps
 
 ```text
 usage: code-forge release check [--cwd <dir>] [--json]
@@ -8283,7 +8284,7 @@ usage: code-forge release check [--cwd <dir>] [--json]
 
 #### When to use
 
-Before `npm run release`: check the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, CHANGELOG [Unreleased] has one heading per kind and `npm ls` is clean; it suggests the bump and prints the release steps in order. It only reads; it never releases.
+Before `npm run release`: check the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, CHANGELOG [Unreleased] has one heading per kind, every docs/ path that README.md, skill/ and the CHANGELOG section being released name is in the npm package (B1224) and `npm ls` is clean; it suggests the bump and prints the release steps in order. It only reads; it never releases.
 
 #### Flags
 
@@ -8318,6 +8319,7 @@ FAIL  pushed    HEAD is detached
 FAIL  ci        gh run list failed (exit 1): no output
                 fix: check gh auth status and that origin is a GitHub repository
 skip  changelog no CHANGELOG.md: the bump is patch by default
+skip  docs-ship no package.json
 skip  npm-ls    no package.json
 bump: patch; no CHANGELOG.md
 steps, in order, once every check passes:
@@ -8331,7 +8333,7 @@ NOT READY: 2 check(s) failed: pushed, ci
 | Code | Meaning |
 |---|---|
 | 0 | Success. |
-| 1 | Not ready: at least one check failed; each failing check names what to do (for example push HEAD, wait for CI, npm prune). |
+| 1 | Not ready: at least one check failed; each failing check names what to do (for example push HEAD, wait for CI, ship a doc, npm prune). |
 | 2 | Usage error: no check sub-command, an unknown or repeated option, or --cwd is not a folder. |
 
 #### JSON output
