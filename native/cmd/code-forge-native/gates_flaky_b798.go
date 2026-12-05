@@ -62,6 +62,14 @@ func gatesFlakyGo(home string, owner ledger.Object, results []any, write func(le
 			name, _ := test.Get("test").(string)
 			pkgs, _ := test.Get("packages").([]string)
 			load, _ := r.Get("flaky_load").(float64)
+			rerun, _ := r.Get("flaky_rerun").([]string)
+			// B1217: a test-names gate keeps each package's load and rerun.
+			if v, ok := test.Get("load").(float64); ok {
+				load = v
+			}
+			if v, ok := test.Get("rerun").([]string); ok {
+				rerun = v
+			}
 			loadText := strconv.FormatFloat(load, 'f', -1, 64)
 			gatesErrf("gates: WARN flaky test %s (%s): failed, then passed %d/%d reruns (load %s); the gate passes and a fix is listed\n",
 				name, strings.Join(pkgs, ", "), gates.GoFlakyCount, gates.GoFlakyCount, loadText)
@@ -79,7 +87,6 @@ func gatesFlakyGo(home string, owner ledger.Object, results []any, write func(le
 				continue
 			}
 			flaky = true
-			rerun, _ := r.Get("flaky_rerun").([]string)
 			finding := ledger.Object{
 				{Key: "ts", Value: gflNow().UTC().Format("2006-01-02T15:04:05.000Z")},
 				{Key: "source", Value: "flaky-test"},

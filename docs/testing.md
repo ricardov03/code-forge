@@ -57,7 +57,10 @@ block's base commit. The red names the test as flaky
 (`reason: flaky-own-test`, `flaky_own`); fix the test, or prove it stable,
 before the block lands. A rerun is not a fix. A flaky test outside the
 block's change still passes with a WARN and a `flaky-test` finding for a
-later fix block. See `docs/native-engine.md` (B1211).
+later fix block. See `docs/native-engine.md` (B1211). `gates run --changed`
+on its per-package test-names path shows the same WARN: the test result's
+`flaky` and `flaky_tests` list every package's flaky tests once each, with a
+`test.flaky` ledger row and a finding per test and package (B1217).
 
 A test of this rule must not be flaky itself: make the fixture test fail on
 its first run only, by a counter file in a temp dir
