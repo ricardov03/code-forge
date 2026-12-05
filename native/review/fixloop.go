@@ -381,6 +381,8 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 		return retry(state, kind, reason), nil
 	}
 	findings, _ := result.Get("findings").([]any)
+	// B1210: a finding on lines the block did not change goes to the backlog
+	findings, preExisting := splitPreExisting(findings, deps)
 	findings, refuted := refuteFindings(file, findings, deps)
 	draft = appendRefutations(draft, refuted)
 	history, ids := []any{}, []any{}
@@ -401,7 +403,7 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 	fixNow := triage(file, findings, cameFromJudge(result), "", deps)
 	draft.Set("open", fixNow)
 
-	if len(refuted) == 0 || len(findings) > 0 {
+	if len(refuted) == 0 || len(findings) > 0 || len(preExisting) > 0 {
 		draft.Set("round", float64(num(draft, "round")+1))
 		draft.Set("rounds_at_level", float64(num(draft, "rounds_at_level")+1))
 	}
@@ -436,7 +438,14 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 			draft.Set("stop_content_hash", hash)
 		}
 	}
-	rows := []ledger.Object{roundRow}
+	if len(preExisting) > 0 {
+		roundRow.Set("pre_existing", float64(len(preExisting)))
+	}
+	rows := []ledger.Object{}
+	for _, f := range preExisting {
+		rows = append(rows, PreExistingRow(file, draft.Get("round"), asObject(f)))
+	}
+	rows = append(rows, roundRow)
 	if draft.Get("status") == "stopped" {
 		open := []any{}
 		for _, f := range fixNow {

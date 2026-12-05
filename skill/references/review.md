@@ -241,6 +241,30 @@ otherwise empty round, and appear separately at close. They are signed
 `review.refuted` decisions, never waivers. Missing evidence, timeouts, invalid
 answers, moved content and ledger failures retain the original finding.
 
+### Pre-existing findings (B1210)
+
+A finding whose cited lines (`file`, `line_start`–`line_end`) are all
+unchanged against the block base is tagged `pre_existing`. Changed means a
+`+` line of `git diff -U0 <base> -- <file>`, or a line next to a pure
+deletion. It is taken out before triage and the refuter: it opens no fix
+round, counts toward no cap, and needs no waiver. Each one is one signed
+`review.pre_existing {file, round, finding, finding_file, line_start,
+line_end, severity, category, claim, evidence, fix, pre_existing: true}` row,
+and the round's `review.round` row counts them in `pre_existing`. A round whose
+findings are all pre-existing is approved. The light batch writes the same
+rows. Today's behaviour stays for a finding with no line ref, one on a changed
+line, one in a file the base does not hold (a new file), and every finding
+when the block has no base or git cannot answer.
+
+At `block close` (closed, stopped or deferred) each one goes to the
+backlog: the run's found list (`autopilot found --list`, source `review`,
+state `backlog`, label `pre-existing`, deduped by file and claim) and the
+workspace's `.code-forge/next-release.md`. It needs no autopilot grant. The
+close summary lists each one (`pre-existing <file>:<lines> <id> <severity>
+…`). A pre-existing **critical** is also a loud stderr line, `PRE-EXISTING
+CRITICAL in block <id> at <file>:<lines> …`, even under `--json`. It never
+blocks the close and is never dropped silently.
+
 ### Frozen block diff (B1046)
 
 When every owned file in a light/trivial block has risk below 1 and the
