@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -382,7 +383,7 @@ func gatesNamesRun(ctx context.Context, p gates.Plan, s *gatesNamedSelection, cw
 			// Preserve the first failure's summary even as remaining packages run.
 			if !failedPackage {
 				test.Set("argv", r.Get("argv"))
-				for _, key := range []string{"code", "reason", "timed_out", "cancelled", "flaky", "repeats", "message", "flaky_own", "flaky_own_tests"} {
+				for _, key := range []string{"code", "reason", "timed_out", "cancelled", "repeats", "message", "flaky_own", "flaky_own_tests"} {
 					if v := r.Get(key); v != nil {
 						test.Set(key, v)
 					}
@@ -391,6 +392,7 @@ func gatesNamesRun(ctx context.Context, p gates.Plan, s *gatesNamedSelection, cw
 			if r.Get("ok") != true {
 				failedPackage = true
 			}
+			gatesNamesMergeFlaky(&test, r)
 
 		}
 	}
@@ -410,4 +412,54 @@ func gatesNamesRun(ctx context.Context, p gates.Plan, s *gatesNamedSelection, cw
 		results = append(results, test)
 	}
 	return results, all, nil
+}
+
+// gatesNamesMergeFlaky adds one package run's flaky tests (B798) to the
+// single test result (B1217): flaky names once each, and one flaky_tests
+// entry per test and package, carrying that package's rerun load and
+// command. flaky_load is the highest load and flaky_rerun the first rerun.
+func gatesNamesMergeFlaky(test *ledger.Object, r ledger.Object) {
+	names, _ := r.Get("flaky").([]string)
+	if len(names) == 0 {
+		return
+	}
+	merged, _ := test.Get("flaky").([]string)
+	for _, name := range names {
+		if !slices.Contains(merged, name) {
+			merged = append(merged, name)
+		}
+	}
+	test.Set("flaky", merged)
+	tests, _ := r.Get("flaky_tests").([]any)
+	if len(tests) == 0 {
+		return
+	}
+	load, _ := r.Get("flaky_load").(float64)
+	rerun, _ := r.Get("flaky_rerun").([]string)
+	all, _ := test.Get("flaky_tests").([]any)
+	for _, v := range tests {
+		t, _ := v.(ledger.Object)
+		key := fmt.Sprint(t.Get("test"), t.Get("packages"))
+		seen := false
+		for _, old := range all {
+			o, _ := old.(ledger.Object)
+			seen = seen || fmt.Sprint(o.Get("test"), o.Get("packages")) == key
+		}
+		if seen {
+			continue
+		}
+		entry := t.Clone()
+		entry.Set("load", load)
+		if rerun != nil {
+			entry.Set("rerun", rerun)
+		}
+		all = append(all, entry)
+	}
+	test.Set("flaky_tests", all)
+	if old, ok := test.Get("flaky_load").(float64); !ok || load > old {
+		test.Set("flaky_load", load)
+	}
+	if test.Get("flaky_rerun") == nil && rerun != nil {
+		test.Set("flaky_rerun", rerun)
+	}
 }

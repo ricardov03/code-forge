@@ -7,6 +7,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- `gates run --changed` on its per-package test-names path keeps the flaky WARN for a test outside the block's change that fails, then passes on rerun: the test result now lists every package's flaky tests in `flaky` and `flaky_tests` with no duplicates, so the WARN line, the `test.flaky` ledger row and the fix finding are no longer lost (B1217).
 - `review-file`, `run start --add-worker` and `--reattach` no longer stop the worker they just started when one `ps` probe fails under load (it said "worker pid N is not running" and the next coder started a second worker): the pin uses the start time the live worker announced (B1194).
 - Go test helpers no longer hang the whole package on a stuck child: the shared `native/testexec` helper gives fixture git, go build and CLI children a deadline (5 min, 15 min for heavy children) and a 10 s pipe `WaitDelay`, and a child past its deadline is killed and fails the test with the test name and the command line. `docs/testing.md` shows the 4-shard local run of `cmd/code-forge-native` (B1195).
 - One-off child commands in Go tests (inline `git`, `ps`, `sh`, Node and test-binary calls the test waits on) now use `native/testexec` too, so a stuck child fails its own test with a name instead of hanging the package (B1201).
