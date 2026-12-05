@@ -323,7 +323,10 @@ normal reviewers, lenses, budgets and authenticated pass cache; findings,
 unavailability and timeout refuse the commit; `--max` defaults to 300 s (p90 review 121 s per file, B1199). A matching cached pass starts
 no model. `.code-forge.yml` and the `context.rules`/`context.lessons` files HEAD tracks are read
 from HEAD, so a commit cannot relax the checks that judge it; a staged or unstaged edit prints a
-note and takes effect after it is committed (B1209). Git-ignored or untracked context files are read
+note and takes effect after it is committed (B1209). The rules file's own change is still reviewed:
+a staged edit of a tracked context file goes to the reviewer with its staged content and its diff
+against HEAD, like any other staged file, while the project rules that judge it stay HEAD's text
+(B1228). Git-ignored or untracked context files are read
 from the main tree and keyed into that cache; a missing one names its path (B1196). The main tree is
 their source under every `proof.isolation` mode and every review root, block worktrees included,
 with one `note: <path> is git-ignored; read from the working tree` line per file; a file whose path

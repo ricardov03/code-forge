@@ -434,10 +434,37 @@ func SourceFix(problem string) string {
 	return ""
 }
 
-// readSource reads one context file for the review digest: from root, or,
-// when root lacks it and workspace is another folder, from workspace's
-// working tree (B1221).
+// JudgeDir is the folder, inside a staged-review snapshot's runtime state,
+// that holds HEAD's copy of each tracked context file (B1228). The snapshot
+// keeps the staged copy, so a commit that edits a rules file is reviewed
+// with that edit, while the digest that judges the commit is read from here:
+// HEAD's rules (B1209). The folder lives under .code-forge/, which is never
+// reviewed and never committed.
+const JudgeDir = ".code-forge/staged-context"
+
+// judgeCopy is HEAD's copy of rel in JudgeDir of the review's main tree
+// (workspace when set, else root), when a staged review put one there.
+func judgeCopy(root, workspace, rel string) ([]byte, bool) {
+	base := workspace
+	if base == "" {
+		base = root
+	}
+	data, problem := WorkingTreeFile(base, JudgeDir+"/"+rel)
+	return data, problem == ""
+}
+
+// readSource reads one context file for the review digest: HEAD's judging
+// copy when a staged review left one (B1228); else from root, or, when root
+// lacks it and workspace is another folder, from workspace's working tree
+// (B1221).
 func readSource(root, workspace, rel, key string, mask func(string) string) ([]string, error) {
+	if data, ok := judgeCopy(root, workspace, rel); ok {
+		text := DecodeUTF8(data)
+		if mask != nil {
+			text = mask(text)
+		}
+		return split(trimEnd(text)), nil
+	}
 	lines, err := readLinesMasked(root, rel, key, mask)
 	if err == nil || workspace == "" {
 		return lines, err

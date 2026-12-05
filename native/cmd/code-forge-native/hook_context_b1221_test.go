@@ -124,7 +124,7 @@ func TestB1221TrackedRulesJudgedByHead(t *testing.T) {
 				if err != nil {
 					t.Fatalf("the reviewer was never reached: %v", err)
 				}
-				if strings.Count(string(got), "HEAD-RULE-B1221") < minimum || strings.Contains(string(got), "RELAXED-B1221") {
+				if strings.Count(string(got), "## project rules\nHEAD-RULE-B1221\n") < minimum || strings.Contains(string(got), "RELAXED-B1221") {
 					t.Fatalf("the commit was not judged by HEAD's rules:\n%s", got)
 				}
 				if err := os.Remove(packets); err != nil {
@@ -133,7 +133,7 @@ func TestB1221TrackedRulesJudgedByHead(t *testing.T) {
 			}
 			judged(t, 1)
 			f.mustGit(t, f.repo, "rm", "-q", "-f", b1221Rules)
-			judged(t, 2) // the deleted diff line and HEAD's rule
+			judged(t, 1) // the deleted file is skipped like any deletion (B1228); HEAD's rule judges the rest
 		})
 	}
 }

@@ -86,8 +86,10 @@ func TestB1209StagedRuleDeletionKeepsHeadRule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the reviewer was never reached: %v", err)
 	}
-	if strings.Count(string(got), "STRICT-RULE-B1209") < 2 {
-		t.Fatalf("HEAD's rule is not in the review context (only the deleted diff line):\n%s", got)
+	// The deleted file itself is skipped like any staged deletion (B1228);
+	// HEAD's rule still judges the commit.
+	if !strings.Contains(string(got), "## project rules\nSTRICT-RULE-B1209\n") {
+		t.Fatalf("HEAD's rule is not in the review's project rules:\n%s", got)
 	}
 }
 
