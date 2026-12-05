@@ -86,8 +86,15 @@ func unionDriverExecutable(line string) (string, bool) {
 	return binary, line == UnionDriverLine(binary) || line == prefix+" "+unionDriverMark
 }
 
+// unionDriverProbeLimit bounds the `land merge-driver --help` run probe.
+// B1215: under full-suite machine load, starting even a two-line shell
+// script took up to 2.5 s (about 1 start in 300), so the old 2 s limit
+// judged a working driver broken and rewrote the owner's line. A hung
+// binary still fails the probe, only later.
+var unionDriverProbeLimit = 10 * time.Second
+
 func unionDriverRuns(binary string) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), unionDriverProbeLimit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, "land", "merge-driver", "--help")
 	cmd.Env = gitx.ChildEnv()

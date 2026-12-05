@@ -12,6 +12,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - One-off child commands in Go tests (inline `git`, `ps`, `sh`, Node and test-binary calls the test waits on) now use `native/testexec` too, so a stuck child fails its own test with a name instead of hanging the package (B1201).
 - A `red_kind: fixture` proof now covers a test file whose existing `Test*` function the selected test runs by name (`t.Run("x", TestY)` or `TestY(t)`), so a test-only change that edits that Test function's body no longer needs a separate repair proof; a reverted Test file the selected test never names stays unproven (B1189).
 
+- `run start` and `block land` no longer rewrite a working `merge.union.driver` line under heavy machine load: the driver's run probe now waits up to 10 s (was 2 s), since starting even a small script took up to 2.5 s under full-suite load; a driver that never answers still fails the probe (B1215).
+
 ### Changed
 
 - The release preflight, `code-forge release check`, the `land.require_ci: github` land gate and the `block open` base check accept a HEAD with no green CI run yet when every commit since a green-CI ancestor (at most 20 back) changes docs files only (`docs/` except `docs/reference/`, root `*.md`, `skill/**/*.md` except `skill/scripts/`; never testdata or fixtures) and those files pass the docs checks CI runs (the no-project-names sweep, the `[Unreleased]` shape, no line added under a released version); they print the green base and the files, so a docs-only fix no longer waits 20 minutes for CI (B1190).
