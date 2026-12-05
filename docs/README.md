@@ -17,8 +17,8 @@ disagree, the verb is right: each verb prints its own usage line when its argume
 | 5a | [review-only.md](review-only.md) | only review code you already wrote: a branch, uncommitted work or some files, with CI exit codes |
 | 5b | [autopilot.md](autopilot.md) | step away while a run goes on: grant a delegate a few decisions for a set time, and review the live log (Binnacle and Full log) when you return |
 | 5c | [brief-mode.md](brief-mode.md) | code one small task from a brief, with no plan: a brief-mode run with an outside reviewer, related tests, worktrees, the context pack and the done file, step by step |
-| 6 | [examples/marketing-site/brief.md](examples/marketing-site/brief.md) | copy the brief the tutorial uses |
-| 7 | [marketing.md](marketing.md) | read the product story: the problem, the promise, the honest limits |
+| 6 | [examples/marketing-site/brief.md](https://github.com/ricardov03/code-forge/blob/main/docs/examples/marketing-site/brief.md) | copy the brief the tutorial uses (on GitHub; not in the npm package) |
+| 7 | [marketing.md](https://github.com/ricardov03/code-forge/blob/main/docs/marketing.md) | read the product story: the problem, the promise, the honest limits (on GitHub; not in the npm package) |
 
 New to the tool? Start with [step-by-step.md](step-by-step.md), then do 5. Keep 2 open as a glossary. Only want reviews? Read 4,
 then 5a. Going away while a run goes on? Read 5b. One small task, no plan? Read 5c.
@@ -59,11 +59,23 @@ local release with a run check → phase 2. Read the pages in this order:
 | [worker-ledger-cache.md](worker-ledger-cache.md) | how workers cache ledger reads between tickets |
 | [journey.md](journey.md) | the offline brief-to-land journey test that runs in CI |
 
-Maintainer pages (developing code-forge itself): [testing.md](testing.md),
-[speed-baseline.md](speed-baseline.md), [proof-speed.md](proof-speed.md),
-[maintainer-lanes.md](maintainer-lanes.md), [maintainer-combine.md](maintainer-combine.md),
-[ci-macos.md](ci-macos.md), [codex-transcript-identity.md](codex-transcript-identity.md),
-[b1169-disk-fixtures.md](b1169-disk-fixtures.md).
+Maintainer pages in the package: [speed-baseline.md](speed-baseline.md), [ci-macos.md](ci-macos.md),
+[codex-transcript-identity.md](codex-transcript-identity.md).
+
+## Maintainers (repo only)
+
+These pages are for developing code-forge itself. The npm package does not ship them; the links
+open them on GitHub:
+[testing.md](https://github.com/ricardov03/code-forge/blob/main/docs/testing.md),
+[proof-speed.md](https://github.com/ricardov03/code-forge/blob/main/docs/proof-speed.md),
+[maintainer-lanes.md](https://github.com/ricardov03/code-forge/blob/main/docs/maintainer-lanes.md),
+[maintainer-combine.md](https://github.com/ricardov03/code-forge/blob/main/docs/maintainer-combine.md),
+[b1169-disk-fixtures.md](https://github.com/ricardov03/code-forge/blob/main/docs/b1169-disk-fixtures.md),
+[release-0.27.0-audit.md](https://github.com/ricardov03/code-forge/blob/main/docs/release-0.27.0-audit.md)
+(the 55 v0.27.0 entries, their documentation pages and code),
+[marketing.md](https://github.com/ricardov03/code-forge/blob/main/docs/marketing.md) and
+[marketing/code-forge-story.md](https://github.com/ricardov03/code-forge/blob/main/docs/marketing/code-forge-story.md)
+(the marketing content bank: copy, lessons, what not to claim).
 
 ## Reference pages (already in the repo)
 
@@ -72,13 +84,11 @@ Maintainer pages (developing code-forge itself): [testing.md](testing.md),
 | [reference/commands.md](reference/commands.md) | the generated command reference: per command its purpose, when to use it, flags, examples with real output, exit codes, the `--json` shape and related commands. [reference/commands.json](reference/commands.json) holds the same data for agents. Both come from the Go help table |
 | [native-engine.md](native-engine.md) | how the Go engine starts commands and refuses cases it does not serve yet |
 | [../CHANGELOG.md](../CHANGELOG.md) | what changed in each version; `## [Unreleased]` is the next one |
-| [release-0.27.0-audit.md](release-0.27.0-audit.md) | the 55 v0.27.0 entries, their documentation pages and code |
 | [reference/config.md](reference/config.md) | every `.code-forge.yml` key, its type and default. Generated from `schema/code-forge.schema.json` |
 | [../examples/recommended.yml](../examples/recommended.yml) | the recommended `.code-forge.yml`: the `init` file with a comment on each setting and every setting added since 0.26 at its default |
 | [outcomes.md](outcomes.md) | specialist result fields, approval statuses, and the outcome seal and check commands |
 | [pipelines.md](pipelines.md) | specialist steps, dependencies, and the pipeline status and next commands |
 | [reference/blocks.json](reference/blocks.json) | the build blocks of this package and what each one owns |
-| [marketing/code-forge-story.md](marketing/code-forge-story.md) | the marketing content bank (copy, lessons, what not to claim) |
 | [privacy.md](privacy.md) | what the local error log holds (errors, warnings, the last command names), every cleaning rule, the AI check, the setup check (`--with-doctor`), known fixes, and how to turn the log off or delete it |
 | [releasing.md](releasing.md) | for maintainers: record changes (`npm run changelog`) and known fixes (`data/known-fixes.json` and its Go test); release history lives only in CHANGELOG; releases update the optional README `Latest:` line; checks, commit, tag, manual publish, GitHub Releases, and the error-triage Action |
 | [`skill/SKILL.md`](../skill/SKILL.md) and [`skill/references/`](../skill/references/) | the Agent Skill the orchestrator follows. The deepest and most exact description of the rules |

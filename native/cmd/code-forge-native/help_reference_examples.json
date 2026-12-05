@@ -1629,13 +1629,13 @@
       "examples": [
         {
           "args": "docs path",
-          "exit": 1,
-          "out": "docs: none; run code-forge docs sync"
+          "exit": 0,
+          "out": "<package>/docs"
         },
         {
           "args": "docs path --json",
-          "exit": 1,
-          "out": "{\"ok\":false,\"error\":\"docs: none; run code-forge docs sync\",\"next\":\"code-forge docs sync\"}\ndocs: none; run code-forge docs sync"
+          "exit": 0,
+          "out": "{\"path\":\"<package>/docs\",\"source\":\"packed\"}"
         }
       ],
       "json": {
@@ -1643,15 +1643,11 @@
         "lines": "one",
         "keys": [
           {
-            "key": "ok",
-            "type": "boolean"
-          },
-          {
-            "key": "error",
+            "key": "path",
             "type": "string"
           },
           {
-            "key": "next",
+            "key": "source",
             "type": "string"
           }
         ]
@@ -1662,7 +1658,7 @@
         {
           "args": "docs sync --json",
           "exit": 0,
-          "out": "{\"status\":\"none\",\"reason\":\"offline or unreachable; no packed copy\"}"
+          "out": "{\"status\":\"kept-packed\",\"version\":\"<version>\",\"path\":\"<package>/docs\",\"reason\":\"offline or unreachable\"}"
         }
       ],
       "json": {
@@ -1671,6 +1667,14 @@
         "keys": [
           {
             "key": "status",
+            "type": "string"
+          },
+          {
+            "key": "version",
+            "type": "string"
+          },
+          {
+            "key": "path",
             "type": "string"
           },
           {

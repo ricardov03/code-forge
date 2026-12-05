@@ -500,6 +500,7 @@ var helpRefs = map[string]helpRef{
 	"docs path": {
 		when:     "Find the folder of the local docs copy.",
 		related:  []string{"docs sync"},
+		exits:    map[int]string{1: "No local docs: the package ships no docs folder and no synced copy matches the installed version."},
 		examples: []helpRefExample{helpRefEx("none", "docs path"), helpRefEx("none", "docs path --json")},
 	},
 	"doctor": {

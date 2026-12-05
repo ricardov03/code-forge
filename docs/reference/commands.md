@@ -3871,7 +3871,7 @@ code-forge docs sync --json
 Exit 0. Output:
 
 ```text
-{"status":"none","reason":"offline or unreachable; no packed copy"}
+{"status":"kept-packed","version":"<version>","path":"<package>/docs","reason":"offline or unreachable"}
 ```
 
 #### Exit codes
@@ -3889,6 +3889,8 @@ Prints one JSON line: an object with these keys.
 | Key | Type |
 |---|---|
 | `status` | string |
+| `version` | string |
+| `path` | string |
 | `reason` | string |
 
 #### Related
@@ -3919,21 +3921,20 @@ Find the folder of the local docs copy.
 code-forge docs path
 ```
 
-Exit 1. Output:
+Exit 0. Output:
 
 ```text
-docs: none; run code-forge docs sync
+<package>/docs
 ```
 
 ```sh
 code-forge docs path --json
 ```
 
-Exit 1. Output:
+Exit 0. Output:
 
 ```text
-{"ok":false,"error":"docs: none; run code-forge docs sync","next":"code-forge docs sync"}
-docs: none; run code-forge docs sync
+{"path":"<package>/docs","source":"packed"}
 ```
 
 #### Exit codes
@@ -3941,7 +3942,7 @@ docs: none; run code-forge docs sync
 | Code | Meaning |
 |---|---|
 | 0 | Success. |
-| 1 | Refused or failed; the message says why. |
+| 1 | No local docs: the package ships no docs folder and no synced copy matches the installed version. |
 | 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
 
 #### JSON output
@@ -3950,9 +3951,8 @@ Prints one JSON line: an object with these keys.
 
 | Key | Type |
 |---|---|
-| `ok` | boolean |
-| `error` | string |
-| `next` | string |
+| `path` | string |
+| `source` | string |
 
 #### Related
 

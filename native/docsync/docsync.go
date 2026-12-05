@@ -1,5 +1,10 @@
 // Package docsync keeps the newest published llms-full.txt for the installed
-// package version, falling back to the copy packed with the package.
+// package version, falling back to the docs folder packed with the package.
+//
+// B1227: the packed copy is the package's own docs folder (<root>/docs, with
+// docs/*.md and docs/reference/commands.json), not a docs/reference/llms-full.txt
+// that no release ever shipped. The packed folder ships inside the package, so
+// it always matches the installed version.
 package docsync
 
 import (
@@ -86,9 +91,34 @@ func SyncedPath(home string) string {
 	return filepath.Join(home, ".code-forge", "docs", "llms-full.txt")
 }
 
-// PackedPath is the copy shipped inside the package.
+// PackedPath is the docs folder shipped inside the package.
 func PackedPath(root string) string {
-	return filepath.Join(root, "docs", "reference", "llms-full.txt")
+	return filepath.Join(root, "docs")
+}
+
+// HasPacked reports whether the package at root ships docs: the folder counts
+// when it holds docs/reference/commands.json or at least one docs/*.md file.
+func HasPacked(root string) bool {
+	if root == "" {
+		return false
+	}
+	dir := PackedPath(root)
+	if info, err := os.Stat(filepath.Join(dir, "reference", "commands.json")); err == nil && info.Mode().IsRegular() {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".md") {
+			continue
+		}
+		if info, err := os.Stat(filepath.Join(dir, entry.Name())); err == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
 }
 
 // ParseVersion returns the value of the first `version: <x>` line within the
@@ -118,17 +148,16 @@ func fileVersion(path string) string {
 	return ParseVersion(head[:n])
 }
 
-// Best returns the synced copy when it matches want, else the packed copy when
-// it exists. ok is false when neither is usable.
+// Best returns the packed docs folder when the package ships one (it always
+// matches the installed version and holds docs/reference/commands.json), else
+// the synced copy when its version matches want. ok is false when neither is
+// usable.
 func Best(home, root, want string) (path, source string, ok bool) {
-	if synced := SyncedPath(home); want != "" && fileVersion(synced) == want {
-		return synced, "synced", true
-	}
-	if root == "" {
-		return "", "", false
-	}
-	if info, err := os.Stat(PackedPath(root)); err == nil && info.Mode().IsRegular() {
+	if HasPacked(root) {
 		return PackedPath(root), "packed", true
+	}
+	if synced := SyncedPath(home); home != "" && want != "" && fileVersion(synced) == want {
+		return synced, "synced", true
 	}
 	return "", "", false
 }
@@ -151,13 +180,10 @@ func Sync(ctx context.Context, url, home, root, want string) Result {
 	} else {
 		return Result{Status: "synced", Version: want, Path: SyncedPath(home)}
 	}
-	packed := PackedPath(root)
-	if info, err := os.Stat(packed); root != "" && err == nil && info.Mode().IsRegular() {
-		ver := fileVersion(packed)
-		if ver == "" {
-			ver = want
-		}
-		return Result{Status: "kept-packed", Version: ver, Path: packed, Reason: reason}
+	if HasPacked(root) {
+		// The packed folder ships with the package, so its version is the
+		// installed one; an empty want prints as "unknown" in Line.
+		return Result{Status: "kept-packed", Version: want, Path: PackedPath(root), Reason: reason}
 	}
 	return Result{Status: "none", Reason: reason + "; no packed copy"}
 }
