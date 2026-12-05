@@ -217,7 +217,7 @@ func TestB799ReleaseCheckJSON(t *testing.T) {
 		t.Fatalf("exit %d: %q", code, out)
 	}
 	if !r.Ready || r.Bump != "minor" || r.Next != "1.5.0" || r.Current != "1.4.0" || r.Head != f.head() || len(r.Failed) != 0 ||
-		len(r.Steps) != 8 || r.Steps[7] != "git push origin main --follow-tags" || len(r.Checks) != 5 {
+		len(r.Steps) != 8 || r.Steps[7] != "git push origin main --follow-tags" || len(r.Checks) != 6 {
 		t.Fatalf("json report: %+v", r)
 	}
 }

@@ -824,13 +824,13 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "release --help")},
 	},
 	"release check": {
-		when:    "Before `npm run release`: check the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, CHANGELOG [Unreleased] has one heading per kind and `npm ls` is clean; it suggests the bump and prints the release steps in order. It only reads; it never releases.",
+		when:    "Before `npm run release`: check the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha, CHANGELOG [Unreleased] has one heading per kind, every docs/ path that README.md, skill/ and the CHANGELOG section being released name is in the npm package (B1224) and `npm ls` is clean; it suggests the bump and prints the release steps in order. It only reads; it never releases.",
 		related: []string{"status", "doctor", "audit commands"},
 		flags: map[string]string{
 			"--cwd": "Project folder to check (default: the current folder); the check runs at its git top level.",
 		},
 		exits: map[int]string{
-			1: "Not ready: at least one check failed; each failing check names what to do (for example push HEAD, wait for CI, npm prune).",
+			1: "Not ready: at least one check failed; each failing check names what to do (for example push HEAD, wait for CI, ship a doc, npm prune).",
 			2: "Usage error: no check sub-command, an unknown or repeated option, or --cwd is not a folder.",
 		},
 		examples: []helpRefExample{

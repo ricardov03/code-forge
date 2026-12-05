@@ -1,6 +1,7 @@
 // Package releasecheck answers "is this project ready to release?" in one call (B799): the work
 // tree is clean, HEAD is pushed, GitHub CI for the HEAD sha is green, CHANGELOG.md's
-// [Unreleased] has the shape a release accepts, and `npm ls` is clean. It suggests the bump from
+// [Unreleased] has the shape a release accepts, every docs/ path the customer text names is in the
+// npm package (B1224), and `npm ls` is clean. It suggests the bump from
 // [Unreleased] (Added → minor, else patch) and lists the release steps in order. It only reads:
 // it never writes, commits, tags, pushes or publishes.
 //
@@ -301,7 +302,10 @@ func Run(root string, run Runner) Report {
 		r.Bump, r.BumpReason = Bump(string(text))
 	}
 
-	// 5. npm ls
+	// 5. docs-ship (B1224): every docs/ path the customer text names is in the package.
+	add(ShippedDocs(root))
+
+	// 6. npm ls
 	pkg := readPkg(root)
 	switch {
 	case !pkg.found:

@@ -79,6 +79,27 @@ tip. It records pins first, then builds the references from the refreshed exampl
 commit the generated diff. The init goldens use
 `CODE_FORGE_INIT_GOLDEN_RECORD=1` to record only changed output (B989).
 
+## Ship every doc the package names
+
+`code-forge release check` has a `docs-ship` check (B1224): every `docs/` path that the
+package's own text names must be in the npm package. It reads `README.md`, every
+`skill/**/*.md` and the CHANGELOG section being released (`[Unreleased]` when it has entries,
+else the newest version), and fails with each `file:line` and path to fix.
+
+- A Markdown link to `docs/...` always counts: the file must exist and be shipped.
+- A plain or code-span mention (`` `docs/hook.md` ``) counts only when that file exists in the
+  repository. A path the repository does not have, such as `docs/architecture.md` that a
+  customer writes in their own project, is never checked.
+- A maintainer-only doc is excluded in `package.json` `"files"` with a `!` entry
+  (`"!docs/testing.md"`). The check never counts an excluded path, so `[Unreleased]` may name it.
+- The package list comes from the `"files"` entries (a path, a folder and all it holds, or a
+  glob with `*`, `**` and `?`; a later entry wins), with no npm run and no network. A package
+  with no `"files"` list (npm ships every file) or `"private": true` is skipped.
+
+code-forge ships `docs/*.md` and excludes its maintainer docs (`testing.md`,
+`maintainer-combine.md`, `maintainer-lanes.md`, `b1169-disk-fixtures.md`, `proof-speed.md`,
+`release-0.27.0-audit.md`, `marketing.md`). A new maintainer-only doc gets its own `!` entry.
+
 ## Record a known fix
 
 When a release fixes an error users report through `code-forge logs report`, record its
@@ -259,7 +280,7 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
 1. Every landed block has a CHANGELOG entry under `## [Unreleased]`. `code-forge release check`
    checks the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha (or HEAD is
    docs-only on a green base, B1190, see step 4), the
-   `[Unreleased]` shape and `npm ls`; it prints the bump (`### Added` entries: minor, else patch)
+   `[Unreleased]` shape, the shipped docs (B1224, below) and `npm ls`; it prints the bump (`### Added` entries: minor, else patch)
    and every step below in order, and exits 0 only when every check passes (`--json` for scripts).
    It also counts the blocks since the last `v*` tag (B951): release every 5–8 blocks. From
    `release.max_blocks` − 3 (default 8) it prints an info line; at `release.max_blocks` or more it
