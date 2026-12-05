@@ -30,7 +30,8 @@ func TestB623WorkerServesReopenedTicketInGo(t *testing.T) {
 	cfg := `{"levels":{"L2":{"model":"claude-x","provider":"anthropic"}},"native":{"daemon":false},"version":1}`
 	h := b489Sha(cfg)
 	use := filepath.Join(f.root, "src", "use.js")
-	b460Write(t, use, "export function go(x) {\n  return x;\n}\n")
+	// B1210: the fake reviewer cites line 4, so line 4 is the line the block changes
+	b460Write(t, use, "export function go(x) {\n  const a = 1;\n  const b = 2;\n  return x;\n}\n")
 	git := func(args ...string) string {
 		cmd := testexec.Command(t, "git", args...)
 		cmd.Dir = f.root
@@ -47,7 +48,7 @@ func TestB623WorkerServesReopenedTicketInGo(t *testing.T) {
 	git("commit", "-q", "-m", "base")
 	f.record(t, "r1", "active", `,"blocks":{"B3":{"base_sha":"`+git("rev-parse", "HEAD")+`","owned_files":["src/use.js"]}}`+
 		`,"config":{"hash":"`+h+`","snapshots":{"`+h+`":`+cfg+`}}`)
-	text := "export function go(x) {\n  return x * 2; // BUGGY\n}\n"
+	text := "export function go(x) {\n  const a = 1;\n  const b = 2;\n  return x * 2; // BUGGY\n}\n"
 	b460Write(t, use, text)
 	f.ticket(t, "B3", "src/use.js", text)
 	b564Drain(t, f)
