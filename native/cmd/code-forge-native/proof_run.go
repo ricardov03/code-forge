@@ -159,7 +159,15 @@ func proofRunSub(sub, runID, blockID string, remove bool) (*proofOutcome, handov
 	}
 	// export
 	if block := proofBlock(record, blockID); block == nil || block.Get("status") != "open" {
-		return proofRefuse(sub, "block "+blockID+" is not open in run "+runID, 1), 0
+		if !remove || block == nil {
+			return proofRefuse(sub, "block "+blockID+" is not open in run "+runID, 1), 0
+		}
+		// B1223: --remove takes a block that is no longer open, with the
+		// prune checks: no active run of the workspace holds the block id
+		// and no proof journal is in its export.
+		if why := proofBlockExportSkip(home, workspace, blockID); why != "" {
+			return proofRefuse(sub, "export of block "+blockID+" kept: "+why, 1), 0
+		}
 	}
 	if !remove {
 		return proofExport(home, runID, blockID, record)

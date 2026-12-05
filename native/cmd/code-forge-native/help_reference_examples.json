@@ -190,7 +190,7 @@
         {
           "args": "audit commands --json",
           "exit": 0,
-          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":167,\"checks\":334,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "out": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":168,\"checks\":336,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "args": "audit commands --out",
@@ -2732,7 +2732,7 @@
         {
           "args": "proof --help",
           "exit": 0,
-          "out": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n\nAvailable commands:\n  proof export     Export a block's tests to a clean copy\n  proof lock       Lock a block's test files\n  proof red-green  Prove a test fails without the fix\n  proof restore    Put back the files a proof changed\n  proof tier       Show the proof tier of a file\n…"
+          "out": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
         }
       ]
     },
@@ -2744,6 +2744,50 @@
           "out": "{\"dir\":\"<repo>/.code-forge/export/B1\",\"base\":\"<sha>\",\"restored\":[],\"untracked\":[],\"owned\":[\"src/a.txt\",\"test/a.test.sh\"],\"removed\":[],\"linked\":[],\"copied\":[]}"
         }
       ]
+    },
+    "proof export prune": {
+      "examples": [
+        {
+          "args": "proof export prune --json",
+          "exit": 0,
+          "out": "{\"dir\":\"<repo>/.code-forge/export\",\"apply\":false,\"folders\":[{\"name\":\"B1\",\"kind\":\"block\",\"bytes\":924,\"action\":\"remove\",\"reason\":null}],\"count\":1,\"bytes\":924,\"freed_bytes\":0}"
+        },
+        {
+          "args": "proof export prune --apply",
+          "exit": 0,
+          "out": "removed export/B1 924 B\npruned 1 folder(s) in <repo>/.code-forge/export: 924 B freed"
+        }
+      ],
+      "json": {
+        "kind": "object",
+        "lines": "one",
+        "keys": [
+          {
+            "key": "dir",
+            "type": "string"
+          },
+          {
+            "key": "apply",
+            "type": "boolean"
+          },
+          {
+            "key": "folders",
+            "type": "array"
+          },
+          {
+            "key": "count",
+            "type": "number"
+          },
+          {
+            "key": "bytes",
+            "type": "number"
+          },
+          {
+            "key": "freed_bytes",
+            "type": "number"
+          }
+        ]
+      }
     },
     "proof lock": {
       "examples": [

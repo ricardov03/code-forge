@@ -134,6 +134,7 @@
   {"name":"plan check","summary":"Check a plan against its facts and rules","owner":false,"group":"plan"},
   {"name":"proof","summary":"Prove the tests: tiers, exports and red-green","owner":false,"group":"proof"},
   {"name":"proof export","summary":"Export a block's tests to a clean copy","owner":false,"group":"proof"},
+  {"name":"proof export prune","summary":"Delete the proof exports no open block needs","owner":false,"group":"proof"},
   {"name":"proof lock","summary":"Lock a block's test files","owner":false,"group":"proof"},
   {"name":"proof red-green","summary":"Prove a test fails without the fix","owner":false,"group":"proof"},
   {"name":"proof restore","summary":"Put back the files a proof changed","owner":false,"group":"proof"},

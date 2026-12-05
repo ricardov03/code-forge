@@ -44,6 +44,7 @@ proof:
   export:
     link_dirs: []
     copy_untracked: []
+    keep_after_close: false
 autonomy:
   coder_may_push: true
   coder_may_open_draft_pr: true

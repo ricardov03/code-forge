@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -40,6 +41,10 @@ func (rg *proofRG) repairRed(workDir string, env map[string]string) (*prRed, led
 		return nil, nil, err
 	}
 	defer os.RemoveAll(root)
+	// B1223: prune keeps a repair folder while the proof that made it runs.
+	if err := os.WriteFile(filepath.Join(root, proofRepairOwner), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		return nil, nil, err
+	}
 	exp, err := proofBuildExport(rg.dir, "base", rg.base, []any{}, nil, nil, nil, root)
 	if err != nil {
 		return nil, nil, err

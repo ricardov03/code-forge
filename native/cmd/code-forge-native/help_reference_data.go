@@ -782,6 +782,12 @@ var helpRefs = map[string]helpRef{
 		related:  []string{"proof red-green", "proof restore"},
 		examples: []helpRefExample{helpRefEx("block", "proof export B1 --run {run}")},
 	},
+	"proof export prune": {
+		when:     "Free disk: list the proof exports of closed blocks and leftover repair folders; --apply deletes them.",
+		related:  []string{"proof export", "proof restore", "block close"},
+		examples: []helpRefExample{helpRefEx("end", "proof export prune --json"), helpRefEx("end", "proof export prune --apply")},
+		flags:    map[string]string{"--apply": "Delete the listed folders (the default is a dry run)."},
+	},
 	"proof lock": {
 		when:     "Hold the block's proof lock while you change files for a red run.",
 		related:  []string{"proof unlock", "proof red-green"},

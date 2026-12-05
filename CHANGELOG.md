@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- `code-forge proof export prune [--apply] [--json]` frees the disk that old proof exports hold: a dry run by default lists each `.code-forge/export/<block>` no active run of the workspace holds (a reopened block or a block in a later attempt counts as held) and each leftover `repair-*` folder with its size; `--apply` deletes them and prints the total freed. An export with a proof journal (a proof mid-run or one that needs `proof restore`) and a repair folder whose proof still runs are kept, with the reason. `proof export <block> --run <r> --remove` now takes a closed block too, with the same checks. A successful `block close` (closed, or closed with a deferred human check) deletes the block's proof export `.code-forge/export/<block>`, which nothing reads after the proof step; set `proof.export.keep_after_close: true` (new key, default `false`; `init`, the schema and `examples/recommended.yml` have it) to keep it. A failed close and `block stop` never delete it, and an export with a proof journal or whose block id is open in another active run stays (B1223).
+
 ### Fixed
 
 - `gates run --changed` on its per-package test-names path keeps the flaky WARN for a test outside the block's change that fails, then passes on rerun: the test result now lists every package's flaky tests in `flaky` and `flaky_tests` with no duplicates, so the WARN line, the `test.flaky` ledger row and the fix finding are no longer lost (B1217).

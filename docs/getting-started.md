@@ -55,6 +55,17 @@ git would see the folder, `run start`, `proof export` and `proof red-green` refu
 `doctor` shows a FAIL row `.code-forge/ ignored by git`. When git already tracks files there, `init`,
 `upgrade` and `doctor` print the fix, `git rm -r --cached .code-forge && git commit`, and never run it.
 
+**Proof exports.** Each proof builds a copy of the block's base in `.code-forge/export/<block>`;
+with a copied Composer `vendor` one export can hold hundreds of MB. A successful `block close`
+deletes the closed block's export (set `proof.export.keep_after_close: true` to keep it); a failed
+close and `block stop` keep it. Exports left by older runs stay until you prune them:
+`code-forge proof export prune` lists each export no active run holds and each leftover
+`repair-*` folder with its size, and `code-forge proof export prune --apply` deletes them and prints
+the total freed. A block open in an active run (also reopened, or in a later attempt) and an export
+with a proof journal (a proof mid-run, or one that needs `proof restore`) are kept, with the reason.
+The ledger, `report` and `run human-checks` never read an export, so pruning changes none of them
+(B1223).
+
 **Free disk.** `block land`, `gates run` and `run start` check the free disk first (B961). Under
 twice `land.min_free_gb` (default 15 GB) they remove Go build cache files unused for 24 h and print
 `disk guard: ... removed <n> Go cache files`; under `land.min_free_gb` they refuse (exit 1) with
@@ -124,6 +135,7 @@ anything; it asks about them only if you pick **Customize now**:
 | `proof.tiers.high.paths` | never detected: the project does not say which paths are high-risk | blank (`[]`): no file is high tier because of its path (risk and security still can make it high) | `--proof high=a,b` |
 | `proof.isolation` | `export` | — | `--proof isolation=export\|lock` |
 | `proof.export.link_dirs` | each dependency folder whose manifest exists, installed or not: `composer.json` or `go.mod` ⇒ `vendor`; `package.json` ⇒ `node_modules`; `pyproject.toml`, `requirements.txt`, `setup.py` or `Pipfile` ⇒ `.venv`; `Cargo.toml` ⇒ `target`. The export links each one, except a Composer `vendor` (it holds `composer/autoload_real.php`), which it copies | blank (`[]`) | `--proof link_dirs=a,b` |
+| `proof.export.keep_after_close` | `false`: a successful `block close` deletes `.code-forge/export/<block>`; `true` keeps it; a re-run keeps the value already set (B1223) | — | edit `.code-forge.yml` |
 | `proof.export.copy_untracked` | the stack's env files that exist: Laravel `.env`, `.env.testing`; Node `.env`, `.env.test`; other PHP and Python `.env`. A PHP project (`composer.json`) counts as Laravel when it has an `artisan` file in its root, whatever its test runner | blank (`[]`) | `--proof copy_untracked=a,b` |
 
 For a Node project with no type checker the summary reads:

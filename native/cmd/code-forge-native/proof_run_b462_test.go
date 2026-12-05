@@ -199,8 +199,9 @@ var b462Cases = []b462Case{
 		},
 		stdout: `{"removed":"B1"}` + "\n"},
 	{name: "export-remove-not-open", args: []string{"proof", "export", "B1", "--run", b462Run, "--remove"},
+		// B1223: --remove takes a block that is no longer open (here landed)
 		blocks: ledger.Object{{Key: "B1", Value: ledger.Object{{Key: "status", Value: "landed"}}}},
-		code:   1, stderr: "proof export: block B1 is not open in run " + b462Run + "\n"},
+		code:   0, stdout: "{\"removed\":\"B1\"}\n"},
 }
 
 // b462State is what a call left behind: the run record, the ledger rows

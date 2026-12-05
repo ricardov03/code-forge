@@ -10,6 +10,7 @@ proof:
   export:
     link_dirs: []
     copy_untracked: []
+    keep_after_close: false
 known_extra:
   claude:
     - src/auth
