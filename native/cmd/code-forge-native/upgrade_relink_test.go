@@ -182,9 +182,10 @@ func TestB475UpgradeRelinksInGo(t *testing.T) {
 			return upgradeRealDocsSync(home, root, version)
 		}
 		t.Setenv("CODE_FORGE_DOCS_URL", "http://127.0.0.1:1/llms-full.txt")
-		writeHomeFile(t, root, "docs/reference/llms-full.txt", "# code-forge\nversion: 0.22.9\n")
+		// B1227: the packed copy is the shipped docs folder of the installed version.
+		writeHomeFile(t, root, "docs/reference/commands.json", "{}\n")
 		code, out, _ := runCaptured(t, "upgrade", "--plain")
-		if code != 0 || out != "nothing to upgrade\ndocs: kept packed 0.22.9\n" {
+		if code != 0 || out != "nothing to upgrade\ndocs: kept packed 0.23.0\n" {
 			t.Fatalf("code=%d stdout=%q", code, out)
 		}
 	})

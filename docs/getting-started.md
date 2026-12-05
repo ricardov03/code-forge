@@ -382,6 +382,15 @@ switch. Your `.code-forge.yml` settings are kept; install records track the link
 summary of a newer `init`, run `code-forge init` again in the project; it keeps the values you set
 by hand. What changed in each version is in [CHANGELOG.md](../CHANGELOG.md).
 
+`upgrade` ends with one docs line. The package ships its docs folder (`docs/*.md` and
+`docs/reference/commands.json`), and that folder always matches the installed version. `upgrade`
+also tries to fetch the published `llms-full.txt` and keeps it in `~/.code-forge/docs/` only when
+its `version:` line equals the installed version. Otherwise it prints `docs: kept packed <version>`.
+`docs: none (…; no packed copy)` means the install has no docs folder: install the package again.
+`code-forge docs path` prints the folder agents read (the package's `docs/` folder, or the synced
+`llms-full.txt` only when the package ships no docs), and `code-forge docs sync` runs the fetch by
+itself.
+
 Run `upgrade` in the project folder. After a successful upgrade it checks that folder's
 `.code-forge.yml` for shapes an older release accepted and this one refuses, and fixes them the way
 `code-forge config fix` does (below). It prints `config: fixed <rule> (<reason>)`, or `config ok`.
