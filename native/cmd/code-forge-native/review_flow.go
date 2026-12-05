@@ -25,6 +25,7 @@ import (
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/filelock"
+	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/gosafe"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/procguard"
@@ -75,6 +76,38 @@ type rvfInput struct {
 	runEnded         bool // --run names an ended run: refuse after the skipped notes
 	childEnv         []string
 	blockIDGenerator func() string
+	contextNotes     []string // B1221: context files read from the working tree
+}
+
+// rvfContextSources names, for each context file the base commit does not
+// track, where the review reads it (B1221): the working tree, which a block
+// worktree or snapshot lacks for git-ignored and untracked files. One note
+// per file; a file that leads outside the repository is refused here, with
+// its fix line, instead of once per reviewed file. Other problems (a
+// missing file) stay with the review, which names them.
+func rvfContextSources(root, base string, cfg map[string]any) (notes []string, why, fix string) {
+	sources, err := contextpack.ReviewSources(root, cfg)
+	if err != nil {
+		return nil, "", ""
+	}
+	for _, s := range sources {
+		if _, tracked := stagedTreeBlob(root, base, s.Rel); tracked {
+			continue
+		}
+		_, problem := contextpack.WorkingTreeFile(root, s.Rel)
+		if problem == contextpack.ProblemOutside {
+			return nil, contextpack.SourceRefusal(s.Key, s.Rel, problem), contextpack.SourceFix(problem)
+		}
+		if problem != "" {
+			continue
+		}
+		state := "is not tracked"
+		if _, err := gitx.Run(root, "check-ignore", "-q", "--", s.Rel); err == nil {
+			state = "is git-ignored"
+		}
+		notes = append(notes, "note: "+s.Rel+" "+state+"; read from the working tree")
+	}
+	return notes, "", ""
 }
 
 // rvfPrepare is everything runReview reads before its first write or child:
@@ -101,6 +134,17 @@ func rvfPrepare(args []string, parsed cliParsed, root, sha, from string, files [
 	}
 	in := rvfInput{args: args, home: os.Getenv("HOME"), root: root, cwd: cwd, base: sha, baseFrom: from,
 		files: files, skipped: skipped, json: parsed.booleans["json"], keepRun: parsed.booleans["keep-run"], maxS: rvfDefaultMaxS}
+	notes, why, fix := rvfContextSources(root, sha, cfg)
+	if why != "" {
+		return func(o *runOut) int {
+			o.err("review: " + why + "\n")
+			if fix != "" {
+				o.err("review: " + fix + "\n")
+			}
+			return 2
+		}, 0
+	}
+	in.contextNotes = notes
 	if text, ok := parsed.values["intent"]; ok {
 		in.intent = &text
 	}
@@ -733,6 +777,9 @@ func rvfRun(in rvfInput, o *runOut) int {
 	f := &rvfFlow{in: in, o: o, live: map[int]bool{}, abort: make(chan struct{})}
 	for _, s := range in.skipped {
 		f.note("skipped " + s.file + " (" + s.reason + ")")
+	}
+	for _, n := range in.contextNotes {
+		f.note(n)
 	}
 	gen := in.blockIDGenerator
 	if gen == nil {

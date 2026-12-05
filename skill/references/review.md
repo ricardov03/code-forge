@@ -324,7 +324,11 @@ unavailability and timeout refuse the commit; `--max` defaults to 300 s (p90 rev
 no model. `.code-forge.yml` and the `context.rules`/`context.lessons` files HEAD tracks are read
 from HEAD, so a commit cannot relax the checks that judge it; a staged or unstaged edit prints a
 note and takes effect after it is committed (B1209). Git-ignored or untracked context files are read
-from the main tree and keyed into that cache; a missing one names its path (B1196). A hook whose pinned
+from the main tree and keyed into that cache; a missing one names its path (B1196). The main tree is
+their source under every `proof.isolation` mode and every review root, block worktrees included,
+with one `note: <path> is git-ignored; read from the working tree` line per file; a file whose path
+leads outside the repository (a symlinked folder such as `.claude`) or is a symlink is refused with
+that reason and one `fix:` line, never "does not exist" (B1221). A hook whose pinned
 binary moved uses `code-forge` on `PATH`, else refuses with `Run: code-forge hook install` (B1197). `hook install --changelog-only` installs only the changelog check, no review (B1198). Foreign hooks require explicit `--force` replacement. Blocks run the changelog check, skip
 staged review and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
