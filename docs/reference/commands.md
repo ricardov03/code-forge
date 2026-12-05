@@ -503,7 +503,7 @@ code-forge audit commands --json
 Exit 0. Output:
 
 ```text
-{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":167,"checks":334,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
+{"version":"dev","commit":"<sha>","date":"2026-01-01T00:00:00Z","commands":168,"checks":336,"problems":{"high":0,"low":0,"medium":0},"out":"","rows":[{"command":"architect","check":"help","result":"ok","severity":"","detail":"","block":""},{"command":"architect","check":"bad-flag","result":"ok","sev…
 ```
 
 ```sh
@@ -4824,7 +4824,7 @@ Description:
   Manage local commit review hooks
 
 Usage:
-  usage: code-forge hook install [--force] [--max <seconds>]
+  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook check-changelog
 
 Available commands:
@@ -4929,13 +4929,14 @@ Description:
   Install staged review before human commits
 
 Usage:
-  usage: code-forge hook install [--force] [--max <seconds>]
+  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook check-changelog
 
 Options:
-  --force          Replace a foreign pre-commit hook
-  --max <seconds>  Review wait in seconds (default 60)
-  -h, --help       Show this help
+  --force           Replace a foreign pre-commit hook
+  --max <seconds>   Review wait in seconds (default 300)
+  --changelog-only  Install only the changelog check, no staged review
+  -h, --help        Show this help
 ```
 
 #### Exit codes
@@ -7734,6 +7735,7 @@ Prove the tests: tiers, exports and red-green
 ```text
 usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]
        code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
+       code-forge proof export prune [--apply] [--json]
        code-forge proof restore <block> --run <r>
        code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]
 ```
@@ -7761,15 +7763,15 @@ Description:
 Usage:
   usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]
          code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
+         code-forge proof export prune [--apply] [--json]
          code-forge proof restore <block> --run <r>
          code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]
 
 Available commands:
-  proof export     Export a block's tests to a clean copy
-  proof lock       Lock a block's test files
-  proof red-green  Prove a test fails without the fix
-  proof restore    Put back the files a proof changed
-  proof tier       Show the proof tier of a file
+  proof export        Export a block's tests to a clean copy
+  proof export prune  Delete the proof exports no open block needs
+  proof lock          Lock a block's test files
+  proof red-green     Prove a test fails without the fix
 …
 ```
 
@@ -7780,6 +7782,10 @@ Available commands:
 | 0 | Success. |
 | 1 | Refused or failed; the message says why. |
 | 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Takes `--json`; the examples above refuse, so no shape is recorded.
 
 #### Related
 
@@ -7874,6 +7880,77 @@ Exit 0. Output:
 
 - [`proof red-green`](#proof-red-green)
 - [`proof restore`](#proof-restore)
+
+### proof export prune
+
+Delete the proof exports no open block needs
+
+```text
+usage: code-forge proof export prune [--apply] [--json]
+Dry run by default: list the proof exports in .code-forge/export of blocks no active run holds, and leftover repair-* folders, with their size.
+--apply deletes the listed folders and prints the total freed. A block open in an active run (reopened or in an attempt too) and an export with a proof journal are kept.
+```
+
+#### When to use
+
+Free disk: list the proof exports of closed blocks and leftover repair folders; --apply deletes them.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--apply` | bool | off | Delete the listed folders (the default is a dry run). |
+| `--json` | bool | off | Print JSON instead of text. |
+
+#### Examples
+
+```sh
+code-forge proof export prune --json
+```
+
+Exit 0. Output:
+
+```text
+{"dir":"<repo>/.code-forge/export","apply":false,"folders":[{"name":"B1","kind":"block","bytes":924,"action":"remove","reason":null}],"count":1,"bytes":924,"freed_bytes":0}
+```
+
+```sh
+code-forge proof export prune --apply
+```
+
+Exit 0. Output:
+
+```text
+removed export/B1 924 B
+pruned 1 folder(s) in <repo>/.code-forge/export: 924 B freed
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### JSON output
+
+Prints one JSON line: an object with these keys.
+
+| Key | Type |
+|---|---|
+| `dir` | string |
+| `apply` | boolean |
+| `folders` | array |
+| `count` | number |
+| `bytes` | number |
+| `freed_bytes` | number |
+
+#### Related
+
+- [`proof export`](#proof-export)
+- [`proof restore`](#proof-restore)
+- [`block close`](#block-close)
 
 ### proof lock
 

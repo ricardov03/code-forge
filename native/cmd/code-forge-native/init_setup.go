@@ -449,6 +449,7 @@ type initValues struct {
 	gates          map[string]any
 	ramTmp         any           // B939: gates.ram_tmp, kept from the config or the default
 	ramTmpMB       any           // B941: gates.ram_tmp_mb, kept from the config or the default
+	keepExport     any           // B1223: proof.export.keep_after_close, kept from the config or false
 	coderTestP     any           // B923: gates.coder_test_parallel, kept from the config or the default
 	newKeys        ledger.Object // w1b: land, autopilot and release keys (initNewKeys)
 	proof          map[string]any
@@ -683,6 +684,12 @@ func initResolve(ctx initCtx, ex, user ledger.Object, existing bool, parsed init
 	for _, g := range initFlagsFor(parsed, "proof") {
 		pv := g.value.(initProofValue)
 		v.proof[pv.key], v.proofOrigin[pv.key] = pv.value, "flag"
+	}
+	// B1223: init writes proof.export.keep_after_close (false: block close
+	// deletes the block's export); a value already in the config stays.
+	v.keepExport = false
+	if kept, present := initField(exProof, "export", "keep_after_close"); initKept(kept, present) {
+		v.keepExport = initClone(kept)
 	}
 	_, skip := initLastFor(parsed, "doctor")
 	v.doctor = !skip
@@ -989,7 +996,7 @@ func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
 	cfg = append(cfg, ledger.Field{Key: "proof", Value: ledger.Object{
 		{Key: "tiers", Value: ledger.Object{{Key: "high", Value: ledger.Object{{Key: "paths", Value: initClone(v.proof["high"])}}}}},
 		{Key: "isolation", Value: v.proof["isolation"]},
-		{Key: "export", Value: ledger.Object{{Key: "link_dirs", Value: initClone(v.proof["link_dirs"])}, {Key: "copy_untracked", Value: initClone(v.proof["copy_untracked"])}}},
+		{Key: "export", Value: ledger.Object{{Key: "link_dirs", Value: initClone(v.proof["link_dirs"])}, {Key: "copy_untracked", Value: initClone(v.proof["copy_untracked"])}, {Key: "keep_after_close", Value: v.keepExport}}},
 	}})
 	cfg = append(cfg, ledger.Field{Key: "autonomy", Value: ledger.Object{
 		{Key: "coder_may_push", Value: v.push},

@@ -572,6 +572,11 @@
               "type": "array",
               "items": { "type": "string" },
               "default": [".env", ".env.testing"]
+            },
+            "keep_after_close": {
+              "type": "boolean",
+              "default": false,
+              "description": "B1223: block close deletes the closed block's proof export (.code-forge/export/<block>), which nothing reads after the proof step; true keeps it. A failed close and block stop never delete it, and an export whose block id is open in an active run, or that holds a proof journal, stays. code-forge proof export prune [--apply] cleans exports left by older runs."
             }
           }
         },

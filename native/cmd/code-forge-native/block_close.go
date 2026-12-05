@@ -1060,6 +1060,15 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			fmt.Fprint(stdout, text)
 		}
 	}
+	if result.OK && (result.Status == "closed" || result.Status == humancheck.DeferredStatus) {
+		// B1223: a closed block's proof export is not read again; it goes
+		// unless proof.export.keep_after_close is true.
+		line, warn := closeRemoveExport(home, workspace, id)
+		if line != "" && !jsonFlag {
+			fmt.Fprint(stdout, line)
+		}
+		fmt.Fprint(stderr, warn)
+	}
 	var removedTree ledger.Object
 	if result.OK && result.Status != "awaiting_human_check" && flags["remove-worktree"] == true {
 		tree := blockObject(entry.Get("worktree"))

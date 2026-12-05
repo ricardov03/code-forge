@@ -169,6 +169,7 @@ var helpCommands = []helpEntry{
 	{name: "proof", summary: "Prove the tests: tiers, exports and red-green", namespace: true},
 	{name: "proof tier", summary: "Show the proof tier of a file"},
 	{name: "proof export", summary: "Export a block's tests to a clean copy"},
+	{name: "proof export prune", summary: "Delete the proof exports no open block needs"},
 	{name: "proof lock", summary: "Lock a block's test files"},
 	{name: "proof unlock", summary: "Unlock a block's test files"},
 	{name: "proof restore", summary: "Put back the files a proof changed"},

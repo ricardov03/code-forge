@@ -20,6 +20,7 @@ func init() { routes["proof"] = runProofVerb }
 
 const proofUsage = "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n" +
 	"       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n" +
+	"       code-forge proof export prune [--apply] [--json]\n" +
 	"       code-forge proof restore <block> --run <r>\n" +
 	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n"
 
@@ -109,6 +110,9 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		out, _ := ledger.Stringify(ledger.Object{{Key: "file", Value: file}, {Key: "tier", Value: tier}, {Key: "reason", Value: reason}}, false)
 		return &proofOutcome{stdout: string(out) + "\n"}, 0
 	case "restore", "export", "lock", "unlock":
+		if sub == "export" && len(rest) > 0 && rest[0] == "prune" {
+			return proofPrune(rest[1:]), 0 // B1223
+		}
 		spec := metaFlagSpec{values: []string{"run"}}
 		if sub == "export" {
 			spec.booleans = []string{"remove"}
@@ -173,6 +177,10 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 }
 
 func runProofVerb(args []string) int {
+	if len(args) > 2 && args[0] == "export" && args[1] == "prune" && metaIsHelp(args[2]) {
+		fmt.Fprint(safeStdout, proofPruneUsage)
+		return 0
+	}
 	if metaHelp(args, proofUsage, proofSubUsage) {
 		return 0
 	}

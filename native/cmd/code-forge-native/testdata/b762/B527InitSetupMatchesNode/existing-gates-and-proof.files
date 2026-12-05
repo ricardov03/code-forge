@@ -28,6 +28,7 @@ proof:
     link_dirs:
       - node_modules
     copy_untracked: []
+    keep_after_close: false
 project:
   name: app
   slug: app

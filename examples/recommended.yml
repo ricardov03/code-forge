@@ -51,6 +51,7 @@ proof:
   export:
     link_dirs: []
     copy_untracked: []
+    keep_after_close: false # true keeps .code-forge/export/<block> after block close
 autonomy:
   coder_may_push: false
   coder_may_open_draft_pr: false

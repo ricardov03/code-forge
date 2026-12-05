@@ -54,6 +54,7 @@ proof:
       - node_modules
     copy_untracked:
       - .env
+    keep_after_close: false
 autonomy:
   coder_may_push: false
   coder_may_open_draft_pr: false

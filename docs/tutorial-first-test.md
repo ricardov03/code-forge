@@ -319,6 +319,9 @@ code-forge proof export B1 --run site-1 --remove
   must fail on an assertion. If it reports `RED_INVALID`, the test crashed instead of asserting:
   fix the test (see the brief's "How to write the tests").
 - A signed `proof` row in the ledger.
+- The `--remove` line is optional: `block close` deletes the export of a closed block anyway
+  (unless `proof.export.keep_after_close: true`), and `code-forge proof export prune --apply`
+  clears exports older runs left behind (B1223).
 
 This site's tests are `node:test` files, so `proof red-green` runs them with Node. A PHPUnit,
 Pest, pytest or Swift test needs a `proof.runners` entry in `.code-forge.yml` before `run start`
