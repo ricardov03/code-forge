@@ -327,6 +327,29 @@ func (w *TicketRunner) lightLocked(p *lightPlan) (ledger.Object, bool, error) {
 		}
 	}
 	reviewed := res.Get("status") == "reviewed"
+	// B1210: a finding on lines the block did not change goes to the backlog,
+	// never to a fix round. blocking above still counts it: the reviewer's
+	// "not approved" may rest on it alone.
+	base := ""
+	if p.e.base != nil {
+		base = *p.e.base
+	}
+	findings, preExisting := review.SplitPreExisting(p.contentRoot, base, findings)
+	if reviewed && !moved {
+		for _, f := range preExisting {
+			fo := f.(ledger.Object)
+			cited, _ := fo.Get("file").(string)
+			row := review.PreExistingRow(cited, float64(st.round), fo)
+			for _, h := range st.hashes {
+				if h.file == fo.Get("file") {
+					row.Set("content_hash", h.hash)
+				}
+			}
+			if err := write(row); err != nil {
+				return nil, false, err
+			}
+		}
+	}
 	outcomes := ledger.Object{}
 	wt := &Watch{Runner: w, Clock: w.now}
 	for _, h := range st.hashes {

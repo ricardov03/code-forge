@@ -972,6 +972,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		}
 	}
 	doneFile := ""
+	var preExisting []string // B1210: pre-existing review findings, now in the backlog
 	ended := result.Status == "closed" || result.Status == "stopped" || result.Status == humancheck.DeferredStatus
 	if ended {
 		if landed != "" {
@@ -982,6 +983,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		}
 		doneFile = closeWriteDone(home, run, id, record, result, lines, rows, key, stderr)
 		apfFoundReport(stderr, home, run, id, reportText) // B821: the coder's FOUND lines
+		preExisting = closePreExisting(stderr, home, run, id, rows, key)
 		if result.Status == "closed" {
 			closeFoundWaste(stderr, home, run, id, rows)
 		}
@@ -998,6 +1000,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			fmt.Fprint(stderr, w)
 		}
 		if !jsonFlag {
+			for _, line := range preExisting {
+				fmt.Fprint(stdout, line)
+			}
 			for _, r := range closeRefutations(run, id, rows, key, top) {
 				fmt.Fprintf(stdout, "refuted %s %s (%s; advisory)\n", r.Get("file"), r.Get("finding"), r.Get("severity"))
 			}

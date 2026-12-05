@@ -1134,6 +1134,14 @@ exit writes one signed `worker.idle_exit` row and removes its worker heartbeat;
 4. **Triage.** Findings from a single reviewer go to S1 `defect`: fix now, batch to an L3 ruling,
    or log as a nit. A critical finding is always fix now: neither S1 nor the ruling makes it a nit.
    A judge's findings are final.
+   Before triage, a finding whose cited lines are all unchanged against the block base is
+   **pre-existing** (B1210): the block did not write that code. It opens no fix round and needs
+   no waiver. It is written as a signed `review.pre_existing` row. At `block close` it goes to the
+   backlog: the run's found list (`autopilot found --list`, source `review`, state `backlog`) and
+   `.code-forge/next-release.md`. The close summary lists it. A pre-existing critical is also
+   printed loudly on stderr (`PRE-EXISTING CRITICAL …`), even under `--json`; it never blocks the
+   close. A finding with no line ref, on a changed line, in a new file, or with no known block
+   base keeps today's behaviour.
 
 Every reviewer packet carries the block's acceptance clauses (from `block open --acceptance`) under
 "Acceptance clauses", so the reviewer checks the change against what it must do. The clauses are

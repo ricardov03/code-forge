@@ -36,7 +36,8 @@ func b630Grant(t *testing.T, e *b629Env, scopes ...string) {
 	e.fx.blocksRecord(t, `,"blocks":{"B1":{"base_sha":"`+b630Base+`","owned_files":["a.txt"]}}`+ap)
 }
 
-// b630Critical makes model answer with one critical finding.
+// b630Critical makes model answer with one critical finding on a.txt:2, a
+// line the block changed (B1210: a finding on unchanged lines is pre-existing).
 func b630Critical(e *b629Env, model string) {
 	inner := e.w.ReviewSession
 	e.w.ReviewSession = func(o review.SpawnOpts) (ledger.Object, error) {
@@ -46,7 +47,7 @@ func b630Critical(e *b629Env, model string) {
 		}
 		answer := res.Get("answer").(ledger.Object).Clone()
 		answer.Set("passed", false)
-		answer.Set("findings", []any{ledger.Object{{Key: "id", Value: "F1"}, {Key: "file", Value: "a.txt"}, {Key: "line_start", Value: 1.0}, {Key: "line_end", Value: 1.0},
+		answer.Set("findings", []any{ledger.Object{{Key: "id", Value: "F1"}, {Key: "file", Value: "a.txt"}, {Key: "line_start", Value: 2.0}, {Key: "line_end", Value: 2.0},
 			{Key: "severity", Value: "critical"}, {Key: "category", Value: "correctness"}, {Key: "claim", Value: "a critical bug"}, {Key: "evidence", Value: "line 1"}, {Key: "fix", Value: "fix it"}}})
 		res = res.Clone()
 		res.Set("answer", answer)
