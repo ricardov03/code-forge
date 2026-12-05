@@ -37,6 +37,11 @@ var boUserHome = func() (string, error) {
 	return u.HomeDir, nil
 }
 
+// reviewOnlyBlockEnv names the block the review-only flow opens (B1222):
+// that one block gets no proof.isolation worktree, so its reviewer reads the
+// content under review and nothing is left behind when the review ends.
+const reviewOnlyBlockEnv = "CODE_FORGE_REVIEW_ONLY_BLOCK"
+
 func runBlockOpen(args []string) int {
 	// --allow-api-mismatch is native only: Node has no api-fit check, so a
 	// handover drops the flag instead of refusing it as unknown.
@@ -305,7 +310,7 @@ func runBlockOpen(args []string) int {
 		opts.BriefPath, opts.BriefData = relative, body
 	}
 	proof := blockMap(cfg["proof"])
-	if proof["isolation"] == "worktree" {
+	if proof["isolation"] == "worktree" && os.Getenv(reviewOnlyBlockEnv) != id {
 		wt := blockMap(proof["worktree"])
 		branch, ok := wt["branch"].(string)
 		if !ok {

@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -344,10 +345,10 @@ func (f *rvfFlow) aborted() bool {
 // exec is exec.mjs for one `code-forge` child: argv only, its own process
 // group, stdin /dev/null, a pid-registry entry in this run root while it
 // lives, SIGTERM to the group on timeout and SIGKILL 2 s later.
-func (f *rvfFlow) exec(args []string, timeout time.Duration) rvfResult {
+func (f *rvfFlow) exec(args []string, timeout time.Duration, env ...string) rvfResult {
 	cmd := exec.Command(f.in.self, args...)
 	cmd.Dir = f.in.root
-	cmd.Env = f.in.childEnv
+	cmd.Env = append(slices.Clone(f.in.childEnv), env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -394,12 +395,12 @@ func (f *rvfFlow) exec(args []string, timeout time.Duration) rvfResult {
 }
 
 // cf runs one flow step, cut short by the first signal.
-func (f *rvfFlow) cf(args []string, timeout time.Duration) (rvfResult, error) {
+func (f *rvfFlow) cf(args []string, timeout time.Duration, env ...string) (rvfResult, error) {
 	if f.aborted() {
 		return rvfResult{}, errRvfInterrupted
 	}
 	ch := make(chan rvfResult, 1)
-	gosafe.Go("review-step", func() { ch <- f.exec(args, timeout) })
+	gosafe.Go("review-step", func() { ch <- f.exec(args, timeout, env...) })
 	select {
 	case res := <-ch:
 		if f.aborted() {
@@ -874,7 +875,10 @@ func (f *rvfFlow) flow(code *int) error {
 	f.mu.Lock()
 	f.blockOpen = true
 	f.mu.Unlock()
-	res, err := f.cf(append([]string{"block", "open", f.blockID, "--run", in.runID, "--level", "L2", "--base", in.base, "--acceptance", acceptance, "--owned"}, in.files...), rvfStepTimeout)
+	// B1222: a review-only block never gets a proof.isolation worktree; the
+	// reviewer reads the content under review (the working tree, or the
+	// staged snapshot) and no worktree or forge branch is left behind.
+	res, err := f.cf(append([]string{"block", "open", f.blockID, "--run", in.runID, "--level", "L2", "--base", in.base, "--acceptance", acceptance, "--owned"}, in.files...), rvfStepTimeout, reviewOnlyBlockEnv+"="+f.blockID)
 	if err != nil {
 		return err
 	}

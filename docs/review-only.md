@@ -93,6 +93,13 @@ one whose blocks code-forge gave their own worktrees, keeps its queue in the mai
 linked worktree work there; only a run of another repository or worktree is refused as
 `other-workspace`.
 
+With `proof.isolation: worktree` in `.code-forge.yml`, `review` and `review --staged` still
+review the content in front of them: plain `review` reads the working tree and `review --staged`
+reads the staged content. Their review-only block gets no block worktree and no
+`forge/<run>/<block>` branch, so nothing is left behind when the review ends, also when it fails.
+Only coder blocks (`block open` in a run) get their own worktree, and their reviews read that
+worktree (B1222).
+
 ### One file at a time: `review-file`
 
 Inside a run you started yourself (`run start`, `block open`), queue one file and wait for it:
