@@ -31,7 +31,12 @@ or working-tree copy, and the `context.rules` and `context.lessons` files that
 HEAD tracks are also read from HEAD. A staged or unstaged edit of any of them
 prints `note: <file> differs from HEAD; this commit is judged by HEAD's copy,
 the change takes effect after it is committed`, and is used from the next
-commit on. Context files HEAD does not track (git-ignored or untracked ones
+commit on. The rules file's own change is still reviewed (B1228): a commit
+that stages an edit to a tracked `context.rules` or `context.lessons` file,
+alone or with other files, sends that file to the reviewer with its staged
+content and its diff against HEAD, like any other staged file, while the
+project rules that judge it stay HEAD's text. A staged deletion of such a file
+is skipped like any deleted file. Context files HEAD does not track (git-ignored or untracked ones
 such as `AGENTS.md` or `.claude/` files) are read from the main tree; a new
 rules file staged in this commit is read as staged. With no `.code-forge.yml`
 in HEAD, or one that does not load, the working-tree copy judges the commit and

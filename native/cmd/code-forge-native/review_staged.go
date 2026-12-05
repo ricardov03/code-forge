@@ -222,23 +222,34 @@ func stagedContextHash(root, head string, cfg map[string]any) string {
 	return config.Hash(parts)
 }
 
-// stagedCopyContext puts the context files that judge the commit into the
-// snapshot. HEAD's copy of a tracked file replaces the staged one (B1209): a
-// commit cannot edit or delete the rules that review it. A file HEAD does not
-// track comes from the main tree when the index does not hold it (git-ignored
-// or untracked, B1196); a staged new file is read as staged. A staged
-// non-directory on the path is never followed.
+// stagedCopyContext puts the context files that judge the commit where the
+// review reads them. HEAD's copy of a tracked file goes to the snapshot's
+// contextpack.JudgeDir (B1209, B1228): the digest is HEAD's rules, so a
+// commit cannot edit or delete the rules that review it, while the snapshot
+// keeps the staged copy and the file's own change is reviewed like any
+// other staged file. A file HEAD does not track comes from the main tree
+// when the index does not hold it (git-ignored or untracked, B1196); a
+// staged new file is read as staged. A staged non-directory on the path is
+// never followed.
 func stagedCopyContext(root, snapshot, head string, cfg map[string]any) error {
 	for _, rel := range stagedContextFiles(root, cfg) {
-		data, fromHead := stagedTreeBlob(root, head, rel)
-		if !fromHead {
-			var ok bool
-			if data, ok = stagedContextSource(root, rel); !ok {
-				continue
+		if data, fromHead := stagedTreeBlob(root, head, rel); fromHead {
+			// .code-forge/ was removed from the snapshot: nothing staged is on this path.
+			judge := filepath.Join(snapshot, filepath.FromSlash(contextpack.JudgeDir), filepath.FromSlash(filepath.Clean(rel)))
+			if err := os.MkdirAll(filepath.Dir(judge), 0755); err != nil {
+				return err
 			}
+			if err := os.WriteFile(judge, data, 0644); err != nil {
+				return err
+			}
+			continue
+		}
+		data, ok := stagedContextSource(root, rel)
+		if !ok {
+			continue
 		}
 		dest := filepath.Join(snapshot, filepath.FromSlash(rel))
-		if _, err := os.Lstat(dest); !fromHead && (err == nil || !os.IsNotExist(err)) {
+		if _, err := os.Lstat(dest); err == nil || !os.IsNotExist(err) {
 			continue
 		}
 		parts := strings.Split(filepath.ToSlash(filepath.Dir(filepath.Clean(rel))), "/")
@@ -262,11 +273,6 @@ func stagedCopyContext(root, snapshot, head string, cfg map[string]any) error {
 		}
 		if !safe {
 			continue
-		}
-		if fromHead {
-			if err := os.RemoveAll(dest); err != nil {
-				return err
-			}
 		}
 		if err := os.WriteFile(dest, data, 0644); err != nil {
 			return err
