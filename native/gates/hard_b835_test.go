@@ -14,7 +14,7 @@ func TestB835KindCannotSkipHardCheck(t *testing.T) {
 	if err := ResolveCustomErr(&p, configured); err != nil {
 		t.Fatal(err)
 	}
-	results, ok, err := Run(context.Background(), p, root, "", 1000, Scope{})
+	results, ok, err := Run(context.Background(), p, root, "", gateTestTimeoutMs, Scope{})
 	if err != nil || !ok {
 		t.Fatalf("run %v %v %v", results, ok, err)
 	}

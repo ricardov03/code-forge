@@ -14,6 +14,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - The pre-commit staged review (`review --staged`) reads `.code-forge.yml` and the `context.rules`/`context.lessons` files that HEAD tracks from HEAD, not the staged or working tree, so a commit can no longer relax the config or rules that judge it; an edit to them prints a note and takes effect after it is committed. With no HEAD or no committed config, the working-tree copy is used with a note (B1209).
 - A `red_kind: fixture` proof now covers a test file whose existing `Test*` function the selected test runs by name (`t.Run("x", TestY)` or `TestY(t)`), so a test-only change that edits that Test function's body no longer needs a separate repair proof; a reverted Test file the selected test never names stays unproven (B1189).
 
+- `run start` and `block land` no longer rewrite a working `merge.union.driver` line under heavy machine load: the driver's run probe now waits up to 10 s (was 2 s), since starting even a small script took up to 2.5 s under full-suite load; a driver that never answers still fails the probe (B1215).
+
 ### Changed
 
 - A test that fails and then passes on the gate's rerun no longer turns the gate green when it is one of the block's own tests (a test file changed or added since the block's base commit): the gate is red with `reason: flaky-own-test`, names the test as flaky and writes a `test.flaky_own` row, so the block fixes it or proves it stable; flaky tests outside the block's change keep the WARN and finding (B1211).

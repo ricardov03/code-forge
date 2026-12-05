@@ -10,6 +10,13 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 )
 
+// gateTestTimeoutMs is the gate time limit for tests whose point is not the
+// limit. B1215: under full-suite load a gate child (started at nice 10
+// through the nice trampoline) took over 1 s to run a two-line script, so a
+// 1 s limit failed these tests with TIMEOUT. 30 s is the product minimum
+// for gates.timeout_s.
+const gateTestTimeoutMs = 30000
+
 func TestB1092ScopedGateSelection(t *testing.T) {
 	for _, tc := range []struct {
 		name, gate string
@@ -39,7 +46,7 @@ func TestB1092ScopedGateSelection(t *testing.T) {
 			old := afterGateStart
 			afterGateStart = func(int) { starts++ }
 			t.Cleanup(func() { afterGateStart = old })
-			results, ok, err := Run(context.Background(), p, dir, "", 1000, tc.scope)
+			results, ok, err := Run(context.Background(), p, dir, "", gateTestTimeoutMs, tc.scope)
 			if err != nil || !ok {
 				t.Fatalf("Run: ok=%v err=%v results=%v", ok, err, results)
 			}
