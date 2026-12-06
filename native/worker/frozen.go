@@ -340,6 +340,16 @@ func (w *TicketRunner) frozenLocked(p *frozenPlan) (ledger.Object, bool, error) 
 				approval.Set("from", from)
 				approval.Set("cache_key", fields.Key())
 			}
+			// B1248: the signed review context lets a normal commit of
+			// these bytes skip the reviewer (B1235); without it the row
+			// proves nothing there.
+			base := "HEAD"
+			if p.e.base != nil {
+				base = *p.e.base
+			}
+			if context, err := review.BlockProofContext(p.root, base, h.file); err == nil {
+				approval.Set("review_context", context)
+			}
 			if err := write(approval); err != nil {
 				return nil, false, err
 			}

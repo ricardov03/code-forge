@@ -101,8 +101,10 @@ type ansPlan struct {
 	packet                string
 	workDir               string
 	cfg                   map[string]any
-	sopts                 session.Opts
-	sdeps                 session.Deps
+	// root and base judge the review context of an answered row (B1248)
+	root, base string
+	sopts      session.Opts
+	sdeps      session.Deps
 }
 
 // ansOutcome is answers.mjs outcome(status, reason, sessions).
@@ -151,6 +153,10 @@ func (w *TicketRunner) ansDryPass(t ledger.Object, rec ledger.Object, cfg map[st
 		return nil, nil, unsupported("an answers ticket with no run key")
 	}
 	e := blockEntryOf(rec, p.block, p.file)
+	p.root, p.base = contentRoot, "HEAD"
+	if e.base != nil {
+		p.base = *e.base
+	}
 	// both passed assertRowPath: posix.normalize leaves them as they are
 	if p.byFile == p.file {
 		return ansOutcome("answers", "answers-same-file", nil), nil, nil
@@ -605,6 +611,11 @@ func (w *TicketRunner) ansRun(p *ansPlan) (ledger.Object, error) {
 			continue
 		}
 		row := ledger.Object{{Key: "event", Value: "review.answered"}, {Key: "finding", Value: id}, {Key: "by_file", Value: p.byFile}, {Key: "by_hash", Value: p.byHash}, {Key: "ticket", Value: p.id}}
+		// B1248: the signed review context of the answered bytes (B1235);
+		// on error the row is written without it.
+		if context, err := review.BlockProofContext(p.root, p.base, p.file); err == nil {
+			row.Set("review_context", context)
+		}
 		if stamp(row) != nil {
 			return ansOutcome("unavailable", "ledger-write-failed", sessions), nil
 		}

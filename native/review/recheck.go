@@ -797,7 +797,13 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 		state.Set(f.Key, f.Value)
 	}
 	if state.Get("status") == "complete" {
-		note(deps.WriteRow, ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: plan.rel}, {Key: "content_hash", Value: plan.hash}, {Key: "round", Value: state.Get("round")}})
+		approved := ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: plan.rel}, {Key: "content_hash", Value: plan.hash}, {Key: "round", Value: state.Get("round")}}
+		// B1248: the signed review context, as the full review writes it
+		// (B1235); on error the row is written without it.
+		if context, err := BlockProofContext(deps.RepoRoot, deps.Input.Base, plan.rel); err == nil {
+			approved.Set("review_context", context)
+		}
+		note(deps.WriteRow, approved)
 	}
 	return state, nil
 }

@@ -156,8 +156,9 @@ A block's full file review writes this `review_context` when it approves
 the file, computed against the block's base commit. So when that
 file lands as a normal commit (for example a cherry-pick) on top of that
 base, with the same config and rules, the reviewer is not called for it.
-Approvals from recheck rounds and from light-block batch reviews do not
-carry it yet: those files are reviewed again.
+The frozen (light-block batch) approvals, the recheck round approvals and
+the `review.answered` rows of an answers ticket carry it too, computed the
+same way (B1248).
 
 The same bytes judged under other rules, another reviewer config or another
 intent prove nothing: the file is reviewed. A row with no `review_context`
