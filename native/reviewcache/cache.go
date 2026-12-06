@@ -29,9 +29,17 @@ func (f Fields) Key() string {
 // Epoch invalidates all prior entries when configuration or project rules change.
 func (f Fields) Epoch() string { return config.Hash([]string{f.Reviewer, f.Context}) }
 
-type Store struct{ Root string }
+// Store keeps its entries and its signing key in Dir when set (B1234: the
+// staged per-file cache in the git common dir, shared by every worktree),
+// else in <Root>/.code-forge/review-cache.
+type Store struct{ Root, Dir string }
 
-func (s Store) dir() string { return filepath.Join(s.Root, ".code-forge", "review-cache") }
+func (s Store) dir() string {
+	if s.Dir != "" {
+		return s.Dir
+	}
+	return filepath.Join(s.Root, ".code-forge", "review-cache")
+}
 func (s Store) key() ([]byte, error) {
 	if err := os.MkdirAll(s.dir(), 0700); err != nil {
 		return nil, err
