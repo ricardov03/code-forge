@@ -194,12 +194,84 @@ type reviewFileScope struct {
 	flags     map[string]string
 	paths     []string
 	cwd, root string
+	// top is the repository top of cwd when the caller already resolved it
+	// (a B1233 batch resolves it once for all its files); "" resolves it.
+	top string
 }
 
 // reviewEnqueueStep queues one file for a land or close step. Steps pass
 // generated argv; anything unusual returns landHandover to the Node step.
 func reviewEnqueueStep(args []string, step *landStep) int {
 	return reviewEnqueueWith(args, step, nil)
+}
+
+// reviewBatchEnv marks the one `review-file <f1> … <fN> --block <b> --run <r>`
+// child that `review` starts to queue all its files in one step (B1233).
+// It is internal, not a flag: its value must equal --block, and without it
+// review-file still takes exactly one path.
+const reviewBatchEnv = "CODE_FORGE_REVIEW_FILE_BATCH"
+
+// reviewBatchLine is one file's answer in a batch: exactly what the serial
+// `review-file <file>` child would have printed, its exit code, and the
+// queue root the ticket was written under (the flow waits there itself).
+type reviewBatchLine struct {
+	File   string `json:"file"`
+	Code   int    `json:"code"`
+	Stdout string `json:"stdout"`
+	Root   string `json:"root"`
+}
+
+// reviewEnqueueBatchAsked reports whether this call is the flow's batch: the
+// marker names this block, two or more paths, and only --block and --run.
+func reviewEnqueueBatchAsked(step *landStep, flags map[string]string, paths []string) bool {
+	marker := os.Getenv(reviewBatchEnv)
+	if step != nil || marker == "" || len(paths) < 2 || marker != flags["block"] {
+		return false
+	}
+	for name := range flags {
+		if name != "block" && name != "run" {
+			return false
+		}
+	}
+	return true
+}
+
+// reviewEnqueueBatch queues every path in this one process: each file runs
+// the single-file enqueue with its own argv, its stdout kept apart, and one
+// JSON line per file goes out in input order. Files queue one after the
+// other, so the worker sees the same tickets in the same order as before.
+func reviewEnqueueBatch(flags map[string]string, paths []string, cwd, root string) int {
+	_ = os.Unsetenv(reviewBatchEnv)
+	out, errOut := safeStdout, safeStderr
+	defer func() { safeStdout, safeStderr = out, errOut }()
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+	// The repository top is resolved once for the batch (B1233 fix 1), not
+	// once per file; if it fails each file resolves it, as the serial child.
+	// A cwd that is the queue root itself is that root's top: the root is a
+	// working tree top git already named (the main tree or a linked one).
+	top := ""
+	if real, err := filepath.EvalSymlinks(cwd); err == nil && real == root {
+		top = root
+	} else if resolved, err := gitx.RepoTop(cwd); err == nil {
+		top = resolved
+	}
+	for _, path := range paths {
+		args := []string{path, "--block", flags["block"]}
+		single := map[string]string{"block": flags["block"]}
+		if run, ok := flags["run"]; ok {
+			args = append(args, "--run", run)
+			single["run"] = run
+		}
+		var stdout bytes.Buffer
+		safeStdout, safeStderr = &stdout, errOut
+		code := reviewEnqueueWith(args, nil, &reviewFileScope{flags: single, paths: []string{path}, cwd: cwd, root: root, top: top})
+		safeStdout = out
+		if err := enc.Encode(reviewBatchLine{File: path, Code: code, Stdout: strings.ToValidUTF8(stdout.String(), "�"), Root: root}); err != nil {
+			return 1
+		}
+	}
+	return 0
 }
 
 func reviewEnqueueWith(args []string, step *landStep, pre *reviewFileScope) int {
@@ -278,6 +350,9 @@ func reviewEnqueueWith(args []string, step *landStep, pre *reviewFileScope) int 
 			return landHandover
 		}
 	}
+	if reviewEnqueueBatchAsked(step, flags, paths) {
+		return reviewEnqueueBatch(flags, paths, cwd, root)
+	}
 	ctx := context.Background()
 	if flags["rebase-check"] == "true" {
 		if step != nil {
@@ -299,9 +374,15 @@ func reviewEnqueueWith(args []string, step *landStep, pre *reviewFileScope) int 
 	if flags["fresh"] == "true" && (answersGiven || ofGiven) {
 		return reviewWaitUsageError(args, "--fresh takes no --answers or --of")
 	}
-	top, err := gitx.RepoTop(cwd)
-	if err != nil {
-		return reviewWaitHandover(args, hEnqueueRepo)
+	top := ""
+	if pre != nil {
+		top = pre.top
+	}
+	if top == "" {
+		var err error
+		if top, err = gitx.RepoTop(cwd); err != nil {
+			return reviewWaitHandover(args, hEnqueueRepo)
+		}
 	}
 	file, err := reviewq.Normalize(paths[0], cwd, top)
 	if err != nil {

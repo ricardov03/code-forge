@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -436,6 +438,44 @@ func (f *rvfFlow) exec(args []string, timeout time.Duration, env ...string) rvfR
 		res.code = &code
 	}
 	return res
+}
+
+// rvfBatchFiles caps the paths of one batch child, far below any argv limit.
+const rvfBatchFiles = 200
+
+// enqueueBatch queues the files in one review-file child per rvfBatchFiles
+// paths (B1233) instead of one child per file. It answers each file's stdout
+// as the serial child would print it, with the queue root of its ticket; a
+// file it does not answer (an older binary, a cut-short child) is left to the
+// serial child.
+func (f *rvfFlow) enqueueBatch(files []string, runID string) (map[string]reviewBatchLine, error) {
+	answers := map[string]reviewBatchLine{}
+	if len(files) < 2 {
+		return answers, nil
+	}
+	for start := 0; start < len(files); start += rvfBatchFiles {
+		chunk := files[start:min(start+rvfBatchFiles, len(files))]
+		if len(chunk) < 2 {
+			break
+		}
+		args := append(append([]string{"review-file"}, chunk...), "--block", f.blockID, "--run", runID)
+		res, err := f.cf(args, rvfStepTimeout+time.Duration(len(chunk))*time.Second, reviewBatchEnv+"="+f.blockID)
+		if err != nil {
+			return nil, err
+		}
+		want := map[string]bool{}
+		for _, file := range chunk {
+			want[file] = true
+		}
+		for _, line := range strings.Split(res.stdout, "\n") {
+			var got reviewBatchLine
+			if json.Unmarshal([]byte(line), &got) != nil || !want[got.File] {
+				continue
+			}
+			answers[got.File] = got
+		}
+	}
+	return answers, nil
 }
 
 // cf runs one flow step, cut short by the first signal.
@@ -937,16 +977,27 @@ func (f *rvfFlow) flow(code *int) error {
 		ticket string
 		has    bool
 		answer any
+		root   string // the queue root the batch wrote the ticket under, or ""
 	}
 	queue := []queued{}
+	batched, err := f.enqueueBatch(in.files, in.runID)
+	if err != nil {
+		return err
+	}
 	for _, file := range in.files {
-		res, err := f.cf([]string{"review-file", file, "--block", f.blockID, "--run", in.runID}, rvfStepTimeout)
-		if err != nil {
-			return err
+		line, ok := batched[file]
+		stdout, root := line.Stdout, line.Root
+		if !ok {
+			// Not answered by the batch: the serial child, as before.
+			res, err := f.cf([]string{"review-file", file, "--block", f.blockID, "--run", in.runID}, rvfStepTimeout)
+			if err != nil {
+				return err
+			}
+			stdout = res.stdout
 		}
-		answer := rvfLastJSON(res.stdout)
+		answer := rvfLastJSON(stdout)
 		ticket, has := rvfCoalesce(answer, []string{"ticket"}, nil).(string)
-		queue = append(queue, queued{file, ticket, has, answer})
+		queue = append(queue, queued{file, ticket, has, answer, root})
 	}
 	deadline := rvfNow().UnixMilli() + int64(in.maxS*1000)
 	outcomes := make([]rvfOutcome, len(queue))
@@ -968,10 +1019,32 @@ func (f *rvfFlow) flow(code *int) error {
 			}))
 		}
 	}
+	// B1233 fix 1: the tickets the batch queued are waited for here, in this
+	// process, not by one `review-file --wait` child each. A ticket this wait
+	// cannot settle the way the child would (no batch root, a result it does
+	// not read, a worker that is down) goes to its child, as before.
+	waits := []rvfTicketWait{}
+	for i, q := range queue {
+		if q.has && q.root != "" {
+			waits = append(waits, rvfTicketWait{index: i, file: q.file, ticket: q.ticket, root: q.root})
+		}
+	}
+	rest, err := f.waitInProcess(waits, deadline, finish)
+	if err != nil {
+		return err
+	}
+	toChild := map[int]bool{}
+	for _, i := range rest {
+		toChild[i] = true
+	}
+	inProcess := map[int]bool{}
+	for _, w := range waits {
+		inProcess[w.index] = !toChild[w.index]
+	}
 	slots := make(chan struct{}, rvfMaxWaiters)
 	var wg sync.WaitGroup
 	for i, q := range queue {
-		if !q.has {
+		if !q.has || inProcess[i] {
 			continue
 		}
 		slots <- struct{}{}
@@ -1033,6 +1106,123 @@ func (f *rvfFlow) flow(code *int) error {
 		}
 	}
 	return nil
+}
+
+// rvfTicketWait is one queued ticket the flow waits for in process.
+type rvfTicketWait struct {
+	index              int
+	file, ticket, root string
+}
+
+// rvfWaitPause is the in-process wait's poll interval, the child's 200 ms.
+var rvfWaitPause = 200 * time.Millisecond
+
+// waitInProcess is `review-file --wait` for every ticket at once, inside
+// this process (B1233 fix 1): each round reads the done markers, then checks
+// the worker once for all tickets. A settled ticket gets the exact object the
+// child prints, through the same JSON round trip, so rvfClassify and the
+// result JSON are unchanged. It returns the tickets left to a child: a result
+// or worker file the child would hand over, or a worker that is down twice
+// in a row (the child heals it once or reports worker_down).
+func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish func(int, rvfOutcome)) ([]int, error) {
+	if len(waits) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	gosafe.Go("review-wait-abort", func() {
+		select {
+		case <-f.abort:
+			cancel()
+		case <-ctx.Done():
+		}
+	})
+	settle := func(w rvfTicketWait, out ledger.Object) bool {
+		data, err := ledger.Stringify(out, false)
+		if err != nil {
+			return false
+		}
+		finish(w.index, rvfClassify(w.file, rvfLastJSON(string(data))))
+		return true
+	}
+	rest := []int{}
+	if deadline-rvfNow().UnixMilli() <= 0 {
+		// Past the deadline before any wait: what the flow reported before.
+		for _, w := range waits {
+			finish(w.index, rvfClassify(w.file, ledger.Object{{Key: "status", Value: "pending"}}))
+		}
+		return rest, nil
+	}
+	byRoot := map[string][]rvfTicketWait{}
+	roots := []string{}
+	for _, w := range waits {
+		if _, seen := byRoot[w.root]; !seen {
+			roots = append(roots, w.root)
+		}
+		byRoot[w.root] = append(byRoot[w.root], w)
+	}
+	for _, root := range roots {
+		pending := byRoot[root]
+		down := 0
+		for len(pending) > 0 {
+			if f.aborted() {
+				return nil, errRvfInterrupted
+			}
+			next := []rvfTicketWait{}
+			for _, w := range pending {
+				marker := filepath.Join(root, ".code-forge", "queue", w.ticket+".done")
+				if _, err := os.Stat(marker); err != nil {
+					next = append(next, w)
+					continue
+				}
+				result, matched := reviewWaitResult(root, marker)
+				out := ledger.Object{{Key: "ticket", Value: w.ticket}, {Key: "status", Value: "done"}, {Key: "result", Value: result}}
+				if !matched || !reviewWaitSummary(&out, result) || !settle(w, out) {
+					rest = append(rest, w.index)
+				}
+			}
+			pending = next
+			if len(pending) == 0 {
+				break
+			}
+			end := time.UnixMilli(deadline)
+			live, matched := reviewWaitLive(ctx, root, end)
+			if f.aborted() {
+				return nil, errRvfInterrupted
+			}
+			if live {
+				down = 0
+			} else {
+				down++
+			}
+			if !matched || down >= 2 {
+				for _, w := range pending {
+					rest = append(rest, w.index)
+				}
+				break
+			}
+			if !rvfNow().Before(end) && down == 0 {
+				for _, w := range pending {
+					if !settle(w, ledger.Object{{Key: "ticket", Value: w.ticket}, {Key: "status", Value: "pending"}, {Key: "reason", Value: "wait_timeout"}}) {
+						rest = append(rest, w.index)
+					}
+				}
+				break
+			}
+			pause := rvfWaitPause
+			if left := end.Sub(rvfNow()); down == 0 && left < pause {
+				pause = max(0, left)
+			}
+			timer := time.NewTimer(pause)
+			select {
+			case <-f.abort:
+				timer.Stop()
+				return nil, errRvfInterrupted
+			case <-timer.C:
+			}
+		}
+	}
+	return rest, nil
 }
 
 // B997: a repository has one live worker, serving one run, so a second
