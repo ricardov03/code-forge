@@ -12,8 +12,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/canon"
@@ -487,6 +489,119 @@ func gitOK(root string, env []string, ok []int, args ...string) (string, int, bo
 // ReadFileDiff is Node's readFileDiff, with the related file names and the
 // called-symbol definitions (B537). Non-UTF-8 text is rendered with escaped
 // bytes; binary files remain unsupported.
+// B1243 round 2: a block's tickets each read their own file's ls-files and
+// diff. Once a block is known (readPeerDiffs names it: the ticket's file and
+// its peers at a full base sha), a file of that block is read from one
+// block-wide `ls-files -z -- <block>` and one `diff --no-renames <base> --
+// <block>`, both through the shared store, and the file's part is cut out in
+// memory. Each path's answer in these reads does not depend on the other
+// paths, so the part equals the per-file read; when the part cannot be shown
+// to be that (no entry or chunk for the file, a chunk under the file as a
+// folder, a failed read) the per-file read runs as before.
+const diffBlockMax = 512
+
+var diffBlocks = struct {
+	sync.Mutex
+	m map[string][]string
+}{m: map[string][]string{}}
+
+// noteDiffBlock remembers the block of files reviewed together at base.
+func noteDiffBlock(root, base string, paths []string) {
+	if !fullSha.MatchString(base) {
+		return
+	}
+	list := []string{}
+	for _, p := range unique(paths) {
+		if AssertPacketPath(root, p) == nil && !IsSecretLike(p) {
+			list = append(list, p)
+		}
+	}
+	if len(list) < 2 || len(list) > diffBlockMax {
+		return
+	}
+	sort.Strings(list)
+	diffBlocks.Lock()
+	defer diffBlocks.Unlock()
+	if len(diffBlocks.m) >= 64 {
+		diffBlocks.m = map[string][]string{}
+	}
+	diffBlocks.m[root+"\x00"+base] = list
+}
+
+// diffBlockOf is the remembered block at base that holds file, or nil.
+func diffBlockOf(root, base, file string) []string {
+	diffBlocks.Lock()
+	list := diffBlocks.m[root+"\x00"+base]
+	diffBlocks.Unlock()
+	i := sort.SearchStrings(list, file)
+	if i < len(list) && list[i] == file {
+		return list
+	}
+	return nil
+}
+
+// blockListed is `ls-files -z -- file` cut out of the block's listing: the
+// entries the literal pathspec file matches, in index order. ok false when
+// there is no block, the read failed or no entry matched (the per-file read
+// then confirms the empty answer).
+func blockListed(root string, env []string, block []string, file string) (string, bool) {
+	if block == nil {
+		return "", false
+	}
+	read := gitRead{root: root, env: env, args: append([]string{"ls-files", "-z", "--"}, block...)}
+	// an unshareable block read would run again for every ticket
+	if _, shareable := gitMemo.key(read); !shareable {
+		return "", false
+	}
+	out, _, ok := gitOKShared(read, nil)
+	if !ok {
+		return "", false
+	}
+	var b strings.Builder
+	for _, e := range strings.Split(out, "\x00") {
+		if e == file || strings.HasPrefix(e, file+"/") {
+			b.WriteString(e)
+			b.WriteByte(0)
+		}
+	}
+	if b.Len() == 0 {
+		return "", false
+	}
+	return b.String(), true
+}
+
+// blockDiff is `diff <base> -- file` cut out of the block's diff: the chunk
+// whose header names file. ok false when there is no block, the read failed,
+// no chunk names file, or a chunk lies under file as a folder.
+func blockDiff(root string, env []string, base string, block []string, file string) (string, bool) {
+	if block == nil {
+		return "", false
+	}
+	args := append([]string{"diff", "--no-color", "--no-ext-diff", "--no-renames", base, "--"}, block...)
+	read := gitRead{root: root, env: env, args: args, base: base, files: block}
+	if _, shareable := gitMemo.key(read); !shareable {
+		return "", false
+	}
+	out, _, ok := gitOKShared(read, nil)
+	if !ok {
+		return "", false
+	}
+	head, under := "diff --git a/"+file+" b/"+file+"\n", "diff --git a/"+file+"/"
+	found := ""
+	for _, c := range mvSplitChunks(out) {
+		if strings.HasPrefix(c, under) {
+			return "", false
+		}
+		if strings.HasPrefix(c, head) {
+			if found != "" {
+				return "", false
+			}
+			found = c
+		}
+	}
+	return found, found != ""
+}
+
 func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 	if err := AssertPacketPath(repoRoot, file); err != nil {
 		return nil, err
@@ -502,7 +617,12 @@ func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 		return nil, &PacketError{"git", "the base must be a commit id"}
 	}
 	env := reviewGitEnv()
-	listed, code, ok := gitOK(repoRoot, env, nil, "ls-files", "-z", "--", file)
+	block := diffBlockOf(repoRoot, ref, file)
+	listed, ok := blockListed(repoRoot, env, block, file)
+	code := 0
+	if !ok {
+		listed, code, ok = gitOKShared(gitRead{root: repoRoot, env: env, args: []string{"ls-files", "-z", "--", file}}, nil)
+	}
 	if !ok {
 		return nil, &PacketError{"git", fmt.Sprintf("git ls-files failed (exit %d)", code)}
 	}
@@ -520,13 +640,19 @@ func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 			return nil, &PacketError{"bad-path", "the file is untracked and gitignored"}
 		}
 	}
-	args := []string{"diff", "--no-color", "--no-ext-diff", ref, "--", file}
+	read := gitRead{root: repoRoot, env: env, args: []string{"diff", "--no-color", "--no-ext-diff", ref, "--", file}, base: ref, file: file}
 	okCodes := []int(nil)
 	if kind == "new" {
-		args = []string{"diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file}
+		read = gitRead{root: repoRoot, env: env, args: []string{"diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", file}, file: file}
 		okCodes = []int{1}
 	}
-	diffText, code, ok := gitOK(repoRoot, env, okCodes, args...)
+	diffText, ok := "", false
+	if kind == "tracked" {
+		diffText, ok = blockDiff(repoRoot, env, ref, block, file)
+	}
+	if !ok {
+		diffText, code, ok = gitOKShared(read, okCodes)
+	}
 	if !ok {
 		return nil, &PacketError{"git", fmt.Sprintf("git diff failed for %s (exit %d)", file, code)}
 	}

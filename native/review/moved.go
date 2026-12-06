@@ -334,9 +334,20 @@ func mvSplitChunks(stdout string) []string {
 
 // readPeerDiffs is moved.mjs readPeerDiffs; err is its throw (ls-tree or
 // check-ignore failed).
+//
+// B1243: the ls-tree, the tracked peer diff and the check-ignore run over the
+// whole block (the ticket's own file and its peers: the same argv for every
+// ticket of one block snapshot), so the shared store answers every ticket
+// after the first; each ticket then keeps only its own peers in memory. Each
+// path's answer in these reads does not depend on the other paths of the
+// list, so the result is the per-ticket result. When a block-wide read fails
+// (a cap, a bad path) the ticket's own read runs as before.
 func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, error) {
 	if base == "" || strings.HasPrefix(base, "-") {
 		return nil, nil
+	}
+	keep := func(p string) bool {
+		return mvPrintable(p) && AssertPacketPath(repoRoot, p) == nil && !IsSecretLike(p)
 	}
 	sorted := unique(peers)
 	sortUTF16(sorted)
@@ -345,18 +356,39 @@ func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, e
 		if !mvPrintable(p) || p == file {
 			continue
 		}
-		if AssertPacketPath(repoRoot, p) == nil && !IsSecretLike(p) {
+		if keep(p) {
 			rels = append(rels, p)
 		}
 		if len(rels) >= mvMaxPeers {
 			break
 		}
 	}
+	noteDiffBlock(repoRoot, base, append(append([]string{}, peers...), file))
 	if len(rels) == 0 {
 		return nil, nil
 	}
+	// the block: the peers and the ticket's own file, the first
+	// mvMaxPeers+1 kept paths (every rel is among them)
+	block := unique(append(append([]string{}, peers...), file))
+	sortUTF16(block)
+	all := []string{}
+	for _, p := range block {
+		if keep(p) {
+			all = append(all, p)
+		}
+		if len(all) > mvMaxPeers {
+			break
+		}
+	}
 	env := reviewGitEnv()
-	listed, _, ok := gitCapped(repoRoot, env, nil, nil, capDefaultBytes, append([]string{"-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--name-only", base, "--"}, rels...)...)
+	lsTree := func(paths []string) (string, bool) {
+		s, _, ok := gitCappedShared(gitRead{root: repoRoot, env: env, args: append([]string{"-c", "core.quotePath=false", "ls-tree", "-r", "-z", "--name-only", base, "--"}, paths...), base: base}, nil, capDefaultBytes)
+		return s, ok
+	}
+	listed, ok := lsTree(all)
+	if !ok {
+		listed, ok = lsTree(rels)
+	}
 	if !ok {
 		return nil, errMvGit("git ls-tree failed")
 	}
@@ -367,10 +399,15 @@ func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, e
 		}
 	}
 	out := []mvPeerDiff{}
-	tracked := []string{}
+	tracked, allTracked := []string{}, []string{}
 	for _, r := range rels {
 		if inBase[r] {
 			tracked = append(tracked, r)
+		}
+	}
+	for _, r := range all {
+		if inBase[r] {
+			allTracked = append(allTracked, r)
 		}
 	}
 	if len(tracked) > 0 {
@@ -392,7 +429,10 @@ func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, e
 				}
 			}
 		}
-		if s, ok := listing(tracked); ok {
+		args := append(append(append([]string{}, mvGitDiff...), "--no-renames", base, "--"), allTracked...)
+		if s, _, ok := gitCappedShared(gitRead{root: repoRoot, env: env, args: args, base: base, files: allTracked}, nil, mvMaxDiffBytes); ok {
+			take(s, tracked)
+		} else if s, ok := listing(tracked); ok {
 			take(s, tracked)
 		} else if len(tracked) > 1 {
 			for _, rel := range tracked {
@@ -402,18 +442,29 @@ func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, e
 			}
 		}
 	}
-	untracked := []string{}
-	for _, r := range rels {
-		if inBase[r] {
-			continue
+	onDisk := func(paths []string) []string {
+		got := []string{}
+		for _, r := range paths {
+			if inBase[r] {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(repoRoot, r)); err == nil {
+				got = append(got, r)
+			}
 		}
-		if _, err := os.Stat(filepath.Join(repoRoot, r)); err == nil {
-			untracked = append(untracked, r)
-		}
+		return got
 	}
+	untracked := onDisk(rels)
 	if len(untracked) > 0 {
-		input := []byte(strings.Join(untracked, "\x00") + "\x00")
-		ignored, _, ok := gitCapped(repoRoot, gitx.ChildEnv(), input, []int{0, 1}, capDefaultBytes, "check-ignore", "-z", "--stdin")
+		checkIgnore := func(paths []string) (string, bool) {
+			input := []byte(strings.Join(paths, "\x00") + "\x00")
+			s, _, ok := gitCappedShared(gitRead{root: repoRoot, env: gitx.ChildEnv(), args: []string{"check-ignore", "-z", "--stdin"}, files: paths, stdin: input}, []int{0, 1}, capDefaultBytes)
+			return s, ok
+		}
+		ignored, ok := checkIgnore(onDisk(all))
+		if !ok {
+			ignored, ok = checkIgnore(untracked)
+		}
 		if !ok {
 			return nil, errMvGit("git check-ignore failed")
 		}
@@ -426,7 +477,7 @@ func readPeerDiffs(repoRoot, base, file string, peers []string) ([]mvPeerDiff, e
 				continue
 			}
 			args := append(append([]string{}, mvGitDiff...), "--no-index", "--", "/dev/null", rel)
-			s, _, ok := gitCapped(repoRoot, env, nil, []int{0, 1}, mvMaxDiffBytes, args...)
+			s, _, ok := gitCappedShared(gitRead{root: repoRoot, env: env, args: args, file: rel}, []int{0, 1}, mvMaxDiffBytes)
 			if ok && trimJS(s) != "" {
 				out = append(out, mvPeerDiff{rel, s})
 			}

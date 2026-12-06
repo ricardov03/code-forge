@@ -76,7 +76,7 @@ func gitCapped(root string, env []string, input []byte, okCodes []int, maxBytes 
 
 // gitListFiles is readFileDiff's listFiles: `git ls-files -z`, [] on failure.
 func gitListFiles(root string) []string {
-	out, _, ok := gitCapped(root, reviewGitEnv(), nil, nil, capDefaultBytes, "ls-files", "-z")
+	out, _, ok := gitCappedShared(gitRead{root: root, env: reviewGitEnv(), args: []string{"ls-files", "-z"}}, nil, capDefaultBytes)
 	if !ok {
 		return []string{}
 	}

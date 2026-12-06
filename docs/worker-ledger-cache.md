@@ -43,3 +43,33 @@ and ordered objects are compared with the full-read projection, including
 rotation, incomplete-line, replacement, truncation and malformed-line cases.
 Existing per-caller review/answer/fix-loop goldens remain the outcome oracle;
 no golden files are regenerated for the filtered view.
+
+## Shared git reads (B1243)
+
+Each review ticket of a block used to read the diff of every other file of the
+block (moved-code peer diffs, the approval cache), the index listing and its own
+diff, so the git calls of a block grew with the square of its file count: 50
+staged files made about 13,400 git calls. One worker process now keeps one
+shared store of six reads: `git ls-files -z`, `git ls-files -z -- <file>`,
+`git diff <base> -- <file>`, `git diff --no-index -- /dev/null <file>`, and the
+moved-code peer reads `git ls-tree <base> -- <peers>` and
+`git check-ignore -z --stdin`. The 36-file staged sample makes about 17 git
+calls per file, and three times the files make about 2.6 times the calls.
+
+A read is keyed by every input that changes its output: the repository root,
+the argv, the stdin, the child env, the base (shared only as a full hex commit id; `HEAD`
+or a branch name is never shared), the index, the repository config,
+`info/attributes`, `info/exclude`, `packed-refs`, `HEAD` and the loose ref
+it names, the global attributes and
+ignore files, the `.gitattributes` and `.gitignore` of every parent folder, and
+the mode and bytes (or absence) of each file the read names. A read is stored only when its key
+is the same before and after git ran. Files are fingerprinted by content; a
+remembered fingerprint is reused only when the stat is the same and the change
+time is at least 2 s older than the hash. A repository whose config uses an
+include or a configured attributes or excludes file, that has replace refs or reftable refs,
+whose git dir is not at `<root>/.git`, or whose git-dir or global files are
+symlinks, is never shared, and neither is a read
+whose env turns the global or system config on or sets any other `GIT_`
+variable. The store holds at most 64 MiB of output and starts over when full.
+Packets are byte-identical with and without the store; `review.provider_parallel`
+is unchanged.
