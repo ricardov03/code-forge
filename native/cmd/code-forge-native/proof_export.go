@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -97,6 +98,57 @@ func proofStrings(value any, fallback []string) ([]string, bool) {
 type proofExported struct {
 	dir, base                                        string
 	restored, untracked, owned, removed, linked, cps []string
+	siblings, siblingFiles                           []string // B1242
+}
+
+// proofSibling is another open block of the run, without a worktree, whose
+// changed files may sit in a file the proving block shares with it (B1242).
+type proofSibling struct {
+	id    string
+	owned []any
+	kinds ledger.Object
+}
+
+// proofOpenSiblings lists the run's other open blocks that work in the main
+// checkout. A block with a worktree, or with an owned list that is not text,
+// changes nothing in this checkout and is left out.
+func proofOpenSiblings(record ledger.Object, blockID string) []proofSibling {
+	var out []proofSibling
+	for _, field := range proofBlocks(record) {
+		block, ok := field.Value.(ledger.Object)
+		if !ok || field.Key == blockID || block.Get("status") != "open" || block.Get("worktree") != nil {
+			continue
+		}
+		list, ok := block.Get("owned_files").([]any)
+		if !ok {
+			continue
+		}
+		texts := true
+		for _, entry := range list {
+			if _, ok := entry.(string); !ok {
+				texts = false
+			}
+		}
+		kinds, okKinds := block.Get("owned_kinds").(ledger.Object)
+		if !texts || !okKinds && block.Get("owned_kinds") != nil {
+			continue
+		}
+		out = append(out, proofSibling{id: field.Key, owned: list, kinds: kinds})
+	}
+	return out
+}
+
+// proofExportFields adds the B1242 sibling fields to an export row or result
+// only when a sibling was carried, so the plain case keeps its bytes.
+func proofExportFields(fields ledger.Object, exp *proofExported, files bool) ledger.Object {
+	if len(exp.siblings) == 0 {
+		return fields
+	}
+	fields = append(fields, ledger.Field{Key: "siblings", Value: proofList(exp.siblings)})
+	if files {
+		fields = append(fields, ledger.Field{Key: "sibling_files", Value: proofList(exp.siblingFiles)})
+	}
+	return fields
 }
 
 func proofList(items []string) []any {
@@ -153,22 +205,27 @@ func proofExport(home, runID, blockID string, record ledger.Object) (*proofOutco
 		}
 		exportRoot = filepath.Dir(exportDir)
 	}
-	exp, err := proofBuildExport(dir, blockID, base, block.Get("owned_files"), block.Get("owned_kinds"), linkDirs, copyUntracked, exportRoot)
+	var siblings []proofSibling
+	if tree == "" {
+		siblings = proofOpenSiblings(record, blockID)
+	}
+	exp, err := proofBuildExportWith(dir, blockID, base, block.Get("owned_files"), block.Get("owned_kinds"), linkDirs, copyUntracked, exportRoot, siblings)
 	if err != nil {
 		return proofFail(sub, err)
 	}
 	fields := ledger.Object{{Key: "step", Value: "export"}, {Key: "base_sha", Value: exp.base}, {Key: "restored", Value: proofList(exp.restored)}, {Key: "untracked", Value: proofList(exp.untracked)}}
+	fields = proofExportFields(fields, exp, true)
 	if tree != "" {
 		fields = append(fields, ledger.Field{Key: "worktree", Value: tree})
 	}
 	if err := proofRecord(home, runID, blockID, "export", fields); err != nil {
 		return proofFail(sub, err)
 	}
-	return &proofOutcome{stdout: proofJSON(ledger.Object{
+	return &proofOutcome{stdout: proofJSON(proofExportFields(ledger.Object{
 		{Key: "dir", Value: exp.dir}, {Key: "base", Value: exp.base}, {Key: "restored", Value: proofList(exp.restored)},
 		{Key: "untracked", Value: proofList(exp.untracked)}, {Key: "owned", Value: proofList(exp.owned)}, {Key: "removed", Value: proofList(exp.removed)},
 		{Key: "linked", Value: proofList(exp.linked)}, {Key: "copied", Value: proofList(exp.cps)},
-	})}, 0
+	}, exp, true))}, 0
 }
 
 func proofLstat(p string) fs.FileInfo {
@@ -182,6 +239,16 @@ func proofLstat(p string) fs.FileInfo {
 // proofBuildExport is buildExport. Errors are *proofError (Node's refusal
 // text) or anything else, which hands the call over.
 func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValue any, linkDirs, copyUntracked []string, exportRoot string) (*proofExported, error) {
+	return proofBuildExportWith(cwdGiven, blockID, baseValue, ownedValue, kindsValue, linkDirs, copyUntracked, exportRoot, nil)
+}
+
+// proofBuildExportWith is proofBuildExport plus the run's open sibling blocks
+// (B1242): a sibling that shares an owned file with the proving block (or
+// with a sibling that does) has its changed files copied at current content
+// too, so a shared file that calls into a sibling's new or changed file
+// builds as it does in the checkout. No git call is added: the sibling files
+// are read from the listing step (d) already makes.
+func proofBuildExportWith(cwdGiven, blockID string, baseValue, ownedValue, kindsValue any, linkDirs, copyUntracked []string, exportRoot string, siblings []proofSibling) (*proofExported, error) {
 	if !filepath.IsAbs(cwdGiven) {
 		return nil, &proofError{"bad-path", "buildExport: cwd must be an absolute path"}
 	}
@@ -377,13 +444,11 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 		return nil, err
 	}
 	seen := map[string]bool{}
-	candidates := []string{}
+	universe := []string{}
 	add := func(p string) {
 		if p != "" && !seen[p] {
 			seen[p] = true
-			if owned.OwnsFile(ownedList, kinds, p) {
-				candidates = append(candidates, p)
-			}
+			universe = append(universe, p)
 		}
 	}
 	for _, p := range strings.Split(listedText, "\x00") {
@@ -394,9 +459,22 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 			add(p)
 		}
 	}
+	for _, s := range siblings {
+		for _, entry := range s.owned {
+			if p := entry.(string); owned.IsExactEntry(p) {
+				add(p)
+			}
+		}
+	}
 	for _, e := range entries {
 		if e.kind == "blob" {
 			add(e.path)
+		}
+	}
+	candidates := []string{}
+	for _, p := range universe {
+		if owned.OwnsFile(ownedList, kinds, p) {
+			candidates = append(candidates, p)
 		}
 	}
 	sort.Strings(candidates)
@@ -404,6 +482,7 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 	for _, c := range candidates {
 		candidateSet[c] = true
 	}
+	siblingIDs, siblingPaths := proofSharingSiblings(universe, candidateSet, siblings)
 	ownedCopied := []string{}
 	removedSet := map[string]bool{}
 	markRemoved := func(rel string) {
@@ -429,20 +508,22 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 		}
 		return nil
 	}
-	for _, rel := range candidates {
+	// place puts rel into the export as it is in the checkout: copied when
+	// it is a file or link, removed when it is gone. It reports a copy.
+	place := func(rel string) (bool, error) {
 		if err := proofExportRel(rel, "owned files"); err != nil {
-			return nil, err
+			return false, err
 		}
 		src, dest := filepath.Join(cwd, rel), filepath.Join(dir, rel)
 		st, at := proofLstat(src), proofLstat(dest)
 		if st == nil || st.IsDir() {
 			if at != nil && !at.IsDir() {
 				if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
-					return nil, err
+					return false, err
 				}
 			}
 			markRemoved(rel)
-			continue
+			return false, nil
 		}
 		if at != nil && at.IsDir() {
 			for blob := range baseBlobs {
@@ -451,35 +532,58 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 				}
 			}
 			if err := os.RemoveAll(dest); err != nil {
-				return nil, err
+				return false, err
 			}
 		} else if at != nil {
 			if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
-				return nil, err
+				return false, err
 			}
 		}
 		isLink := st.Mode()&fs.ModeSymlink != 0
 		if !st.Mode().IsRegular() && !isLink {
-			continue
+			return false, nil
 		}
 		if err := clearParents(rel); err != nil {
-			return nil, err
+			return false, err
 		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o777); err != nil {
-			return nil, err
+			return false, err
 		}
 		if isLink {
 			target, err := os.Readlink(src)
 			if err != nil {
-				return nil, err
+				return false, err
 			}
 			if err := os.Symlink(target, dest); err != nil {
-				return nil, err
+				return false, err
 			}
 		} else if err := proofCopyFile(src, dest, st.Mode().Perm()); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	for _, rel := range candidates {
+		copiedOwned, err := place(rel)
+		if err != nil {
 			return nil, err
 		}
-		ownedCopied = append(ownedCopied, rel)
+		if copiedOwned {
+			ownedCopied = append(ownedCopied, rel)
+		}
+	}
+	// B1242: the sibling files that differ from the base copy in the export.
+	siblingFiles := []string{}
+	for _, rel := range siblingPaths {
+		if proofSameInExport(filepath.Join(cwd, rel), filepath.Join(dir, rel)) {
+			continue
+		}
+		if _, err := place(rel); err != nil {
+			return nil, err
+		}
+		siblingFiles = append(siblingFiles, rel)
+	}
+	if len(siblingFiles) == 0 {
+		siblingIDs = nil
 	}
 
 	// (e) dependency dirs.
@@ -528,7 +632,79 @@ func proofBuildExport(cwdGiven, blockID string, baseValue, ownedValue, kindsValu
 	sort.Strings(removed)
 	sort.Strings(linked)
 	sort.Strings(copied)
-	return &proofExported{dir: dir, base: base, restored: restored, untracked: untracked, owned: ownedCopied, removed: removed, linked: linked, cps: copied}, nil
+	return &proofExported{dir: dir, base: base, restored: restored, untracked: untracked, owned: ownedCopied, removed: removed, linked: linked, cps: copied, siblings: siblingIDs, siblingFiles: siblingFiles}, nil
+}
+
+// proofSharingSiblings is the B1242 closure: a sibling joins when one of the
+// paths it owns is owned by the proving block or by a sibling that already
+// joined. It returns the joined ids (in run order) and their owned paths the
+// proving block does not own, sorted.
+func proofSharingSiblings(universe []string, mine map[string]bool, siblings []proofSibling) ([]string, []string) {
+	if len(siblings) == 0 {
+		return nil, nil
+	}
+	ownedBy := make([][]string, len(siblings))
+	for i, s := range siblings {
+		for _, p := range universe {
+			if owned.OwnsFile(s.owned, s.kinds, p) {
+				ownedBy[i] = append(ownedBy[i], p)
+			}
+		}
+	}
+	group := map[string]bool{}
+	for p := range mine {
+		group[p] = true
+	}
+	joined := make([]bool, len(siblings))
+	for grew := true; grew; {
+		grew = false
+		for i := range siblings {
+			if joined[i] || !slices.ContainsFunc(ownedBy[i], func(p string) bool { return group[p] }) {
+				continue
+			}
+			joined[i], grew = true, true
+			for _, p := range ownedBy[i] {
+				group[p] = true
+			}
+		}
+	}
+	ids, paths := []string{}, []string{}
+	for i, s := range siblings {
+		if joined[i] {
+			ids = append(ids, s.id)
+		}
+	}
+	for p := range group {
+		if !mine[p] {
+			paths = append(paths, p)
+		}
+	}
+	sort.Strings(paths)
+	return ids, paths
+}
+
+// proofSameInExport reports whether the export already holds src as it is:
+// both absent, the same link target, or regular files with the same bytes
+// and executable bits. A sibling file left at base content is not listed.
+func proofSameInExport(src, dest string) bool {
+	st, at := proofLstat(src), proofLstat(dest)
+	if st == nil || at == nil {
+		return (st == nil || st.IsDir()) && (at == nil || at.IsDir())
+	}
+	if st.Mode().Type() != at.Mode().Type() {
+		return false
+	}
+	if st.Mode()&fs.ModeSymlink != 0 {
+		a, errA := os.Readlink(src)
+		b, errB := os.Readlink(dest)
+		return errA == nil && errB == nil && a == b
+	}
+	if !st.Mode().IsRegular() || st.Size() != at.Size() || st.Mode().Perm()&0o111 != at.Mode().Perm()&0o111 {
+		return false
+	}
+	a, errA := os.ReadFile(src)
+	b, errB := os.ReadFile(dest)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 
 // proofCopyFile is fs.copyFile: the bytes, with the source's permissions.

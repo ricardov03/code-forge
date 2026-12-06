@@ -315,12 +315,17 @@ func (rg *proofRG) export() (*proofOutcome, handoverReason) {
 		}
 		exportRoot = filepath.Dir(exportDir)
 	}
-	exp, err := proofBuildExport(rg.dir, rg.blockID, rg.baseValue, rg.block.Get("owned_files"), rg.block.Get("owned_kinds"), rg.linkDirs, rg.copyUntracked, exportRoot)
+	var siblings []proofSibling
+	if rg.tree == "" {
+		siblings = proofOpenSiblings(rg.record, rg.blockID) // B1242
+	}
+	exp, err := proofBuildExportWith(rg.dir, rg.blockID, rg.baseValue, rg.block.Get("owned_files"), rg.block.Get("owned_kinds"), rg.linkDirs, rg.copyUntracked, exportRoot, siblings)
 	if err != nil {
 		_, out, reason := proofRGFail(err)
 		return out, reason
 	}
 	fields := ledger.Object{{Key: "step", Value: "export"}, {Key: "base_sha", Value: exp.base}, {Key: "restored", Value: proofList(exp.restored)}, {Key: "untracked", Value: proofList(exp.untracked)}}
+	fields = proofExportFields(fields, exp, true)
 	if rg.tree != "" {
 		fields = append(fields, ledger.Field{Key: "worktree", Value: rg.tree})
 	}
@@ -503,9 +508,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		out = append(out, ledger.Field{Key: "reason", Value: "setup"}, ledger.Field{Key: "output_tail", Value: result.outputTail})
 	}
 	if rg.exp != nil {
-		out = append(out, ledger.Field{Key: "export", Value: ledger.Object{
+		out = append(out, ledger.Field{Key: "export", Value: proofExportFields(ledger.Object{
 			{Key: "dir", Value: rg.exp.dir}, {Key: "restored", Value: proofList(rg.exp.restored)}, {Key: "untracked", Value: proofList(rg.exp.untracked)},
-		}})
+		}, rg.exp, false)})
 	}
 	fmt.Fprint(stdout, proofJSON(out))
 	if proven || result.guard && result.green == "GREEN" {

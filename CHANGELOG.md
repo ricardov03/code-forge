@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Fixed
+
+- `proof red-green` and `proof export` of a block without a worktree now build when another open block of the same run shares one of its files: such a sibling block's changed files (new, modified or deleted; a sibling of a sibling too) are copied into `.code-forge/export/<block>` at their checkout content, so a shared file that calls into a sibling's new file builds as it does in the checkout. RED still reverts only the proving block's own sources; the export result and row list `siblings` and `sibling_files` only when one was carried, and no git call is added (B1242).
+
 ## [1.2.0] — 2026-12-05
 
 ### Added
