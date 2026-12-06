@@ -110,3 +110,113 @@ directory; the approval cache lives in `.code-forge/review-cache`.
 You can run `code-forge review --staged` directly, including `--json`,
 `--intent`, `--acceptance`, or `--max`. It cannot be combined with `--base`,
 `--files`, `--run`, or `--keep-run`. A repository needs an initial commit.
+
+### Generated files (B1236)
+
+A staged file that HEAD's `land.auto_resolve.generated` lists is not sent to
+the reviewer. The staged review runs its `argv` in a checkout of the staged
+tree (once per distinct command, within the `--max` time) and compares the
+output with the staged bytes:
+
+- Equal: the file leaves the review list. A commit that stages only such
+  files passes with no model call.
+- Different (a hand edit): the commit is refused before any reviewer call,
+  one line per file, for example
+  `review --staged: docs/reference/commands.md differs from its generator output; run: sh scripts/gen-commands-doc.sh and stage the result`.
+  Run that command, `git add` the file and commit again.
+- The generator is not found, exits non-zero, times out or writes no output:
+  the commit is refused with the generator's error. The file is neither
+  skipped nor reviewed as if proven.
+
+The list and each `argv` come from HEAD's `.code-forge.yml`, like the rest
+of the config that judges the commit: a staged change that adds a path or
+changes an `argv` takes effect after it is committed, and the added path is
+reviewed as a normal file until then. A deleted generated file and files not
+on the list are reviewed as before. The generator script itself is read from
+the staged tree; an edit to it is reviewed like any other staged file.
+
+### Proven-file skip (B1235)
+
+A staged file whose exact bytes were already approved in a block is not sent
+to the reviewer again. Proof is a row in this project's ledger
+(`~/.code-forge/ledger/<slug>.jsonl` and its rotated parts; the slug comes
+from HEAD's `.code-forge.yml`) that:
+
+- is a `review.approved` or `review.answered` row,
+- has the same `file` path and a `content_hash` equal to the sha256 of the
+  staged bytes, and
+- names the same review context in a signed `review_context` field: the
+  file's copy in HEAD (so its diff), the lens texts, HEAD's reviewer config,
+  the `context.rules` and `context.lessons` text that judges the commit
+  (HEAD's copy), and the `--intent` and `--acceptance` text, and
+- carries a MAC that verifies with the signer of the row's `run`, checked
+  each time the hook runs.
+
+A block's full file review writes this `review_context` when it approves
+the file, computed against the block's base commit. So when that
+file lands as a normal commit (for example a cherry-pick) on top of that
+base, with the same config and rules, the reviewer is not called for it.
+Approvals from recheck rounds and from light-block batch reviews do not
+carry it yet: those files are reviewed again.
+
+The same bytes judged under other rules, another reviewer config or another
+intent prove nothing: the file is reviewed. A row with no `review_context`
+(rows written before B1235) proves nothing either.
+
+A `review.waived` row never counts: a waiver accepts a finding, it does not
+prove the bytes clean. A later review of the same path and bytes that did not
+approve (a result that is not a clean approval, a round with open findings,
+or a cap) cancels an earlier approval, as the block close gate reads it.
+
+The check fails closed. A missing or different `review_context`, a bad MAC,
+a missing or unusable signer for the row's run, a row only in another
+project's ledger or a ledger row that is not an object mean "not proven":
+the file is sent to the reviewer as usual. A ledger file that cannot be read
+(no read permission, or a broken line before the last one) refuses the
+commit before any reviewer runs: the hook prints
+`the ledger of project <slug> cannot be read (...)` and `commit refused`.
+Repair or restore the ledger file, then commit again. The skip only takes
+proven files off the review list; every other staged file is still
+reviewed.
+When every staged file is proven, no reviewer runs and the commit passes.
+
+Each skip is recorded. The receipt
+`<git common dir>/code-forge-hook/passed/<hash>` keeps its first line
+`reviewed` and adds one line per skipped file:
+
+```
+proven "src/a.txt" sha256=<sha256> run=<run> mac=<mac>
+```
+
+`review --staged --json` lists the same files in `proven_skipped` (`file`,
+`sha256`, `run`, `mac`), and the plain output prints
+`proven files skipped (<n>, signed ledger rows): <paths>`. A commit with
+skipped files is not stored in the whole-commit approval cache, so a retry
+checks the proof again and writes the same receipt lines.
+
+The same bytes can still be wrong next to different files (lesson B999); the
+CI full suite and later audits cover that, not this skip.
+
+### Per-file pass cache (B1234)
+
+`review --staged` keeps a pass for each approved staged file in
+`<git common dir>/code-forge-hook/review-cache` (signed with the key kept in
+that folder). The main checkout and every linked worktree share the git
+common dir, so a file approved in one checkout is not sent to the reviewer
+again in another. A commit whose staged files all hit passes with no model
+call (`staged review approved (cache; no model calls)`, or `"source":"cache"`
+with `--json`).
+
+The key of a file is: its path, the sha256 of its staged bytes, its parent
+blob in HEAD and both file modes (so the hunks against HEAD), the lens texts,
+HEAD's `.code-forge.yml` (B1209), the `context.rules` and `context.lessons`
+files that judge the commit, and the `--intent` or `--acceptance` text. A
+change to any of them misses and the file is reviewed. Another parent commit
+that leaves the file's parent bytes as they were still hits.
+
+Only passes are stored: a review with a finding, a refusal or a timeout
+stores nothing, and a deleted file or a submodule is always reviewed. An
+entry that does not read or whose signature does not verify is a miss, never
+a pass. `review.cache: false` in HEAD's config turns this cache off along with
+the whole-commit cache. The same bytes can still be wrong next to different
+files (lesson B999); the CI full suite covers that, not this cache.

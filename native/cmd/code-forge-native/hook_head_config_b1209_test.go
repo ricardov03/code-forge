@@ -54,6 +54,16 @@ func TestB1209StagedConfigCannotDropHeadRule(t *testing.T) {
 		if err := os.Remove(packets); err != nil {
 			t.Fatal(err)
 		}
+		// B1234: drop the per-file pass cache, which would serve the same bytes.
+		if code, common := f.git(t, f.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"); code != 0 || !filepath.IsAbs(strings.TrimSpace(common)) {
+			t.Fatalf("git common dir: %d %s", code, common)
+		} else if err := os.RemoveAll(filepath.Join(strings.TrimSpace(common), "code-forge-hook", "review-cache")); err != nil {
+			t.Fatal(err)
+		}
+		// B1235: a fresh, empty ledger, so the first review's approval cannot prove the repeat.
+		if err := os.RemoveAll(filepath.Join(f.home, ".code-forge", "ledger")); err != nil {
+			t.Fatal(err)
+		}
 		code, text := f.call(t, f.repo, "review", "--staged", "--json", "--max", "120")
 		if code != 0 || !strings.Contains(text, `"ok":true`) {
 			t.Fatalf("staged review: %d\n%s", code, text)

@@ -36,7 +36,7 @@ func stagedIndexTree(root string) (string, error) {
 	out, err := gitx.WithEnv(root, env, "write-tree")
 	return strings.TrimSpace(out), err
 }
-func stagedReceipt(root, head, tree string) error {
+func stagedReceipt(root, head, tree string, proven ...string) error {
 	dir, err := hookAuditDir(root)
 	if err != nil {
 		return err
@@ -45,16 +45,12 @@ func stagedReceipt(root, head, tree string) error {
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, config.Hash([]string{head, tree})), []byte("reviewed\n"), 0600)
+	return os.WriteFile(filepath.Join(dir, config.Hash([]string{head, tree})), []byte(strings.Join(append([]string{"reviewed"}, proven...), "\n")+"\n"), 0600) // B1235: one line per proven skip
 }
 func stagedCacheFields(root, head, tree string, cfg map[string]any, p cliParsed) (reviewcache.Fields, error) {
-	lenses := map[string]string{}
-	for _, name := range review.Lenses {
-		text, err := review.LoadLens(name)
-		if err != nil {
-			return reviewcache.Fields{}, err
-		}
-		lenses[name] = text
+	lens, err := review.ProofLensHash() // B1235: one lens hash with the block review's approval context
+	if err != nil {
+		return reviewcache.Fields{}, err
 	}
 	// --max bounds waiting, not model spend or review content. A completed
 	// signed pass remains valid with a shorter wait; cfg includes USD budgets.
@@ -67,49 +63,18 @@ func stagedCacheFields(root, head, tree string, cfg map[string]any, p cliParsed)
 		}
 		acceptance = string(data)
 	}
-	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: config.Hash(lenses), Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v2", head, tree, stagedContextHash(root, head, cfg)}), Acceptance: config.Hash([]string{intent, acceptance})}, nil
+	return reviewcache.Fields{Content: tree, Hunks: config.Hash([]string{head, tree}), Lens: lens, Reviewer: config.Hash(cfg), Context: config.Hash([]string{"staged-v2", head, tree, stagedContextHash(root, head, cfg)}), Acceptance: review.ProofAcceptance(intent, acceptance)}, nil
 }
 
 // stagedRelOK is the path boundary of a context file name: relative, one
 // line, never above the repository.
-func stagedRelOK(rel string) bool {
-	if rel == "" || filepath.IsAbs(rel) || strings.ContainsAny(rel, "\x00\n\r") {
-		return false
-	}
-	for _, segment := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
-		if segment == ".." {
-			return false
-		}
-	}
-	return true
-}
+func stagedRelOK(rel string) bool { return review.RelOK(rel) } // B1235: shared with the block review
 
 // stagedTreeBlob returns rel's bytes in treeish (a commit or tree) when it is
 // a regular file there (B1209). A symlink, submodule or folder is not, and
 // nothing is when treeish is empty (no HEAD yet).
 func stagedTreeBlob(root, treeish, rel string) ([]byte, bool) {
-	if treeish == "" || !stagedRelOK(rel) {
-		return nil, false
-	}
-	rel = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(rel)), "./")
-	env := append(gitx.ChildEnv(), "GIT_LITERAL_PATHSPECS=1")
-	out, err := gitx.WithEnv(root, env, "ls-tree", "-z", "--full-tree", treeish, "--", rel)
-	if err != nil {
-		return nil, false
-	}
-	for _, record := range strings.Split(out, "\x00") {
-		meta, path, found := strings.Cut(record, "\t")
-		fields := strings.Fields(meta)
-		if !found || path != rel || len(fields) != 3 || fields[1] != "blob" || (fields[0] != "100644" && fields[0] != "100755") {
-			continue
-		}
-		data, err := gitx.Run(root, "cat-file", "blob", fields[2])
-		if err != nil {
-			return nil, false
-		}
-		return []byte(data), true
-	}
-	return nil, false
+	return review.TreeBlob(root, treeish, rel) // B1235: shared with the block review
 }
 
 // stagedContextBytes is the copy of one context file that judges a staged
@@ -117,10 +82,7 @@ func stagedTreeBlob(root, treeish, rel string) ([]byte, bool) {
 // rules that review it; else the main tree's (B1196: git-ignored or untracked
 // rules files, and every file before the first commit).
 func stagedContextBytes(root, head, rel string) ([]byte, bool) {
-	if data, ok := stagedTreeBlob(root, head, rel); ok {
-		return data, true
-	}
-	return stagedContextSource(root, rel)
+	return review.ContextFileBytes(root, head, rel) // B1235: shared with the block review
 }
 
 // stagedConfig loads the configuration that judges a staged commit (B1209):
@@ -130,20 +92,16 @@ func stagedContextBytes(root, head, rel string) ([]byte, bool) {
 // used; each case returns a note, as does any config or context file that
 // differs from HEAD.
 func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
-	if head == "" {
-		cfg, err := config.Load(root)
+	cfg, source, err := review.ProofConfig(root, head) // B1235: the block review loads the same copy
+	switch source {
+	case review.ConfigNoHead:
 		return cfg, []string{"note: no HEAD yet (first commit); .code-forge.yml and context files are read from the working tree"}, err
-	}
-	committed, ok := stagedTreeBlob(root, head, config.Filename)
-	if !ok {
-		cfg, err := config.Load(root)
+	case review.ConfigNotInHead:
 		return cfg, []string{"note: .code-forge.yml is not in HEAD; this commit is judged by the working-tree copy. Commit it: from then on a config edit takes effect after it is committed"}, err
-	}
-	cfg, err := config.LoadText(string(committed), filepath.Join(root, config.Filename))
-	if err != nil {
-		cfg, err = config.Load(root)
+	case review.ConfigHeadNotLoaded:
 		return cfg, []string{"note: HEAD's .code-forge.yml does not load; this commit is judged by the working-tree copy"}, err
 	}
+	committed, _ := stagedTreeBlob(root, head, config.Filename)
 	notes := []string{}
 	staged, inIndex := stagedTreeBlob(root, tree, config.Filename)
 	working, readErr := os.ReadFile(filepath.Join(root, config.Filename))
@@ -169,11 +127,7 @@ func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
 // symlink, never through a folder that leads outside (B1221: the same
 // boundary the block worktree's fallback keeps).
 func stagedContextSource(root, rel string) ([]byte, bool) {
-	if !stagedRelOK(rel) {
-		return nil, false
-	}
-	data, problem := contextpack.WorkingTreeFile(root, rel)
-	return data, problem == ""
+	return review.WorkingContextFile(root, rel) // B1235: shared with the block review
 }
 
 // stagedContextProblem is the first context file HEAD does not track whose
@@ -200,26 +154,14 @@ func stagedContextProblem(root, head string, cfg map[string]any) (string, string
 // stagedContextFiles is the context file list; a bad context value lists
 // nothing here and is refused by the review itself.
 func stagedContextFiles(root string, cfg map[string]any) []string {
-	files, err := contextpack.ReviewSourceFiles(root, cfg)
-	if err != nil {
-		return nil
-	}
-	return files
+	return review.ContextFiles(root, cfg) // B1235: shared with the block review
 }
 
 // stagedContextHash is the cache identity of the context files that judge
 // the commit (B1196, B1209): a rules or lessons edit, even of a git-ignored
 // file, invalidates a cached staged approval.
 func stagedContextHash(root, head string, cfg map[string]any) string {
-	parts := []string{}
-	for _, rel := range stagedContextFiles(root, cfg) {
-		if data, ok := stagedContextBytes(root, head, rel); ok {
-			parts = append(parts, rel, config.Hash(string(data)))
-		} else {
-			parts = append(parts, rel, "absent")
-		}
-	}
-	return config.Hash(parts)
+	return review.ProofRules(root, head, cfg) // B1235: shared with the block review
 }
 
 // stagedCopyContext puts the context files that judge the commit where the
@@ -361,17 +303,21 @@ func runReviewStaged(p cliParsed) int {
 	if r, ok := cfg["review"].(map[string]any); ok {
 		cacheEnabled = r["cache"] != false
 	}
+	var proven []stagedProofSkip // B1235: files skipped by a signed ledger proof
 	emit := func(cached bool) {
 		if p.booleans["json"] {
 			source := "review"
 			if cached {
 				source = "cache"
 			}
-			fmt.Fprintf(safeStdout, "{\"ok\":true,\"staged\":true,\"source\":%q}\n", source)
+			fmt.Fprintln(safeStdout, stagedProofJSON(source, proven))
 		} else if cached {
 			fmt.Fprintln(safeStdout, "staged review approved (cache; no model calls)")
 		} else {
 			fmt.Fprintln(safeStdout, "staged review approved")
+		}
+		if note := stagedProofNote(proven); note != "" && !p.booleans["json"] {
+			fmt.Fprintln(safeStdout, note)
 		}
 	}
 	if cacheEnabled {
@@ -445,13 +391,22 @@ func runReviewStaged(p cliParsed) int {
 			files = append(files, file)
 		}
 	}
+	if files, err = stagedGenerated(root, tree, cfg, files, max); err != nil { // B1236: generator check
+		return fail(1, err.Error())
+	}
 	// Like ordinary discovered review, runtime config/state are never reviewed.
 	// Their staged bytes still participate in the cache identity (the index tree).
+	if files, proven, err = stagedProven(root, head, tree, cfg, fields, files); err != nil { // B1235: signed proof for these bytes in this review context
+		fail(1, err.Error()) // C2: an unreadable ledger refuses before any reviewer runs
+		return fail(1, "commit refused")
+	}
+	// B1234: drop files whose per-file pass is cached in the git common dir.
+	fileCache, files := stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, files)
 	if len(files) == 0 {
-		if err := stagedReceipt(root, head, tree); err != nil {
+		if err := stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {
 			return fail(1, err.Error())
 		}
-		emit(false)
+		emit(fileCache.hits > 0)
 		return 0
 	}
 	reviewRun := drunNewRunID()
@@ -508,7 +463,7 @@ func runReviewStaged(p cliParsed) int {
 	if e != nil || current != tree || reviewCommitOf("HEAD", root) != head {
 		return fail(1, "index or HEAD changed during review; retry")
 	}
-	if cacheEnabled {
+	if cacheEnabled && len(proven) == 0 { // B1235: a cache hit would drop the receipt's proof lines
 		key := make([]byte, 32)
 		if _, err = rand.Read(key); err != nil {
 			return fail(1, err.Error())
@@ -521,7 +476,8 @@ func runReviewStaged(p cliParsed) int {
 			return fail(1, "cannot store approved review: "+err.Error())
 		}
 	}
-	if err = stagedReceipt(root, head, tree); err != nil {
+	fileCache.store(files) // B1234: one signed pass per reviewed file
+	if err = stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {
 		return fail(1, err.Error())
 	}
 	emit(false)

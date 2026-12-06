@@ -389,7 +389,13 @@ func (w *TicketRunner) lightLocked(p *lightPlan) (ledger.Object, bool, error) {
 				return nil, false, err
 			}
 			if approved {
-				if err := write(ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}}); err != nil {
+				row := ledger.Object{{Key: "event", Value: "review.approved"}, {Key: "file", Value: h.file}, {Key: "content_hash", Value: h.hash}}
+				// B1235: the signed review context lets a normal commit of
+				// these bytes skip the reviewer; without it the row proves nothing.
+				if context, err := review.BlockProofContext(p.contentRoot, p.base(), h.file); err == nil {
+					row.Set("review_context", context)
+				}
+				if err := write(row); err != nil {
 					return nil, false, err
 				}
 			}

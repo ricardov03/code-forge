@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Changed
+
+- The pre-commit staged review (`review --staged`) no longer sends a staged file to the reviewer when this project's ledger holds a `review.approved` or `review.answered` row for the same path and the sha256 of the staged bytes that also names the same review context in a signed `review_context` field (the file's HEAD copy, lens texts, HEAD's reviewer config, HEAD's rules and lessons, intent and acceptance) and whose MAC verifies with that run's signer, checked on every use. A block's full file review now writes this context when it approves the file (recheck rounds and light-block batch reviews do not yet), so such an approved file that lands as a normal commit (for example a cherry-pick) on the block's base, under the same config and rules, is not reviewed again; a row with no or another `review_context` proves nothing, a `review.waived` row never counts, and a later non-approving review of the same bytes cancels the approval. It fails closed: a bad MAC, a missing signer or a row from another project leave the file on the review list, and a ledger that cannot be read refuses the commit before any reviewer runs. The receipt adds one `proven "<path>" sha256=<hash> run=<run> mac=<mac>` line per skip and `--json` lists them in `proven_skipped`; a fully proven commit passes with no reviewer call (B1235).
+
 ### Fixed
 
 - `proof red-green` and `proof export` of a block without a worktree now build when another open block of the same run shares one of its files: such a sibling block's changed files (new, modified or deleted; a sibling of a sibling too) are copied into `.code-forge/export/<block>` at their checkout content, so a shared file that calls into a sibling's new file builds as it does in the checkout. RED still reverts only the proving block's own sources; the export result and row list `siblings` and `sibling_files` only when one was carried, and no git call is added (B1242).

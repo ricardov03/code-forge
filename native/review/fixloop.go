@@ -468,6 +468,11 @@ func RunRound(state ledger.Object, deps LoopDeps, kind string) (ledger.Object, e
 		if substitute {
 			approved.Set("source", SubstituteSource)
 		}
+		// B1235: the signed review context lets a normal commit of these
+		// bytes skip the reviewer; without it the row proves nothing there.
+		if context, err := BlockProofContext(deps.RepoRoot, deps.Input.Base, file); err == nil {
+			approved.Set("review_context", context)
+		}
 		note(deps.WriteRow, approved)
 	}
 	return state, nil
