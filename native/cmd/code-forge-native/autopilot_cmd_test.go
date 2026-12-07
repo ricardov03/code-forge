@@ -167,14 +167,14 @@ func TestAutopilotVerbStatus(t *testing.T) {
 	}
 	code, out, _ = autopilotCall(t, "status", "--run", "r-none", "--json")
 	var none map[string]any
-	if code != 0 || json.Unmarshal([]byte(out), &none) != nil || none["state"] != "none" || none["grant_id"] != nil || len(none["fixed_deny"].([]any)) != 11 {
+	if code != 0 || json.Unmarshal([]byte(out), &none) != nil || none["state"] != "none" || none["grant_id"] != nil || len(none["fixed_deny"].([]any)) != 10 {
 		t.Fatalf("no grant json = %d %q", code, out)
 	}
 
 	code, out, errText = autopilotCall(t, "status", "--run", "r-link")
 	want := "autopilot run r-link: active · 2h 30m left (until 2026-11-11T12:30:00.000Z)\n" +
 		"  grant     ap-0000abcd\n  delegate  L2\n  allow     round:extra, waive:nit\n" +
-		"  deny      model:choose, waive:critical, waive:proof, reviews:skip, limits:change, plan:approve, design:approve, mvp:approve, pr:merge, destructive, budget:raise, scope:drop\n" +
+		"  deny      model:choose, waive:critical, reviews:skip, limits:change, plan:approve, design:approve, mvp:approve, pr:merge, destructive, budget:raise, scope:drop\n" +
 		"  budget    coding 10.13 USD, review 5.00 USD · stop at 90%\n" +
 		"  spend     coding 1.23 of 10.13 USD, review 0.27 of 5.00 USD · paused review\n" +
 		"  link      https://example.com/doc\n"
@@ -266,11 +266,11 @@ func TestAutopilotVerbStart(t *testing.T) {
 		{[]string{"start", "--run", "r-a", "--until", "2026-11-11T09:00:00Z"}, "--until is in the past; give a time after now, at most 24 h ahead"},
 		{[]string{"start", "--run", "r-a", "--until", "2026-11-12T10:00:01Z"}, "--until is more than 24 h ahead; a grant lasts at most 24 h"},
 		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L4"}, "--delegate must be L2 or L3"},
-		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L2"}, "--allow is required: one or more of waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical"},
+		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L2"}, "--allow is required: one or more of waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical, acceptance:amend, hit:accept, waive:proof, rebase:accept-landed"},
 		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L2", "--allow", "waive:critical"}, "scope waive:critical is on the fixed deny list and can never be allowed (waive a critical finding)"},
-		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L2", "--allow", "foo"}, "unknown scope \"foo\" in --allow; allowable scopes: waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical"},
+		{[]string{"start", "--run", "r-a", "--until", until, "--delegate", "L2", "--allow", "foo"}, "unknown scope \"foo\" in --allow; allowable scopes: waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical, acceptance:amend, hit:accept, waive:proof, rebase:accept-landed"},
 		{append(base, "--deny", " , "), "--deny needs one or more scopes"},
-		{append(base, "--deny", "zzz"), "unknown scope \"zzz\" in --deny; allowable scopes: waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical"},
+		{append(base, "--deny", "zzz"), "unknown scope \"zzz\" in --deny; allowable scopes: waive:warning, waive:nit, round:extra, model:choose, close:routine, review:substitute, human-pass:deferred, human-pass:evidence, rebase:accept-identical, acceptance:amend, hit:accept, waive:proof, rebase:accept-landed"},
 		{append(base, "--deny", "round:extra"), "scope round:extra is in both --allow and --deny; name it in one of them"},
 		{append(base, "--budget", ","), "--budget needs <category>=<usd>, e.g. review=5,coding=20"},
 		{append(base, "--budget", "x=1"), "unknown budget category \"x\"; categories: coding, review"},
@@ -317,6 +317,7 @@ func TestAutopilotVerbStart(t *testing.T) {
       "waive:nit"
     ],
     "deny": [
+      "waive:proof",
       "model:choose"
     ],
     "caps": {

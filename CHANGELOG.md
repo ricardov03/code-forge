@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- Autopilot may use four owner verbs with no terminal, each only under its own scope and an agreeing fresh L3 judge: `block amend-acceptance` (`acceptance:amend`, wording only: same clauses and test names, cited evidence), `block accept-hit` (`hit:accept`, a line the judge reads as a mention), `block waive <id> proof` (`waive:proof`, now off the fixed deny list: a green signed gate, all-green GitHub CI on the commit, that commit holding the owned files as checked out) and `block rebase --accept-landed` on a block without a worktree (`rebase:accept-landed`: every owned file changed since the base must merge cleanly as `git merge-file -p <checkout> <base> <HEAD>` and equal the checkout; the base moves to HEAD with a signed `block.rebase` row and the proof export then holds sibling files that landed; the owner at a terminal needs no judge). Each writes one signed row by autopilot with its verb, grant, judge reason and evidence; the binnacle lists them under "Owner verbs used" and `autopilot revert` undoes each one: the old acceptance, the hit, the test unproven again, the old base (B1251).
+
 ### Changed
 
 - A staged review (`review --staged`) reads each tree folder listing, blob, base check and common git dir once per process instead of once per file or ticket, and in its immutable snapshot it lists the changes (`status`, `diff --name-only`) once and does not rewrite a blob that is already stored. A live working tree is still read for every ticket. Results are byte-identical; `CODE_FORGE_GIT_SHARE=off` turns sharing off. The 50-file sample makes about 410 git calls instead of 1104 (B1246).

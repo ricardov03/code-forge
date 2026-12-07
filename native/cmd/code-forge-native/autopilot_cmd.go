@@ -483,7 +483,6 @@ func autopilotCategorySpend(rows []ledger.Row, runID, category string, since tim
 
 var autopilotFixedDeny = ledger.Object{
 	{Key: "waive:critical", Value: "waive a critical finding"},
-	{Key: "waive:proof", Value: "waive a proof finding"},
 	{Key: "reviews:skip", Value: "close a block without its reviews (--no-require-reviews)"},
 	{Key: "limits:change", Value: "change a limit or rule key (budget.*, review.budgets, review.block_budget_tokens, review.block_budget_usd, review.max_rounds_per_file, review.single_reviewer_max_risk, review.multimodel, review.closed_book, review.allow_open_book_codex, thresholds.*, escalation.*, proof.*, system1.*, production.*, autopilot.*)"},
 	{Key: "plan:approve", Value: "approve a plan"},
@@ -494,7 +493,8 @@ var autopilotFixedDeny = ledger.Object{
 	{Key: "budget:raise", Value: "raise a budget"},
 }
 
-var autopilotAllowable = []string{"waive:warning", "waive:nit", "round:extra", "model:choose", "close:routine", "review:substitute", "human-pass:deferred", autopilot.EvidenceHumanScope, autopilot.AcceptIdenticalScope}
+var autopilotAllowable = []string{"waive:warning", "waive:nit", "round:extra", "model:choose", "close:routine", "review:substitute", "human-pass:deferred", autopilot.EvidenceHumanScope, autopilot.AcceptIdenticalScope,
+	autopilot.AmendAcceptanceScope, autopilot.AcceptHitScope, autopilot.ProofWaiveScope, autopilot.AcceptLandedScope}
 
 func autopilotFixedDenyScopes() []any {
 	out := []any{}

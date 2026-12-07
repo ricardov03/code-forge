@@ -489,6 +489,23 @@ const EvidenceHumanScope = "human-pass:evidence"
 // identical source, with the source policy fixed in the run snapshot (B1014).
 const AcceptIdenticalScope = "rebase:accept-identical"
 
+// B1251: the four owner verbs an unattended run may use under a judge and
+// hard conditions. Critical waivers, plan and design approval stay owner-only.
+const (
+	// AmendAcceptanceScope lets block amend-acceptance change clause wording
+	// only (same clauses, same test names).
+	AmendAcceptanceScope = "acceptance:amend"
+	// AcceptHitScope lets block accept-hit accept a transcript line the judge
+	// reads as a mention, not an action.
+	AcceptHitScope = "hit:accept"
+	// ProofWaiveScope lets block waive <id> proof waive a proof finding when
+	// the latest gate run and GitHub CI are green for the block's files.
+	ProofWaiveScope = "waive:proof"
+	// AcceptLandedScope lets block rebase --accept-landed move an export-mode
+	// block's base when the checkout already holds every landed change.
+	AcceptLandedScope = "rebase:accept-landed"
+)
+
 // ScopeRefusal is RoutineRefusal for any scope: "" when result's grant is
 // active and allows scope; else no-grant, the grant's state, denied or
 // not-allowed.

@@ -22,6 +22,7 @@ import (
 	"github.com/ricardov03/code-forge/native/blockclose"
 	"github.com/ricardov03/code-forge/native/canon"
 	"github.com/ricardov03/code-forge/native/childreg"
+	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/humancheck"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/runstatus"
@@ -1362,10 +1363,70 @@ func (b *bnBuild) binnacle(rows []ledger.Row, record ledger.Object, now time.Tim
 	if passes, err := rhcPasses(b.home, runID, record); err == nil && len(passes) > 0 {
 		out.Set("auto_passed", passes)
 	}
+	if used := b.ownerVerbs(all); len(used) > 0 { // B1251
+		out.Set("owner_verbs", used)
+	}
 	if foundRows != nil {
 		out = append(out, ledger.Field{Key: "found", Value: foundRows})
 	}
 	return bnDeepScrub(out, scrub).(ledger.Object)
+}
+
+// bnOwnerVerbs are the owner verbs autopilot may use under a grant (B1251)
+// and the signed row each one writes.
+var bnOwnerVerbs = map[string]string{
+	"amend-acceptance": "block.acceptance_amended", "accept-hit": "rule_break.accepted",
+	"waive-proof": "review.waived", "accept-landed": "block.rebase",
+}
+
+// ownerVerbs (B1251) lists each signed row by autopilot of an owner verb:
+// verb, block, what it touched, the judge's reason, the evidence and the
+// digest id autopilot revert takes (marked once the owner reverted it).
+func (b *bnBuild) ownerVerbs(all []any) []any {
+	key, _ := blockclose.ReadKey(b.home, b.runID)
+	if key == nil {
+		return nil
+	}
+	reverted := map[string]bool{}
+	for _, r := range all {
+		if m, ok := r.(map[string]any); ok && m["event"] == "autopilot.revert" && m["by"] == "human" && gatecheck.Verified(m, key) {
+			reverted[apdgText(m["digest_id"])] = true
+		}
+	}
+	join := func(v any) string {
+		list, _ := v.([]any)
+		parts := []string{}
+		for _, x := range list {
+			parts = append(parts, apdgText(x))
+		}
+		return strings.Join(parts, ", ")
+	}
+	out := []any{}
+	for _, r := range all {
+		m, ok := r.(map[string]any)
+		verb := apdgText(m["verb"])
+		if !ok || m["by"] != "autopilot" || bnOwnerVerbs[verb] == "" || m["event"] != bnOwnerVerbs[verb] || !gatecheck.Verified(m, key) {
+			continue
+		}
+		where := ""
+		switch verb {
+		case "amend-acceptance":
+			where = fmt.Sprintf("acceptance (%s clauses)", autopilotText(m["clauses"]))
+		case "accept-hit":
+			where = apdgText(m["rule"]) + " at " + join(m["evidence"])
+		case "waive-proof":
+			where = apdgText(m["file"]) + " (CI green on " + ownerShortSHA(apdgText(m["sha"])) + ")"
+		case "accept-landed":
+			where = join(m["accepted_landed"]) + " (base " + short12(apdgText(m["old_base"])) + " → " + short12(apdgText(m["new_base"])) + ")"
+		}
+		id := apdgID(m)
+		if reverted[id] {
+			id += " (reverted)"
+		}
+		out = append(out, ledger.Object{{Key: "verb", Value: verb}, {Key: "block", Value: apdgText(m["block"])}, {Key: "where", Value: where},
+			{Key: "judge_reason", Value: apdgText(m["judge_reason"])}, {Key: "evidence", Value: join(m["evidence"])}, {Key: "revert", Value: id}})
+	}
+	return out
 }
 
 // bnJSONish maps a missing value to nil for truthiness checks.
@@ -1454,6 +1515,10 @@ func bnRenderBinnacle(b ledger.Object, scrub func(string) string) string {
 			lines = append(lines, "- "+rhcPassText(p)+"; revoke: code-forge run human-checks reopen --run "+strings.TrimPrefix(b.Get("title").(string), "Autopilot run ")+" --block "+fmt.Sprint(p.Get("block"))+" --clause "+fmt.Sprint(p.Get("clause"))+" --note \"<reason>\"")
 		}
 		lines = append(lines, "")
+	}
+	if used, ok := b.Get("owner_verbs").([]any); ok && len(used) > 0 { // B1251
+		lines = append(lines, "## Owner verbs used", "")
+		lines = append(lines, bnTable([]string{"Verb", "Block", "File / clause / line", "Judge reason", "Evidence", "Revert id"}, bnRows(used, "verb", "block", "where", "judge_reason", "evidence", "revert"))...)
 	}
 	lines = append(lines, "## Open questions", "")
 	questions, _ := b.Get("open_questions").([]any)

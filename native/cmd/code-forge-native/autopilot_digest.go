@@ -9,6 +9,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/autopilot"
 	"github.com/ricardov03/code-forge/native/blockclose"
+	"github.com/ricardov03/code-forge/native/blockopen"
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/humanask"
 	"github.com/ricardov03/code-forge/native/humancheck"
@@ -43,6 +44,11 @@ const (
 	apdgConfig    = "temp-config"
 	apdgExtend    = "extend"
 	apdgUntilDone = "until-done-end"
+	// B1251: the owner verbs autopilot used under a grant.
+	apdgAmend  = "acceptance-amend"
+	apdgHit    = "hit-accept"
+	apdgProof  = "proof-waive"
+	apdgLanded = "accept-landed"
 )
 
 // apdgNow is the clock seam of the three verbs.
@@ -158,6 +164,26 @@ func apdgCollect(run string, record ledger.Object, all []any, key []byte) []apdg
 		case event == "autopilot.decision" && r["acted"] == true && r["scope"] == autopilot.SubstituteScope:
 			row.Kind, row.File = apdgSubst, apdgText(r["file"])
 			row.Why = row.File + " was approved by a substitute review: " + apdgText(r["reason"])
+		case event == "review.waived" && r["by"] == "autopilot" && r["verb"] == "waive-proof":
+			if unwaived(i) {
+				continue
+			}
+			row.Kind, row.File = apdgProof, apdgText(r["file"])
+			row.Why = fmt.Sprintf("proof of %s waived by autopilot (grant %s, CI green on %s): %s", row.File, apdgText(r["grant_id"]), ownerShortSHA(apdgText(r["sha"])), apdgText(r["reason"]))
+		case event == "block.acceptance_amended" && r["by"] == "autopilot" && r["verb"] == "amend-acceptance":
+			row.Kind = apdgAmend
+			row.Why = fmt.Sprintf("acceptance of block %s reworded by autopilot (grant %s): %s", row.Block, apdgText(r["grant_id"]), apdgText(r["reason"]))
+		case event == "rule_break.accepted" && r["by"] == "autopilot" && r["verb"] == "accept-hit":
+			row.Kind = apdgHit
+			where := ""
+			if list, _ := r["evidence"].([]any); len(list) > 0 {
+				where = apdgText(list[0])
+			}
+			row.File = where
+			row.Why = fmt.Sprintf("rule hit %s at %s accepted as a mention by autopilot (grant %s): %s", apdgText(r["rule"]), where, apdgText(r["grant_id"]), apdgText(r["judge_reason"]))
+		case event == "block.rebase" && r["by"] == "autopilot" && r["verb"] == "accept-landed":
+			row.Kind = apdgLanded
+			row.Why = fmt.Sprintf("block %s base moved %s → %s by autopilot accepting landed changes (grant %s)", row.Block, short12(apdgText(r["old_base"])), short12(apdgText(r["new_base"])), apdgText(r["grant_id"]))
 		case event == "review.waived" && (r["by"] == "autopilot" || r["by"] == "agent" && counted[apdgText(r["mac"])]):
 			if r["by"] == "autopilot" && unwaived(i) {
 				continue
@@ -397,8 +423,14 @@ func apdgSettle(o *runOut, home, sub, id, run string, asJSON bool) int {
 		settle = append(settle, ledger.Field{Key: "decision_id", Value: row.src["decision_id"]}, ledger.Field{Key: "content_hash", Value: row.src["content_hash"]})
 	case apdgDeferred:
 		settle = append(settle, ledger.Field{Key: "decision_id", Value: row.src["decision_id"]})
-	case apdgWaiver:
+	case apdgWaiver, apdgProof:
 		settle = append(settle, ledger.Field{Key: "finding", Value: row.src["finding"]})
+	case apdgAmend:
+		settle = append(settle, ledger.Field{Key: "old_sha256", Value: row.src["old_sha256"]}, ledger.Field{Key: "new_sha256", Value: row.src["new_sha256"]})
+	case apdgHit:
+		settle = append(settle, ledger.Field{Key: "rule", Value: row.src["rule"]}, ledger.Field{Key: "line", Value: row.src["line"]})
+	case apdgLanded:
+		settle = append(settle, ledger.Field{Key: "old_base", Value: row.src["old_base"]}, ledger.Field{Key: "new_base", Value: row.src["new_base"]})
 	case apdgConfig:
 		settle = append(settle, ledger.Field{Key: "approval_id", Value: row.approvalID}, ledger.Field{Key: "key", Value: row.src["key"]})
 	}
@@ -438,7 +470,7 @@ func apdgOpt(s string) any {
 // apdgWrite writes ratify, and every revert but a config one, under the run
 // lock: the grant and the row are checked again there.
 func apdgWrite(home, sub, run, id string, row apdgRow, settle ledger.Object, notOpen, activeGrant string) (string, error) {
-	said := ""
+	said, restored := "", false
 	err := state.WithRunLock(home, run, func() error {
 		current, all, key, err := apdgRead(home, run)
 		if err != nil {
@@ -468,7 +500,41 @@ func apdgWrite(home, sub, run, id string, row apdgRow, settle ledger.Object, not
 				current.Set("blocks", blocks)
 				rows = append(rows, ledger.Object{{Key: "event", Value: "block.awaiting_human_check"}, {Key: "block", Value: row.Block}, {Key: "checks", Value: checks}})
 				said = fmt.Sprintf("run %s: block %s is awaiting_human_check again (block human-pass, or run human-checks clear, ends it)\n", run, row.Block)
-			case apdgWaiver:
+			case apdgAmend:
+				// The old acceptance comes back while the block's acceptance
+				// is still the one autopilot wrote.
+				data, err := ledger.Stringify(row.src["old_acceptance"], false)
+				if err != nil {
+					return err
+				}
+				value, err := blockopen.ParseAcceptance(data)
+				if err != nil {
+					return err
+				}
+				back, err := amendApply(&current, row.Block, value, apdgText(row.src["new_sha256"]))
+				if err != nil {
+					return err
+				}
+				rows = append(rows, ledger.Object{{Key: "event", Value: "block.acceptance_amended"}, {Key: "block", Value: row.Block}, {Key: "old_sha256", Value: back.oldSHA}, {Key: "new_sha256", Value: back.newSHA},
+					{Key: "clauses", Value: float64(len(back.acceptance))}, {Key: "reason", Value: "autopilot revert " + id}, {Key: "by", Value: "human"}})
+				restored = true
+				said = fmt.Sprintf("run %s: block %s has its acceptance from before autopilot's amend again (%d clauses)\n", run, row.Block, len(back.acceptance))
+			case apdgHit:
+				said = fmt.Sprintf("run %s: the rule hit at %s of block %s counts again at the gate\n", run, row.File, row.Block)
+			case apdgLanded:
+				blocks := blockObject(current.Get("blocks"))
+				entry := blockObject(blocks.Get(row.Block))
+				oldBase, newBase := apdgText(row.src["old_base"]), apdgText(row.src["new_base"])
+				if entry == nil || entry.Get("status") != "open" || apdgText(entry.Get("base_sha")) != newBase {
+					return &runFail{fmt.Sprintf("revert-base-moved: block %s is not open on base %s any more; nothing was recorded", row.Block, short12(newBase)), false}
+				}
+				entry.Set("base_sha", oldBase)
+				blocks.Set(row.Block, entry)
+				current.Set("blocks", blocks)
+				rows = append(rows, ledger.Object{{Key: "event", Value: "block.rebase"}, {Key: "block", Value: row.Block}, {Key: "export", Value: true}, {Key: "old_base", Value: newBase}, {Key: "new_base", Value: oldBase},
+					{Key: "changed_reviewed", Value: []any{}}, {Key: "cleared", Value: []any{}}, {Key: "reason", Value: "autopilot revert " + id}, {Key: "by", Value: "human"}})
+				said = fmt.Sprintf("run %s: block %s is based on %s again\n", run, row.Block, short12(oldBase))
+			case apdgWaiver, apdgProof:
 				rows = append(rows, ledger.Object{{Key: "event", Value: "review.unwaived"}, {Key: "block", Value: row.Block}, {Key: "file", Value: row.File},
 					{Key: "finding", Value: row.src["finding"]}, {Key: "reason", Value: "autopilot revert " + id}, {Key: "by", Value: "human"}})
 				said = fmt.Sprintf("run %s: finding %s of %s is open again in block %s\n", run, apdgText(row.src["finding"]), row.File, row.Block)
@@ -481,11 +547,16 @@ func apdgWrite(home, sub, run, id string, row apdgRow, settle ledger.Object, not
 				return err
 			}
 		}
-		if sub == "revert" && row.Kind == apdgDeferred {
+		if sub == "revert" && (row.Kind == apdgDeferred || row.Kind == apdgAmend || row.Kind == apdgLanded) {
 			return state.SaveRun(home, current)
 		}
 		return nil
 	})
+	if err == nil && restored {
+		if record, readErr := state.ReadRun(home, run); readErr == nil {
+			err = amendResetWatch(record, row.Block)
+		}
+	}
 	var se *state.Error
 	if errors.As(err, &se) {
 		return "", &runFail{se.Message, false}

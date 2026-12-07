@@ -64,6 +64,11 @@ var apdAllowableWhat = map[string]string{
 	// B632: Go only; Node's ALLOWABLE_WHAT has no entry.
 	"human-pass:deferred": "close a block whose only open items are human checks, leaving them for the owner",
 	"human-pass:evidence": "pass non-design human checks with verified green evidence under the frozen owner opt-in",
+	// B1251: owner verbs with hard conditions and a fresh L3 judge.
+	"acceptance:amend":     "reword acceptance clauses (same clauses, same test names) when a fresh judge agrees",
+	"hit:accept":           "accept a transcript rule hit the judge reads as a mention, not an action",
+	"waive:proof":          "waive a proof finding when the latest gate run and GitHub CI are green for the block's files",
+	"rebase:accept-landed": "move an export-mode block's base when the checkout already holds every landed change",
 }
 
 // apdTimeoutMs is the ask's session timeout (0 = spawn.mjs's default, as the

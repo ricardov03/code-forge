@@ -27,7 +27,8 @@ var (
 )
 
 // autopilotScopeCategory is SCOPE_CATEGORY (src/autopilot/scopes.mjs).
-var autopilotScopeCategory = map[string]string{"waive:warning": "review", "waive:nit": "review", "round:extra": "coding", "model:choose": "coding", "review:substitute": "review"}
+var autopilotScopeCategory = map[string]string{"waive:warning": "review", "waive:nit": "review", "round:extra": "coding", "model:choose": "coding", "review:substitute": "review",
+	"acceptance:amend": "review", "hit:accept": "review", "waive:proof": "review", "rebase:accept-landed": "coding"}
 
 func autopilotJSTrim(s string) string { return strings.TrimFunc(s, autopilotJSSpace) }
 

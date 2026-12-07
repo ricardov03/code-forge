@@ -316,6 +316,17 @@ func runBlockAcceptHit(args []string) int {
 	if !hasRule {
 		what = "hits " + strings.Join(names, ", ")
 	}
+	// B1251: an active grant that allows hit:accept lets a fresh judge accept
+	// a line that only mentions the command; without the scope it refuses.
+	if !blockAskAvailable() {
+		if grantID, ok := ownerVerbGrant(home, run, record, autopilot.AcceptHitScope); ok {
+			hitNames := []string{}
+			for _, s := range selected {
+				hitNames = append(hitNames, s.rule)
+			}
+			return acceptHitUnderGrant(h, home, run, id, record, grantID, transcript, lines, rows, hitNames, reason)
+		}
+	}
 	if code := h.ask(id, fmt.Sprintf("Accept false transcript %s in %s of block %s (run %s)? Only the owner may say yes.", what, transcript, id, run), nil); code >= 0 {
 		return code
 	}
@@ -519,6 +530,11 @@ func runBlockAmendAcceptance(args []string) int {
 		return fmt.Sprintf("Amend acceptance of block %s (run %s) from %d clauses to %d clauses? Only the owner may say yes.", id, run, prepared.oldCount, len(prepared.acceptance))
 	}
 	if !blockAskAvailable() {
+		// B1251: an active grant that allows acceptance:amend may reword
+		// clauses with no terminal; without the scope it refuses as before.
+		if grantID, ok := ownerVerbGrant(home, run, record, autopilot.AmendAcceptanceScope); active && ok {
+			return amendUnderGrant(h, home, run, id, record, grantID, file, reason)
+		}
 		return h.ask(id, "", nil)
 	}
 	if code := before(); code >= 0 {
@@ -532,49 +548,17 @@ func runBlockAmendAcceptance(args []string) int {
 		if a, ok := blockGrantActive(*current, time.Now()); a || !ok {
 			return nil, noGrant
 		}
-		again, err, ok := prepareAmend(*current, id, value)
-		if !ok {
-			return nil, &state.Error{Code: "acceptance-moved", Message: fmt.Sprintf("acceptance changed while confirming block %s; confirm again", id)}
-		}
+		again, err := amendApply(current, id, value, prepared.oldSHA)
 		if err != nil {
 			return nil, err
 		}
-		if again.oldSHA != prepared.oldSHA {
-			return nil, &state.Error{Code: "acceptance-moved", Message: fmt.Sprintf("acceptance changed while confirming block %s; confirm again", id)}
-		}
-		blocks := blockObject(current.Get("blocks"))
-		block := blockObject(blocks.Get(id))
-		block.Set("acceptance", again.acceptance)
-		checks := []any{}
-		for _, c := range again.acceptance {
-			if blockObject(c).Get("kind") == "human_check" {
-				checks = append(checks, blockObject(c).Get("clause"))
-			}
-		}
-		if len(checks) > 0 {
-			block.Set("human_checks", checks)
-		} else {
-			block.Delete("human_checks")
-		}
-		revision, err := blockUUID()
-		if err != nil {
-			return nil, err
-		}
-		block.Set("acceptance_revision", revision)
-		blocks.Set(id, block)
-		current.Set("blocks", blocks)
 		row = ledger.Object{{Key: "event", Value: "block.acceptance_amended"}, {Key: "block", Value: id}, {Key: "old_sha256", Value: prepared.oldSHA}, {Key: "new_sha256", Value: again.newSHA}, {Key: "clauses", Value: float64(len(again.acceptance))}, {Key: "reason", Value: reason}, {Key: "by", Value: "human"}}
 		return []ledger.Object{row}, nil
 	})
 	if err != nil {
 		return h.fail(err)
 	}
-	// resetAcceptanceWatch: only the commit-watch cursor goes.
-	top, err := gitx.RepoTop(blockString(record.Get("workspace")))
-	if err != nil {
-		return h.fail(err)
-	}
-	if err := os.Remove(filepath.Join(top, ".code-forge", "queue", "watch", id+".json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := amendResetWatch(record, id); err != nil {
 		return h.fail(err)
 	}
 	h.say(fmt.Sprintf("block %s acceptance amended (%d clauses; by: human)\n", id, len(prepared.acceptance)))
@@ -582,6 +566,55 @@ func runBlockAmendAcceptance(args []string) int {
 		h.emit(row)
 	}
 	return 0
+}
+
+// amendApply re-prepares value under the run lock, checks the acceptance did
+// not move since oldSHA and stores it with a fresh acceptance_revision.
+func amendApply(current *ledger.Object, id string, value any, oldSHA string) (amendPrepared, error) {
+	again, err, ok := prepareAmend(*current, id, value)
+	if !ok {
+		return amendPrepared{}, &state.Error{Code: "acceptance-moved", Message: fmt.Sprintf("acceptance changed while confirming block %s; confirm again", id)}
+	}
+	if err != nil {
+		return amendPrepared{}, err
+	}
+	if again.oldSHA != oldSHA {
+		return amendPrepared{}, &state.Error{Code: "acceptance-moved", Message: fmt.Sprintf("acceptance changed while confirming block %s; confirm again", id)}
+	}
+	blocks := blockObject(current.Get("blocks"))
+	block := blockObject(blocks.Get(id))
+	block.Set("acceptance", again.acceptance)
+	checks := []any{}
+	for _, c := range again.acceptance {
+		if blockObject(c).Get("kind") == "human_check" {
+			checks = append(checks, blockObject(c).Get("clause"))
+		}
+	}
+	if len(checks) > 0 {
+		block.Set("human_checks", checks)
+	} else {
+		block.Delete("human_checks")
+	}
+	revision, err := blockUUID()
+	if err != nil {
+		return amendPrepared{}, err
+	}
+	block.Set("acceptance_revision", revision)
+	blocks.Set(id, block)
+	current.Set("blocks", blocks)
+	return again, nil
+}
+
+// amendResetWatch is resetAcceptanceWatch: only the commit-watch cursor goes.
+func amendResetWatch(record ledger.Object, id string) error {
+	top, err := gitx.RepoTop(blockString(record.Get("workspace")))
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(top, ".code-forge", "queue", "watch", id+".json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // ---- unwaive / ack-waivers ----

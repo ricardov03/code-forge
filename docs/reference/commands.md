@@ -743,7 +743,7 @@ code-forge autopilot status --run <run> --json
 Exit 0. Output:
 
 ```text
-{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","waive:proof","reviews:skip","limits:change","plan:approve","design:approve","mvp:approve","pr:merge","destructive","…
+{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","reviews:skip","limits:change","plan:approve","design:approve","mvp:approve","pr:merge","destructive","budget:raise","…
 ```
 
 #### Exit codes

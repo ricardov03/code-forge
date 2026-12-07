@@ -78,6 +78,10 @@ scopes, the deny list, the spend per category, and where the log is.
 | `human-pass:deferred` | close a block whose only open items are `human_check` clauses as `closed_deferred_human` (Go engine, B632): every other close gate must pass as for a normal close. The checks stay open in `run human-checks list` (marked deferred) for you; the block may land. One signed `autopilot.decision` row (scope, block, clauses, `waits_for`) and one binnacle line per block with your `run human-checks clear` command. Clearing its last check makes the block `closed`. Never a human pass. `run end` refuses while any of these checks is open, and the binnacle's `Human checks` row names them (B633) |
 | `human-pass:evidence` | pass non-design checks with verified green proof under the frozen `human_check.autopilot.enabled` opt-in. Requires a signed grant, approved files, green gates, no current-grant waivers or transcript hits, and a separate prover by default. |
 | `rebase:accept-identical` | accept a changed owned binary whose bytes equal an approved source; requires non-empty `rebase.approved_binary_sources` in the run snapshot |
+| `acceptance:amend` | reword a block's acceptance with `block amend-acceptance` (B1251): same clauses, same test names, cited evidence and an agreeing judge |
+| `hit:accept` | accept a transcript hit with `block accept-hit` when the judge reads the line as a mention, not an action (B1251) |
+| `waive:proof` | waive a proof finding with `block waive <id> proof` only with a green signed gate, all-green GitHub CI on the commit that holds the block's files, and an agreeing judge (B1251) |
+| `rebase:accept-landed` | move an export-mode block's base to HEAD with `block rebase --accept-landed` when the checkout already holds every landed change to its owned files (B1251) |
 
 **Identical binaries after rebase (B1014).** Before starting a run, opt in with
 `rebase.approved_binary_sources: [design/approved/**, public/images/**]` in the project config.
@@ -127,7 +131,6 @@ The **deny list** is fixed in the code. You cannot allow these, whatever you pas
 | Scope | Never delegated |
 |---|---|
 | `waive:critical` | waive a critical finding |
-| `waive:proof` | waive a proof finding |
 | `reviews:skip` | close a block without its reviews |
 | `limits:change` | change a limit or rule (budgets, thresholds, review caps, escalation, proof, System 1, autopilot itself) |
 | `plan:approve` | approve a plan |
@@ -139,6 +142,45 @@ The **deny list** is fixed in the code. You cannot allow these, whatever you pas
 When one of these comes up while you are away, the work on it waits for you. It shows under
 "Actions only you can take" in the log. Neither the orchestrator nor the delegate relaxes a rule
 or a limit to keep work moving: when a limit blocks work, they stop, record the data and wait.
+
+### Owner verbs used unattended (B1251)
+
+Four owner verbs may run with no terminal, each only under its own scope. Without the scope each
+verb refuses as before. Each one asks a fresh L3 judge with the full packet; a judge that
+disagrees, or that cannot run, records nothing. The grant is checked again after the judge: a
+grant that ended meanwhile records nothing (`autopilot-grant-ended`). Each success writes one
+signed row with `by: autopilot`, `verb`, `grant_id`, `judge_reason` and `evidence`, shows in the
+binnacle under **Owner verbs used**, and is listed by `autopilot digest` so you can revert it.
+
+- **`block amend-acceptance`** (`acceptance:amend`): only a wording change. The clause count and
+  every clause's test names and other fields (such as `kind`) stay the same; removing or renaming
+  a test, changing a field, or adding or removing a clause, is refused with
+  `autopilot-amend-not-wording` before the judge runs. The reason must cite
+  a repo path with `:line` or a clause number (`autopilot-amend-no-evidence`). The row keeps the
+  old acceptance.
+- **`block accept-hit`** (`hit:accept`): the judge reads each named transcript line. `agree` means
+  a mention: one signed `rule_break.accepted` row per hit (`judge_verdict: mention`). `disagree`
+  is an action and is refused (`autopilot-hit-action`); only you may accept it. The gate counts
+  the row only under a grant that allows `hit:accept`.
+- **`block waive <id> proof --file <test>`** (`waive:proof`): needs the block's latest signed gate
+  row to be a green `gate.done` whose test step passed and whose files hold the test at its
+  current content (`waive-proof-no-green-gate`); every GitHub CI run on the commit (a 40-hex id in the reason,
+  else HEAD) completed and green (`waive-proof-ci-not-green`, `waive-proof-ci-unknown`); and that
+  commit holding the block's owned files exactly as the checkout does
+  (`waive-proof-commit-differs`, checked again after the judge). The `review.waived` row names
+  the commit, its CI runs and the test's `content_hash`. The gate then stops reporting the test
+  as unproven, until the test file changes: a changed file makes the waiver
+  `autopilot_waiver_invalid`.
+- **`block rebase <id> --accept-landed`** on a block without a worktree (export mode;
+  `rebase:accept-landed`): for every owned file a commit since the base changed,
+  `git merge-file -p <checkout> <base> <HEAD>` must be conflict-free and equal the checkout. Then
+  the base moves to HEAD with a signed `block.rebase` row (`export: true`, `accepted_landed`,
+  `old_base`, `new_base`, `by`), and the proof export holds the files siblings landed. Otherwise
+  it is refused with `owned-conflict` and the base stays. You at a terminal need no judge and no
+  scope.
+
+`waive:proof` left the fixed deny list for this: a proof waiver without all of the above still
+never counts.
 
 ## The delegate and its options
 
@@ -202,7 +244,10 @@ At start, in Claude Code with the Claude Docs connector, the orchestrator create
 `<project> autopilot run — <date>` and keeps it current during the whole window:
 
 - **Binnacle** (the summary): the title and byline, then 7 sections: Status at a glance,
-  Decisions, Blocks, Open questions, Actions only you can take, Incidents, Timeline. Each decision
+  Decisions, Blocks, Open questions, Actions only you can take, Incidents, Timeline. When
+  autopilot used an owner verb (B1251), an **Owner verbs used** table follows "Passed by
+  autopilot — please audit": verb, block, file / clause / line, the judge's reason, the evidence
+  and the digest id `autopilot revert` takes. Each decision
   says when, why, and what would reverse it. The timeline is newest first.
 - **Full log**: every autopilot event in time order, newest first. One row per signed ledger row:
   the grant, each question and answer (with confidence and reason), each waiver and its issue
@@ -272,6 +317,10 @@ The digest (Go engine, B635) lists one row per autopilot act you have not ratifi
 | `temp-config` | a `.code-forge.yml` value approved for a while that is still active | the window ends now and the old value comes back |
 | `extend` | moved a grant's end later | nothing: ratify only |
 | `until-done-end` | ended an until-done grant when every planned block closed | nothing: ratify only |
+| `acceptance-amend` | reworded a block's acceptance (B1251) | the old acceptance comes back, with a signed `block.acceptance_amended` row by you |
+| `hit-accept` | accepted a transcript hit as a mention (B1251) | the hit counts at the gate again |
+| `proof-waive` | waived a test's proof on green CI (B1251) | a signed `review.unwaived` row: the test is unproven again |
+| `accept-landed` | moved an export-mode block's base to HEAD (B1251) | the old base comes back, with a signed `block.rebase` row by you |
 
 Each row shows its id, kind, block, time, why, and the exact `ratify` and `revert` commands.
 Ratify and revert are yours only: they ask at a terminal (there is no `--yes`), and they are

@@ -703,6 +703,21 @@ func (g *gate) waiverOfValue(file, id jv, severity, answerSeverity any) (string,
 	if len(named) == 0 || g.in.Unverified {
 		return "", ""
 	}
+	// B1251: a proof waiver counts only as the full signed autopilot row the
+	// block waive verb writes under a grant that allows waive:proof.
+	if strictEq(id, str("proof")) {
+		first := ""
+		for i, w := range named {
+			problem := g.proofWaiverProblem(w)
+			if problem == "" {
+				return "autopilot", ""
+			}
+			if i == 0 {
+				first = problem
+			}
+		}
+		return "", first
+	}
 	if !delegable(severity) {
 		return "", "the latest review records it " + jsString(jv{severity, true}) + "; only the human waives it"
 	}
@@ -766,6 +781,51 @@ func (g *gate) autopilotProblem(w Row) string {
 		return problem
 	}
 	return g.decisionProblem(w, scope, at)
+}
+
+// reverted (B1251) is true when a signed autopilot.revert by the human names
+// row's digest id ("dg-" and the first 12 hex of its mac).
+func (g *gate) reverted(row Row) bool {
+	mac, _ := row["mac"].(string)
+	if len(mac) < 12 {
+		return false
+	}
+	for _, r := range g.runRows {
+		if r["event"] == "autopilot.revert" && r["by"] == "human" && r["digest_id"] == "dg-"+mac[:12] && g.ok(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// proofWaiverProblem (B1251) is "" for a signed autopilot proof waiver that
+// names the green commit, its CI runs, the judge's reason and the waived
+// file's content hash (still the file's current hash), under a grant whose
+// signed row allows waive:proof at the waiver's time.
+func (g *gate) proofWaiverProblem(w Row) string {
+	if !g.ok(w) {
+		return "the waiver has no valid MAC"
+	}
+	sha, _ := w["sha"].(string)
+	runs, _ := w["ci_runs"].([]any)
+	judged, _ := w["judge_reason"].(string)
+	if sha == "" || len(runs) == 0 || jsTrim(judged) == "" {
+		return "proof is never delegated without a green CI commit and a judge"
+	}
+	// The waiver holds only for the bytes CI and the judge saw.
+	file, _ := w["file"].(string)
+	signed, _ := w["content_hash"].(string)
+	if now, known := g.current[file]; !known || signed == "" || now != signed {
+		return "the file changed after the waiver (or the waiver names no content hash)"
+	}
+	at, valid := math.NaN(), false
+	if ts, isString := w["ts"].(string); isString {
+		at, valid = g.date(str(ts))
+	}
+	if !valid {
+		return "the waiver has no time"
+	}
+	return g.grantProblem(prop(w, "grant_id"), "waive:proof", at, "the waiver")
 }
 
 func (g *gate) grantProblem(grantID jv, scope string, at float64, what string) string {
@@ -1184,7 +1244,14 @@ func evaluate(in Input, top, base string) Result {
 		if ts, isString := r["ts"].(string); isString {
 			at, valid = g.date(str(ts))
 		}
-		return valid && g.ok(r) && g.grantProblem(prop(r, "grant_id"), "", at, "the acceptance") == ""
+		// B1251: an accept-hit row (it carries the judge's reason) needs a
+		// grant that allows hit:accept; the owner's autopilot revert of it
+		// (a signed autopilot.revert naming its digest id) ends it.
+		scope := ""
+		if _, judged := r["judge_reason"]; judged {
+			scope = "hit:accept"
+		}
+		return valid && g.ok(r) && g.grantProblem(prop(r, "grant_id"), scope, at, "the acceptance") == "" && !g.reverted(r)
 	})
 	result.Blockers = append(result.Blockers, remaining...)
 	result.Accepted = accepted

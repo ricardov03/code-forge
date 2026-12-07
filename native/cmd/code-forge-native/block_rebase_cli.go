@@ -403,6 +403,11 @@ func rebaseAcceptLanded(home, run, id string, asJSON bool, stdout, stderr io.Wri
 		fmt.Fprintln(stderr, "block rebase: --accept-landed needs a valid block id")
 		return 2
 	}
+	// B1251: an export-mode block (no worktree) accepts landed changes its
+	// checkout already holds; without a terminal only under the scope.
+	if code, handled := rebaseAcceptLandedExport(home, run, id, asJSON, stdout, stderr); handled {
+		return code
+	}
 	result, err := rebase.Run(home, run, id)
 	if err != nil {
 		message := err.Error()

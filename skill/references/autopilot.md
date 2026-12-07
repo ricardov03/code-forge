@@ -6,6 +6,7 @@ Autopilot lets the owner leave for a set time. A delegate (a fresh L2 or L3 sess
 
 1. The owner asks for autopilot and names the window, the delegate level and the scopes. Run `forge autopilot start --run <r> --until <ISO-8601 with offset> --delegate <L2|L3> --allow <scope,…> [--deny <scope,…>] [--budget <category>=<usd>,…] [--stop-at <0..1>]`. The owner confirms it at the prompt. Never pass `--yes` unless the owner said so in chat.
    - When the owner says "until it is done": `--until-done [--deadline <ISO-8601 with offset>] [--blocks <id,…>]` in place of `--until`. The grant ends when every planned block is closed (`--blocks`, else every block opened in the run; give `--blocks` when more waves follow), or at the deadline. `--until` and `--until-done` never go together.
+   - **Owner verbs under a scope (B1251)**: the owner may also grant `acceptance:amend` (`block amend-acceptance`, wording only), `hit:accept` (`block accept-hit`, a mention only), `waive:proof` (`block waive <id> proof`, green signed gate + all-green CI on the commit that holds the block's files) and `rebase:accept-landed` (`block rebase --accept-landed` on an export-mode block whose checkout already holds every landed change). Without a terminal each runs only under its scope, a fresh L3 judge must agree, and one signed row `by: autopilot` names the verb, `grant_id`, `judge_reason` and `evidence`. Each shows in the binnacle's **Owner verbs used** table and in `autopilot digest`, where the owner may revert it. Full rules: `docs/autopilot.md` "Owner verbs used unattended".
    - The owner wants more time: `forge autopilot extend --run <r> --until <time>` (`--deadline <time>` for an until-done grant). Owner-only, like start: it prompts; `--yes` only when the owner said so in chat. It writes one signed `autopilot.extend` row and only moves the end later.
 2. **One doc per run.** First run `forge autopilot status --run <r>`: a link there means the doc exists (a lost session left it) — continue in it, never create a second doc for the same run. No link: create ONE Claude Docs doc titled `<project> autopilot run — <date>` with two tabs, born in one call (the exact steps: `adapters/claude-code.md` §4).
    - **Binnacle** (the main tab): its outline is `forge autopilot binnacle --run <r> --json` — the title and byline, then 7 sections: Status at a glance, Decisions, Blocks, Open questions, Actions only you can take, Incidents, Timeline. One pending block per section.
@@ -59,7 +60,8 @@ Here, a critical waiver means the delegate's `autopilot waive` action; the evide
 - plan approval (`plan.md` §4.1) and design approval;
 - a budget raise (`code.md` §6, `review.md` §7);
 - a threshold edit or any other limit or rule change — only the owner's own `forge autopilot approve` at a terminal (a config shape it cannot edit safely, such as an anchor or a tab, or a change that would leave an invalid config, is refused before the prompt with what to change by hand — B781);
-- a critical waiver, a proof waiver, or closing a block without its reviews;
+- a critical waiver, or closing a block without its reviews;
+- a proof waiver, except `block waive <id> proof` under `waive:proof` with every B1251 condition met (§1); the delegate's `autopilot waive` never waives proof;
 - merges and destructive actions.
 
 When one of these comes up during the window: stop that line of work, add it to Actions only you can take, and wait. The delegate never relaxes a rule or a limit to keep work moving (`rules-core.md` R17).

@@ -167,6 +167,12 @@ func (p *blockPreview) human() int {
 		}
 		return p.reopenHuman()
 	}
+	// B1251: a proof finding under a grant that allows waive:proof.
+	if p.sub == "waive" && len(p.pos) == 2 && p.pos[1] == "proof" {
+		if code, handled := p.proofWaiveUnderGrant(); handled {
+			return code
+		}
+	}
 	suffix := "--yes works only with evidence and agreement from a fresh judge"
 	if p.sub == "waive" {
 		suffix = "--yes works only for a recorded warning or nit finding, with evidence"
