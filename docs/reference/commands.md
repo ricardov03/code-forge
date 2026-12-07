@@ -4800,6 +4800,7 @@ Manage local commit review hooks
 
 ```text
 usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
+       code-forge hook install --pre-push [--force] [--max <seconds>]
        code-forge hook check-changelog
 ```
 
@@ -4825,6 +4826,7 @@ Description:
 
 Usage:
   usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
+         code-forge hook install --pre-push [--force] [--max <seconds>]
          code-forge hook check-changelog
 
 Available commands:
@@ -4901,6 +4903,7 @@ Install staged review before human commits
 
 ```text
 usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
+       code-forge hook install --pre-push [--force] [--max <seconds>]
        code-forge hook check-changelog
 ```
 
@@ -4915,6 +4918,7 @@ Install from the repository checkout; foreign hooks require explicit replacement
 | `--force` | bool | off | Replace a foreign pre-commit hook without chaining or backing it up. |
 | `--max <seconds>` | number | 300 | Review wait in seconds; default 300. Timeout refuses the commit. |
 | `--changelog-only` | bool | off | Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max. |
+| `--pre-push` | bool | off | Install the pre-push push gate (B1237) next to the pre-commit hook, which stays unchanged; --force replaces a foreign pre-push hook; cannot be combined with --changelog-only. |
 
 #### Examples
 
@@ -4930,12 +4934,14 @@ Description:
 
 Usage:
   usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
+         code-forge hook install --pre-push [--force] [--max <seconds>]
          code-forge hook check-changelog
 
 Options:
-  --force           Replace a foreign pre-commit hook
+  --force           Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)
   --max <seconds>   Review wait in seconds (default 300)
   --changelog-only  Install only the changelog check, no staged review
+  --pre-push        Install the push gate (pre-push) instead of the pre-commit hook
   -h, --help        Show this help
 ```
 

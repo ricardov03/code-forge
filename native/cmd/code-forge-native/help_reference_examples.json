@@ -1933,7 +1933,7 @@
         {
           "args": "hook --help",
           "exit": 0,
-          "out": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook check-changelog\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+          "out": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
         }
       ]
     },
@@ -1951,7 +1951,7 @@
         {
           "args": "hook install --help",
           "exit": 0,
-          "out": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook check-changelog\n\nOptions:\n  --force           Replace a foreign pre-commit hook\n  --max <seconds>   Review wait in seconds (default 300)\n  --changelog-only  Install only the changelog check, no staged review\n  -h, --help        Show this help"
+          "out": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nOptions:\n  --force           Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)\n  --max <seconds>   Review wait in seconds (default 300)\n  --changelog-only  Install only the changelog check, no staged review\n  --pre-push        Install the push gate (pre-push) instead of the pre-commit hook\n  -h, --help        Show this help"
         }
       ]
     },

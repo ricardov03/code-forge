@@ -248,6 +248,52 @@ output (B1236). This covers cherry-picks of reviewed block commits, which never
 run the pre-commit hook. Every other commit, including a root or empty
 commit, is listed in the binnacle by its full SHA as `hook.bypassed`.
 
+### Push gate (B1237)
+
+`pre-commit` never runs on `git cherry-pick`, `rebase`, `merge` or `revert`.
+The push gate checks what leaves the machine instead:
+
+```sh
+code-forge hook install --pre-push [--force] [--max <seconds>]
+```
+
+This installs a `pre-push` hook in the same hooks folder, pinned to the same
+binary. The pre-commit hook is not changed; install both to use both. A
+foreign `pre-push` hook is refused unless you pass `--force`, which replaces
+it. `--pre-push` cannot be combined with `--changelog-only`. `--max` is the
+review wait per commit (default 300 seconds).
+
+On `git push`, the hook runs `code-forge hook pre-push <remote> <url>` with
+git's ref lines on stdin. It lists every outgoing commit (from the remote's
+sha, or from every remote-tracking ref for a new branch or a remote sha this
+clone does not have; a delete sends nothing) and checks each one, oldest first, against its first parent:
+
+1. A signed receipt (B1240) that verifies for the commit's parent and tree:
+   accepted, no reviewer call.
+2. Every changed file proven (B1235) or equal to its generator output
+   (B1236): accepted, no reviewer call.
+3. Otherwise the commit is reviewed now with `review --staged` on a
+   throwaway linked worktree whose HEAD is the parent and whose index is the
+   commit's tree. A pass writes the commit's signed receipt, so the next push
+   of that commit makes no call.
+
+A commit that passes none of these refuses the whole push:
+
+```text
+hook pre-push: commit <full sha> file(s) <files>: review did not pass; push refused
+```
+
+A finding, a reviewer timeout (`timeout`), a reviewer that is down, and a
+root commit all refuse the push. A receipt whose MAC does not verify (a
+hand-made or tampered receipt) counts as no receipt: the commit goes on to
+step 2 and, if not every file is proven, step 3, so it is reviewed. A root commit has no parent to review against, so a first push of a new
+history is refused too. Pushes from a guarded block worktree are skipped:
+blocks have their own review gate. A `forge/*` branch name alone does not
+skip the gate.
+A range of fully proven commits makes no reviewer call; the gate's own check
+of 20 such commits measured about 0.7 s (the test bound is 3 s). The hook
+runs `hook pre-push`, an internal command; you do not call it yourself.
+
 ### Skip audit (B1239)
 
 A skipped file (a proof row, a cache hit, a generated-equal file) was judged

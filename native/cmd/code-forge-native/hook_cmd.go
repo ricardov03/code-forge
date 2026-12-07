@@ -10,7 +10,7 @@ import (
 	"github.com/ricardov03/code-forge/native/refguard"
 )
 
-const hookUsage = "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook check-changelog\n"
+const hookUsage = "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog\n"
 const hookTag = "# code-forge staged review (B1077)"
 const hookDefaultMaxSeconds = "300"
 
@@ -19,10 +19,10 @@ func init() {
 	helpCommands = append(helpCommands,
 		helpEntry{name: "hook check-changelog", summary: "Check staged changelog block entries"},
 		helpEntry{name: "hook", summary: "Manage local commit review hooks", namespace: true},
-		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook"}, {"--max <seconds>", "Review wait in seconds (default " + hookDefaultMaxSeconds + ")"}, {"--changelog-only", "Install only the changelog check, no staged review"}}},
+		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)"}, {"--max <seconds>", "Review wait in seconds (default " + hookDefaultMaxSeconds + ")"}, {"--changelog-only", "Install only the changelog check, no staged review"}, {"--pre-push", "Install the push gate (pre-push) instead of the pre-commit hook"}}},
 	)
 	helpRefs["hook"] = helpRef{when: "Set up optional review for commits made outside block worktrees.", related: []string{"hook install", "review"}, examples: []helpRefExample{helpRefEx("none", "hook --help")}}
-	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, defaults: map[string]string{"--max": hookDefaultMaxSeconds}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default " + hookDefaultMaxSeconds + ". Timeout refuses the commit.", "--changelog-only": "Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
+	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, defaults: map[string]string{"--max": hookDefaultMaxSeconds}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default " + hookDefaultMaxSeconds + ". Timeout refuses the commit.", "--changelog-only": "Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max.", "--pre-push": "Install the pre-push push gate (B1237) next to the pre-commit hook, which stays unchanged; --force replaces a foreign pre-push hook; cannot be combined with --changelog-only."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
 	helpRefs["hook check-changelog"] = helpRef{when: "Refuse duplicate block entries in the staged Unreleased changelog before commit, including block worktrees.", related: []string{"hook install"}, examples: []helpRefExample{helpRefEx("none", "hook check-changelog --help")}}
 	ref := helpRefs["review"]
 	if ref.flags == nil {
@@ -111,10 +111,13 @@ func runHookVerb(args []string) int {
 	if args[0] == "check-changelog" {
 		return runHookChangelog(args[1:])
 	}
+	if args[0] == "pre-push" {
+		return runHookPrePush(args[1:])
+	}
 	if args[0] != "install" {
 		return fail(2, strings.TrimSpace(hookUsage))
 	}
-	p, bad := cliParseFlags(args[1:], cliSpec{values: []string{"max"}, booleans: []string{"force", "help", "changelog-only"}})
+	p, bad := cliParseFlags(args[1:], cliSpec{values: []string{"max"}, booleans: []string{"force", "help", "changelog-only", "pre-push"}})
 	if bad != "" {
 		return fail(2, bad)
 	}
@@ -126,6 +129,10 @@ func runHookVerb(args []string) int {
 		return fail(2, "unexpected argument "+reviewQuote(p.positionals[0]))
 	}
 	max := hookDefaultMaxSeconds
+	prePush := p.booleans["pre-push"]
+	if prePush && p.booleans["changelog-only"] {
+		return fail(2, "cannot combine --pre-push with --changelog-only")
+	}
 	if p.booleans["changelog-only"] {
 		if _, ok := p.values["max"]; ok {
 			return fail(2, "cannot combine --changelog-only with --max")
@@ -152,13 +159,17 @@ func runHookVerb(args []string) int {
 	if err != nil {
 		return fail(1, err.Error())
 	}
-	target := filepath.Join(hooks, "pre-commit")
+	name, tag := "pre-commit", hookTag
+	if prePush {
+		name, tag = "pre-push", hookPushTag
+	}
+	target := filepath.Join(hooks, name)
 	old, err := os.ReadFile(target)
 	if err != nil && !os.IsNotExist(err) {
 		return fail(1, err.Error())
 	}
-	if err == nil && !strings.Contains(string(old), hookTag) && !p.booleans["force"] {
-		return fail(1, "foreign pre-commit hook exists; use --force to replace it")
+	if err == nil && !strings.Contains(string(old), tag) && !p.booleans["force"] {
+		return fail(1, "foreign "+name+" hook exists; use --force to replace it")
 	}
 	binary, err := os.Executable()
 	if err != nil {
@@ -169,11 +180,14 @@ func runHookVerb(args []string) int {
 		return fail(1, err.Error())
 	}
 	script := hookScript(binary, max)
+	if prePush {
+		script = hookPushScript(binary, max)
+	}
 	if err = os.MkdirAll(hooks, 0755); err != nil {
 		return fail(1, err.Error())
 	}
 	// Rename replaces a foreign symlink itself instead of following it.
-	tmp, err := os.CreateTemp(hooks, ".code-forge-pre-commit-")
+	tmp, err := os.CreateTemp(hooks, ".code-forge-"+name+"-")
 	if err != nil {
 		return fail(1, err.Error())
 	}
@@ -204,6 +218,10 @@ func runHookVerb(args []string) int {
 		if err = os.WriteFile(checkpoint, []byte(head+"\n"), 0600); err != nil {
 			return fail(1, err.Error())
 		}
+	}
+	if prePush {
+		fmt.Fprintln(safeStdout, "installed pre-push: "+target)
+		return 0
 	}
 	if max == "" {
 		fmt.Fprintln(safeStdout, "installed pre-commit (changelog check only): "+target)
