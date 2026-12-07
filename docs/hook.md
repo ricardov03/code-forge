@@ -347,3 +347,41 @@ printf '%s\nmac %s\n' "$body" "$mac" > "$dir/proof-skip"
 
 An `on` state that misses an escape, or a later escape, turns all skips off
 again.
+
+### Deferred review in linked worktrees (B1238)
+
+In a linked worktree (`git rev-parse --git-dir` differs from
+`--git-common-dir`; no other signal is used) the pre-commit hook does not
+wait for the model. It runs the changelog check and the same skips as
+`review --staged` (whole-index cache, generated files, proven files,
+per-file cache). When files remain that a model must review, it starts their
+review in the background and the commit returns at once (about 0.4 s in the
+test; the bound is 1.5 s):
+
+```text
+code-forge pre-commit: linked worktree: review of src/a.txt runs in the background (log <git common dir>/code-forge-hook/deferred/<hash>.log); the push gate waits for it
+```
+
+The background review is `review --staged` on a snapshot of the commit's
+parent and index tree. Its log and state live in
+`<git common dir>/code-forge-hook/deferred/`. A pass writes the commit's
+signed receipt (B1240), so the push gate accepts the commit with no further
+call. A commit whose files are all skipped, any setup doubt, or a background
+review that cannot start falls back to the blocking review, as before.
+
+The push gate (B1237) waits for an unfinished background review of an
+outgoing commit, up to the pre-push hook's `--max` for the whole push:
+
+- a pass lets the commit go;
+- a finding refuses the push and prints the review's output (file and
+  finding);
+- a timeout refuses the push (`timeout waiting for the background review`);
+  the review keeps running, and a later push uses its result;
+- a background review that died refuses the push (`background review
+  died`); the next push reviews the commit itself.
+
+The main checkout never defers: a commit there waits for its review as
+before. Hooks installed before B1238 run `review --staged` directly; run
+`code-forge hook install` again to get the deferred review. The hook runs
+`hook pre-commit` and `hook deferred-review`, internal commands; you do not
+call them yourself.

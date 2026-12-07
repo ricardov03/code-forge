@@ -64,7 +64,8 @@ marker=$(git rev-parse --git-path code-forge-guard.conf) || exit 1
 branch=$(git symbolic-ref --quiet --short HEAD) || branch=
 case "$branch" in forge/*) exit 0 ;; esac
 unset CODE_FORGE_RUN_ID
-exec "$cf" review --staged --max ` + max + "\n"
+# B1238: a linked worktree defers the model review to the background.
+exec "$cf" hook pre-commit --max ` + max + "\n"
 }
 func hookGitPath(root string, args ...string) (string, error) {
 	out, err := gitx.Run(root, append([]string{"rev-parse"}, args...)...)
@@ -113,6 +114,12 @@ func runHookVerb(args []string) int {
 	}
 	if args[0] == "pre-push" {
 		return runHookPrePush(args[1:])
+	}
+	if args[0] == "pre-commit" {
+		return runHookPreCommit(args[1:]) // B1238
+	}
+	if args[0] == "deferred-review" {
+		return runHookDeferredReview(args[1:]) // B1238
 	}
 	if args[0] != "install" {
 		return fail(2, strings.TrimSpace(hookUsage))

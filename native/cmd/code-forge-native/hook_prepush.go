@@ -231,9 +231,23 @@ func runHookPrePush(args []string) int {
 			return fail(1, "commit "+c.sha+" is a root commit (no parent to review it against; a first push of this history); push refused")
 		}
 		if hookReceiptValid(root, c.parent, c.tree) || hookCommitProven(root, c.parent, c.sha, c.tree) {
+			hookDeferredClear(root, c.parent, c.tree) // B1238: a finished background review
 			continue
 		}
 		files := hookPushPending(root, c)
+		// B1238: a linked worktree's pre-commit started this commit's review
+		// in the background; wait for it within --max. Fail closed.
+		if found, out, err := hookDeferredWait(root, c, start.Add(time.Duration(max)*time.Second)); found {
+			if err == nil && !hookReceiptValid(root, c.parent, c.tree) {
+				err = fmt.Errorf("background review passed but left no valid signed receipt")
+			}
+			if err != nil {
+				fmt.Fprint(safeStderr, out)
+				return fail(1, "commit "+c.sha+" file(s) "+strings.Join(files, ", ")+": "+err.Error()+"; push refused")
+			}
+			reviewed++
+			continue
+		}
 		fmt.Fprintln(safeStderr, "hook pre-push: reviewing commit "+c.sha+": "+strings.Join(files, ", "))
 		out, err := hookPushReview(root, c, max)
 		if err != nil {
