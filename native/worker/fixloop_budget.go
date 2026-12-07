@@ -9,6 +9,7 @@ package worker
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -61,10 +62,21 @@ func computeFileSet(cwd, base string) (all []string, ok bool, err error) {
 	if base == "" || strings.HasPrefix(base, "-") {
 		return nil, false, nil
 	}
-	env := scopeEnv()
-	diff, derr := gitx.WithEnv(cwd, env, "diff", "--name-only", "-z", base)
-	status, serr := gitx.WithEnv(cwd, env, "status", "--porcelain", "-z", "--untracked-files=all")
-	if derr != nil || serr != nil {
+	// B1246: an immutable review --staged snapshot lists its changes once
+	// per process; a live working tree runs both reads every time. The two
+	// outputs are joined as "<len(diff)>:" + diff + status, so any byte a
+	// path may hold (\x01 included) splits back exactly.
+	listing, good := review.SnapshotRead(cwd, "fileset\x00"+base, func() (string, bool) {
+		env := scopeEnv()
+		diff, derr := gitx.WithEnv(cwd, env, "diff", "--name-only", "-z", base)
+		status, serr := gitx.WithEnv(cwd, env, "status", "--porcelain", "-z", "--untracked-files=all")
+		return strconv.Itoa(len(diff)) + ":" + diff + status, derr == nil && serr == nil
+	})
+	if !good {
+		return nil, false, nil
+	}
+	diff, status, good := splitListing(listing)
+	if !good {
 		return nil, false, nil
 	}
 	if !utf8.ValidString(diff) || !utf8.ValidString(status) {
@@ -90,6 +102,21 @@ func computeFileSet(cwd, base string) (all []string, ok bool, err error) {
 	}
 	gitx.SortStrings(all)
 	return all, true, nil
+}
+
+// splitListing parses computeFileSet's joined listing back into the diff and
+// status outputs: a decimal byte length of the diff, a colon, the diff, then
+// the status. ok false for a listing that does not hold that shape.
+func splitListing(listing string) (diff, status string, ok bool) {
+	head, rest, found := strings.Cut(listing, ":")
+	if !found {
+		return "", "", false
+	}
+	n, err := strconv.Atoi(head)
+	if err != nil || n < 0 || n > len(rest) {
+		return "", "", false
+	}
+	return rest[:n], rest[n:], true
 }
 
 // BlockBudgetRows is recordBlockBudget without the writes: the rows to write

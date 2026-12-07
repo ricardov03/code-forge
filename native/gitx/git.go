@@ -2,6 +2,7 @@
 package gitx
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -53,11 +54,20 @@ func (e *CommandError) Unwrap() error { return e.Cause }
 var Started func(pid int, argv0 string) func()
 
 func WithEnv(tree string, env []string, args ...string) (string, error) {
+	return WithInput(tree, env, nil, args...)
+}
+
+// WithInput is WithEnv with stdin read from input (B1246: one
+// `cat-file --batch` for many objects); a nil input is WithEnv's.
+func WithInput(tree string, env []string, input []byte, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = tree
 	cmd.Env = childreg.ChildEnv(env)
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Start()

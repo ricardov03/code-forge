@@ -19,6 +19,7 @@ import (
 	"github.com/ricardov03/code-forge/native/childreg"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
@@ -34,6 +35,11 @@ func writeBlob(contentRoot, text string) any {
 	abs, err := filepath.Abs(contentRoot)
 	if err != nil {
 		return nil
+	}
+	// B1246: in a staged snapshot the reviewed bytes are the staged blob,
+	// already stored; git would only find it and freshen it
+	if id, ok := review.KnownLooseBlob(contentRoot, text); ok {
+		return id
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), blobTimeout)
 	defer cancel()

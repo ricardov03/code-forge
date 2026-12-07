@@ -1204,3 +1204,36 @@ reports, and closing all blocks preserves the grant until the final release.
 normal-level phase 2 block plan, preserving ids and dependencies, queues full
 L2 hardening debt reviews and holds single/batch phase 2 land for signed
 exact-snapshot approvals. Promotion and queue retries are idempotent.
+
+## Shared staged-review git reads (B1246)
+
+A staged review (`review --staged`) used to repeat the same git reads once per
+file or once per ticket. The Go engine now reads them once per process
+(`native/review/gitmemo_shared.go`), with byte-identical results:
+
+- **Object reads.** A tree folder listing (`ls-tree <full sha> -- <dir>/`), a
+  blob by object id (`cat-file`, or one `cat-file --batch` for many blobs), a
+  full commit id's check (`rev-parse --verify <sha>^{commit}`) and a root's
+  common git dir are stored per repository root and object id. An object id
+  names fixed bytes, so a stored read cannot go stale. A ref name (`HEAD`, a
+  branch) is never stored. A repository with replace refs or a reftable store
+  is never shared.
+- **The staged snapshot's change listing.** `status --porcelain` and
+  `diff --name-only` are shared only inside the immutable snapshot that
+  `review --staged` builds (`clone --shared` and `read-tree -u` in a
+  `code-forge-staged-*/repo` folder under the temp folder). They are keyed by
+  the snapshot's path, its git dir and its `HEAD`. A live working tree (a
+  block review) runs both reads for every ticket, so an unstaged edit or a new
+  untracked file made between two tickets is always seen.
+- **Review-state blobs.** In the staged snapshot, a reviewed file's blob is
+  already stored, so the engine computes its id, finds the loose object and
+  refreshes its time, as git does, instead of running `hash-object -w`.
+  Otherwise it runs git.
+
+Tickets that start at the same moment wait for the first read of a key and
+then use its result. Only successful reads are stored, and the store starts
+over above 64 MB. Set `CODE_FORGE_GIT_SHARE=off` to turn sharing off.
+
+The 50-file sample (`TestB1233BatchQueue50Files`) dropped from 1104 git calls
+to about 410, around 8 per file. What remains per file belongs to the packet
+build and the per-ticket `review-file --wait` children.

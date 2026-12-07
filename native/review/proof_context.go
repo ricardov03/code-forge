@@ -75,6 +75,13 @@ func TreeBlob(root, treeish, rel string) ([]byte, bool) {
 		return nil, false
 	}
 	rel = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(rel)), "./")
+	// B1246: a full object id is read from its folder's shared listing
+	if e, found, shared := sharedTreeEntry(root, treeish, rel); shared {
+		if !found || !regularBlob(e) {
+			return nil, false
+		}
+		return BlobBytes(root, e.OID)
+	}
 	env := append(gitx.ChildEnv(), "GIT_LITERAL_PATHSPECS=1")
 	out, err := gitx.WithEnv(root, env, "ls-tree", "-z", "--full-tree", treeish, "--", rel)
 	if err != nil {
@@ -180,7 +187,7 @@ func BlockProofContext(root, base, file string) (string, error) {
 	if strings.HasPrefix(base, "-") {
 		return "", fmt.Errorf("bad block base %q", base)
 	}
-	sha, err := gitx.Run(root, "rev-parse", "--verify", "-q", base+"^{commit}")
+	sha, err := verifyCommit(root, base) // B1246: shared for a full commit id
 	if err != nil {
 		return "", err
 	}
@@ -199,7 +206,7 @@ func BlockProofContext(root, base, file string) (string, error) {
 // MainCheckout is the main working tree of root's repository (root itself
 // for the main checkout, or when git cannot say).
 func MainCheckout(root string) string {
-	common, err := gitx.Run(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := commonDir(root) // B1246: shared per root
 	if err != nil {
 		return root
 	}

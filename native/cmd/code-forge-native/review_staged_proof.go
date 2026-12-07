@@ -96,6 +96,10 @@ func stagedProven(root, head, tree string, cfg map[string]any, fields reviewcach
 		return key
 	}
 	rules := stagedContextHash(root, head, cfg)
+	// B1246: one listing per folder and one cat-file --batch for the staged
+	// bytes and their HEAD parents, instead of two ls-tree and a cat-file
+	// per file
+	review.PrefetchTreeBlobs(root, []string{tree, head}, files)
 	pending := []string{}
 	skips := []stagedProofSkip{}
 	for _, file := range files {

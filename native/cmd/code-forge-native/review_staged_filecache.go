@@ -20,6 +20,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/reviewcache"
 	"github.com/ricardov03/code-forge/native/sign"
 )
@@ -51,18 +52,23 @@ func stagedFileCacheSkip(root, head, tree string, cfg map[string]any, p cliParse
 	rules := config.Hash([]string{"staged-file-v1", stagedContextHash(root, head, cfg)})
 	before, staged := stagedFileEntries(root, head, files), stagedFileEntries(root, tree, files)
 	left := []string{}
+	oids := []string{}
+	for _, file := range files {
+		oids = append(oids, staged[file].oid)
+	}
+	review.PrefetchBlobs(root, oids) // B1246: one cat-file --batch for the blobs not read yet
 	for _, file := range files {
 		now, ok := staged[file]
 		if !ok || now.kind != "blob" || (now.mode != "100644" && now.mode != "100755" && now.mode != "120000") {
 			left = append(left, file) // a deletion, submodule or unreadable entry is always reviewed
 			continue
 		}
-		data, err := gitx.Run(root, "cat-file", "blob", now.oid)
-		if err != nil {
+		data, ok := review.BlobBytes(root, now.oid) // B1246: shared by object id
+		if !ok {
 			left = append(left, file)
 			continue
 		}
-		sum := sha256.Sum256([]byte(data))
+		sum := sha256.Sum256(data)
 		parent := before[file]
 		f := reviewcache.Fields{
 			Content:    hex.EncodeToString(sum[:]),
