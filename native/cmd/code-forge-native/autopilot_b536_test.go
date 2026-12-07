@@ -241,20 +241,21 @@ func TestB536AskDelegateSessionMatchesNode(t *testing.T) {
 				}
 			}
 			// B844/B847 intentionally expanded the delegate's fixed deny list
-			// with MVP approval and scope drops. Keep the historical Node
-			// fixtures intact, but assert the exact current prompt costs.
+			// with MVP approval and scope drops; B1251 took waive:proof off it,
+			// so the prompt is shorter. Keep the historical Node fixtures
+			// intact, but assert the exact current prompt costs.
 			want := b536Data(t, "ask-"+tc.name+".txt")
 			switch tc.name {
 			case "ok", "json":
-				want = strings.NewReplacer(`"tokens_in":360,`, `"tokens_in":383,`, `"usd":0.006,`, `"usd":0.0063,`).Replace(want)
+				want = strings.NewReplacer(`"tokens_in":360,`, `"tokens_in":374,`, `"usd":0.006,`, `"usd":0.0062,`).Replace(want)
 			case "fail":
-				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":374,`, `"usd":0.0052,`, `"usd":0.0056,`).Replace(want)
+				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":365,`, `"usd":0.0052,`, `"usd":0.0055,`).Replace(want)
 			case "bad":
-				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":374,`, `"usd":0.0056,`, `"usd":0.006,`).Replace(want)
+				want = strings.NewReplacer(`"tokens_in":350,`, `"tokens_in":365,`, `"usd":0.0056,`, `"usd":0.0058,`).Replace(want)
 			case "notopt":
-				want = strings.NewReplacer(`"tokens_in":354,`, `"tokens_in":377,`, `"usd":0.0059,`, `"usd":0.0063,`).Replace(want)
+				want = strings.NewReplacer(`"tokens_in":354,`, `"tokens_in":368,`, `"usd":0.0059,`, `"usd":0.0061,`).Replace(want)
 			case "budget":
-				want = strings.ReplaceAll(want, `"estimate_usd":0.967,`, `"estimate_usd":0.9673,`)
+				want = strings.ReplaceAll(want, `"estimate_usd":0.967,`, `"estimate_usd":0.9672,`)
 			}
 			if got := b536Ask(t, f, tc.mode, tc.args...); got != want {
 				t.Fatalf("got:\n%s\nwant (Node):\n%s", got, want)
