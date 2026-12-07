@@ -47,6 +47,15 @@ func stagedReceipt(root, head, tree string, proven ...string) error {
 	}
 	return os.WriteFile(filepath.Join(dir, config.Hash([]string{head, tree})), []byte(strings.Join(append([]string{"reviewed"}, proven...), "\n")+"\n"), 0600) // B1235: one line per proven skip
 }
+
+// stagedSignedReceipt writes the signed receipt (B1240) that the run start
+// audit trusts. A failure is a note: the review passed, and the audit lists a
+// commit without a signed receipt.
+func stagedSignedReceipt(root, head, tree string, via map[string]string, fallback string) {
+	if err := hookReceiptWrite(root, head, tree, via, fallback); err != nil {
+		fmt.Fprintln(safeStderr, "review --staged: note: signed receipt not written: "+err.Error())
+	}
+}
 func stagedCacheFields(root, head, tree string, cfg map[string]any, p cliParsed) (reviewcache.Fields, error) {
 	lens, err := review.ProofLensHash() // B1235: one lens hash with the block review's approval context
 	if err != nil {
@@ -268,6 +277,7 @@ func runReviewStaged(p cliParsed) int {
 		if err := stagedReceipt(root, head, tree); err != nil {
 			return fail(1, err.Error())
 		}
+		stagedSignedReceipt(root, head, tree, nil, "reviewed") // B1240
 		if p.booleans["json"] {
 			fmt.Fprintln(safeStdout, `{"ok":true,"staged":true,"nothing_to_review":true}`)
 		} else {
@@ -325,6 +335,7 @@ func runReviewStaged(p cliParsed) int {
 			if err = stagedReceipt(root, head, tree); err != nil {
 				return fail(1, err.Error())
 			}
+			stagedSignedReceipt(root, head, tree, nil, "cache") // B1240: the whole index passed before
 			emit(true)
 			return 0
 		}
@@ -391,9 +402,12 @@ func runReviewStaged(p cliParsed) int {
 			files = append(files, file)
 		}
 	}
+	listed := files
 	if files, err = stagedGenerated(root, tree, cfg, files, max); err != nil { // B1236: generator check
 		return fail(1, err.Error())
 	}
+	via := map[string]string{} // B1240: how each skipped file passed, for the signed receipt
+	stagedViaDropped(via, listed, files, "generated")
 	// Like ordinary discovered review, runtime config/state are never reviewed.
 	// Their staged bytes still participate in the cache identity (the index tree).
 	if files, proven, err = stagedProven(root, head, tree, cfg, fields, files); err != nil { // B1235: signed proof for these bytes in this review context
@@ -401,11 +415,17 @@ func runReviewStaged(p cliParsed) int {
 		return fail(1, "commit refused")
 	}
 	// B1234: drop files whose per-file pass is cached in the git common dir.
+	for file, how := range hookReceiptVia(proven) {
+		via[file] = how
+	}
+	listed = files
 	fileCache, files := stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, files)
+	stagedViaDropped(via, listed, files, "cache")
 	if len(files) == 0 {
 		if err := stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {
 			return fail(1, err.Error())
 		}
+		stagedSignedReceipt(root, head, tree, via, "reviewed")
 		emit(fileCache.hits > 0)
 		return 0
 	}
@@ -480,6 +500,20 @@ func runReviewStaged(p cliParsed) int {
 	if err = stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {
 		return fail(1, err.Error())
 	}
+	stagedSignedReceipt(root, head, tree, via, "reviewed")
 	emit(false)
 	return 0
+}
+
+// stagedViaDropped names how the files in before but not in after passed.
+func stagedViaDropped(via map[string]string, before, after []string, how string) {
+	kept := map[string]bool{}
+	for _, file := range after {
+		kept[file] = true
+	}
+	for _, file := range before {
+		if !kept[file] {
+			via[file] = how
+		}
+	}
 }

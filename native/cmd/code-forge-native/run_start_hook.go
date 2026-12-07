@@ -12,12 +12,16 @@ import (
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/refguard"
+	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
-// hookRunStartAudit is called only after run creation succeeds. Receipts are
-// local evidence that this parent/index pair passed review; git does not record
-// whether --no-verify was used, so report missing receipts without guessing.
+// hookRunStartAudit is called only after run creation succeeds. Signed
+// receipts (B1240) are local evidence that this parent/index pair passed
+// review; git does not record whether --no-verify was used, so report missing
+// receipts without guessing. A commit without one whose every changed file is
+// proven (a cherry-pick of a reviewed block, B1235) or generated (B1236) is
+// accepted; every other commit is listed by its full sha.
 func hookRunStartAudit(home, runID, root string, o *runOut) {
 	dir, err := hookAuditDir(root)
 	if err != nil {
@@ -71,11 +75,9 @@ func hookRunStartAudit(home, runID, root string, o *runOut) {
 			if len(fields) > 1 {
 				parent = fields[1]
 			}
-			receipt := filepath.Join(dir, "passed", config.Hash([]string{parent, strings.TrimSpace(tree)}))
-			if _, e = os.Stat(receipt); os.IsNotExist(e) {
+			// B1240: only a signed receipt counts; else every changed file must be proven.
+			if tree = strings.TrimSpace(tree); !hookReceiptValid(root, parent, tree) && !hookCommitProven(root, parent, sha, tree) {
 				missing = append(missing, sha)
-			} else if e != nil {
-				return e
 			}
 		}
 		if len(missing) > 0 {
@@ -156,4 +158,36 @@ func hookBlockCommits(root string) (map[string]bool, error) {
 		}
 	}
 	return commits, nil
+}
+
+// hookCommitProven is true when every file commit changes against parent is a
+// generated file equal to its generator output (B1236) or holds a signed
+// approval for its bytes in this review context (B1235), judged by parent's
+// config, rules and lenses with no intent or acceptance, as the block review
+// writes it. A root commit, an empty change or any error proves nothing.
+func hookCommitProven(root, parent, commit, tree string) bool {
+	if parent == "" {
+		return false
+	}
+	out, err := gitx.Run(root, "diff", "--name-only", "-z", "--no-renames", parent, commit)
+	if err != nil {
+		return false
+	}
+	files := reviewSplitNul(out)
+	if len(files) == 0 {
+		return false
+	}
+	cfg, _, err := review.ProofConfig(root, parent)
+	if err != nil {
+		return false
+	}
+	fields, err := stagedCacheFields(root, parent, tree, cfg, cliParsed{values: map[string]string{}})
+	if err != nil {
+		return false
+	}
+	if files, err = stagedGenerated(root, tree, cfg, files, 60); err != nil {
+		return false
+	}
+	pending, _, err := stagedProven(root, parent, tree, cfg, fields, files)
+	return err == nil && len(pending) == 0
 }

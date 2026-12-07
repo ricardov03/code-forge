@@ -221,3 +221,29 @@ entry that does not read or whose signature does not verify is a miss, never
 a pass. `review.cache: false` in HEAD's config turns this cache off along with
 the whole-commit cache. The same bytes can still be wrong next to different
 files (lesson B999); the CI full suite covers that, not this cache.
+
+### Signed receipts (B1240)
+
+When `review --staged` passes, it writes a signed receipt to
+`<git common dir>/code-forge-hook/receipts/<hash of parent and tree>`. The
+receipt names the parent commit and the staged tree, then one line per file
+the commit changes: `file "<path>" sha256=<hash> via=<how>`. `<how>` is
+`reviewed`, `cache` (the whole-commit or per-file pass cache), `proven
+run=<run> mac=<mac>` (the B1235 ledger row that proved the bytes),
+`generated` (equal to its generator output, B1236) or `config`
+(`.code-forge.yml` and `.code-forge/`, never reviewed). A deleted file shows
+`sha256=deleted`. The last line is `mac <hex>`, an HMAC-SHA256 over the
+lines above it. The key is your own signer, `~/.code-forge/store/hook-receipt.key`
+(mode 600, made on first use), which is never kept in `.git` or the checkout.
+
+At `run start`, the audit trusts only a receipt whose MAC verifies for that
+commit's parent and tree. A hand-made file is ignored: the plain `reviewed`
+file in `code-forge-hook/passed/` (still written, for reading only), a
+receipt with one byte changed, a missing key or a key other users can read
+all count as no receipt. A commit without a valid receipt is still accepted
+when every file it changes against its first parent is proven: a signed
+`review.approved` or `review.answered` ledger row for the same path, sha256
+and review context (B1235), or a generated file equal to its generator
+output (B1236). This covers cherry-picks of reviewed block commits, which never
+run the pre-commit hook. Every other commit, including a root or empty
+commit, is listed in the binnacle by its full SHA as `hook.bypassed`.
