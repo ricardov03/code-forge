@@ -247,3 +247,57 @@ and review context (B1235), or a generated file equal to its generator
 output (B1236). This covers cherry-picks of reviewed block commits, which never
 run the pre-commit hook. Every other commit, including a root or empty
 commit, is listed in the binnacle by its full SHA as `hook.bypassed`.
+
+### Skip audit (B1239)
+
+A skipped file (a proof row, a cache hit, a generated-equal file) was judged
+next to other files or on another base, and the same bytes can be wrong in a
+new mix. So `run start` audits skipped commits after the fact.
+
+- **Selection.** Of the commits since the last audit that have a valid signed
+  receipt (B1240) with at least one skipped file, 1 in 10 is selected,
+  fixed by the commit sha (`sha256("code-forge-hook-audit-v1", sha)`). A
+  commit whose files were all reviewed is never selected.
+- **Audit.** The skipped files of a selected commit get a full review (no
+  cache, no proof row, no generator skip) on a snapshot of that commit's
+  parent and tree, kept in `<git common dir>/code-forge-hook/audit/`. It runs
+  in the background, so `run start` does not wait for it; at most 4 run at
+  once. The next `run start` records each finished audit as a signed
+  `hook.audit` ledger row (`passed`, `escape` or `unavailable`). An audit
+  whose reviewer is down, timed out or stopped is `unavailable`: it stays
+  pending, is never counted as passed, and runs again at the next
+  `run start` for the files it did not judge (files it approved are not
+  reviewed again). The job deletes its own snapshot, so `run start` never
+  waits on that.
+- **Escape.** When the audit finds a problem, code-forge writes a signed
+  `hook.audit.escape` ledger row and a binnacle found entry naming the
+  commit, the file and the finding, plus a signed state
+  `<git common dir>/code-forge-hook/proof-skip` that says `state off`. From
+  then on `review --staged` sends every staged file to the reviewer: all
+  skips are off (the whole-index and per-file caches of B1234, the
+  generated-file skip of B1236 and the proven-file skip of B1235; a hand
+  edit of a generated file is still refused). The escape row keeps skips
+  off even when the state file is deleted, a state file whose MAC does not
+  verify is ignored, and a ledger that cannot be read counts as off.
+  Criticals found by the audit are never waived by it.
+- **Snapshot safety.** Context files copied into the audit snapshot never
+  replace a file of the commit and never go through a symlink or a
+  non-folder the commit checked out, so nothing is written outside the
+  snapshot. A commit whose context path leads outside the repository makes
+  the audit's review refuse (`leads outside the repository`): that audit
+  stays pending, never passed.
+
+**Turning skips back on.** After you checked and fixed the escaped file,
+write an `on` state that names every escape, signed with your hook signer
+(`~/.code-forge/store/hook-receipt.key`, never in the repository):
+
+```sh
+dir="$(git rev-parse --git-common-dir)/code-forge-hook"
+key=$(xxd -p -c 64 ~/.code-forge/store/hook-receipt.key)
+body=$(printf 'code-forge proof skip v1\nstate on\n%s' "$(grep '^escape ' "$dir/proof-skip")")
+mac=$(printf '%s\n' "$body" | openssl dgst -sha256 -mac HMAC -macopt hexkey:$key -r | cut -d' ' -f1)
+printf '%s\nmac %s\n' "$body" "$mac" > "$dir/proof-skip"
+```
+
+An `on` state that misses an escape, or a later escape, turns all skips off
+again.

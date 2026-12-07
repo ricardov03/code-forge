@@ -21,7 +21,9 @@ import (
 // review; git does not record whether --no-verify was used, so report missing
 // receipts without guessing. A commit without one whose every changed file is
 // proven (a cherry-pick of a reviewed block, B1235) or generated (B1236) is
-// accepted; every other commit is listed by its full sha.
+// accepted; every other commit is listed by its full sha. B1239: 1 in 10
+// signed receipts with skipped files is queued for a background full review
+// (hook_audit.go).
 func hookRunStartAudit(home, runID, root string, o *runOut) {
 	dir, err := hookAuditDir(root)
 	if err != nil {
@@ -76,7 +78,13 @@ func hookRunStartAudit(home, runID, root string, o *runOut) {
 				parent = fields[1]
 			}
 			// B1240: only a signed receipt counts; else every changed file must be proven.
-			if tree = strings.TrimSpace(tree); !hookReceiptValid(root, parent, tree) && !hookCommitProven(root, parent, sha, tree) {
+			tree = strings.TrimSpace(tree)
+			if skipped, signed := hookAuditReceipt(root, parent, tree); signed {
+				// B1239: 1 in 10 receipts with skipped files gets a full review.
+				if e = hookAuditQueue(dir, sha, parent, tree, skipped); e != nil {
+					return e
+				}
+			} else if !hookCommitProven(root, parent, sha, tree) {
 				missing = append(missing, sha)
 			}
 		}
@@ -106,7 +114,11 @@ func hookRunStartAudit(home, runID, root string, o *runOut) {
 			}
 			o.out(fmt.Sprintf("hook audit: %d commit(s) without review receipts listed in the binnacle\n", len(missing)))
 		}
-		return os.WriteFile(checkpoint, []byte(head+"\n"), 0600)
+		if err = os.WriteFile(checkpoint, []byte(head+"\n"), 0600); err != nil {
+			return err
+		}
+		// B1239: record finished skip audits, start pending ones in the background.
+		return hookAuditRun(home, runID, root, dir, o)
 	}, filelock.Options{})
 	if err != nil {
 		o.err("run start: hook audit failed: " + err.Error() + "\n")

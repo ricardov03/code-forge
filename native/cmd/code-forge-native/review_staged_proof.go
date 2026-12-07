@@ -79,6 +79,9 @@ func stagedProven(root, head, tree string, cfg map[string]any, fields reviewcach
 		}
 		rows = append(rows, row)
 	}
+	if stagedProofSkipOff(root, rows) {
+		return files, nil, nil // B1239: an audit escape turned the skip off
+	}
 	keys := map[string][]byte{}
 	keyOf := func(run string) []byte {
 		if key, seen := keys[run]; seen {
@@ -227,4 +230,46 @@ func stagedProofNote(skips []stagedProofSkip) string {
 		names = append(names, s.File)
 	}
 	return fmt.Sprintf("proven files skipped (%d, signed ledger rows): %s", len(skips), strings.Join(names, ", "))
+}
+
+// stagedProofSkipOff is the B1239 switch. Skips are on until an audit
+// escape: then a hook.audit.escape row in the project's ledger keeps them off
+// until a state signed with the user's hook signer says "on" and names every
+// escape. A signed "off" state is off. A missing, hand-written or bad-MAC
+// state counts only as "no state": it never turns skips back on.
+func stagedProofSkipOff(root string, rows []map[string]any) bool {
+	escapes := hookProofSkipEscapes(rows)
+	state, named := hookProofSkipState(root)
+	switch state {
+	case "off":
+		return true
+	case "on":
+		for _, id := range escapes {
+			if !named[id] {
+				return true
+			}
+		}
+		return false
+	}
+	return len(escapes) > 0
+}
+
+// stagedSkipsOff is the B1239 switch for every staged skip (whole-index and
+// per-file cache, generator, proven file), read before the first one. A
+// ledger that cannot be read counts as off: no skip without the check
+// (stagedProven then refuses the commit).
+func stagedSkipsOff(root string, cfg map[string]any) bool {
+	rows := []map[string]any{}
+	if home := os.Getenv("HOME"); home != "" && filepath.IsAbs(home) {
+		raw, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), session.SlugFor(cfg, config.ProjectRootFor(root)))
+		if err != nil {
+			return true
+		}
+		for _, r := range raw {
+			if row, ok := r.(map[string]any); ok {
+				rows = append(rows, row)
+			}
+		}
+	}
+	return stagedProofSkipOff(root, rows)
 }

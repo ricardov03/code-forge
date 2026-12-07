@@ -313,6 +313,12 @@ func runReviewStaged(p cliParsed) int {
 	if r, ok := cfg["review"].(map[string]any); ok {
 		cacheEnabled = r["cache"] != false
 	}
+	// B1239: after a skip audit escape every staged file is reviewed: no
+	// whole-index or per-file cache, no generator or proven-file skip.
+	skipsOff := stagedSkipsOff(root, cfg)
+	if skipsOff {
+		cacheEnabled = false
+	}
 	var proven []stagedProofSkip // B1235: files skipped by a signed ledger proof
 	emit := func(cached bool) {
 		if p.booleans["json"] {
@@ -405,6 +411,9 @@ func runReviewStaged(p cliParsed) int {
 	listed := files
 	if files, err = stagedGenerated(root, tree, cfg, files, max); err != nil { // B1236: generator check
 		return fail(1, err.Error())
+	}
+	if skipsOff {
+		files = listed // B1239: a hand edit is still refused, an equal file is reviewed
 	}
 	via := map[string]string{} // B1240: how each skipped file passed, for the signed receipt
 	stagedViaDropped(via, listed, files, "generated")
