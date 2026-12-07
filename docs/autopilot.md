@@ -173,7 +173,12 @@ binnacle under **Owner verbs used**, and is listed by `autopilot digest` so you 
   `autopilot_waiver_invalid`.
 - **`block rebase <id> --accept-landed`** on a block without a worktree (export mode;
   `rebase:accept-landed`): for every owned file a commit since the base changed,
-  `git merge-file -p <checkout> <base> <HEAD>` must be conflict-free and equal the checkout. Then
+  `git merge-file -p <checkout> <base> <HEAD>` must be conflict-free and equal the checkout. A
+  shared file (`CHANGELOG.md` in any folder, or a Markdown file another block of the same run also
+  owns) is checked by line set instead, so sibling blocks' adjacent inserts pass (B1254): blank
+  lines aside, every line HEAD has more of than the base, the checkout holds at least HEAD's count
+  of, and every line HEAD has fewer of, the checkout holds at most HEAD's count of. Code and every
+  other file keep the strict merge-file check. Then
   the base moves to HEAD with a signed `block.rebase` row (`export: true`, `accepted_landed`,
   `old_base`, `new_base`, `by`), and the proof export holds the files siblings landed. Otherwise
   it is refused with `owned-conflict` and the base stays. You at a terminal need no judge and no
