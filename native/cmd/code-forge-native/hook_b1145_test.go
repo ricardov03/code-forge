@@ -23,8 +23,10 @@ func TestB1145HookTimeoutDefault(t *testing.T) {
 	}
 	f := b1077Setup(t)
 	f.cf(t, "hook", "install")
+	// B1238: the installed hook runs the staged review through
+	// `hook pre-commit --max <s>`, so the reference default must reach it there.
 	script, err := os.ReadFile(filepath.Join(f.repo, ".git", "hooks", "pre-commit"))
-	if err != nil || !strings.Contains(string(script), " review --staged --max "+timeout.Default+"\n") {
+	if err != nil || !strings.Contains(string(script), " hook pre-commit --max "+timeout.Default+"\n") {
 		t.Fatalf("installed hook disagrees with reference: %s (%v)", script, err)
 	}
 }

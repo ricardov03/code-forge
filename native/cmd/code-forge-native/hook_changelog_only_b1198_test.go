@@ -33,10 +33,11 @@ func TestB1198HookChangelogOnly(t *testing.T) {
 	if code, text := f.git(t, f.repo, "commit", "-qm", "dup"); code == 0 || !strings.Contains(text, "duplicate block B7") {
 		t.Fatalf("changelog-only hook let a duplicate through: %d %s", code, text)
 	}
-	// A plain reinstall turns the staged review back on.
+	// A plain reinstall turns the staged review back on; since B1238 the hook
+	// runs it through `hook pre-commit` (the changelog-only hook does not).
 	f.cf(t, "hook", "install")
 	script, err := os.ReadFile(filepath.Join(f.repo, ".git", "hooks", "pre-commit"))
-	if err != nil || !strings.Contains(string(script), "review --staged") {
+	if err != nil || !strings.Contains(string(script), "hook pre-commit") {
 		t.Fatalf("reinstall without --changelog-only: %s %v", script, err)
 	}
 }
