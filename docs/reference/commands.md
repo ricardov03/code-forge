@@ -743,7 +743,7 @@ code-forge autopilot status --run <run> --json
 Exit 0. Output:
 
 ```text
-{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","reviews:skip","limits:change","plan:approve","design:approve","mvp:approve","pr:merge","destructive","budget:raise","…
+{"run":"<run>","state":"active","grant_id":"ap-<id>","delegate":"L2","until":"2026-01-01T00:00:00Z","time_left_s":3599,"scopes":["waive:nit"],"deny":[],"fixed_deny":["waive:critical","reviews:skip","limits:change","plan:approve","design:approve","mvp:approve","pr:merge","destructive","budget:raise",…
 ```
 
 #### Exit codes
@@ -3161,17 +3161,18 @@ Exit 0. Output:
 +++ <repo>/.code-forge.yml (fixed)
 @@ -18,0 +19,1 @@
 +  machine_parallel: 4
-@@ -38,0 +40,3 @@
+@@ -38,0 +40,5 @@
 +mvp:
 +  report_hours: 4
 +  at_risk_factor: 1.2
++runtime:
++  max_procs: 0
 would fix mvp-report_hours (add MVP soft-clock default)
   MVP clock uses mvp.report_hours
 would fix mvp-at_risk_factor (add MVP soft-clock default)
   MVP clock uses mvp.at_risk_factor
 would fix review-machine-parallel (add default review.machine_parallel)
-  use the same review.machine_parallel in all workers sharing HOME
-dry run: nothing was written
+…
 ```
 
 #### Exit codes
