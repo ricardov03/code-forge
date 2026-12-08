@@ -119,6 +119,7 @@ var helpRefFlagMeanings = map[string]string{
 	"--push":                    "Push main after the merge.",
 	"--question":                "Question text or id.",
 	"--quick":                   "Run only the fast checks.",
+	"--reap":                    "Stop proven dead-owner code-forge workers and remove stale test/staged directories; asks y/N unless --yes.",
 	"--reason":                  "Why; written to the ledger.",
 	"--reattach":                "Attach a new worker to a run whose worker stopped.",
 	"--rebase-check":            "Check whether reviews still hold after a rebase.",
@@ -504,7 +505,7 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("none", "docs path"), helpRefEx("none", "docs path --json")},
 	},
 	"doctor": {
-		when:     "After setup or when something fails: check config, links, keys and tools.",
+		when:     "After setup or when something fails: check config, links, keys, tools and leftover workers/directories. Use --reap to stop only dead-owner code-forge workers and remove stale test/staged directories; --yes confirms without a terminal.",
 		related:  []string{"validate", "setup", "keys list"},
 		exits:    map[int]string{1: "At least one check failed."},
 		examples: []helpRefExample{helpRefEx("none", "doctor --quick --json")},

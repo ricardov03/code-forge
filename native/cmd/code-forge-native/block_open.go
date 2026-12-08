@@ -374,6 +374,18 @@ func runBlockOpen(args []string) int {
 	if err != nil {
 		return failure(err)
 	}
+	if os.Getenv(reviewOnlyBlockEnv) == id {
+		if err := state.UpdateRun(home, run, func(rec *ledger.Object) error {
+			blocks := blockObject(rec.Get("blocks"))
+			b := blockObject(blocks.Get(id))
+			b.Set("review_only", true)
+			blocks.Set(id, b)
+			rec.Set("blocks", blocks)
+			return nil
+		}); err != nil {
+			return failure(err)
+		}
+	}
 	if deferExpiry {
 		blockGrantExpiry(home, run, safeStderr)
 	}

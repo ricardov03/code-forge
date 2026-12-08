@@ -29,7 +29,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 )
 
-const doctorUsage = "usage: code-forge doctor [--quick] [--json] [--cwd <dir>]\n"
+const doctorUsage = "usage: code-forge doctor [--quick] [--json] [--cwd <dir>] [--reap] [--yes]\n"
 
 // doctorNow is Date.now(); tests pin it.
 var doctorNow = func() float64 { return float64(time.Now().UnixMilli()) }
@@ -50,7 +50,7 @@ func doctorFlags(args []string) (map[string]any, []string, string) {
 			continue
 		}
 		name, value, inline := strings.Cut(arg[2:], "=")
-		boolean := name == "quick" || name == "json"
+		boolean := name == "quick" || name == "json" || name == "reap" || name == "yes"
 		if !boolean && name != "cwd" {
 			return flags, positionals, "unknown flag " + statusQuote(arg)
 		}
@@ -79,7 +79,7 @@ func doctorFlags(args []string) (map[string]any, []string, string) {
 	return flags, positionals, ""
 }
 
-func prepareDoctor(args []string) (func(stdout, stderr io.Writer) int, handoverReason, bool) {
+func prepareDoctorChecks(args []string) (func(stdout, stderr io.Writer) int, handoverReason, bool) {
 	flags, positionals, message := doctorFlags(args)
 	if message != "" {
 		return func(_, stderr io.Writer) int {

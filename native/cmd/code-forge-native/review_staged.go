@@ -20,6 +20,7 @@ import (
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/reviewcache"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/worker"
 )
 
 // Keep Git's hook-provided index selection for write-tree (partial commits
@@ -353,6 +354,9 @@ func runReviewStaged(p cliParsed) int {
 		return fail(1, err.Error())
 	}
 	defer os.RemoveAll(tmp)
+	if err = worker.MarkTemp(tmp); err != nil {
+		return fail(1, err.Error())
+	}
 	snapshot := filepath.Join(tmp, "repo")
 	if _, err = gitx.Run(root, "clone", "--shared", "--no-checkout", "--quiet", "--", root, snapshot); err != nil {
 		return fail(1, err.Error())

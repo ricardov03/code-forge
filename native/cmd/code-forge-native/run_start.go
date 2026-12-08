@@ -313,10 +313,22 @@ func runWorkerLaunchEnv(env []string) []string {
 	}
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
-		if strings.HasPrefix(kv, "CODE_FORGE_OWNER_PID=") || strings.HasPrefix(kv, "CODE_FORGE_OWNER_START_TIME=") {
+		if strings.HasPrefix(kv, "CODE_FORGE_OWNER_PID=") || strings.HasPrefix(kv, "CODE_FORGE_OWNER_START_TIME=") || strings.HasPrefix(kv, "CODE_FORGE_OWNER_TOKEN=") {
 			continue
 		}
 		out = append(out, kv)
+	}
+	// Only a review-flow launcher (or a fixture using that contract) supplies
+	// this separate pair; ordinary coder workers retain their B736 policy.
+	markers := map[string]string{}
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		markers[k] = v
+	}
+	if markers["CODE_FORGE_REVIEW_OWNER_PID"] != "" {
+		out = append(out, "CODE_FORGE_OWNER_PID="+markers["CODE_FORGE_REVIEW_OWNER_PID"],
+			"CODE_FORGE_OWNER_START_TIME="+markers["CODE_FORGE_REVIEW_OWNER_START_TIME"],
+			"CODE_FORGE_OWNER_TOKEN="+markers["CODE_FORGE_REVIEW_OWNER_TOKEN"])
 	}
 	return out
 }

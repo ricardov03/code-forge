@@ -1103,7 +1103,15 @@ After the last block closes or stops, the worker and its internal serve exit aft
 `worker.idle_exit_minutes` without run activity (default 15; `0` disables). Explicit
 `worker.idle_exit_hours` remains the fallback when minutes is absent. Queued or
 running tickets and new run ledger rows defer exit. Open blocks and unknown block
-states keep the worker alive. A run with no blocks also exits after the idle
+states keep the completed-lane idle policy from exiting. Independently,
+`worker.max_idle_hours` stops a worker after 24 hours without ticket activity,
+even with open blocks (`0` disables this cap). A queued or running ticket
+protects it. Review-started workers retain the owner PID and start identity: when
+that owner dies, they exit after a two-minute grace if every unfinished block is
+explicitly marked `review_only` by the review flow, or there are no blocks. Unknown
+states and ordinary coder blocks defer this owner-death exit. The worker writes a
+signed `worker.exit` reason of `owner-dead` or `max-idle` and stops its internal serve.
+`CODE_FORGE_OWNER_GRACE=1s` shortens the owner grace for isolated fixtures. A run with no blocks also exits after the idle
 interval. While preparing its first block, an external coder can keep it alive
 by touching `<run temp root>/coder.heartbeat` more often than the idle interval.
 The worker uses the file's modification time as run activity; missing or stale
@@ -1113,7 +1121,8 @@ folder's `code-forge/<run>`. No new flag or config key is required. Each idle
 exit writes one signed `worker.idle_exit` row and removes its worker heartbeat;
 `review-file` automatically starts a replacement worker for the next ticket.
 `sweep` uses the same minutes-first timeout resolver and idle deadline; full
-`doctor` retains its legacy hours-based idle classification, and
+`doctor` also lists dead-owner or over-cap workers and stale test/staged directories
+with cleanup commands (see [doctor cleanup](doctor.md)), and
 `status` hints when all open branches are merged so you can end the run.
 
 1. **Tools first.** The project's gates on that file. Red ⇒ `tools_red` back to the coder, no model review.

@@ -34,6 +34,7 @@ import (
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/session"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B553: the `review` run in Go (src/cli/review.mjs runReview from the config
@@ -273,6 +274,16 @@ func rvfChildEnv(args []string) []string {
 		env = out
 	}
 	set("CODE_FORGE_OWNER_PID", strconv.Itoa(os.Getpid()))
+	// This survives run start's ordinary detached-worker owner scrub.
+	if os.Getenv("CODE_FORGE_REVIEW_OWNER_PID") == "" {
+		set("CODE_FORGE_REVIEW_OWNER_PID", strconv.Itoa(os.Getpid()))
+		if token, _ := testslot.ProcessStart(os.Getpid()); token != "" {
+			set("CODE_FORGE_REVIEW_OWNER_TOKEN", token)
+		}
+		if start := filelock.ProcessStartTime(os.Getpid()); start != nil {
+			set("CODE_FORGE_REVIEW_OWNER_START_TIME", *start)
+		}
+	}
 	if start := filelock.ProcessStartTime(os.Getpid()); start != nil {
 		set("CODE_FORGE_OWNER_START_TIME", *start)
 	} else {

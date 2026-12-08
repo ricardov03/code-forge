@@ -364,6 +364,8 @@ code-forge run start --run demo-1
 ```
 
 For brief mode, use the start command in step 5 instead.
+Workers also exit after `worker.max_idle_hours` without ticket activity (default 24 hours; `0` disables), even with open coder blocks. Review-only workers exit after their owner dies and a two-minute grace with no queued/running tickets. Use `doctor` to list leftovers and `doctor --reap --yes` to clean proven dead-owner workers and stale test/staged directories; see [cleanup rules](doctor.md).
+
 After a worker stops (it died, or left after `worker.idle_exit_minutes` (default 15 minutes; explicit hours-only configs keep `worker.idle_exit_hours`)), one command starts its replacement and pins it:
 
 ```sh

@@ -45,8 +45,10 @@ Also new in 1.0.0:
   and refuses duplicate changelog entries.
 - [Project memory](docs/memory.md): lessons are captured from runs and lane merges, shared
   across linked worktrees, and checked with `memory audit`.
-- Workers leave on their own after `worker.idle_exit_minutes`, and Anthropic reviewer fan-out
-  is bounded across workers by `review.machine_parallel`.
+- Workers leave after `worker.idle_exit_minutes` for completed lanes, with a
+  `worker.max_idle_hours` cap (24 hours) even for open blocks and an owner-death grace
+  for review runs. [Doctor cleanup](docs/doctor.md) lists and reaps leftover workers
+  and test/staged directories. Anthropic reviewer fan-out is bounded by `review.machine_parallel`.
 
 No measured MVP benchmark results are published yet; the first real-model run is recorded
 in `bench/results/`.

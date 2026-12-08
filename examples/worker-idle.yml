@@ -1,6 +1,7 @@
 # Completed lanes release their worker and internal serve after fifteen idle minutes.
 worker:
   idle_exit_minutes: 15 # 0 disables; fractional minutes are allowed
+  max_idle_hours: 24 # no ticket activity, even with open blocks; 0 disables
 # Legacy hours-only configurations retain that timeout when minutes is absent:
 # worker:
 #   idle_exit_hours: 0.25

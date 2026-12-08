@@ -421,7 +421,11 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 		_, _, err := bnRefresh(home, a.runID, now)
 		return err
 	}
-	pool.ExpiryCheck = loop.ExpiryCheck
+	lifetime := worker.NewLaneLifetime()
+	pool.ExpiryCheck = func() error {
+		lifetime.Check(loop)
+		return loop.ExpiryCheck()
+	}
 	pool.WatchTick = (&worker.Watch{Runner: runner, HandOff: loop.HandOff}).Tick
 	workerLogFile = wexitLogPath(runner.RepoRoot, pid)
 	if a.once {

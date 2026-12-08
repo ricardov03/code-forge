@@ -1,6 +1,10 @@
 package main
 
 import (
+	"bytes"
+	"github.com/ricardov03/code-forge/native/testslot"
+	"github.com/ricardov03/code-forge/native/worker"
+
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,7 +20,7 @@ const b474Levels = "levels:\n  L0: {model: claude-haiku-4-5-20251001}\n  L1: {mo
 const (
 	b474NoLinks = "WARN links: no harness link recorded (run code-forge init)\n"
 	b474NoKey   = "WARN keys: jev key not resolved; System 1 falls back to rules\n"
-	b474Usage   = "usage: code-forge doctor [--quick] [--json] [--cwd <dir>]\n"
+	b474Usage   = "usage: code-forge doctor [--quick] [--json] [--cwd <dir>] [--reap] [--yes]\n"
 )
 
 // b474Project is a temp HOME + git repo with the file key backend and a
@@ -192,5 +196,71 @@ func TestB474DoctorWithoutHomeHandsOver(t *testing.T) {
 	code, out, errText := runCaptured(t, "doctor", "--quick")
 	if code != 1 || out != "" || !b690aIsRefusal(errText) {
 		t.Fatalf("want the Go refusal, got code=%d stdout=%q stderr=%q", code, out, errText)
+	}
+}
+
+func TestB1265DoctorListsAndReaps(t *testing.T) {
+	bin := b553Binary(t)
+	f := b553Fixture(t, "approve")
+	liveF := b553Fixture(t, "approve")
+	liveF.home = f.home
+	liveBin := b553Binary(t)
+	owner := b1265Owner(t)
+	deadPID := b1265KeptWorker(t, bin, f, owner.Process.Pid, "30s")
+	defer b553Reap(t, f)
+	livePID := b1265KeptWorker(t, liveBin, liveF, os.Getpid(), "30s")
+	defer b553Reap(t, liveF)
+	base := t.TempDir()
+	stale := b1265DeadDir(t, base, owner.Process.Pid)
+	_ = owner.Process.Kill()
+	_ = owner.Wait()
+	t.Setenv("TMPDIR", base)
+	t.Setenv("HOME", f.home)
+	oldScan, oldTTY := doctorLeakScan, doctorReapTTY
+	defer func() { doctorLeakScan = oldScan; doctorReapTTY = oldTTY }()
+	// Include both fixture workers in the scope while never seeing a host worker.
+	doctorLeakScan = func() worker.LeakScan {
+		return worker.LeakScan{Processes: func() []worker.ProcInfo {
+			out := []worker.ProcInfo{}
+			for _, p := range b736Processes(t) {
+				if p.PID == deadPID || p.PID == livePID {
+					out = append(out, p)
+				}
+			}
+			return out
+		}}
+	}
+	doctorReapTTY = func() bool { return false }
+	call := func(args ...string) (int, string, string) {
+		fn, reason, ok := prepareDoctor(args)
+		if !ok || reason != 0 || fn == nil {
+			t.Fatalf("doctor unavailable: %v %v", reason, ok)
+		}
+		var out, err bytes.Buffer
+		code := fn(&out, &err)
+		return code, out.String(), err.String()
+	}
+	code, out, err := call("--reap")
+	if code != 1 || !strings.Contains(out, fmt.Sprint(deadPID)) || !strings.Contains(out, stale) || !strings.Contains(err, "nothing changed") {
+		t.Fatalf("refusal=%d %s %s", code, out, err)
+	}
+	if _, gone := testslot.ProcessStart(deadPID); gone {
+		t.Fatal("nonterminal refusal stopped worker")
+	}
+	if _, e := os.Stat(stale); e != nil {
+		t.Fatal("refusal removed directory")
+	}
+	code, out, err = call("--reap", "--yes")
+	if code != 0 {
+		t.Fatalf("reap=%d %s %s", code, out, err)
+	}
+	if _, gone := testslot.ProcessStart(deadPID); !gone {
+		t.Fatal("dead-owner worker survived reap")
+	}
+	if _, e := os.Stat(stale); !os.IsNotExist(e) {
+		t.Fatalf("stale dir remains: %v", e)
+	}
+	if _, gone := testslot.ProcessStart(livePID); gone {
+		t.Fatal("reap stopped live-owner worker")
 	}
 }

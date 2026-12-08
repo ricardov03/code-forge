@@ -1,6 +1,9 @@
 package main
 
 import (
+	"github.com/ricardov03/code-forge/native/config"
+	"github.com/ricardov03/code-forge/native/ledger"
+
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +28,9 @@ levels:
     model: claude-opus-5-5
   L3:
     model: claude-fable-5-2
+worker:
+  idle_exit_minutes: 15
+  max_idle_hours: 24
 gates:
   # tests
   test: ["sh", "-c", "exit 0"]
@@ -99,7 +105,7 @@ func TestB791ConfigFixDryRunWritesNothing(t *testing.T) {
 	_, repo := smallProject(t, b791Old)
 	file := filepath.Join(repo, ".code-forge.yml")
 	info, _ := os.Stat(file)
-	diff := "--- " + file + "\n+++ " + file + " (fixed)\n@@ -25,1 +24,0 @@\n-    invariants: scripts/inv.sh # old\n"
+	diff := "--- " + file + "\n+++ " + file + " (fixed)\n@@ -28,1 +27,0 @@\n-    invariants: scripts/inv.sh # old\n"
 	checkSmallCases(t, []smallCase{
 		{[]string{"config", "fix", "--dry-run"}, 0, diff + "would fix gates-extra-invariants (" + cfxInvariantsReason + ")\n" + b791Hint + "dry run: nothing was written\n", ""},
 	})
@@ -121,7 +127,7 @@ func TestB791ConfigFixFileAndUsage(t *testing.T) {
 		{[]string{"config", "fix", "--file"}, 2, "", configUsage},
 		{[]string{"config", "fix", "--dry-run", "--dry-run"}, 2, "", configUsage},
 		{[]string{"config", "fix"}, 1, "", "config fix: no config at " + missing + "\n"},
-		{[]string{"config", "fix", "--file", "other.yml", "--dry-run"}, 0, "--- " + other + "\n+++ " + other + " (fixed)\n@@ -25,1 +24,0 @@\n-    invariants: scripts/inv.sh # old\nwould fix gates-extra-invariants (" + cfxInvariantsReason + ")\n" + b791Hint + "dry run: nothing was written\n", ""},
+		{[]string{"config", "fix", "--file", "other.yml", "--dry-run"}, 0, "--- " + other + "\n+++ " + other + " (fixed)\n@@ -28,1 +27,0 @@\n-    invariants: scripts/inv.sh # old\nwould fix gates-extra-invariants (" + cfxInvariantsReason + ")\n" + b791Hint + "dry run: nothing was written\n", ""},
 	})
 	b791Unchanged(t, other, b791Old)
 }
@@ -194,7 +200,7 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 	for name, text := range texts {
 		// Keep this audit focused on its legacy shapes; MVP upgrades have
 		// their own missing-key and preservation checks in B845.
-		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
+		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\nworker:\n  idle_exit_minutes: 15\n  max_idle_hours: 24\n"
 		// B1184: this audit isolates legacy shapes from additive defaults.
 		// The dedicated review-slot tests cover missing and explicit limits.
 		text = strings.Replace(text, "review: {close_wait_s: 3}", "review: {close_wait_s: 3, machine_parallel: 4}", 1)
@@ -258,4 +264,53 @@ func TestB791UpgradeRunsConfigFix(t *testing.T) {
 		{[]string{"upgrade", "--plain"}, 0, base + "config: not changed (" + file + " does not load); check it with: code-forge validate\n", ""},
 	})
 	b791Unchanged(t, file, "gates: [\n")
+}
+
+func TestB1265ConfigFixAddsMaxIdleHours(t *testing.T) {
+	for _, entry := range []string{"absent", "{}", "{max_idle_hours: 0}", "{max_idle_hours: 2.5}"} {
+		text := strings.Replace(b791Fixed, "worker:\n  idle_exit_minutes: 15\n  max_idle_hours: 24\n", "", 1)
+		if entry != "absent" {
+			text += "worker: " + entry + "\n"
+		}
+		got := cfxRun(".code-forge.yml", text)
+		if got.unsafe != "" || got.loadErr != "" {
+			t.Fatalf("fix=%+v", got)
+		}
+		cfg, _, e := config.ParseTextOrdered(got.after, "fixture.yml")
+		if e != nil {
+			t.Fatal(e)
+		}
+		want := float64(24)
+		if entry == "{max_idle_hours: 0}" {
+			want = 0
+		}
+		if entry == "{max_idle_hours: 2.5}" {
+			want = 2.5
+		}
+		w, ok := cfg["worker"].(map[string]any)
+		if !ok {
+			t.Fatalf("config fix omitted worker section for %s", entry)
+		}
+		if value := w["max_idle_hours"]; value != want {
+			t.Fatalf("max_idle_hours=%v want=%v", value, want)
+		}
+		if e := config.ValidateSchema(cfg, ""); e != nil {
+			t.Fatal(e)
+		}
+		if again := cfxRun(".code-forge.yml", got.after); again.after != got.after {
+			t.Fatal("fix not idempotent")
+		}
+	}
+	w, _ := initNewKeys(nil).Get("worker").(ledger.Object)
+	if w.Get("max_idle_hours") != float64(24) {
+		t.Fatalf("init max_idle_hours=%v", w.Get("max_idle_hours"))
+	}
+	negative := strings.Replace(b791Fixed, "worker:\n  idle_exit_minutes: 15\n  max_idle_hours: 24\n", "", 1) + "worker: {max_idle_hours: -1}\n"
+	cfg, _, err := config.ParseTextOrdered(negative, "fixture.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := config.ValidateSchema(cfg, ""); err == nil || !strings.Contains(err.Error(), "max_idle_hours") {
+		t.Fatalf("negative cap validation=%v", err)
+	}
 }

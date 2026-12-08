@@ -1,6 +1,8 @@
 package main
 
 import (
+	"github.com/ricardov03/code-forge/native/worker"
+
 	"bytes"
 	"errors"
 	"os"
@@ -15,8 +17,10 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/diskguard"
+	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/testexec"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B553: `code-forge review` with a file to review runs the whole flow in Go
@@ -69,6 +73,8 @@ review:
 # Temporary review/journey repos must not depend on the host's free disk.
 land:
   min_free_gb: 0
+worker:
+  idle_exit_minutes: 0.1
 `
 
 // b553Binary is the test-built binary placed as a package would hold it
@@ -160,6 +166,11 @@ type b553Side struct {
 func b553Env(f b553Fix, extra ...string) []string {
 	env := []string{"PATH=" + f.bin + ":/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + f.home, "TMPDIR=" + f.tmp, "CODE_FORGE_TMP_ROOT=" + f.tmp,
 		"CODE_FORGE_KEY_BACKEND=file", "CODE_FORGE_KEY_JEV=", procguard.Env + "=" + os.Getenv(procguard.Env)}
+	token, _ := testslot.ProcessStart(os.Getpid())
+	env = append(env, "CODE_FORGE_REVIEW_OWNER_PID="+strconv.Itoa(os.Getpid()), "CODE_FORGE_REVIEW_OWNER_TOKEN="+token, "CODE_FORGE_OWNER_GRACE=1s")
+	if start := filelock.ProcessStartTime(os.Getpid()); start != nil {
+		env = append(env, "CODE_FORGE_REVIEW_OWNER_START_TIME="+*start)
+	}
 	return append(env, extra...)
 }
 
@@ -399,4 +410,34 @@ func b1169LowDiskHookFixture(t *testing.T) b1077Fixture {
 		t.Fatalf("shared hook fixture refused fake 1 GB: %s", refusal)
 	}
 	return f
+}
+
+func TestB1265ReviewFlowSetsOwnerPid(t *testing.T) {
+	bin := b553Binary(t)
+	f := b553Fixture(t, "approve")
+	defer b553Reap(t, f)
+	c := testexec.Command(t, bin, "review", "--files", "src/a.txt", "--max", "30", "--keep-run")
+	c.Dir = f.repo
+	for _, kv := range b553Env(f, "CODE_FORGE_OWNER_GRACE=30s") {
+		if !strings.HasPrefix(kv, "CODE_FORGE_REVIEW_OWNER_") {
+			c.Env = append(c.Env, kv)
+		}
+	}
+	out, err := c.CombinedOutput()
+	if err != nil {
+		t.Fatalf("review=%v %s", err, out)
+	}
+	for _, p := range b736Processes(t) {
+		if strings.HasPrefix(p.Command, bin+" worker ") {
+			env := worker.ReadProcessEnv(p)
+			if env["HOME"] != f.home {
+				continue
+			}
+			if env["CODE_FORGE_OWNER_PID"] != strconv.Itoa(c.Process.Pid) || env["CODE_FORGE_OWNER_START_TIME"] == "" {
+				t.Fatalf("worker owner=%v starter=%d", env, c.Process.Pid)
+			}
+			return
+		}
+	}
+	t.Fatal("worker vanished before reading owner")
 }

@@ -103,7 +103,7 @@ var helpCommands = []helpEntry{
 	{name: "docs sync", summary: "Fetch the docs for the installed version"},
 	{name: "docs path", summary: "Print the path of the best local docs copy"},
 	{name: "doctor", summary: "Check this machine and project are ready",
-		options: []helpOption{{"--quick", "Run the quick checks only"}, helpJSONOption, {"--cwd <dir>", "The project folder"}}},
+		options: []helpOption{{"--quick", "Run the quick checks only"}, helpJSONOption, {"--cwd <dir>", "The project folder"}, {"--reap", "Stop dead-owner workers and remove stale test/staged directories"}, {"--yes", "Confirm --reap without a prompt"}}},
 	{name: "facts", summary: "Build a facts sheet from a brief and the sources"},
 	{name: "design", summary: "Review portable HTML designs and sign owner approvals", namespace: true},
 	{name: "design init", summary: "Create portable designs and populate full-plan scope", options: []helpOption{{"--plan <full-plan>", "Fill scope from every unique page in the full plan"}}},

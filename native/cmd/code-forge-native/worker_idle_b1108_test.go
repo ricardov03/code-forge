@@ -34,7 +34,7 @@ func TestB1108IdleConfigContract(t *testing.T) {
 		}
 	}
 	path := filepath.Join(t.TempDir(), ".code-forge.yml")
-	if err := os.WriteFile(path, []byte(b791Fixed+"\nworker:\n  idle_exit_hours: 0\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(b791Fixed, "worker:\n  idle_exit_minutes: 15\n  max_idle_hours: 24\n", "", 1)+"\nworker:\n  idle_exit_hours: 0\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, err := config.LoadSnapshotFile(path)
@@ -46,11 +46,11 @@ func TestB1108IdleConfigContract(t *testing.T) {
 	}
 	text := "version: 1\nworker: {}\n"
 	fixed := cfxRun(".code-forge.yml", text)
-	if fixed.unsafe != "" || !strings.Contains(fixed.after, "idle_exit_minutes: 15") {
+	if fixed.unsafe != "" || !strings.Contains(fixed.after, "idle_exit_minutes: 15") || !strings.Contains(fixed.after, "max_idle_hours: 24") {
 		t.Fatalf("fix default: %+v", fixed)
 	}
 	for _, entry := range []string{"idle_exit_hours: 0", "idle_exit_hours: 2", "idle_exit_minutes: 0"} {
-		original := "version: 1\nworker:\n  " + entry + " # keep\nmvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
+		original := "version: 1\nworker:\n  " + entry + " # keep\n  max_idle_hours: 24\nmvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
 		got := cfxRun(".code-forge.yml", original)
 		if got.unsafe != "" || got.after != original {
 			t.Fatalf("fix changed explicit policy: %+v", got)

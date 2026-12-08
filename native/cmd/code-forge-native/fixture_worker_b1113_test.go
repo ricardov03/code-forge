@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/testslot"
 	"github.com/ricardov03/code-forge/native/worker"
@@ -21,6 +22,15 @@ import (
 // No run-id-only match: unrelated tests and real runs can reuse names.
 func b1113FixtureWorkers(t *testing.T, home, binary string) {
 	t.Helper()
+	// Workers survive a hard-killed fixture only for the shortened owner grace.
+	t.Setenv("CODE_FORGE_REVIEW_OWNER_PID", strconv.Itoa(os.Getpid()))
+	if token, _ := testslot.ProcessStart(os.Getpid()); token != "" {
+		t.Setenv("CODE_FORGE_REVIEW_OWNER_TOKEN", token)
+	}
+	if start := filelock.ProcessStartTime(os.Getpid()); start != nil {
+		t.Setenv("CODE_FORGE_REVIEW_OWNER_START_TIME", *start)
+	}
+	t.Setenv("CODE_FORGE_OWNER_GRACE", "1s")
 	baseline := map[int]string{}
 	for _, pid := range b1113FixtureProcesses(t, home, binary) {
 		start, _ := testslot.ProcessStart(pid)
@@ -426,4 +436,19 @@ func TestB1113BinaryFixtureCleanup(t *testing.T) {
 		return
 	}
 	b1113AssertStopped(t, cmd, done, 3*time.Second)
+}
+
+
+func TestB1265KilledTestBinaryLeaksNothing(t *testing.T) {
+	bin := b553Binary(t)
+	base := t.TempDir()
+	manifest := filepath.Join(base, "b1265-killed.json")
+	c := b1265StartChild(t, base, "killed", manifest, bin)
+	m := b1265ReadManifest(t, manifest)
+	// Parent-owned fallback survives failed assertions in the killed child.
+	f := b553Fix{home: m["home"], repo: m["repo"]}
+	defer b553Reap(t, f)
+	_ = c.Process.Kill()
+	_ = c.Wait()
+	b1265WaitNoWorkers(t, m["home"], 6*time.Second)
 }

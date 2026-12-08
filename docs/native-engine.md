@@ -1237,3 +1237,9 @@ over above 64 MB. Set `CODE_FORGE_GIT_SHARE=off` to turn sharing off.
 The 50-file sample (`TestB1233BatchQueue50Files`) dropped from 1104 git calls
 to about 410, around 8 per file. What remains per file belongs to the packet
 build and the per-ticket `review-file --wait` children.
+
+Worker lifetime and `doctor --reap` cleanup run in Go. Review-only workers retain
+their owner identity and stop after owner death plus grace; all workers have the
+`worker.max_idle_hours` ticket-inactivity cap. Doctor lists cleanup candidates and
+confirms before reaping dead-owner workers and stale marked directories; see
+[doctor cleanup](doctor.md).
