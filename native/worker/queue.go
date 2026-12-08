@@ -8,6 +8,7 @@ import (
 	"sort"
 	"syscall"
 
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/state"
 )
@@ -44,12 +45,12 @@ func reviewSection(cfg map[string]any) map[string]any {
 	return r
 }
 
-// ParallelTickets is loop.mjs parallelTickets.
+// ParallelTickets clamps the configured ticket pool to the native CPU cap.
 func ParallelTickets(cfg map[string]any) int {
 	if n, ok := intIn(reviewSection(cfg)["parallel_tickets"], 1, MaxParallelTickets); ok {
-		return n
+		return min(n, cpuguard.Limit(cfg))
 	}
-	return DefaultParallelTickets
+	return min(DefaultParallelTickets, cpuguard.Limit(cfg))
 }
 
 // ProviderParallel is the pool's review.provider_parallel (loop.mjs poolSettings).

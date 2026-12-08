@@ -16,6 +16,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/contextpack"
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/reviewcache"
@@ -103,6 +104,9 @@ func stagedContextBytes(root, head, rel string) ([]byte, bool) {
 // differs from HEAD.
 func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
 	cfg, source, err := review.ProofConfig(root, head) // B1235: the block review loads the same copy
+	if err == nil {
+		cpuguard.Apply(cfg)
+	} // this is the staged review's active config
 	switch source {
 	case review.ConfigNoHead:
 		return cfg, []string{"note: no HEAD yet (first commit); .code-forge.yml and context files are read from the working tree"}, err

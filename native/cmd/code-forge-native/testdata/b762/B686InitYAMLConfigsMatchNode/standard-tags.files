@@ -95,6 +95,8 @@ memory:
 worker:
   idle_exit_minutes: 15
   max_idle_hours: 24
+runtime:
+  max_procs: 0 # 0 = auto: min(4, half the cores)
 lane:
   max_blocks: 2
 mvp:

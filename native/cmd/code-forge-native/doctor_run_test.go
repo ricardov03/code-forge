@@ -20,7 +20,8 @@ import (
 // made on (Node's runDoctorCli in-process, CODE_FORGE_NATIVE=0, a temp HOME,
 // a temp CODE_FORGE_TMP_ROOT, a fresh git repo, fake claude/grok CLIs from
 // testdata/b523/fake.sh and, for Jev, a closed local port). Masked in both:
-// the temp base path (<BASE>), pids ("pid N") and memory numbers ("N MB").
+// the temp base path (<BASE>), pids ("pid N"), memory numbers ("N MB"),
+// and host concurrency counts (tickets, GOMAXPROCS, cap and cores).
 // The worker is B524's fake worker here and Node's real worker there; both
 // print the same row. No provider, Jev, HOME or key of the machine is used.
 
@@ -129,14 +130,44 @@ func (e *b525Env) launched() []int {
 }
 
 var (
-	b525PidRe = regexp.MustCompile(`pid [0-9]+`)
-	b525MBRe  = regexp.MustCompile(`[0-9]+\.[0-9] MB`)
+	b525PidRe   = regexp.MustCompile(`pid [0-9]+`)
+	b525MBRe    = regexp.MustCompile(`[0-9]+\.[0-9] MB`)
+	b525ProcsRe = regexp.MustCompile(`[0-9]+ tickets? at once; GOMAXPROCS [0-9]+ \(cap [0-9]+; cores [0-9]+\)`)
 )
 
 func (e *b525Env) mask(s string) string {
 	s = strings.ReplaceAll(s, e.base, "<BASE>")
 	s = b525PidRe.ReplaceAllString(s, "pid N")
+	// The same detail appears in text and JSON. Ticket counts and caps also
+	// depend on the host; keep only provider slots visible in these goldens.
+	s = b525ProcsRe.ReplaceAllString(s, "N ticket(s) at once; GOMAXPROCS N (cap N; cores N)")
 	return b525MBRe.ReplaceAllString(s, "N MB")
+}
+
+func TestB1264DoctorGoldenNormalizesHostCounts(t *testing.T) {
+	e := &b525Env{base: "/b1264-fixture"}
+	for _, format := range []struct{ name, prefix, suffix string }{
+		{"text", "INFO review concurrency: ", "\n"},
+		{"json", `{"id":"review-concurrency","status":"INFO","label":"review concurrency","detail":"`, `"}`},
+	} {
+		t.Run(format.name, func(t *testing.T) {
+			for _, counts := range []string{
+				"2 tickets at once; GOMAXPROCS 2 (cap 2; cores 2)",
+				"4 tickets at once; GOMAXPROCS 4 (cap 4; cores 10)",
+			} {
+				in := format.prefix + counts + "; provider slots anthropic 4 · openai 2 · xai 2" + format.suffix
+				want := format.prefix + "N ticket(s) at once; GOMAXPROCS N (cap N; cores N); provider slots anthropic 4 · openai 2 · xai 2" + format.suffix
+				if got := e.mask(in); got != want {
+					t.Errorf("mask(%q) = %q, want %q", in, got, want)
+				}
+			}
+			in := format.prefix + "1 ticket at once; GOMAXPROCS 3 (cap 8; cores 16); provider slots openai 5" + format.suffix
+			want := format.prefix + "N ticket(s) at once; GOMAXPROCS N (cap N; cores N); provider slots openai 5" + format.suffix
+			if got := e.mask(in); got != want {
+				t.Errorf("configured counts: mask(%q) = %q, want %q", in, got, want)
+			}
+		})
+	}
 }
 
 // assertClean: no fake worker left, no run root left under the temp root,

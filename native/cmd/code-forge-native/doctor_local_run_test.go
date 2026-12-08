@@ -25,7 +25,7 @@ func b504NoConfigRows(home string) []string {
 		"OK   tmp: 0 stale roots, 0 stale pids",
 		"sweep",
 		"memory",
-		"INFO review concurrency: 6 tickets at once; provider slots anthropic 4 · openai 2 · xai 2",
+		"INFO review concurrency: " + b1264DoctorSlots(),
 		"FAIL probes: skipped: no valid config",
 		"INFO signer: same-user boundary only",
 		"INFO native binary: not found",

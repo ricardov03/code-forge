@@ -17,6 +17,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -280,6 +281,8 @@ func runHookDeferredReview(args []string) int {
 		fmt.Fprintln(safeStderr, "hook deferred-review: usage: code-forge hook deferred-review --parent <sha> --tree <sha> --max <seconds>")
 		return 2
 	}
+	processBackground(safeStderr)
+	deadline := time.Now().Add(time.Duration(max) * time.Second)
 	syscall.CloseOnExec(3) // the review's children must not hold the lock
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -303,7 +306,17 @@ func runHookDeferredReview(args []string) int {
 		return 1
 	}
 	fmt.Fprintf(safeStdout, "hook deferred-review: parent %s tree %s files %s\n", parent, tree, strings.Join(state.Files, ", "))
-	out, err := hookPushReview(root, hookPushCommit{parent: parent, tree: tree}, max)
+	release, err := hookDeferredSlot(deadline, safeStdout)
+	out := ""
+	if err == nil {
+		defer release()
+		remaining := int(math.Ceil(time.Until(deadline).Seconds()))
+		if remaining <= 0 {
+			err = fmt.Errorf("timeout waiting for a deferred-review slot")
+		} else {
+			out, err = hookPushReview(root, hookPushCommit{parent: parent, tree: tree}, remaining)
+		}
+	}
 	fmt.Fprint(safeStdout, out)
 	state.Finished = time.Now().UTC().Format(time.RFC3339)
 	state.State = "passed"

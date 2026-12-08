@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -48,10 +50,20 @@ func b504Rows(rows []doctorRow) [][4]string {
 	return out
 }
 
-const (
-	b504Solo  = "UNVERIFIED (no Solo probe in this version)"
-	b504Slots = "6 tickets at once; provider slots anthropic 4 · openai 2 · xai 2"
-)
+const b504Solo = "UNVERIFIED (no Solo probe in this version)"
+
+func b1264DoctorSlots() string {
+	cap := runtime.GOMAXPROCS(0)
+	if _, set := os.LookupEnv("GOMAXPROCS"); !set {
+		cap = min(4, max(1, runtime.NumCPU()/2))
+	}
+	n := min(6, cap)
+	word := "tickets"
+	if n == 1 {
+		word = "ticket"
+	}
+	return fmt.Sprintf("%d %s at once; GOMAXPROCS %d (cap %d; cores %d); provider slots anthropic 4 · openai 2 · xai 2", n, word, runtime.GOMAXPROCS(0), cap, runtime.NumCPU())
+}
 
 func TestB504CommandRows(t *testing.T) {
 	bin := b504Bin(t, "make", "code-forge")
@@ -115,11 +127,11 @@ func TestB504CoderSandboxRows(t *testing.T) {
 }
 
 func TestB504ReviewConcurrencyRow(t *testing.T) {
-	if got := dfReviewConcurrencyRow(nil, config.Ordered{}).detail; got != b504Slots {
+	if got := dfReviewConcurrencyRow(nil, config.Ordered{}).detail; got != b1264DoctorSlots() {
 		t.Errorf("default: %q", got)
 	}
 	cfg, order := b504Config(t, "review: {max_parallel: 1, provider_concurrency: {zeta: 3, '1': 2, openai: 5}}\n")
-	want := "6 tickets at once; provider slots anthropic 4 · openai 5 · xai 2 · 1 2 · zeta 3"
+	want := strings.Replace(b1264DoctorSlots(), "openai 2 · xai 2", "openai 5 · xai 2 · 1 2 · zeta 3", 1)
 	if got := dfReviewConcurrencyRow(cfg, order); got.id != "review-concurrency" || got.status != "INFO" || got.detail != want {
 		t.Errorf("got %+v, want %q", got, want)
 	}

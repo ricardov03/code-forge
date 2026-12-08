@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -39,6 +40,9 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func TestB485PoolSettingsBounds(t *testing.T) {
+	t.Setenv("GOMAXPROCS", "4")
+	previous := runtime.GOMAXPROCS(4)
+	defer runtime.GOMAXPROCS(previous)
 	for _, c := range []struct {
 		v      any
 		parTix int
@@ -48,14 +52,14 @@ func TestB485PoolSettingsBounds(t *testing.T) {
 		{float64(0), 6, 4}, {float64(2.5), 6, 4}, {"3", 6, 4}, {float64(-1), 6, 4}, {float64(1e300), 6, 4},
 	} {
 		cfg := map[string]any{"review": map[string]any{"parallel_tickets": c.v, "provider_parallel": c.v}}
-		if got := ParallelTickets(cfg); got != c.parTix {
-			t.Errorf("parallel_tickets %v: %d, want %d", c.v, got, c.parTix)
+		if got := ParallelTickets(cfg); got != min(c.parTix, 4) {
+			t.Errorf("parallel_tickets %v: %d, want %d", c.v, got, min(c.parTix, 4))
 		}
 		if got := ProviderParallel(cfg); got != c.parPro {
 			t.Errorf("provider_parallel %v: %d, want %d", c.v, got, c.parPro)
 		}
 	}
-	if ParallelTickets(nil) != 6 || ProviderParallel(nil) != 4 || FairShare(nil) {
+	if ParallelTickets(nil) != 4 || ProviderParallel(nil) != 4 || FairShare(nil) {
 		t.Fatal("nil config defaults")
 	}
 	if !FairShare(map[string]any{"review": map[string]any{"fair_share": true}}) || FairShare(map[string]any{"review": map[string]any{"fair_share": "true"}}) {

@@ -486,11 +486,11 @@ mv -- "$CODE_FORGE_HOOK_AUDIT_OUT.tmp" "$CODE_FORGE_HOOK_AUDIT_OUT"`
 		self, "review", "--base", item.Parent, "--json", "--max", strconv.Itoa(hookAuditMaxSeconds), "--run", drunNewRunID(), "--files"}
 	cmd := exec.Command("/bin/sh", append(args, item.Files...)...)
 	cmd.Dir = queue
-	env := []string{"CODE_FORGE_HOOK_AUDIT_OUT=" + base + ".out", "CODE_FORGE_HOOK_AUDIT_SNAP=" + snap, "CODE_FORGE_HOOK_AUDIT_ROOT=" + root, "CODE_FORGE_HOOK_AUDIT_PARENT=" + item.Parent, "CODE_FORGE_HOOK_AUDIT_TREE=" + item.Tree}
+	env := []string{"CODE_FORGE_BACKGROUND_REVIEW=1", "CODE_FORGE_HOOK_AUDIT_OUT=" + base + ".out", "CODE_FORGE_HOOK_AUDIT_SNAP=" + snap, "CODE_FORGE_HOOK_AUDIT_ROOT=" + root, "CODE_FORGE_HOOK_AUDIT_PARENT=" + item.Parent, "CODE_FORGE_HOOK_AUDIT_TREE=" + item.Tree}
 	for _, kv := range gitx.ChildEnv() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "CODE_FORGE_RUN_ID", "CODE_FORGE_OWNER_PID", "CODE_FORGE_OWNER_START_TIME", "CODE_FORGE_HOOK_AUDIT_OUT", "CODE_FORGE_HOOK_AUDIT_SNAP", "CODE_FORGE_HOOK_AUDIT_ROOT", "CODE_FORGE_HOOK_AUDIT_PARENT", "CODE_FORGE_HOOK_AUDIT_TREE":
+		case "CODE_FORGE_BACKGROUND_REVIEW", "CODE_FORGE_RUN_ID", "CODE_FORGE_OWNER_PID", "CODE_FORGE_OWNER_START_TIME", "CODE_FORGE_HOOK_AUDIT_OUT", "CODE_FORGE_HOOK_AUDIT_SNAP", "CODE_FORGE_HOOK_AUDIT_ROOT", "CODE_FORGE_HOOK_AUDIT_PARENT", "CODE_FORGE_HOOK_AUDIT_TREE":
 			continue
 		}
 		env = append(env, kv)

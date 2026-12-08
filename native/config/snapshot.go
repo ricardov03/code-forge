@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/ricardov03/code-forge/native/canon"
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/ledger"
 )
 
@@ -32,7 +33,11 @@ func Hash(cfg any) string {
 // (not-found, read-error, parse-error and migrate-error refusals, same messages).
 // Unlike Load it runs no merge-gate checks, which Node's loader does not have.
 func LoadSnapshot(cwd string) (Snapshot, error) {
-	return LoadSnapshotFile(filepath.Join(ProjectRootFor(cwd), Filename))
+	snapshot, err := LoadSnapshotFile(filepath.Join(ProjectRootFor(cwd), Filename))
+	if err == nil {
+		cpuguard.Apply(snapshot.Map)
+	}
+	return snapshot, err
 }
 
 // LoadSnapshotFile is LoadSnapshot for a particular file: LoadFileOrdered's

@@ -1510,7 +1510,7 @@ approval, and the source's fix-loop state is left as it was.
 
 ### Several files at once
 
-The worker keeps a **pool** of review tickets. `review.parallel_tickets` (1 to 16, default 3) is
+The worker keeps a **pool** of review tickets. `review.parallel_tickets` (1 to 16, default 6, clamped to the native process cap) is
 its size. Tickets start oldest first. When one ends, the next pending one starts at once. There
 is no batch to wait for.
 More parallel tickets raise the spend rate. With `review.fair_share: true` (default false), each

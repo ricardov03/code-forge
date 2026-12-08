@@ -24,6 +24,8 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `architecture.file` | string |  | `"docs/architecture.md"` | Project-relative decision file; empty disables the plan check. |
 | `architecture.pack` | string |  | — | Stack pack for architect apply; detected from accepted backend decisions when absent. |
 | `version` | const `1` | yes | — |  |
+| `runtime` | object |  | — |  |
+| `runtime.max_procs` | integer |  | `0` | min 0; Native GOMAXPROCS cap: 0 or absent = min(4, max(1, half the cores)); positive values are capped at NumCPU. An explicit GOMAXPROCS environment variable wins. Children keep their own settings. |
 | `worker` | object |  | — |  |
 | `worker.max_idle_hours` | number |  | `24` | min 0; Stop after this many hours without ticket activity, even with open blocks; 0 disables. |
 | `worker.idle_exit_minutes` | number |  | — | min 0; Stop a completed lane worker and its internal serve after this many idle minutes. Overrides idle_exit_hours; 0 disables. With minutes absent, explicit hours remains the fallback; with both absent, 15 minutes. Open or unknown blocks keep the worker alive. |

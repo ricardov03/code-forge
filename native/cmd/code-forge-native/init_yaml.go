@@ -246,14 +246,18 @@ func initYAMLStringify(value any, refs *initYAMLRefs) (string, error) {
 	}
 	text, err := yamledit.StringifyPlain(value)
 	if err == nil && len(names) == 0 {
-		return text, nil
+		return initRuntimeComment(text), nil
 	}
 	w := initYAMLWriter{names: names, seen: map[initYAMLKey]bool{}}
 	out, err := w.node(value, "")
 	if err != nil {
 		return "", err
 	}
-	return out + "\n", nil
+	return initRuntimeComment(out + "\n"), nil
+}
+
+func initRuntimeComment(text string) string {
+	return strings.Replace(text, "runtime:\n  max_procs: 0\n", "runtime:\n  max_procs: 0 # 0 = auto: min(4, half the cores)\n", 1)
 }
 
 // initYAMLWriter is yamledit's plainNode/plainPair with yaml's anchor and

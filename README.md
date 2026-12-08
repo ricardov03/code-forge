@@ -49,6 +49,8 @@ Also new in 1.0.0:
   `worker.max_idle_hours` cap (24 hours) even for open blocks and an owner-death grace
   for review runs. [Doctor cleanup](docs/doctor.md) lists and reaps leftover workers
   and test/staged directories. Anthropic reviewer fan-out is bounded by `review.machine_parallel`.
+- Native processes use at most `min(4, half the cores)` by default; `runtime.max_procs` or an
+  explicit `GOMAXPROCS` sets the cap, and worker ticket concurrency stays within it.
 
 No measured MVP benchmark results are published yet; the first real-model run is recorded
 in `bench/results/`.
