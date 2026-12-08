@@ -43,7 +43,10 @@ Also new in 1.0.0:
   expectation repairs need signed assertion failures.
 - [Worker read caches](docs/worker-ledger-cache.md): parse each run-record version once, reuse verified ledger rows, and diagnose large records.
 - [Pre-commit review](docs/hook.md): `code-forge hook install` reviews your own staged commits
-  and refuses duplicate changelog entries.
+  and refuses duplicate changelog entries. Files already proven (shared pass cache, signed
+  ledger approvals, unchanged generated files) skip the reviewer, every commit gets a signed
+  receipt, linked worktrees review in the background, and `hook install --pre-push` adds a
+  push gate that refuses unreviewed commits.
 - [Project memory](docs/memory.md): lessons are captured from runs and lane merges, shared
   across linked worktrees, and checked with `memory audit`.
 - Workers leave after `worker.idle_exit_minutes` for completed lanes, with a
@@ -218,7 +221,7 @@ default. See [the workflow](docs/how-it-works.md) and [concepts](docs/concepts.m
 | `code-forge design init\|check\|status\|build\|open\|review import\|approve` | Review every page as portable HTML in an offline gallery and sign exact screen versions (approve is owner-only) |
 | `code-forge architect` | Record the stack interview and decisions; `architect packs\|check\|apply\|rules\|docs-check` |
 | `code-forge bench mvp\|review` | Measure unattended MVP delivery on frozen briefs, or reviewer precision and recall |
-| `code-forge hook install` | Review staged changes and check changelog entries before each human commit (`--changelog-only`: the changelog check alone) |
+| `code-forge hook install` | Review staged changes and check changelog entries before each human commit (`--changelog-only`: the changelog check alone; `--pre-push`: a push gate on signed review receipts) |
 | `code-forge memory list\|capture\|audit` | Inspect, capture and audit project lessons |
 | `code-forge lane start\|pin\|ready\|combine` | Run short Go tasks in clean lane branches and combine them |
 | `code-forge proof tier\|red-green` | Choose proof strength and prove a test fails before the fix |
