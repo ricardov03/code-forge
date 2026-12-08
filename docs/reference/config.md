@@ -25,6 +25,7 @@ Every other key defaults as shown, or is entirely absent from a minimal file. `a
 | `architecture.pack` | string |  | — | Stack pack for architect apply; detected from accepted backend decisions when absent. |
 | `version` | const `1` | yes | — |  |
 | `worker` | object |  | — |  |
+| `worker.max_idle_hours` | number |  | `24` | min 0; Stop after this many hours without ticket activity, even with open blocks; 0 disables. |
 | `worker.idle_exit_minutes` | number |  | — | min 0; Stop a completed lane worker and its internal serve after this many idle minutes. Overrides idle_exit_hours; 0 disables. With minutes absent, explicit hours remains the fallback; with both absent, 15 minutes. Open or unknown blocks keep the worker alive. |
 | `worker.idle_exit_hours` | number |  | — | min 0; Legacy completed-lane timeout in hours, used only when minutes is absent and hours is explicit. With both absent, the runtime uses 15 minutes. 0 disables idle exit. Sweep and doctor retain their legacy hours policy. |
 | `native` | object |  | — |  |

@@ -857,7 +857,7 @@
         {
           "command": "code-forge autopilot status --run <run> --json",
           "exit": 0,
-          "output": "{\"run\":\"<run>\",\"state\":\"active\",\"grant_id\":\"ap-<id>\",\"delegate\":\"L2\",\"until\":\"2026-01-01T00:00:00Z\",\"time_left_s\":3599,\"scopes\":[\"waive:nit\"],\"deny\":[],\"fixed_deny\":[\"waive:critical\",\"reviews:skip\",\"limits:change\",\"plan:approve\",\"design:approve\",\"mvp:approve\",\"pr:merge\",\"destructive\",\"budget:raise\",\"…"
+          "output": "{\"run\":\"<run>\",\"state\":\"active\",\"grant_id\":\"ap-<id>\",\"delegate\":\"L2\",\"until\":\"2026-01-01T00:00:00Z\",\"time_left_s\":3599,\"scopes\":[\"waive:nit\"],\"deny\":[],\"fixed_deny\":[\"waive:critical\",\"reviews:skip\",\"limits:change\",\"plan:approve\",\"design:approve\",\"mvp:approve\",\"pr:merge\",\"destructive\",\"budget:raise\",…"
         }
       ],
       "exit_codes": [
@@ -4329,7 +4329,7 @@
         {
           "command": "code-forge config fix --dry-run",
           "exit": 0,
-          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -38,0 +40,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\nwould fix review-machine-parallel (add default review.machine_parallel)\n  use the same review.machine_parallel in all workers sharing HOME\ndry run: nothing was written"
+          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -38,0 +40,6 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\n+worker:\n+  idle_exit_minutes: 15\n+  max_idle_hours: 24\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\n…"
         }
       ],
       "exit_codes": [
@@ -5140,11 +5140,11 @@
     {
       "name": "doctor",
       "purpose": "Check this machine and project are ready.",
-      "when": "After setup or when something fails: check config, links, keys and tools.",
+      "when": "After setup or when something fails: check config, links, keys, tools and leftover workers/directories. Use --reap to stop only dead-owner code-forge workers and remove stale test/staged directories; --yes confirms without a terminal.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge doctor [--quick] [--json] [--cwd <dir>]",
+      "usage": "usage: code-forge doctor [--quick] [--json] [--cwd <dir>] [--reap] [--yes]",
       "flags": [
         {
           "name": "--quick",
@@ -5166,6 +5166,20 @@
           "type": "path",
           "default": "not set",
           "meaning": "Directory to run in (default: the current directory)."
+        },
+        {
+          "name": "--reap",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Stop proven dead-owner code-forge workers and remove stale test/staged directories; asks y/N unless --yes."
+        },
+        {
+          "name": "--yes",
+          "value": "",
+          "type": "bool",
+          "default": "off",
+          "meaning": "Answer yes to the confirmation."
         }
       ],
       "examples": [

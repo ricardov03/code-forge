@@ -438,7 +438,6 @@ func TestB1113BinaryFixtureCleanup(t *testing.T) {
 	b1113AssertStopped(t, cmd, done, 3*time.Second)
 }
 
-
 func TestB1265KilledTestBinaryLeaksNothing(t *testing.T) {
 	bin := b553Binary(t)
 	base := t.TempDir()
