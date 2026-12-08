@@ -97,14 +97,16 @@ func TestB1266StagedLedgerOnce(t *testing.T) {
 	}
 	pending, skips, err := stagedProvenWithLedger(f.repo, head, tree, cfg, fields, files, view)
 	wall := time.Since(start)
+	t.Logf("files=200 rows=20000 indexed_wall=%s bound=%s", wall, b1266StagedLedgerWallBound)
 	if err != nil || !reflect.DeepEqual(pending, files[1:3]) || len(skips) != 198 {
 		t.Fatalf("mixed proof decisions pending=%v skips=%d err=%v", pending, len(skips), err)
 	}
 	if reads != 1 {
 		t.Fatalf("proof ledger reads=%d want 1", reads)
 	}
-	if wall > time.Second {
-		t.Fatalf("200 files/20000 rows wall=%s exceeds 1s bound", wall)
+	// B1266 staged-ledger clause: one read for 200 files/20000 rows within a numeric wall bound.
+	if wall > b1266StagedLedgerWallBound {
+		t.Fatalf("200 files/20000 rows wall=%s exceeds %s bound", wall, b1266StagedLedgerWallBound)
 	}
 	// The old per-file scan is the outcome oracle and a measured baseline.
 	oldStart := time.Now()
@@ -161,7 +163,7 @@ func TestB1266StagedLedgerOnce(t *testing.T) {
 	if reads != 1 {
 		t.Fatalf("review --staged command read ledger %d times, want 1", reads)
 	}
-	t.Logf("files=200 rows=20000 ledger_reads=1 indexed_wall=%s bound=1s old_file_row_scan_wall=%s old_ledger_reads=2 old_row_visits=4000000 new_row_visits=20000", wall, oldWall)
+	t.Logf("files=200 rows=20000 ledger_reads=1 indexed_wall=%s bound=%s old_file_row_scan_wall=%s old_ledger_reads=2 old_row_visits=4000000 new_row_visits=20000", wall, b1266StagedLedgerWallBound, oldWall)
 }
 
 func b1266WriteProofLedger(t *testing.T, f b1235Fix, rows []map[string]any) {
