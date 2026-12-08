@@ -9,7 +9,46 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/worker"
 )
+
+func TestB1265DoctorGoldenSealedFromOtherTestRoots(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("TMPDIR", base)
+	stale := filepath.Join(base, "cf-b753-test-b1265-foreign")
+	live := filepath.Join(base, "cf-b753-test-b1265-live")
+	for _, dir := range []string{stale, live} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := worker.MarkTemp(live); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	for _, dir := range []string{stale, live} {
+		if err := os.Chtimes(dir, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The real scan sees the stale foreign root but protects a live owner,
+	// even when its directory looks old. Only the golden fixture is sealed.
+	if dirs := (worker.LeakScan{}).StaleDirs(base); len(dirs) != 1 || dirs[0] != stale {
+		t.Fatalf("real stale dirs=%v, want only %s", dirs, stale)
+	}
+	want, err := os.ReadFile(filepath.Join("testdata", "b525", "allok.golden"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := b525Setup(t, b525Case{mode: "ok", config: "provider: anthropic\n" + b474Levels, fakes: []string{"claude", "grok"}}, "")
+	code, stdout, stderr := runCaptured(t, "doctor")
+	got := e.mask(fmt.Sprintf("exit=%d\n--- stdout\n%s--- stderr\n%s", code, stdout, stderr))
+	if got != string(want) {
+		t.Fatalf("foreign test root leaked into doctor golden\n--- got\n%s\n--- want\n%s", got, want)
+	}
+	e.assertClean(t)
+}
 
 // b544Zombie starts a child of the test process that exits at once and is
 // not reaped until the cleanup: a real zombie in the machine's process table

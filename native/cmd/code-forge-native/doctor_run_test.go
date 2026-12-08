@@ -61,6 +61,9 @@ func b525Setup(t *testing.T, c b525Case, version string) *b525Env {
 			t.Fatal(err)
 		}
 	}
+	// B544/B1265: leftover-directory checks must share the fixture's sealed
+	// root, never the test binary's parent TMPDIR or another binary's roots.
+	t.Setenv("TMPDIR", e.tmp)
 	if c.doc {
 		if err := os.WriteFile(filepath.Join(repo, "CLAUDE.md"), []byte("# Secret rules of the b525 project\n"), 0o644); err != nil {
 			t.Fatal(err)

@@ -4329,7 +4329,7 @@
         {
           "command": "code-forge config fix --dry-run",
           "exit": 0,
-          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -38,0 +40,6 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\n+worker:\n+  idle_exit_minutes: 15\n+  max_idle_hours: 24\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\n…"
+          "output": "--- <repo>/.code-forge.yml\n+++ <repo>/.code-forge.yml (fixed)\n@@ -18,0 +19,1 @@\n+  machine_parallel: 4\n@@ -38,0 +40,3 @@\n+mvp:\n+  report_hours: 4\n+  at_risk_factor: 1.2\nwould fix mvp-report_hours (add MVP soft-clock default)\n  MVP clock uses mvp.report_hours\nwould fix mvp-at_risk_factor (add MVP soft-clock default)\n  MVP clock uses mvp.at_risk_factor\nwould fix review-machine-parallel (add default review.machine_parallel)\n  use the same review.machine_parallel in all workers sharing HOME\ndry run: nothing was written"
         }
       ],
       "exit_codes": [

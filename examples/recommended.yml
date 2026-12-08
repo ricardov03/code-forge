@@ -98,6 +98,7 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15 # stop an idle lane worker; 0 disables
+  max_idle_hours: 24 # no ticket activity, even with open blocks; 0 disables
 lane:
   max_blocks: 2 # blocks a lane freezes at start; --max-blocks overrides
 mvp:

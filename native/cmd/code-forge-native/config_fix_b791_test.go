@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/worker"
 
 	"os"
 	"path/filepath"
@@ -287,12 +288,18 @@ func TestB1265ConfigFixAddsMaxIdleHours(t *testing.T) {
 		if entry == "{max_idle_hours: 2.5}" {
 			want = 2.5
 		}
-		w, ok := cfg["worker"].(map[string]any)
-		if !ok {
-			t.Fatalf("config fix omitted worker section for %s", entry)
+		if entry == "absent" {
+			if got.after != text || cfg["worker"] != nil || len(got.applied) != 0 {
+				t.Fatalf("config fix added optional worker policy: %+v", got)
+			}
+		} else {
+			w, ok := cfg["worker"].(map[string]any)
+			if !ok || w["max_idle_hours"] != want {
+				t.Fatalf("max_idle_hours=%v want=%v", w, want)
+			}
 		}
-		if value := w["max_idle_hours"]; value != want {
-			t.Fatalf("max_idle_hours=%v want=%v", value, want)
+		if value := worker.MaxIdleHours(cfg); value != want {
+			t.Fatalf("effective max_idle_hours=%v want=%v", value, want)
 		}
 		if e := config.ValidateSchema(cfg, ""); e != nil {
 			t.Fatal(e)
