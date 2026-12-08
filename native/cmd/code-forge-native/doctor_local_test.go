@@ -55,9 +55,9 @@ const b504Solo = "UNVERIFIED (no Solo probe in this version)"
 func b1264DoctorSlots() string {
 	cap := runtime.GOMAXPROCS(0)
 	if _, set := os.LookupEnv("GOMAXPROCS"); !set {
-		cap = min(4, max(1, runtime.NumCPU()/2))
+		cap = max(2, min(4, runtime.NumCPU()/2))
 	}
-	n := min(6, cap)
+	n := min(6, max(2, cap))
 	word := "tickets"
 	if n == 1 {
 		word = "ticket"

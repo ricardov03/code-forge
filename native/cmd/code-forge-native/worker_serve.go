@@ -320,7 +320,7 @@ func workerSetRunRoot(dir string) {
 // workerServe boots and serves; handover is the reason to give the worker to
 // Node instead ("" none: the code is final).
 func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int, handoverReason) {
-	processBackground(safeStderr)
+	processLower(safeStderr)
 	runner, cfg, refuse, reason, jevKey := workerServePlan(home, a)
 	if refuse != nil {
 		return refuse(o), 0

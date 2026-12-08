@@ -281,7 +281,7 @@ in consensus mode, because the consensus second reviewer (slot B) stays
 
 ## Speed
 
-The worker reviews several files at once. `review.parallel_tickets` (1 to 16, default 6, clamped to the native process cap) sets how
+The worker reviews several files at once. `review.parallel_tickets` (1 to 16, default 6, clamped to the native process cap with a floor of two) sets how
 many. Each result prints on stderr when it finishes, so you see progress while the rest run. The
 final table stays in file order.
 
@@ -295,16 +295,18 @@ final table stays in file order.
 Set `review.parallel_tickets: 1` to review one file at a time. `code-forge doctor` shows the
 effective numbers in its `review concurrency` row.
 
-Native processes start with `GOMAXPROCS = min(4, max(1, NumCPU/2))`. Set
+Native processes start with at most four cores or half the cores, never fewer than two. Set
 `runtime.max_procs` to a positive integer to use that many cores, capped at NumCPU;
 `0` or an absent key selects auto. An explicit `GOMAXPROCS` environment variable
 always wins. The setting applies when a command reads its config (including
 review and hooks), and worker serve applies its frozen run config. No extra
 config read is needed, so commands that do not load config keep the startup cap.
 External tools retain their own settings. `doctor` reports GOMAXPROCS, the cap,
-core count, and the clamped ticket count in `review concurrency`.
+core count, and the clamped ticket count (with a floor of two unless
+`review.parallel_tickets: 1` is explicit) in `review concurrency`.
 
-Worker serve, deferred hook review, and background hook audits lower their own
-process priority (Darwin background policy; Linux nice at least 10). Foreground
+Worker serve lowers CPU priority with nice at least 10 on Darwin and Linux,
+without Darwin background I/O throttling. Deferred hook review and background
+hook audits keep Darwin background policy (Linux nice at least 10). Foreground
 commands retain normal priority. A priority error writes one log line and work
 continues. See [the runtime example](../examples/runtime.yml).

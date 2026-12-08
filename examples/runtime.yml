@@ -1,6 +1,6 @@
 # Native CPU cap; external tools keep their own runtime settings.
 runtime:
-  max_procs: 0 # 0 = auto: min(4, half the cores); positive values cap at NumCPU
+  max_procs: 0 # 0 = auto: at most four cores or half the cores, never fewer than two; positive values cap at NumCPU
 # An explicit GOMAXPROCS environment variable wins over this setting.
 review:
-  parallel_tickets: 6 # effective tickets are clamped to the process cap
+  parallel_tickets: 6 # effective tickets use the process cap with a floor of two

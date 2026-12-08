@@ -8,7 +8,9 @@ import (
 	"syscall"
 )
 
-func background() error {
+func background() error { return lower() }
+
+func lower() error {
 	// Linux nice is per-thread. Cover existing Go runtime threads; repeat
 	// until no thread needed a change so concurrently created threads inherit
 	// nice >= 10 from a parent already covered by the walk.

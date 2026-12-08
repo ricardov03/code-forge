@@ -68,6 +68,7 @@ func init() {
 	// scheduler policy isolated; dedicated subprocess fixtures below exercise
 	// the real OS operation and observe it before restoring their own policy.
 	processBackground = func(io.Writer) {}
+	processLower = func(io.Writer) {}
 	if os.Getenv("B1264_NATIVE_FIXTURE") == "1" {
 		processBackground = b1264FixtureBackground
 		main()
@@ -121,7 +122,7 @@ func TestB1264ProcsDefaultCap(t *testing.T) {
 	if err := json.Unmarshal(out, &result); err != nil {
 		t.Fatalf("doctor JSON: %v: %s", err, out)
 	}
-	want := fmt.Sprintf("GOMAXPROCS %d (cap %d; cores %d)", min(4, max(1, runtime.NumCPU()/2)), min(4, max(1, runtime.NumCPU()/2)), runtime.NumCPU())
+	want := fmt.Sprintf("GOMAXPROCS %d (cap %d; cores %d)", max(2, min(4, runtime.NumCPU()/2)), max(2, min(4, runtime.NumCPU()/2)), runtime.NumCPU())
 	for _, row := range result.Rows {
 		if row.ID == "review-concurrency" && strings.Contains(row.Detail, want) {
 			t.Log(row.Detail)
@@ -135,6 +136,7 @@ func TestB1264ProcsDefaultCap(t *testing.T) {
 // an instant local fake. The same test binary supplies the bounded CPU load.
 func b1264WorkerChild(t *testing.T, load bool) {
 	processBackground = b1264FixtureBackground
+	processLower = b1277FixtureLower
 	f := newB489Fix(t)
 	base := reviewCommitOf("HEAD", f.root)
 	n, _ := strconv.Atoi(os.Getenv("B1264_CONFIG_PROCS"))
@@ -249,9 +251,9 @@ func TestB1264ProcsEnvAndConfig(t *testing.T) {
 		n    int
 		env  string
 		want int
-	}{{2, "<unset>", min(2, runtime.NumCPU())}, {2, "3", 3}, {0, "<unset>", min(4, max(1, runtime.NumCPU()/2))}, {999, "<unset>", runtime.NumCPU()}} {
+	}{{2, "<unset>", min(2, runtime.NumCPU())}, {2, "3", 3}, {0, "<unset>", max(2, min(4, runtime.NumCPU()/2))}, {999, "<unset>", runtime.NumCPU()}} {
 		out, _, _ := b1264Worker(t, t.Name(), c.n, c.env, false)
-		if !strings.Contains(out, fmt.Sprintf("B1264_WORKER procs=%d tickets=%d", c.want, min(16, c.want))) {
+		if !strings.Contains(out, fmt.Sprintf("B1264_WORKER procs=%d tickets=%d", c.want, min(16, max(2, c.want)))) {
 			t.Fatalf("config=%d env=%s: %s", c.n, c.env, out)
 		}
 		t.Log(strings.TrimSpace(out))
@@ -333,7 +335,7 @@ func TestB1264BackgroundQoS(t *testing.T) {
 		t.Fatal(out)
 	}
 	_, err := fmt.Sscanf(out[at:], "B1264_WORKER procs=%d tickets=%d priority=%d", &procs, &tickets, &p)
-	if err != nil || runtime.GOOS == "darwin" && !strings.Contains(out, "B1264_BACKGROUND priority=1") || runtime.GOOS == "linux" && p < 10 {
+	if err != nil || !strings.Contains(out, "B1277_LOWER nice=") || runtime.GOOS == "darwin" && !strings.Contains(out, "background=0") || runtime.GOOS == "linux" && p < 10 {
 		t.Fatalf("worker QoS: %s", out)
 	}
 	// Keep a foreground command alive on its stdin; an audit-marked instance
@@ -566,7 +568,7 @@ func TestB1264ConfigFixAddsMaxProcs(t *testing.T) {
 		t.Fatalf("init runtime=%v", section)
 	}
 	text, err := initYAMLStringify(generated, nil)
-	if err != nil || !strings.Contains(text, "runtime:\n  max_procs: 0 # 0 = auto: min(4, half the cores)") {
+	if err != nil || !strings.Contains(text, "runtime:\n  max_procs: 0 # 0 = auto: at most four cores or half the cores, never fewer than two") {
 		t.Fatalf("init comment: %v %s", err, text)
 	}
 	cfg, _, err := config.ParseTextOrdered(b791Fixed, "example.yml")

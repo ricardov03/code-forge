@@ -48,9 +48,9 @@ func reviewSection(cfg map[string]any) map[string]any {
 // ParallelTickets clamps the configured ticket pool to the native CPU cap.
 func ParallelTickets(cfg map[string]any) int {
 	if n, ok := intIn(reviewSection(cfg)["parallel_tickets"], 1, MaxParallelTickets); ok {
-		return min(n, cpuguard.Limit(cfg))
+		return min(n, max(2, cpuguard.Limit(cfg)))
 	}
-	return min(DefaultParallelTickets, cpuguard.Limit(cfg))
+	return min(DefaultParallelTickets, max(2, cpuguard.Limit(cfg)))
 }
 
 // ProviderParallel is the pool's review.provider_parallel (loop.mjs poolSettings).

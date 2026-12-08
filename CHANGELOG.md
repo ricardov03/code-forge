@@ -29,6 +29,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Keep the automatic native CPU cap and worker ticket clamp at a floor of two while preserving explicit one-core and one-ticket settings; worker serve uses nice 10 instead of Darwin background I/O throttling and staged reviews reuse immutable peer fingerprints instead of repeatedly scanning every peer, so foreground reviews finish promptly (B1277).
+
 - Stop abandoned review workers even during background-priority orphan cleanup and cap ticket inactivity with `worker.max_idle_hours`; config fix backfills existing worker mappings while leaving an omitted worker section absent, record fixture owners, clean stale test/staged directories, and add guarded `doctor --reap` cleanup (B1265).
 
 - `proof red-green` and `proof export` of a block without a worktree now build when another open block of the same run shares one of its files: such a sibling block's changed files (new, modified or deleted; a sibling of a sibling too) are copied into `.code-forge/export/<block>` at their checkout content, so a shared file that calls into a sibling's new file builds as it does in the checkout. RED still reverts only the proving block's own sources; the export result and row list `siblings` and `sibling_files` only when one was carried, and no git call is added (B1242).

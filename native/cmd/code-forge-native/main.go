@@ -28,6 +28,7 @@ var version = "dev"
 
 // A function seam lets process fixtures observe OS QoS without remaining throttled.
 var processBackground = cpuguard.Background
+var processLower = cpuguard.Lower
 
 type failure struct {
 	Index  int    `json:"index"`

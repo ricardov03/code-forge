@@ -257,7 +257,7 @@ func initYAMLStringify(value any, refs *initYAMLRefs) (string, error) {
 }
 
 func initRuntimeComment(text string) string {
-	return strings.Replace(text, "runtime:\n  max_procs: 0\n", "runtime:\n  max_procs: 0 # 0 = auto: min(4, half the cores)\n", 1)
+	return strings.Replace(text, "runtime:\n  max_procs: 0\n", "runtime:\n  max_procs: 0 # 0 = auto: at most four cores or half the cores, never fewer than two\n", 1)
 }
 
 // initYAMLWriter is yamledit's plainNode/plainPair with yaml's anchor and

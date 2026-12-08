@@ -38,7 +38,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "max_procs": { "type": "integer", "minimum": 0, "default": 0, "description": "Native GOMAXPROCS cap: 0 or absent = min(4, max(1, half the cores)); positive values are capped at NumCPU. An explicit GOMAXPROCS environment variable wins. Children keep their own settings." }
+        "max_procs": { "type": "integer", "minimum": 0, "default": 0, "description": "Native GOMAXPROCS cap: 0 or absent = at most four cores or half the cores, never fewer than two; positive values are capped at NumCPU. An explicit GOMAXPROCS environment variable wins. Children keep their own settings." }
       }
     },
     "worker": {

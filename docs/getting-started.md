@@ -409,7 +409,7 @@ Each fix is a named rule with a one-line reason. Only the lines of the old key c
 blank lines and key order stay. Unknown keys are listed (`unknown key review.judge: left in place`),
 never deleted. Additive upgrade rules fill missing defaults while preserving explicit values. An
 explicit `review` mapping missing `machine_parallel` gets `4`; an omitted `review` section uses
-the runtime default. Optional `runtime.max_procs` uses the automatic CPU cap when
+the runtime default. Optional `runtime.max_procs` uses the automatic CPU cap (at most four cores or half the cores, never fewer than two) when
 absent; config fix leaves it absent and preserves explicit values. A current config
 is left byte-equal. A file with YAML anchors,
 aliases or tags (`&a`, `*a`, `<<`, `!!str`) is never edited: the command prints the change to make by
@@ -532,7 +532,7 @@ Reviews run several files at once. Three keys in `.code-forge.yml` tune it:
 
 ```yaml
 review:
-  parallel_tickets: 6          # files reviewed at once (1 to 16), clamped to the CPU cap
+  parallel_tickets: 6          # files reviewed at once (1 to 16), CPU cap with a floor of two
   provider_concurrency:        # sessions at once per provider
     anthropic: 4
     openai: 2
@@ -540,9 +540,9 @@ review:
 ```
 
 The defaults are the values above. Native processes use `runtime.max_procs: 0`
-(auto: at most four cores or half the cores, whichever is smaller, at least one).
+(auto: at most four cores or half the cores, never fewer than two).
 A positive integer selects the cap up to the core count; explicit `GOMAXPROCS`
-wins. The ticket pool is clamped to that cap. Set `parallel_tickets: 1` to review one file at a time. Run
+wins. The ticket pool is clamped to that cap with a floor of two. Set `parallel_tickets: 1` to review one file at a time. Run
 `code-forge doctor` to see the effective numbers. With `code-forge review`, `--max` is one deadline
 for the whole run. See [review-only.md](review-only.md#speed).
 

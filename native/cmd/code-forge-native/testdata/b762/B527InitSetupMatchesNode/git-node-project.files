@@ -95,7 +95,7 @@ worker:
   idle_exit_minutes: 15
   max_idle_hours: 24
 runtime:
-  max_procs: 0 # 0 = auto: min(4, half the cores)
+  max_procs: 0 # 0 = auto: at most four cores or half the cores, never fewer than two
 lane:
   max_blocks: 2
 mvp:

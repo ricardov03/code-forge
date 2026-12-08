@@ -187,27 +187,45 @@ func (g *sharedGit) key(r gitRead) (string, bool) {
 	}
 	field(r.base)
 	field(string(r.stdin))
+	field(r.file)
+	field(strconv.Itoa(len(r.files)))
+	for _, file := range r.files {
+		field(file)
+	}
+	// A staged review owns an immutable tree. Reuse its worktree fingerprint,
+	// keyed by the same snapshot identity used for change-list sharing, rather
+	// than stat every peer and its attribute/ignore parents for every ticket.
+	// Git configuration (including external attributes/ignores) and live
+	// worktrees still fingerprint their inputs on every read.
 	state, ok := g.repoState(root, r.env)
 	if !ok {
 		return "", false
 	}
 	field(state)
-	if r.file != "" {
-		fs, ok := g.fileState(root, r.file)
-		if !ok {
-			return "", false
+	finish := func() (string, bool) {
+		if r.file != "" {
+			fs, ok := g.fileState(root, r.file)
+			if !ok {
+				return "", false
+			}
+			field(fs)
 		}
-		field(fs)
-	}
-	field(strconv.Itoa(len(r.files)))
-	for _, f := range r.files {
-		fs, ok := g.fileState(root, f)
-		if !ok {
-			return "", false
+		field(strconv.Itoa(len(r.files)))
+		for _, f := range r.files {
+			fs, ok := g.fileState(root, f)
+			if !ok {
+				return "", false
+			}
+			field(fs)
 		}
-		field(fs)
+		return hex.EncodeToString(h.Sum(nil)), true
 	}
-	return hex.EncodeToString(h.Sum(nil)), true
+	if filepath.Base(root) == "repo" && strings.HasPrefix(filepath.Base(filepath.Dir(root)), "code-forge-staged-") {
+		if snap, ok := StagedSnapshotKey(root); ok {
+			return sharedText(shareKey("b1277/git-inputs", snap, hex.EncodeToString(h.Sum(nil))), finish)
+		}
+	}
+	return finish()
 }
 
 // repoState fingerprints the git dir files every shared read depends on.
