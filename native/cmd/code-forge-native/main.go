@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/daemon"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/rebase"
@@ -24,6 +25,9 @@ import (
 
 // Set from package.json by `cf-release build-native` (B760; scripts/build-native.mjs before).
 var version = "dev"
+
+// A function seam lets process fixtures observe OS QoS without remaining throttled.
+var processBackground = cpuguard.Background
 
 type failure struct {
 	Index  int    `json:"index"`
@@ -41,6 +45,10 @@ type verification struct {
 // runs ported verbs from the route table, and hands every other verb to Node.
 // runGuarded (panic_guard.go) turns a panic into a hand-over or one error line.
 func main() {
+	cpuguard.Apply(nil)
+	if os.Getenv("CODE_FORGE_BACKGROUND_REVIEW") == "1" {
+		processBackground(safeStderr)
+	}
 	childregInstall(os.Args[1:])
 	code, err := runGuarded(os.Args[1:])
 	childregRelease()

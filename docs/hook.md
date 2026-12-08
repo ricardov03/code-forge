@@ -362,6 +362,12 @@ test; the bound is 1.5 s):
 code-forge pre-commit: linked worktree: review of src/a.txt runs in the background (log <git common dir>/code-forge-hook/deferred/<hash>.log); the push gate waits for it
 ```
 
+Deferred reviews share **two machine-wide slots** under `~/.code-forge/locks/`.
+With both busy, a review queues and logs `waiting for a deferred-review slot (2 busy)`
+once. Queue time consumes its `--max` bound; a timeout records a refused review
+and the push gate refuses it. Kernel flock releases the slot on exit or crash.
+Deferred reviews and background hook audits lower their own process priority.
+
 The background review is `review --staged` on a snapshot of the commit's
 parent and index tree. Its log and state live in
 `<git common dir>/code-forge-hook/deferred/`. A pass writes the commit's

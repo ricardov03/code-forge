@@ -416,6 +416,7 @@ hand and exits 1. `--file <path>` checks another file. Exit 0 means the file pas
 | Rule | Old shape | Fix |
 |---|---|---|
 | `gates-extra-invariants` | `gates.extra.invariants: <script>` (accepted before 0.22.0, never run) | removes the key, and `gates.extra` when it is left empty; to run the script as a gate, add it to `gates.custom` as `{name, argv}` |
+| `runtime-max-procs` | absent `runtime.max_procs` | adds `runtime.max_procs: 0` (auto), preserving explicit values |
 | `review-machine-parallel` | explicit `review` mapping without `machine_parallel` | adds `machine_parallel: 4`, preserving unrelated layout and any existing limit |
 
 Tagged but not on npm yet? A maintainer can install the exact release from the repository:
@@ -530,14 +531,17 @@ Reviews run several files at once. Three keys in `.code-forge.yml` tune it:
 
 ```yaml
 review:
-  parallel_tickets: 3          # files reviewed at once (1 to 16)
+  parallel_tickets: 6          # files reviewed at once (1 to 16), clamped to the CPU cap
   provider_concurrency:        # sessions at once per provider
     anthropic: 4
     openai: 2
     xai: 2
 ```
 
-The defaults are the values above. Set `parallel_tickets: 1` to review one file at a time. Run
+The defaults are the values above. Native processes use `runtime.max_procs: 0`
+(auto: at most four cores or half the cores, whichever is smaller, at least one).
+A positive integer selects the cap up to the core count; explicit `GOMAXPROCS`
+wins. The ticket pool is clamped to that cap. Set `parallel_tickets: 1` to review one file at a time. Run
 `code-forge doctor` to see the effective numbers. With `code-forge review`, `--max` is one deadline
 for the whole run. See [review-only.md](review-only.md#speed).
 

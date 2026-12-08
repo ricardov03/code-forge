@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/blockclose"
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/daemonclient"
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gitx"
@@ -319,6 +320,7 @@ func workerSetRunRoot(dir string) {
 // workerServe boots and serves; handover is the reason to give the worker to
 // Node instead ("" none: the code is final).
 func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int, handoverReason) {
+	processBackground(safeStderr)
 	runner, cfg, refuse, reason, jevKey := workerServePlan(home, a)
 	if refuse != nil {
 		return refuse(o), 0
@@ -326,6 +328,8 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 	if runner == nil {
 		return 0, reason
 	}
+	cpuguard.Apply(cfg)
+	o.err(fmt.Sprintf("cpu guard: GOMAXPROCS %d; parallel tickets %d\n", cpuguard.Limit(cfg), worker.ParallelTickets(cfg)))
 	contextApplyTmpRoot()
 	runRootDir, err := workerRunRoot(a.runID, cfg)
 	if err != nil {

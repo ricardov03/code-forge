@@ -46,7 +46,9 @@ Also new in 1.0.0:
 - [Project memory](docs/memory.md): lessons are captured from runs and lane merges, shared
   across linked worktrees, and checked with `memory audit`.
 - Workers leave on their own after `worker.idle_exit_minutes`, and Anthropic reviewer fan-out
-  is bounded across workers by `review.machine_parallel`.
+  is bounded across workers by `review.machine_parallel`. Native processes use at most
+  `min(4, half the cores)` by default; `runtime.max_procs` or an explicit `GOMAXPROCS`
+  sets the cap, and worker ticket concurrency stays within it.
 
 No measured MVP benchmark results are published yet; the first real-model run is recorded
 in `bench/results/`.

@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"math"
 	"os"
 	"path/filepath"
@@ -31,7 +32,11 @@ func failure(kind, message, path string) error {
 // Like loadProjectConfig, it migrates version but does not insert provider or
 // schema defaults, validate, or refresh the user's model cache.
 func Load(cwd string) (map[string]any, error) {
-	return LoadFile(filepath.Join(ProjectRootFor(cwd), Filename))
+	mapping, err := LoadFile(filepath.Join(ProjectRootFor(cwd), Filename))
+	if err == nil {
+		cpuguard.Apply(mapping)
+	}
+	return mapping, err
 }
 
 // LoadFile parses a particular file without searching for a project root.
@@ -75,7 +80,11 @@ func checkLoaded(mapping map[string]any, path string) (map[string]any, error) {
 // LoadOrdered is loadProjectConfig: the project root's config, parsed and
 // migrated only, plus the YAML key order of every mapping.
 func LoadOrdered(cwd string) (map[string]any, Ordered, error) {
-	return LoadFileOrdered(filepath.Join(ProjectRootFor(cwd), Filename))
+	mapping, order, err := LoadFileOrdered(filepath.Join(ProjectRootFor(cwd), Filename))
+	if err == nil {
+		cpuguard.Apply(mapping)
+	}
+	return mapping, order, err
 }
 
 // LoadFileOrdered is loadConfigFile in src/config/load.mjs: parse and migrate

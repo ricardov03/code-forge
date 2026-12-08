@@ -29,6 +29,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/contextpack"
+	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/daemonclient"
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -170,7 +171,7 @@ func dfReviewConcurrencyRow(cfg map[string]any, order config.Ordered) doctorRow 
 	if n == 1 {
 		word = "ticket"
 	}
-	return doctorRow{"review-concurrency", "INFO", "review concurrency", fmt.Sprintf("%d %s at once; provider slots %s", n, word, strings.Join(slots, " · "))}
+	return doctorRow{"review-concurrency", "INFO", "review concurrency", fmt.Sprintf("%d %s at once; GOMAXPROCS %d (cap %d; cores %d); provider slots %s", n, word, runtime.GOMAXPROCS(0), cpuguard.Limit(cfg), runtime.NumCPU(), strings.Join(slots, " · "))}
 }
 
 // dfToolsRows is checkTools: one INFO row naming the missing recommended tools.
