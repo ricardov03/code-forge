@@ -181,6 +181,11 @@ proven files off the review list; every other staged file is still
 reviewed.
 When every staged file is proven, no reviewer runs and the commit passes.
 
+The staged review reads the project's ledger once for both the skip policy and
+file proofs. It groups rows by file before checking hashes, review context and
+signatures, keeping the proof scan proportional to the files plus ledger rows.
+This view belongs to one invocation; the next command reads fresh ledger data.
+
 Each skip is recorded. The receipt
 `<git common dir>/code-forge-hook/passed/<hash>` keeps its first line
 `reviewed` and adds one line per skipped file:

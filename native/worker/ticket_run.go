@@ -441,6 +441,29 @@ func (w *TicketRunner) readRecord() (rec ledger.Object, syntax bool, err error) 
 // boolean). An I/O failure other than a missing file is a plain error: Node
 // rethrows it (B507).
 func (w *TicketRunner) readRecordValue() (rec ledger.Object, syntax, notObject bool, err error) {
+	if w.ReadRecordFile == nil {
+		v, valid, e := w.cachedRecordValue()
+		if os.IsNotExist(e) {
+			return nil, false, false, nil
+		}
+		var pathErr *os.PathError
+		if errors.As(e, &pathErr) {
+			return nil, false, false, fmt.Errorf("run record read: %w", e)
+		}
+		if !valid {
+			return nil, false, false, unsupported("run record bytes Node would decode with replacements")
+		}
+		if e != nil {
+			return nil, true, false, nil
+		}
+		switch rec := v.(type) {
+		case ledger.Object:
+			return rec, false, false, nil
+		case []any:
+			return ledger.Object{}, false, false, nil
+		}
+		return nil, false, true, nil
+	}
 	read := w.ReadRecordFile
 	if read == nil {
 		read = os.ReadFile

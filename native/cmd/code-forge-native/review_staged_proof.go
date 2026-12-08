@@ -59,15 +59,34 @@ func stagedProofContext(root, head, file, rules string, fields reviewcache.Field
 // list. A ledger that cannot be read is an error: the caller refuses the
 // commit before any reviewer runs (owner amendment C2).
 func stagedProven(root, head, tree string, cfg map[string]any, fields reviewcache.Fields, files []string) ([]string, []stagedProofSkip, error) {
+	ledgerView := stagedLoadProofLedger(root, cfg)
+	return stagedProvenWithLedger(root, head, tree, cfg, fields, files, ledgerView)
+}
+
+// The command owns this view and passes it to both skip policy and file proof.
+// No process-global snapshot can hide a ledger change between invocations.
+var stagedReadProofLedger = ledger.ReadAllRows
+
+type stagedProofLedger struct {
+	raw []ledger.Row
+	err error
+}
+
+func stagedLoadProofLedger(root string, cfg map[string]any) stagedProofLedger {
+	home := os.Getenv("HOME")
+	if home == "" || !filepath.IsAbs(home) {
+		return stagedProofLedger{}
+	}
+	raw, err := stagedReadProofLedger(filepath.Join(home, ".code-forge", "ledger"), session.SlugFor(cfg, config.ProjectRootFor(root)))
+	return stagedProofLedger{raw: raw, err: err}
+}
+
+func stagedProvenWithLedger(root, head, tree string, cfg map[string]any, fields reviewcache.Fields, files []string, view stagedProofLedger) ([]string, []stagedProofSkip, error) {
 	if len(files) == 0 || head == "" {
 		return files, nil, nil
 	}
-	home := os.Getenv("HOME")
-	if home == "" || !filepath.IsAbs(home) {
-		return files, nil, nil
-	}
 	slug := session.SlugFor(cfg, config.ProjectRootFor(root))
-	raw, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), slug)
+	raw, err := view.raw, view.err
 	if err != nil {
 		return nil, nil, fmt.Errorf("the ledger of project %s cannot be read (%v); the proven-file check cannot run. Repair or restore the ledger file, then commit again", slug, err)
 	}
@@ -98,6 +117,12 @@ func stagedProven(root, head, tree string, cfg map[string]any, fields reviewcach
 		keys[run] = key
 		return key
 	}
+	byFile := make(map[string][]map[string]any)
+	for _, row := range rows {
+		if file, ok := row["file"].(string); ok {
+			byFile[file] = append(byFile[file], row)
+		}
+	}
 	rules := stagedContextHash(root, head, cfg)
 	// B1246: one listing per folder and one cat-file --batch for the staged
 	// bytes and their HEAD parents, instead of two ls-tree and a cat-file
@@ -114,7 +139,7 @@ func stagedProven(root, head, tree string, cfg map[string]any, fields reviewcach
 		sum := sha256.Sum256(data)
 		hash := hex.EncodeToString(sum[:])
 		context := stagedProofContext(root, head, file, rules, fields)
-		if proof := stagedProofRow(rows, slug, file, hash, context, keyOf); proof != nil {
+		if proof := stagedProofRow(byFile[file], slug, file, hash, context, keyOf); proof != nil {
 			skips = append(skips, *proof)
 			continue
 		}
@@ -259,16 +284,17 @@ func stagedProofSkipOff(root string, rows []map[string]any) bool {
 // ledger that cannot be read counts as off: no skip without the check
 // (stagedProven then refuses the commit).
 func stagedSkipsOff(root string, cfg map[string]any) bool {
+	return stagedSkipsOffWithLedger(root, stagedLoadProofLedger(root, cfg))
+}
+
+func stagedSkipsOffWithLedger(root string, view stagedProofLedger) bool {
+	if view.err != nil {
+		return true
+	}
 	rows := []map[string]any{}
-	if home := os.Getenv("HOME"); home != "" && filepath.IsAbs(home) {
-		raw, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), session.SlugFor(cfg, config.ProjectRootFor(root)))
-		if err != nil {
-			return true
-		}
-		for _, r := range raw {
-			if row, ok := r.(map[string]any); ok {
-				rows = append(rows, row)
-			}
+	for _, r := range view.raw {
+		if row, ok := r.(map[string]any); ok {
+			rows = append(rows, row)
 		}
 	}
 	return stagedProofSkipOff(root, rows)

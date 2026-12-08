@@ -488,16 +488,16 @@ var controlChar = regexp.MustCompile(`[\x00-\x1f\x7f]`)
 // (configInForce, no ticket pin), else the ticket's config; none when the
 // snapshot in force does not match its hash.
 func (w *TicketRunner) exclusion(file string, ticketCfg map[string]any) (string, error) {
-	data, err := os.ReadFile(filepath.Join(w.Home, ".code-forge", "runs", w.RunID+".json"))
-	var record any
-	if err == nil && utf8.Valid(data) {
-		if record, err = ledger.ParseRow(data); err != nil {
-			record, err = nil, nil
-		}
-	} else if err == nil {
+	record, valid, err := w.cachedRecordValue()
+	if !valid && (err == nil || !isRecordPathError(err)) {
 		return "", unsupported("run record bytes Node would decode with replacements")
-	} else if !os.IsNotExist(err) {
-		return "", unsupported("run record read: " + err.Error())
+	}
+	if err != nil {
+		var pathErr *os.PathError
+		if errors.As(err, &pathErr) && !os.IsNotExist(err) {
+			return "", unsupported("run record read: " + err.Error())
+		}
+		record = nil
 	}
 	if !truthy(record) {
 		// readJSON(...) ?? the repository's own copy
@@ -506,8 +506,8 @@ func (w *TicketRunner) exclusion(file string, ticketCfg map[string]any) (string,
 		}
 	}
 	cfg := ticketCfg
-	if _, ok := obj(record); ok {
-		inForce, bad, err := w.configInForce(data)
+	if rec, ok := record.(ledger.Object); ok {
+		inForce, bad, err := w.configInForceRecord(rec)
 		if err != nil {
 			return "", err
 		}
@@ -532,6 +532,10 @@ func (w *TicketRunner) configInForce(data []byte) (map[string]any, bool, error) 
 	if err != nil {
 		return nil, false, unsupported("run record decode")
 	}
+	return w.configInForceRecord(rec)
+}
+
+func (w *TicketRunner) configInForceRecord(rec ledger.Object) (map[string]any, bool, error) {
 	st, ok := rec.Get("config").(ledger.Object)
 	if !ok {
 		return nil, false, nil

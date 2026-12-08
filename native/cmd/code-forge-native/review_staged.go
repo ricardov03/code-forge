@@ -320,7 +320,8 @@ func runReviewStaged(p cliParsed) int {
 	}
 	// B1239: after a skip audit escape every staged file is reviewed: no
 	// whole-index or per-file cache, no generator or proven-file skip.
-	skipsOff := stagedSkipsOff(root, cfg)
+	proofLedger := stagedLoadProofLedger(root, cfg)
+	skipsOff := stagedSkipsOffWithLedger(root, proofLedger)
 	if skipsOff {
 		cacheEnabled = false
 	}
@@ -427,7 +428,7 @@ func runReviewStaged(p cliParsed) int {
 	stagedViaDropped(via, listed, files, "generated")
 	// Like ordinary discovered review, runtime config/state are never reviewed.
 	// Their staged bytes still participate in the cache identity (the index tree).
-	if files, proven, err = stagedProven(root, head, tree, cfg, fields, files); err != nil { // B1235: signed proof for these bytes in this review context
+	if files, proven, err = stagedProvenWithLedger(root, head, tree, cfg, fields, files, proofLedger); err != nil { // B1235: signed proof for these bytes in this review context
 		fail(1, err.Error()) // C2: an unreadable ledger refuses before any reviewer runs
 		return fail(1, "commit refused")
 	}

@@ -14,7 +14,6 @@ import (
 	"github.com/ricardov03/code-forge/native/autopilot"
 	"github.com/ricardov03/code-forge/native/design"
 	"github.com/ricardov03/code-forge/native/ledger"
-	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
 )
 
@@ -47,22 +46,7 @@ func SignedRows(home, run string, record ledger.Object) ([]map[string]any, error
 		return nil, err
 	}
 	project, _ := record.Get("project").(string)
-	rows, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge/ledger"), project)
-	if err != nil {
-		return nil, err
-	}
-	out := []map[string]any{}
-	for _, v := range rows {
-		r, ok := v.(map[string]any)
-		if !ok || r["run"] != run {
-			continue
-		}
-		valid, e := sign.VerifyRow(r, key)
-		if e == nil && valid.OK {
-			out = append(out, r)
-		}
-	}
-	return out, nil
+	return indexedSignedRows(home, project, run, key)
 }
 
 func approvalBoundary(record ledger.Object, root string, now time.Time) error {
