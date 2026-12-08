@@ -5,10 +5,7 @@ package worker
 // pooled session spawn.
 
 import (
-	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/review"
@@ -17,18 +14,15 @@ import (
 // ConfigInForce is snapshotFor(readRun(run), ”)?.config: nil when the run
 // has no snapshot; bad when the snapshot is missing or altered (Node throws).
 func (w *TicketRunner) ConfigInForce() (cfg map[string]any, bad bool, err error) {
-	data, err := os.ReadFile(filepath.Join(w.Home, ".code-forge", "runs", w.RunID+".json"))
+	value, _, err := w.cachedRecordValue()
 	if err != nil {
 		return nil, false, err
 	}
-	var v any
-	if err := json.Unmarshal(data, &v); err != nil {
-		return nil, false, err
-	}
-	if _, ok := v.(map[string]any); !ok {
+	rec, ok := value.(ledger.Object)
+	if !ok {
 		return nil, false, nil
 	}
-	return w.configInForce(data)
+	return w.configInForceRecord(rec)
 }
 
 // Ledger is createWorker's `ledger`: the row with the run first, signed with

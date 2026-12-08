@@ -118,18 +118,17 @@ func (w *Watch) tick(running map[string]bool) error {
 	if !watchOn(r.Cfg) {
 		return nil
 	}
-	data, err := os.ReadFile(filepath.Join(r.Home, ".code-forge", "runs", r.RunID+".json"))
+	record, valid, err := r.cachedRecordValue()
 	if os.IsNotExist(err) {
 		return &state.Error{Code: "no-run", Message: "no run record for " + r.RunID}
 	}
-	if err != nil {
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
 		return err
 	}
-	if !utf8.Valid(data) {
+	if !valid {
 		return &watchUnported{"run record bytes Node decodes with replacements"}
 	}
-	// JSON.parse keeps a lone surrogate escape (WTF-8 here, B704)
-	record, err := ledger.ParseOrdered(data)
 	if err != nil {
 		return &watchThrow{"SyntaxError"}
 	}
@@ -140,7 +139,11 @@ func (w *Watch) tick(running map[string]bool) error {
 		return nil
 	}
 	cfg := r.Cfg
-	snapshot, bad, err := r.configInForce(data)
+	rec, ok := record.(ledger.Object)
+	if !ok {
+		return &watchUnported{"config snapshot"}
+	}
+	snapshot, bad, err := r.configInForceRecord(rec)
 	if err != nil {
 		return &watchUnported{"config snapshot"}
 	}
@@ -604,12 +607,12 @@ func (w *Watch) enqueue(dir string, plan watchPlan) error {
 // mirror), then blocks[block].acceptance_revision when it is a string.
 func (w *Watch) revision(block string) (*string, error) {
 	r := w.Runner
-	record, err := watchReadJSON(filepath.Join(r.Home, ".code-forge", "runs", r.RunID+".json"))
+	record, err := watchReadRecordJSON(filepath.Join(r.Home, ".code-forge", "runs", r.RunID+".json"))
 	if err != nil {
 		return nil, err
 	}
 	if record == nil {
-		if record, err = watchReadJSON(filepath.Join(r.RepoRoot, ".code-forge", "runs", r.RunID+".json")); err != nil {
+		if record, err = watchReadRecordJSON(filepath.Join(r.RepoRoot, ".code-forge", "runs", r.RunID+".json")); err != nil {
 			return nil, err
 		}
 	}

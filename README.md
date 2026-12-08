@@ -41,6 +41,7 @@ Also new in 1.0.0:
   cases. Adaptive review routing can opt in to the recall scores (`review.adaptive.use_bench`).
 - [Proof](docs/proof.md): new Go APIs are proven against zero-value base stubs, and fixture and
   expectation repairs need signed assertion failures.
+- [Worker read caches](docs/worker-ledger-cache.md): parse each run-record version once, reuse verified ledger rows, and diagnose large records.
 - [Pre-commit review](docs/hook.md): `code-forge hook install` reviews your own staged commits
   and refuses duplicate changelog entries.
 - [Project memory](docs/memory.md): lessons are captured from runs and lane merges, shared

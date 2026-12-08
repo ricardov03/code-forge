@@ -87,14 +87,18 @@ func ReadRun(home, runID string) (ledger.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(file)
+	value, _, err := ReadRecordValue(file)
 	if os.IsNotExist(err) {
 		return nil, &Error{"no-run", fmt.Sprintf("no run record for %s", runID)}
 	}
 	if err != nil {
 		return nil, err
 	}
-	return ledger.ParseObject(data)
+	record, ok := value.(ledger.Object)
+	if !ok {
+		return nil, fmt.Errorf("expected a JSON object")
+	}
+	return record, nil
 }
 
 // SaveRun atomically replaces the private authoritative record, then its mirror

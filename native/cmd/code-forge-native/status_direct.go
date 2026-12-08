@@ -190,6 +190,9 @@ func directStatus(args []string) (int, bool) {
 	texts := []string{}
 	warnings := []string{}
 	for _, record := range records {
+		if line := state.BigRecordWarning(home, statusRunID(record)); line != "" {
+			warnings = append(warnings, line)
+		}
 		// readAllRows(record.project): a project that is not a valid slug, or a
 		// ledger that cannot be read, gives no rows (spent $?).
 		var rows []ledger.Row

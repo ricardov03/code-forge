@@ -73,3 +73,30 @@ whose env turns the global or system config on or sets any other `GIT_`
 variable. The store holds at most 64 MiB of output and starts over when full.
 Packets are byte-identical with and without the store; `review.provider_parallel`
 is unchanged.
+
+## Run records and MVP clock reads (B1266)
+
+One process retains one parsed run record, shared by ticket readers, watch,
+expiry checks and MVP/autopilot maintenance. The cache key is the file path,
+device/inode, byte size and nanosecond mtime. Atomic replacement invalidates it
+even when size and mtime match. Concurrent reads of the same version parse once.
+Returned records are deep copies, so changing nested blocks, arrays or config
+snapshots cannot change another reader's cached record. Copies share immutable
+strings; a hit does not read or parse the record bytes.
+
+Set `CODE_FORGE_RECORD_CACHE=0` before starting a command or worker to disable
+record caching for diagnosis. Default behavior enables it. Ticket results,
+signed ledger rows and status output are the same in either mode.
+
+`code-forge status` warns on stderr when a selected run record exceeds 8 MB,
+naming the run and size. The worker logs the same warning once per process.
+End that run with `code-forge run end --run <id>` and start a new run to keep
+record reads small. The existing save-time `caps.run_record_warn_mb` warning
+continues to describe the largest record keys.
+
+MVP `SignedRows`, including clock ticks, uses the incremental ledger index with
+`ReadAllRows` ordering and last-line handling. Stable row identities retain their
+HMAC verdicts. Unchanged ledger files do no row parsing or verification; appended
+rows alone need verification. Replacement, truncation, same-size rewrite or a
+changed signer invalidates the affected view. Returned rows are copies. The
+process retains only the most recently selected home/project/run/signer view.
