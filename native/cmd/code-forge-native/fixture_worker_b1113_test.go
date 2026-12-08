@@ -138,6 +138,16 @@ func b1113ReapFixture(t *testing.T, home, binary string) {
 // procguard adds the test-root check for direct and detached test children.
 func b1113StopWorkers(t *testing.T, pids ...int) {
 	t.Helper()
+	owns := func(pid int, sig syscall.Signal) bool {
+		if !procguard.Allowed(pid, sig) {
+			return false
+		}
+		// As in the leak reaper, a matching pid/start is insufficient if
+		// its user changed since the fixture's discovery snapshot.
+		out, ok := runPsOutput("-p", strconv.Itoa(pid), "-o", "uid=")
+		uid, err := strconv.Atoi(strings.TrimSpace(out))
+		return ok && err == nil && uid == os.Getuid()
+	}
 	owned := map[int]string{}
 	for _, pid := range pids {
 		if pid <= 1 || pid == os.Getpid() {
@@ -147,8 +157,7 @@ func b1113StopWorkers(t *testing.T, pids ...int) {
 		if gone || start == "" {
 			continue
 		}
-		if !procguard.Allowed(pid, syscall.SIGTERM) {
-			t.Errorf("fixture refused unowned worker pid %d", pid)
+		if !owns(pid, syscall.SIGTERM) {
 			continue
 		}
 		owned[pid] = start
@@ -156,8 +165,17 @@ func b1113StopWorkers(t *testing.T, pids ...int) {
 	signal := func(sig syscall.Signal) {
 		for pid, start := range owned {
 			now, gone := testslot.ProcessStart(pid)
-			if !gone && now == start {
-				if err := procguard.Kill(pid, sig); err != nil && err != syscall.ESRCH {
+			if gone || now != start || !owns(pid, sig) {
+				delete(owned, pid)
+				continue
+			}
+			if err := b1265FixtureStopSignal(pid, sig); err != nil && err != syscall.ESRCH {
+				// Ownership can disappear between the check and the guarded
+				// signal (exit, reparenting or pid reuse). Never retry that pid.
+				now, gone = testslot.ProcessStart(pid)
+				if err == syscall.EPERM && (gone || now != start || !owns(pid, sig)) {
+					delete(owned, pid)
+				} else {
 					t.Errorf("stop fixture pid %d: %v", pid, err)
 				}
 			}
@@ -168,8 +186,10 @@ func b1113StopWorkers(t *testing.T, pids ...int) {
 			live := false
 			for pid, start := range owned {
 				now, gone := testslot.ProcessStart(pid)
-				if !gone && now == start {
+				if !gone && now == start && owns(pid, syscall.SIGTERM) {
 					live = true
+				} else {
+					delete(owned, pid)
 				}
 			}
 			if !live {

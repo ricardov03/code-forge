@@ -412,8 +412,15 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 		Warn: runner.Warn, Stderr: safeStderr, Stopping: wk.Stopping,
 		GuardPath: filepath.Join(home, ".code-forge", "runs", a.runID+".json")}
 	runner.Pool = pool
-	loop := &worker.Loop{Worker: wk, Pool: pool, Runner: runner, PollMs: a.pollMs,
-		CleanOrphans: workerOrphans(a.runID, wk.Stopping)}
+	loop := &worker.Loop{Worker: wk, Pool: pool, Runner: runner, PollMs: a.pollMs}
+	lifetime := worker.NewLaneLifetime()
+	// A background-priority orphan sweep can span many pool ticks. Check
+	// lifetime at its existing stop checkpoints too, so a dead review owner
+	// need not wait for every process environment to be inspected.
+	loop.CleanOrphans = workerOrphans(a.runID, func() bool {
+		lifetime.Check(loop)
+		return wk.Stopping()
+	})
 	pool.RunOne = loop.RunOne
 	pool.Stop = func() {
 		loop.StopWith("run-record-missing", "the run record is gone (the run was ended or its record removed)")
@@ -424,7 +431,6 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 		_, _, err := bnRefresh(home, a.runID, now)
 		return err
 	}
-	lifetime := worker.NewLaneLifetime()
 	pool.ExpiryCheck = func() error {
 		lifetime.Check(loop)
 		return loop.ExpiryCheck()

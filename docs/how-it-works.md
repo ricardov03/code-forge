@@ -1111,6 +1111,8 @@ that owner dies, they exit after a two-minute grace if every unfinished block is
 explicitly marked `review_only` by the review flow, or there are no blocks. Unknown
 states and ordinary coder blocks defer this owner-death exit. The worker writes a
 signed `worker.exit` reason of `owner-dead` or `max-idle` and stops its internal serve.
+The owner-death check also runs at orphan cleanup's stop checkpoints, so a
+background-priority sweep does not defer the grace until the whole scan ends.
 `CODE_FORGE_OWNER_GRACE=1s` shortens the owner grace for isolated fixtures. A run with no blocks also exits after the idle
 interval. While preparing its first block, an external coder can keep it alive
 by touching `<run temp root>/coder.heartbeat` more often than the idle interval.
