@@ -70,11 +70,11 @@ levels:
     model: claude-fable-5-1
 review:
   min_tokens_out: 40
+worker:
+  idle_exit_minutes: 0.1
 # Temporary review/journey repos must not depend on the host's free disk.
 land:
   min_free_gb: 0
-worker:
-  idle_exit_minutes: 0.1
 `
 
 // b553Binary is the test-built binary placed as a package would hold it
