@@ -3161,18 +3161,17 @@ Exit 0. Output:
 +++ <repo>/.code-forge.yml (fixed)
 @@ -18,0 +19,1 @@
 +  machine_parallel: 4
-@@ -38,0 +40,5 @@
+@@ -38,0 +40,3 @@
 +mvp:
 +  report_hours: 4
 +  at_risk_factor: 1.2
-+runtime:
-+  max_procs: 0
 would fix mvp-report_hours (add MVP soft-clock default)
   MVP clock uses mvp.report_hours
 would fix mvp-at_risk_factor (add MVP soft-clock default)
   MVP clock uses mvp.at_risk_factor
 would fix review-machine-parallel (add default review.machine_parallel)
-…
+  use the same review.machine_parallel in all workers sharing HOME
+dry run: nothing was written
 ```
 
 #### Exit codes

@@ -409,14 +409,15 @@ Each fix is a named rule with a one-line reason. Only the lines of the old key c
 blank lines and key order stay. Unknown keys are listed (`unknown key review.judge: left in place`),
 never deleted. Additive upgrade rules fill missing defaults while preserving explicit values. An
 explicit `review` mapping missing `machine_parallel` gets `4`; an omitted `review` section uses
-the runtime default. A current config is left byte-equal. A file with YAML anchors,
+the runtime default. Optional `runtime.max_procs` uses the automatic CPU cap when
+absent; config fix leaves it absent and preserves explicit values. A current config
+is left byte-equal. A file with YAML anchors,
 aliases or tags (`&a`, `*a`, `<<`, `!!str`) is never edited: the command prints the change to make by
 hand and exits 1. `--file <path>` checks another file. Exit 0 means the file passes the schema.
 
 | Rule | Old shape | Fix |
 |---|---|---|
 | `gates-extra-invariants` | `gates.extra.invariants: <script>` (accepted before 0.22.0, never run) | removes the key, and `gates.extra` when it is left empty; to run the script as a gate, add it to `gates.custom` as `{name, argv}` |
-| `runtime-max-procs` | absent `runtime.max_procs` | adds `runtime.max_procs: 0` (auto), preserving explicit values |
 | `review-machine-parallel` | explicit `review` mapping without `machine_parallel` | adds `machine_parallel: 4`, preserving unrelated layout and any existing limit |
 
 Tagged but not on npm yet? A maintainer can install the exact release from the repository:

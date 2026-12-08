@@ -98,6 +98,8 @@ memory:
   age_after_runs: 20
 worker:
   idle_exit_minutes: 15 # stop an idle lane worker; 0 disables
+runtime:
+  max_procs: 0 # 0 = auto: min(4, half the cores); GOMAXPROCS environment wins
 lane:
   max_blocks: 2 # blocks a lane freezes at start; --max-blocks overrides
 mvp:

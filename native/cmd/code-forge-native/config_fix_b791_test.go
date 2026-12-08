@@ -40,8 +40,6 @@ review:
 mvp:
   report_hours: 4
   at_risk_factor: 1.2
-runtime:
-  max_procs: 0
 `
 
 // b791Fixed is b791Old with only the invariants line gone.
@@ -196,7 +194,7 @@ func TestB791ConfigFixAuditConfigs(t *testing.T) {
 	for name, text := range texts {
 		// Keep this audit focused on its legacy shapes; MVP upgrades have
 		// their own missing-key and preservation checks in B845.
-		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\nruntime:\n  max_procs: 0\n"
+		text += "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
 		// B1184: this audit isolates legacy shapes from additive defaults.
 		// The dedicated review-slot tests cover missing and explicit limits.
 		text = strings.Replace(text, "review: {close_wait_s: 3}", "review: {close_wait_s: 3, machine_parallel: 4}", 1)

@@ -8,7 +8,7 @@ import (
 // Backfilling a review default must preserve unrelated bytes, as other fixer
 // rules do. Explicit limits and an omitted review section are already current.
 func TestB1184ReviewSlotFixPreservesLayout(t *testing.T) {
-	const clock = "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\nruntime:\n  max_procs: 0\n"
+	const clock = "mvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
 	for _, tc := range []struct {
 		name, before, after string
 		rules               int

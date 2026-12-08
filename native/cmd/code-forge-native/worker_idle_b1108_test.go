@@ -50,7 +50,7 @@ func TestB1108IdleConfigContract(t *testing.T) {
 		t.Fatalf("fix default: %+v", fixed)
 	}
 	for _, entry := range []string{"idle_exit_hours: 0", "idle_exit_hours: 2", "idle_exit_minutes: 0"} {
-		original := "version: 1\nworker:\n  " + entry + " # keep\nmvp:\n  report_hours: 4\n  at_risk_factor: 1.2\nruntime:\n  max_procs: 0\n"
+		original := "version: 1\nworker:\n  " + entry + " # keep\nmvp:\n  report_hours: 4\n  at_risk_factor: 1.2\n"
 		got := cfxRun(".code-forge.yml", original)
 		if got.unsafe != "" || got.after != original {
 			t.Fatalf("fix changed explicit policy: %+v", got)

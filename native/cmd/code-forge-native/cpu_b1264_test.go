@@ -217,6 +217,9 @@ func b1264WorkerChild(t *testing.T, load bool) {
 	if code != 0 {
 		t.Fatalf("worker code=%d: %s", code, stderr)
 	}
+	if strings.Contains(stderr, "cpu guard:") {
+		t.Fatalf("CPU policy leaked to worker stderr: %q", stderr)
+	}
 	if load {
 		fmt.Printf("B1264_LOAD peak=%d done=%d\n", peak.Load(), done.Load())
 	}
@@ -542,10 +545,14 @@ func TestB1264DeferredReviewSlots(t *testing.T) {
 }
 
 func TestB1264ConfigFixAddsMaxProcs(t *testing.T) {
-	old := "version: 1\nmvp: {report_hours: 4, at_risk_factor: 1.2}\n"
+	old := b791Fixed
 	got := cfxRun(".code-forge.yml", old)
-	if got.unsafe != "" || !strings.Contains(got.after, "runtime:\n  max_procs: 0") {
-		t.Fatalf("missing runtime fix: %+v", got)
+	if got.unsafe != "" || got.loadErr != "" || got.after != old || len(got.applied) != 0 || len(got.left) != 0 {
+		t.Fatalf("optional runtime default changed explicit policy: %+v", got)
+	}
+	unknown := old + "runtime:\n  other: keep # unknown policy\n"
+	if fixed := cfxRun(".code-forge.yml", unknown); fixed.after != unknown || fixed.unsafe != "" || fixed.loadErr != "" || len(fixed.applied) != 0 || len(fixed.left) != 1 || !strings.Contains(fixed.left[0], "unknown key runtime.other:") {
+		t.Fatalf("unknown runtime policy changed: %+v", fixed)
 	}
 	for _, n := range []int{0, 2, 999} {
 		text := old + fmt.Sprintf("runtime:\n  max_procs: %d # keep\n", n)

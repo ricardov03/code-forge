@@ -329,7 +329,6 @@ func workerServe(home string, args []string, a workerServeArgs, o *runOut) (int,
 		return 0, reason
 	}
 	cpuguard.Apply(cfg)
-	o.err(fmt.Sprintf("cpu guard: GOMAXPROCS %d; parallel tickets %d\n", cpuguard.Limit(cfg), worker.ParallelTickets(cfg)))
 	contextApplyTmpRoot()
 	runRootDir, err := workerRunRoot(a.runID, cfg)
 	if err != nil {
