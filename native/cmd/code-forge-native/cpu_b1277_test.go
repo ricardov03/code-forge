@@ -15,22 +15,80 @@ import (
 )
 
 func TestB1277Batch50AtTwoProcs(t *testing.T) {
-	s := b1233Setup(t, 50)
-	b460Write(t, filepath.Join(s.repo, ".code-forge.yml"), b553Config+"runtime: {max_procs: 2}\n")
-	s.env = b1264Env(s.env, map[string]string{"GOMAXPROCS": "<unset>"})
-	start := time.Now()
-	code, text := s.call(t, s.repo, "review", "--staged", "--max", "300")
-	elapsed := time.Since(start)
-	t.Logf("50-file review at max_procs 2: %s", elapsed)
-	if n := s.approved(b1233Labels(text)); code != 0 || n != 50 {
-		t.Fatalf("code=%d approved=%d want 50\n%s", code, n, text)
+	for _, cap := range []int{1, 2} {
+		t.Run(fmt.Sprintf("max_procs_%d", cap), func(t *testing.T) {
+			s := b1233Setup(t, 50)
+			b460Write(t, filepath.Join(s.repo, ".code-forge.yml"), b553Config+fmt.Sprintf("runtime: {max_procs: %d}\n", cap))
+			// Staged reviews use HEAD's config; commit only the cap, leaving
+			// the 50 sample files staged for the review below.
+			s.mustGit(t, s.repo, "commit", "--only", "-qm", "B1279 forced CPU cap", "--", ".code-forge.yml")
+			s.env = b1264Env(s.env, map[string]string{"GOMAXPROCS": "<unset>"})
+			counts := b1279OverlapReviewer(t, s)
+			start := time.Now()
+			code, text := s.call(t, s.repo, "review", "--staged", "--max", "300")
+			elapsed := time.Since(start)
+			if n := s.approved(b1233Labels(text)); code != 0 || n != 50 {
+				t.Fatalf("code=%d approved=%d want 50\n%s", code, n, text)
+			}
+			if n := s.reviewerCalls(t); n != 50 {
+				t.Fatalf("reviewer calls=%d want 50", n)
+			}
+			data, err := os.ReadFile(counts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			maxInFlight := 0
+			for _, line := range strings.Fields(string(data)) {
+				var n int
+				if _, err := fmt.Sscanf(line, "%d", &n); err != nil {
+					t.Fatalf("invalid in-flight count %q: %v", line, err)
+				}
+				maxInFlight = max(maxInFlight, n)
+			}
+			t.Logf("50-file review at max_procs %d: %s; max reviewer calls in flight=%d", cap, elapsed, maxInFlight)
+			if maxInFlight < 2 {
+				t.Fatalf("max reviewer calls in flight=%d, want >= 2", maxInFlight)
+			}
+		})
 	}
-	if n := s.reviewerCalls(t); n != 50 {
-		t.Fatalf("reviewer calls=%d want 50", n)
+}
+
+// Keep the first reviewer in flight until another reviewer observes it.
+// The bounded wait only releases a serial worker so it can finish and fail
+// the overlap assertion; elapsed review time is diagnostic, not a bound.
+func b1279OverlapReviewer(t *testing.T, s b1233Sample) string {
+	t.Helper()
+	root := filepath.Join(s.dir, "b1279-overlap")
+	if err := os.MkdirAll(filepath.Join(root, "active"), 0700); err != nil {
+		t.Fatal(err)
 	}
-	if elapsed >= 10*time.Second {
-		t.Fatalf("50-file review took %s, want under 10s", elapsed)
+	reviewer := filepath.Join(s.bin, "b1279-reviewer")
+	if err := os.Rename(filepath.Join(s.bin, "claude"), reviewer); err != nil {
+		t.Fatal(err)
 	}
+	counts := filepath.Join(root, "b1279-counts.txt")
+	s.reviewer(t, fmt.Sprintf(`#!/bin/sh
+set -eu
+root='%s'
+marker="$root/active/$$"
+mkdir "$marker"
+trap 'rmdir "$marker"' EXIT
+n=0
+for active in "$root"/active/*; do
+  if [ -d "$active" ]; then n=$((n + 1)); fi
+done
+printf '%%s\n' "$n" >> '%s'
+if [ "$n" -ge 2 ]; then touch "$root/overlapped"; fi
+if mkdir "$root/first" 2>/dev/null; then
+  tries=0
+  while [ ! -f "$root/overlapped" ] && [ "$tries" -lt 200 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+fi
+'%s' "$@"
+`, root, counts, reviewer))
+	return counts
 }
 
 // Dedicated subprocesses observe real policy; ordinary fixtures never change
