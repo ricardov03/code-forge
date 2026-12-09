@@ -30,6 +30,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Check push success, commit and review counts, and reviewer calls in the B1237 proven-range test while logging elapsed time without a host-dependent limit (B1283).
 - `proof red-green --red-base` uses the same Go zero-value stub pass as revert for missing tip symbols, and close lists proven historical stub evidence; builds stubs cannot repair remain invalid RED (B1281).
 
 - Check that two review tickets overlap at one-core and two-core caps in the B1277 50-file guard test instead of asserting a host-dependent elapsed time (B1279).
