@@ -2736,7 +2736,7 @@
         {
           "args": "proof --help",
           "exit": 0,
-          "out": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
+          "out": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
         }
       ]
     },

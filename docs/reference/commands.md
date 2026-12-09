@@ -7745,7 +7745,7 @@ usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir
        code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
        code-forge proof export prune [--apply] [--json]
        code-forge proof restore <block> --run <r>
-       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]
+       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]
 ```
 
 #### When to use
@@ -7773,7 +7773,7 @@ Usage:
          code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
          code-forge proof export prune [--apply] [--json]
          code-forge proof restore <block> --run <r>
-         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]
+         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]
 
 Available commands:
   proof export        Export a block's tests to a clean copy
@@ -8093,7 +8093,7 @@ proof restore: no red→green journal for block B1 — nothing to restore
 Prove a test fails without the fix
 
 ```text
-usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]
+usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]
 ```
 
 #### When to use
@@ -8107,6 +8107,7 @@ Show a test fails without the change and passes with it.
 | `--run <r>` | string | not set | Run id (r-...). |
 | `--test <file[::case]>` | path | not set | Test file, optionally ::case. |
 | `--mechanism revert\|assertion-deletion` | enum | not set | How the test is made red: revert the code or delete the assertion. |
+| `--red-base <git-ref>` | string | not set | Run current tests against this ancestor commit of the block base; compile failures never prove RED. |
 
 #### Examples
 
