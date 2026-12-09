@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- Run configured local checks on the merged land tip before main moves, with bounded parallelism and per-command logs; run all macOS shards and other Go packages locally before this repository lands (B1278).
+
 ### Fixed
 
 - Check native speed-sensitive paths by behaviour in CI, including 50-file staged review batching, approvals and reviewer overlap; preserve four timing promises in opt-in `CODE_FORGE_SPEED_CHECK=1` checks documented in `docs/speed-baseline.md`, and give the daemon client's timeout guard fivefold headroom (B1284).
@@ -13,8 +17,6 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ## [1.3.0] — 2026-12-09
 
 ### Added
-
-- Run configured local checks on the merged land tip before main moves, with bounded parallelism and per-command logs; run all macOS shards and other Go packages locally before this repository lands (B1278).
 
 - `proof red-green --red-base <git-ref>` proves current tests against an ancestor of the block base for test-only blocks; signed evidence records the full commit SHA, and compile failures never count as RED (B1280).
 - In a linked worktree the pre-commit hook (`hook install`) no longer waits for the model: after the changelog check and the cache, generator and proof skips, files that still need a review are reviewed in the background (log and state under `<git common dir>/code-forge-hook/deferred/`) and the commit returns in well under a second; a pass writes the signed receipt, and the push gate (`hook install --pre-push`) waits for an unfinished background review within its `--max`, refusing the push on a finding, a timeout or a background review that died. The main checkout still waits for its review; reinstall the hook to get this (B1238).
