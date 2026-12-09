@@ -538,6 +538,18 @@ func landExecuteWithReason(args []string, flags map[string]any, home, run, id st
 	} else {
 		fmt.Fprintln(stderr, "warning: merge gate skipped; the merged tree was not checked")
 	}
+	localTip := ""
+	var resolved, conflicts []landmerge.File
+	if len(landLocalCommands(cfg)) > 0 {
+		step, next = "local-checks", command
+		ctx, cancel := context.WithTimeout(context.Background(), time.Until(landStart.Add(time.Duration(maxMs)*time.Millisecond)))
+		defer cancel()
+		var err error
+		localTip, resolved, err = landLocalTrial(ctx, cfg, main, branch, gatedTree, auto, print, json, emit)
+		if err != nil {
+			return stop(err.Error())
+		}
+	}
 	step = "merge"
 	next = command
 	// B795: an append-only conflict is resolved (to the tree the merge gate
@@ -545,7 +557,12 @@ func landExecuteWithReason(args []string, flags map[string]any, home, run, id st
 	// B797: the merge (and a resolved merge's commit) carries the land
 	// token and reflog action.
 	refguard.Authorize(main)
-	resolved, conflicts, output, err := lcfMerge(main, branch, auto, gatedTree, refguard.LandEnv(id))
+	var output string
+	if localTip != "" {
+		output, err = gitx.WithEnv(main, refguard.LandEnv(id), "merge", "--ff-only", "--", localTip)
+	} else {
+		resolved, conflicts, output, err = lcfMerge(main, branch, auto, gatedTree, refguard.LandEnv(id))
+	}
 	if len(conflicts) > 0 {
 		if err := landConflictRow(home, run, id, conflicts, command); err != nil {
 			fmt.Fprintln(stderr, "block land:", err)

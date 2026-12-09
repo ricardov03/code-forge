@@ -130,7 +130,7 @@ func main() {
 	if !strings.Contains(otherScript, `go list ./... | grep -v '/cmd/code-forge-native$'`) || !strings.Contains(otherScript, "go test -count=1 -timeout 30m $pkgs") || strings.Contains(otherScript, "-skip") {
 		fail("macOS other-packages must test every package but cmd/code-forge-native, with no skip list")
 	}
-	fmt.Println("ci-check: macOS build + shard 1 (race) on every run; six shards and other packages on main and tags; no skips")
+	fmt.Println("ci-check: macOS build + shard 1 (race) on every run; six shards and other packages on main and tags; all run locally before land (B1278); no skips")
 }
 
 func contains(list []string, want string) bool {

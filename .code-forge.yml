@@ -77,6 +77,23 @@ proof:
       - node_modules
     copy_untracked: []
 land:
+  local_checks:
+    parallel: 2
+    commands:
+      - name: macos-shard-1
+        run: sh scripts/ci-local.sh shard 1
+      - name: macos-shard-2
+        run: sh scripts/ci-local.sh shard 2
+      - name: macos-shard-3
+        run: sh scripts/ci-local.sh shard 3
+      - name: macos-shard-4
+        run: sh scripts/ci-local.sh shard 4
+      - name: macos-shard-5
+        run: sh scripts/ci-local.sh shard 5
+      - name: macos-shard-6
+        run: sh scripts/ci-local.sh shard 6
+      - name: macos-other
+        run: sh scripts/ci-local.sh other
   # B815: land re-generates the reference docs when they conflict (B795), instead of merging
   # them row by row; docs/native-engine.md keeps the default row-by-row table merge.
   auto_resolve:

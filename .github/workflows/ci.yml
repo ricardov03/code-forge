@@ -192,7 +192,8 @@ jobs:
   # pull requests and manual runs get ONE macOS job: the build plus native shard 1 (with -race).
   # Pushes to main and tags get Ubuntu's full six-shard matrix (race on shard 1 only) plus
   # go-other-macos. Seven macOS jobs per combine run exceeded the account's macOS runner limit, so
-  # shards started 5-9 min late. `go run ./cmd/cf-ci-check` guards this layout.
+  # shards started 5-9 min late. B1278: all six shards and go-other also run locally
+  # before land moves main. `go run ./cmd/cf-ci-check` guards this CI layout.
   go-native-macos:
     name: go native (macOS stable, shard ${{ matrix.shard }})
     runs-on: macos-latest

@@ -1256,3 +1256,12 @@ their owner identity and stop after owner death plus grace; all workers have the
 `worker.max_idle_hours` ticket-inactivity cap. Doctor lists cleanup candidates and
 confirms before reaping dead-owner workers and stale marked directories; see
 [doctor cleanup](doctor.md).
+
+### Local land checks (B1278)
+
+Single and batch `block land` execute `land.local_checks` from the run-start snapshot
+on the merged tip in a temporary worktree after the merge gate, including CI-proof
+skips, before main moves. Commands receive `CODE_FORGE_LAND_TIP`, run with bounded
+parallelism, and write separate logs in main’s `.code-forge/tmp/land-checks/`.
+A failure or timeout stops at `local-checks` and leaves main and the remote unchanged.
+See [configuration and output](how-it-works.md).

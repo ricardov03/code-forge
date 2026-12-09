@@ -533,6 +533,27 @@ func landBatchRounds(flags map[string]any, home, run string, ids []string, round
 			if err := landBatchCIProof(batch[:green]); err != nil {
 				return err
 			}
+			if len(landLocalCommands(landedCfg)) > 0 {
+				step = "local-checks"
+				if _, err := gitx.Run(temporary, "checkout", "--detach", "--force", prefixes[green]); err != nil {
+					return err
+				}
+				if err := landLocalChecks(ctx, landedCfg, main, temporary, prefixes[green], safeStdout, json, emit); err != nil {
+					return err
+				}
+				if !landLocalUnchanged(temporary, prefixes[green]) {
+					return fmt.Errorf("checked tree changed during local checks")
+				}
+				if err := landBatchCheckout(main, mainHead, baseBranch); err != nil {
+					return err
+				}
+				for _, block := range batch {
+					head, err := gitx.Run(main, "rev-parse", "--verify", "refs/heads/"+block.branch)
+					if err != nil || head != block.head || gatesCleanTree(block.tree.Path) == "" {
+						return fmt.Errorf("block %s changed during local checks", block.id)
+					}
+				}
+			}
 			refguard.Authorize(main)
 			if _, err := gitx.WithEnv(main, refguard.LandEnv(landed...), "merge", "--ff-only", "--", prefixes[green]); err != nil {
 				return err

@@ -59,6 +59,9 @@ land:
   require_main_ci: false # true refuses a land while main's newest push CI run is red
   regenerate: [] # commands a batch land runs once after the merge, e.g. regen docs
   after: [] # commands block land runs after the merge and before the push
+  local_checks: # checked in a temporary merged worktree before main moves
+    parallel: 2
+    commands: [] # e.g. [{name: macos-shard-1, run: "sh scripts/ci-local.sh shard 1"}]
   max_file_mb: 5 # largest file a land may merge or push
   min_free_gb: 15 # free disk land, gates and run start need; 0 turns the check off
 autopilot:

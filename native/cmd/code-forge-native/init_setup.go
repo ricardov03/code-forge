@@ -1021,7 +1021,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		name string
 		keys []key
 	}{
-		{"land", []key{{[]string{"require_main_ci"}, false}, {[]string{"regenerate"}, []any{}}, {[]string{"after"}, []any{}}, {[]string{"max_file_mb"}, float64(landBigFileDefaultMB)}, {[]string{"min_free_gb"}, float64(diskguard.DefaultMinGB)}}},
+		{"land", []key{{[]string{"require_main_ci"}, false}, {[]string{"regenerate"}, []any{}}, {[]string{"after"}, []any{}}, {[]string{"local_checks"}, ledger.Object{{Key: "parallel", Value: float64(2)}, {Key: "commands", Value: []any{}}}}, {[]string{"max_file_mb"}, float64(landBigFileDefaultMB)}, {[]string{"min_free_gb"}, float64(diskguard.DefaultMinGB)}}},
 		{"autopilot", []key{{[]string{"step_budgets", "margin"}, stepbudget.DefaultMargin}, {[]string{"step_budgets", "min_samples"}, float64(stepbudget.DefaultMinSamples)}}},
 		{"release", []key{{[]string{"max_blocks"}, float64(releasecheck.DefaultMaxBlocks)}}},
 		{"human_check", []key{{[]string{"autopilot", "enabled"}, false}, {[]string{"autopilot", "require_proof"}, true}, {[]string{"autopilot", "proof_dirs"}, []any{}}, {[]string{"autopilot", "exclude_waits_for"}, []any{}}, {[]string{"autopilot", "require_separate_prover"}, true}}},

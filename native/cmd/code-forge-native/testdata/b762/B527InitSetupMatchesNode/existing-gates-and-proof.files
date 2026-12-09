@@ -63,6 +63,9 @@ land:
   require_main_ci: false
   regenerate: []
   after: []
+  local_checks:
+    parallel: 2
+    commands: []
   max_file_mb: 5
   min_free_gb: 15
 autopilot:

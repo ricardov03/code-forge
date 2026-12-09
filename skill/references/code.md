@@ -294,6 +294,32 @@ round; never hand-commit on the combined branch.
 `land.min_free_gb` (default 15 GB) free disk, and trim Go cache files unused for 24 h under twice
 that. On the refusal free space (`go clean -cache`, old worktrees); do not lower the key to pass.
 
+**Before main moves: local checks (B1278).** `land.local_checks` runs named shell
+commands (`/bin/sh -c`) once on the merged tip in a temporary worktree, after the merge
+gate, including when green CI lets that gate skip its suite. The working directory is the
+repository root and `CODE_FORGE_LAND_TIP` is the full commit SHA that will reach main.
+The run-start config snapshot controls the commands; omission runs nothing.
+
+```yaml
+land:
+  local_checks:
+    parallel: 2
+    commands:
+      - name: macos-shard-1
+        run: sh scripts/ci-local.sh shard 1
+```
+
+At most `parallel` commands run at once (default 2, minimum 1). Give every command a
+unique name using letters, digits, dots, underscores or hyphens, starting with a letter
+or digit. Each command's output goes to
+`<main checkout>/.code-forge/tmp/land-checks/<tip sha12>/<name>.log`.
+Land prints `local check <name>: ok|FAIL exit=<n> <seconds>s log=<path>` or one
+`local_check` JSON event per command. All commands must pass; a failure or land timeout
+stops at `local-checks` with the failed names and logs, leaves main and the remote
+unchanged, marks no block landed, and removes the temporary worktree.
+This repository runs all six macOS shards and the other Go packages with
+`scripts/ci-local.sh` before land; CI keeps its existing job selection.
+
 **land.after (B960).** Commands in `land.after` run in the main checkout after the merge and
 before the push (build, docs stamp); their tracked changes become one commit on main. A failing
 command stops the land at step `after`, merge kept, nothing pushed. Each landed block gets one

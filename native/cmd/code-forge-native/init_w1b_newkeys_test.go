@@ -9,11 +9,11 @@ import (
 // w1b combine (owner rule: a new config key goes into the default config):
 // init writes land.require_main_ci (B962), autopilot.step_budgets margin and
 // min_samples (B950), release.max_blocks (B951), land.after, max_file_mb and
-// min_free_gb (B1193), and lane.max_blocks (B1133) with their defaults, and
+// min_free_gb (B1193), local_checks (B1278), and lane.max_blocks (B1133) with defaults, and
 // keeps values a config already sets.
 func TestW1bInitWritesNewLaneKeys(t *testing.T) {
 	side := b527Go(t, []string{"--no-interaction", "--skip-doctor", "--no-jev"}, nil)
-	want := "\nland:\n  require_main_ci: false\n  regenerate: []\n  after: []\n  max_file_mb: 5\n  min_free_gb: 15\nautopilot:\n  step_budgets:\n    margin: 0.5\n    min_samples: 5\nrelease:\n  max_blocks: 8\n"
+	want := "\nland:\n  require_main_ci: false\n  regenerate: []\n  after: []\n  local_checks:\n    parallel: 2\n    commands: []\n  max_file_mb: 5\n  min_free_gb: 15\nautopilot:\n  step_budgets:\n    margin: 0.5\n    min_samples: 5\nrelease:\n  max_blocks: 8\n"
 	if cfg := b939Config(t, side); !strings.Contains(cfg, want) || !strings.Contains(cfg, "\nlane:\n  max_blocks: 2\n") {
 		t.Fatalf("the new config lacks the land, autopilot and release defaults:\n%s", cfg)
 	}
