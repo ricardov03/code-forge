@@ -86,3 +86,37 @@ Every 0.30.0 speed block should quote per-task before/after wall and review
 time against this set, keep report JSON evidence, and name regressions. An
 end-to-end real-model speed/quality benchmark and missing round telemetry
 remain separate follow-up work.
+
+## Opt-in speed checks (B1284)
+
+CI checks behaviour and logs elapsed time. The following timing promises are
+checked only on a quiet machine: every speed check skips unless
+`CODE_FORGE_SPEED_CHECK=1`. They reuse their CI tests' fixtures and behaviour
+assertions. Timeout/kill guards and minimum wait/grace assertions remain in CI.
+
+| Speed check | Promise | Command below |
+| --- | --- | --- |
+| `TestB1233SpeedCheck50Files` | `review --staged --max 300` approves 50 files in under 10 s | CLI checks |
+| `TestB1238SpeedCheckDeferredCommits` | Linked-worktree commits return in under 1.5 s (deferred review, push pass/timeout/death, and finding samples) | CLI checks |
+| `TestB1239SpeedCheckRunStart` | Each of two run starts with an unavailable background audit returns in under 3 s | CLI checks |
+| `TestB1266SpeedCheckStagedLedger` | One proof-ledger read for 200 files/20,000 rows takes at most 1 s (5 s under `-race`) | CLI checks |
+
+CI's `TestB1233BatchQueue50Files` requires all 50 approvals, 50 reviewer calls,
+one batch queueing process and at least two reviewers in flight at once.
+
+Run these commands from the repository root on a quiet machine. Each command
+uses a fresh HOME and isolated git configuration. Remove
+`CODE_FORGE_SPEED_CHECK=1` to verify the speed checks skip. The four CLI checks
+can also be selected individually by their exact names in `-run`.
+
+CLI checks:
+
+```sh
+mkdir -p .code-forge/tmp/b1284
+HOME=$(mktemp -d "$PWD/.code-forge/tmp/b1284/b1284-speed-home.XXXXXX") \
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GOTOOLCHAIN=local \
+GOMAXPROCS=2 CODE_FORGE_SPEED_CHECK=1 GOFLAGS=-trimpath \
+go -C native test ./cmd/code-forge-native \
+  -run '^(TestB1233SpeedCheck50Files|TestB1238SpeedCheckDeferredCommits|TestB1239SpeedCheckRunStart|TestB1266SpeedCheckStagedLedger)$' \
+  -count=1 -p 2 -v
+```

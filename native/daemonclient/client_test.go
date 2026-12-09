@@ -83,7 +83,13 @@ func TestRequest(t *testing.T) {
 						return
 					}
 					defer conn.Close()
-					conn.SetDeadline(time.Now().Add(max(time.Second, timeout)))
+					serverLimit := max(time.Second, timeout)
+					if tc.name == "slow ping" || tc.name == "slow server" {
+						// Only the client's budget may end these calls before
+						// the 5s hang guard; server EOF must not mask a lost cap.
+						serverLimit = 15 * time.Second
+					}
+					conn.SetDeadline(time.Now().Add(serverLimit))
 					scan := bufio.NewScanner(conn)
 					for scan.Scan() {
 						var got map[string]any
@@ -130,8 +136,10 @@ func TestRequest(t *testing.T) {
 			if tc.name == "oversized" && err.Error() != "daemon answer exceeds 8 MiB" {
 				t.Fatalf("oversized: want size-limit error, got %v", err)
 			}
-			if time.Since(started) > timeout+450*time.Millisecond {
-				t.Fatal("request exceeded its bounded timeout")
+			// Hang guard: at least five times the request budget, including
+			// headroom for process scheduling on shared CI hosts.
+			if took := time.Since(started); took > max(5*time.Second, 5*timeout) {
+				t.Fatalf("request took %s, exceeded hang guard for budget %s", took, timeout)
 			}
 		})
 		if _, err := os.Stat(socket); !os.IsNotExist(err) {

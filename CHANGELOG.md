@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Fixed
+
+- Check native speed-sensitive paths by behaviour in CI, including 50-file staged review batching, approvals and reviewer overlap; preserve four timing promises in opt-in `CODE_FORGE_SPEED_CHECK=1` checks documented in `docs/speed-baseline.md`, and give the daemon client's timeout guard fivefold headroom (B1284).
+
 ## [1.3.0] — 2026-12-09
 
 ### Added
