@@ -32,6 +32,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - `proof red-green --red-base` uses the same Go zero-value stub pass as revert for missing tip symbols, and close lists proven historical stub evidence; builds stubs cannot repair remain invalid RED (B1281).
 
+- Check that two review tickets overlap at one-core and two-core caps in the B1277 50-file guard test instead of asserting a host-dependent elapsed time (B1279).
 - Keep the automatic native CPU cap and worker ticket clamp at a floor of two while preserving explicit one-core and one-ticket settings; worker serve uses nice 10 instead of Darwin background I/O throttling and staged reviews reuse immutable peer fingerprints instead of repeatedly scanning every peer, so foreground reviews finish promptly (B1277).
 
 - Stop abandoned review workers even during background-priority orphan cleanup and cap ticket inactivity with `worker.max_idle_hours`; config fix backfills existing worker mappings while leaving an omitted worker section absent, record fixture owners, clean stale test/staged directories, and add guarded `doctor --reap` cleanup (B1265).
