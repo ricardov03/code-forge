@@ -45,7 +45,7 @@ func closeRanTestGate(row gatecheck.Row) bool {
 func closeRedBaseProofs(run, block string, rows []gatecheck.Row, key []byte) []any {
 	var proofs []any
 	for _, row := range rows {
-		if row["run"] == run && row["block"] == block && row["event"] == "proof" && row["step"] == "red-green" && row["mechanism"] == "red-base" && row["proven"] == true && row["red"] == "RED" && row["red_kind"] == "assertion" && row["green"] == "GREEN" && gatecheck.Verified(row, key) {
+		if row["run"] == run && row["block"] == block && row["event"] == "proof" && row["step"] == "red-green" && row["mechanism"] == "red-base" && row["proven"] == true && row["red"] == "RED" && (row["red_kind"] == "assertion" || row["red_kind"] == "stub") && row["green"] == "GREEN" && gatecheck.Verified(row, key) {
 			proofs = append(proofs, ledger.Object{{Key: "test", Value: row["test"]}, {Key: "mechanism", Value: row["mechanism"]}, {Key: "red_base", Value: row["red_base"]}})
 		}
 	}

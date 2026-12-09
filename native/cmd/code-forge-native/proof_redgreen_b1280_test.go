@@ -137,7 +137,7 @@ func TestB1280RedBaseRefusesNonAncestor(t *testing.T) {
 
 func TestB1280RedBaseCompileFailureNotRed(t *testing.T) {
 	for _, c := range []struct{ name, body, kind string }{
-		{"compile", "func DifferentAPI() int { return 0 }", "compile"},
+		{"compile", "func Value() string { return \"old signature\" }", "compile"},
 		{"panic", "func Value() int { panic(\"broken\") }", "fatal"},
 		{"passing", "func Value() int { return 1 }", "none"},
 	} {
@@ -150,6 +150,59 @@ func TestB1280RedBaseCompileFailureNotRed(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1281RedBaseStubsMissingTipSymbol(t *testing.T) {
+	t.Setenv("CODE_FORGE_RUN_ID", "")
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOSUMDB", "off")
+	var old string
+	const tip = "package value\nfunc Value() int { return 1 }\nfunc Helper() int { return 2 }\n"
+	home, repo := b827Fixture(t, "", func(t *testing.T, repo string) {
+		w := func(file, body string) { b462Write(t, filepath.Join(repo, file), []byte(body), 0644) }
+		w("go.mod", "module example.invalid/b1281\n\ngo 1.22\n")
+		w("lib/value.go", "package value\nfunc Value() int { return 0 }\n")
+		w(b1280TestFile, "package value\nimport \"testing\"\nfunc TestValue(t *testing.T) {}\n")
+		b827Commit(t, repo, "buggy product without Helper")
+		old = strings.TrimSpace(b462Git(t, repo, "rev-parse", "HEAD"))
+		w("lib/value.go", tip)
+		b827Commit(t, repo, "product fix and Helper already in block base")
+	})
+	b462Write(t, filepath.Join(repo, b1280TestFile), []byte("package value\nimport \"testing\"\nfunc TestValue(t *testing.T) { if Value() != 1 { t.Fatal(\"value must equal 1\") } }\nfunc TestHelper(t *testing.T) { if Helper() != 2 { t.Fatal(\"helper must equal 2\") } }\n"), 0644)
+	b827Commit(t, repo, "test-only block")
+	before := b462Git(t, repo, "status", "--porcelain")
+	code, out, errs := b827Call(t, home, repo, b827Args(b1280TestFile+"::TestValue", "--red-base", old[:10])...)
+	if code != 0 || !strings.Contains(errs, "RED "+b1280TestFile) || !strings.Contains(errs, "GREEN "+b1280TestFile) {
+		t.Fatalf("stub proof: %d %s %s", code, out, errs)
+	}
+	row, key := b1123SignedProof(t, home)
+	var output map[string]any
+	if err := json.Unmarshal([]byte(out), &output); err != nil {
+		t.Fatal(err)
+	}
+	for name, r := range map[string]map[string]any{"row": row, "output": output} {
+		if r["mechanism"] != "red-base" || r["red_base"] != old || r["proven"] != true || r["red_kind"] != "stub" || r["red"] != "RED" || r["green"] != "GREEN" {
+			t.Fatalf("%s: %v", name, r)
+		}
+	}
+	proofs := closeRedBaseProofs(b462Run, "B1", []gatecheck.Row{row}, key)
+	if len(proofs) != 1 || proofs[0].(ledger.Object).Get("red_base") != old {
+		t.Fatalf("close omitted stub historical proof: %v", proofs)
+	}
+	for _, dir := range []string{repo, filepath.Join(repo, ".code-forge/export/B1")} {
+		got, err := os.ReadFile(filepath.Join(dir, "lib/value.go"))
+		if err != nil || string(got) != tip {
+			t.Errorf("restored %s: %q %v", dir, got, err)
+		}
+		matches, err := filepath.Glob(filepath.Join(dir, "lib/zz_cf_redgreen*"))
+		if err != nil || len(matches) != 0 {
+			t.Errorf("stub leftovers: %v %v", matches, err)
+		}
+	}
+	if after := b462Git(t, repo, "status", "--porcelain"); after != before {
+		t.Fatalf("working tree changed: before=%q after=%q", before, after)
+	}
+	t.Logf("RED (stub) → GREEN proven=true red_base=%s", old)
 }
 
 func TestB1280RedBaseRestoresTree(t *testing.T) {

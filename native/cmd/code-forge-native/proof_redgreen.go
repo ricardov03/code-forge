@@ -676,7 +676,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			if err != nil {
 				return nil, err
 			}
-			if mechanism == "revert" && rg.hook.runner.adapter == "go" && r.kind == "compile" && !rg.fixture {
+			if (mechanism == "revert" || mechanism == "red-base") && rg.hook.runner.adapter == "go" && r.kind == "compile" && !rg.fixture {
 				module := rg.hook.runner.goModule
 				pkg, relErr := filepath.Rel(filepath.Join(workDir, module), filepath.Dir(filepath.Join(workDir, rg.file)))
 				if relErr != nil {

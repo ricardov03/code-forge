@@ -5,9 +5,10 @@ For a test-only block whose product fix is already in the block base, use
 The ref must resolve to a commit and be an ancestor of the block base. RED keeps
 current tests, testdata and fixtures while restoring every differing product
 file to that commit; GREEN restores the tip. Only an assertion failure followed
-by GREEN proves the test. Compile failures and panics are invalid RED; this path
-never tries API stubs, repairs or fixture fallbacks. A passing ancestor remains
-unproven. `--mechanism assertion-deletion` cannot be combined with `--red-base`.
+by GREEN proves the test. Missing Go tip symbols get the same zero-value stub
+pass as revert (RED kind `stub`); a build stubs cannot repair is not RED. Panics
+are invalid RED, and this path never tries repairs or fixture fallbacks. A passing
+ancestor remains unproven. `--mechanism assertion-deletion` cannot be combined with `--red-base`.
 The signed row and JSON record `mechanism: red-base` and `red_base` as the full
 commit SHA, with coverage for the selected test file.
 
