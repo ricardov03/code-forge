@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-09
+
 ### Added
 
 - `proof red-green --red-base <git-ref>` proves current tests against an ancestor of the block base for test-only blocks; signed evidence records the full commit SHA, and compile failures never count as RED (B1280).

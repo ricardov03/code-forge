@@ -2,7 +2,7 @@
 
 A CLI and Agent Skill for cross-model, parallel, evidence-gated feature delivery.
 
-Latest: 1.2.0 - see [CHANGELOG.md](CHANGELOG.md)
+Latest: 1.3.0 - see [CHANGELOG.md](CHANGELOG.md)
 
 ## 1.0.0: the unattended MVP
 

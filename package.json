@@ -1,6 +1,6 @@
 {
   "name": "@codedology/code-forge",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Plan/harden/code/review orchestration CLI and Agent Skill for cross-model, parallel, evidence-gated feature delivery.",
   "repository": {
     "type": "git",
@@ -44,9 +44,9 @@
     "changelog": "sh scripts/cf-release.sh changelog"
   },
   "optionalDependencies": {
-    "@codedology/code-forge-darwin-arm64": "1.2.0",
-    "@codedology/code-forge-darwin-x64": "1.2.0",
-    "@codedology/code-forge-linux-arm64": "1.2.0",
-    "@codedology/code-forge-linux-x64": "1.2.0"
+    "@codedology/code-forge-darwin-arm64": "1.3.0",
+    "@codedology/code-forge-darwin-x64": "1.3.0",
+    "@codedology/code-forge-linux-arm64": "1.3.0",
+    "@codedology/code-forge-linux-x64": "1.3.0"
   }
 }
