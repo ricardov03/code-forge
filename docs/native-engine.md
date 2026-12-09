@@ -906,6 +906,7 @@ the test must fail by assertion on those stubs and pass on tip. A stub pass is
 `RED_INVALID` ("test passes without the code"). Signed rows record `red_kind: stub`,
 `classification: new_package|new_api` and `stubbed_symbols`; close accepts that
 complete evidence. Remaining compile errors and panics stay invalid.
+Mixed const groups blank existing names to preserve added members’ tip types, values and `iota` positions, and `stubbed_symbols` lists only added names.
 
 B1174 adds signed `red_kind: fixture` evidence when ordinary source reversion
 passes: the runner restores every owned modified `_test.go` file to the block base,

@@ -37,7 +37,7 @@ func TestB1103GoProofParity(t *testing.T) {
 		{"method-and-type", "func Old() int { return 3 }", "func Old() int { return 3 }; type Added struct{}; func (Added) Value() int { return 7 }", "if (Added{}).Value() != 7 { t.Fatal(\"method\") }", "new_api", true},
 		{"embed", "", "import _ \"embed\"\n//go:embed asset.txt\nvar asset string\nfunc Value() string { return asset }", "if asset != \"hello\" { t.Fatal(\"embed\") }", "new_package", true},
 		{"later-constant", "func Old() int { return 3 }", "const (A = iota; B)\nfunc Value() int { return 7 }", "if Value() != B+6 { t.Fatal(\"constant\") }", "new_api", true},
-		{"mixed-constant-group", "const A = 0", "const (A = iota; B)\nfunc Value() int { return 7 }", "if Value() != B+6 { t.Fatal(\"constant\") }", "", false},
+		{"mixed-constant-group", "const A = 0", "const (A = iota; B)\nfunc Value() int { return 7 }", "if Value() != B+6 { t.Fatal(\"constant\") }", "new_api", true},
 		{"later-variable", "func Old() int { return 3 }", "var _, B = 3, 7", "if B != 7 { t.Fatal(\"variable\") }", "new_api", true},
 		{"versioned-import", "func Old() int { return 3 }", "import \"example.invalid/proof/lib/dep/v2\"\nfunc Value() actual.Number { return 7 }", "if Value() != 7 { t.Fatal(\"import name\") }", "new_api", true},
 		{"imported-new-api", "func Old() int { return 3 }", "func Old() int { return 3 }", "if actual.Added() != 7 { t.Fatal(\"imported API\") }", "new_api", true},

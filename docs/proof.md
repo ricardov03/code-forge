@@ -19,7 +19,7 @@ the real base. If it cannot compile because API is missing, they share a second
 attempt using zero-value stubs for declarations added by the tip. Existing base
 declarations are preserved. New packages have all function/method bodies and
 variable initializers zeroed; embed directives and initialization functions are
-removed. Types and constants retain their declarations. Only an assertion
+removed. Types and constants retain their declarations. Mixed const groups blank existing names to preserve added members’ tip types, values and `iota` positions, and `stubbed_symbols` lists only added names. Only an assertion
 failure on that stubbed base, followed by GREEN on the restored tip, is PROVEN.
 A test that passes on stubs is `RED_INVALID` ("test passes without the code");
 panics, skipped/missing tests, unrelated compile errors and unsupported stub

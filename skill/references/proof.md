@@ -31,7 +31,7 @@ returns and variables, no init bodies or embed contents. New packages retain
 types/constants but zero every implementation. An assertion must fail on this
 stubbed base and pass on the tip. A stub pass is `RED_INVALID` ("test passes
 without the code"), as are panics, skipped/missing tests, unsupported stubs and
-remaining compile errors. No package-absence shortcut is evidence.
+remaining compile errors. No package-absence shortcut is evidence. Mixed const groups blank existing names to preserve added members’ tip types, values and `iota` positions, and `stubbed_symbols` lists only added names.
 The signed row records `red_kind: stub`, `runner: go`, `red: RED`, `green: GREEN`,
 `classification: new_package|new_api` and nonempty `stubbed_symbols`; close accepts
 that shape as proven coverage. Stub construction refusals include `stub_error`.

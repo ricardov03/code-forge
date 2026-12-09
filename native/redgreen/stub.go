@@ -252,11 +252,16 @@ func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
 				}
 				emitted[d.decl] = true
 				if group, ok := d.decl.(*ast.GenDecl); ok && group.Tok == token.CONST {
-					for _, member := range declarations(&ast.File{Decls: []ast.Decl{group}}, i) {
-						if baseDecls[member.key] {
-							return nil, fmt.Errorf("constant group mixes base and added declarations: %s", member.key)
+					for _, spec := range group.Specs {
+						v := spec.(*ast.ValueSpec)
+						for n, name := range v.Names {
+							if baseDecls[name.Name] {
+								// Keep spec positions and implicit expressions/types for iota.
+								v.Names[n] = ast.NewIdent("_")
+							} else if name.Name != "_" {
+								s.Symbols = append(s.Symbols, filepath.ToSlash(rel)+"."+name.Name)
+							}
 						}
-						s.Symbols = append(s.Symbols, filepath.ToSlash(rel)+"."+member.key)
 					}
 				} else {
 					s.Symbols = append(s.Symbols, filepath.ToSlash(rel)+"."+d.key)
