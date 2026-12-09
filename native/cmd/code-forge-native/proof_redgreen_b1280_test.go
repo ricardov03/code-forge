@@ -117,7 +117,7 @@ func TestB1280RedBaseRefusesNonAncestor(t *testing.T) {
 			case "sibling":
 				// Create a sibling commit object without changing any branch.
 				tree := strings.TrimSpace(b462Git(t, repo, "rev-parse", old+"^{tree}"))
-				ref = strings.TrimSpace(b462Git(t, repo, "commit-tree", tree, "-p", old, "-m", "sibling"))
+				ref = strings.TrimSpace(b462Git(t, repo, "-c", "user.name=Fixture", "-c", "user.email=f@example.invalid", "commit-tree", tree, "-p", old, "-m", "sibling"))
 				message = "must be an ancestor of block base"
 			case "missing":
 				ref, message = "no-such-b1280-ref", "is not a commit"
