@@ -1,5 +1,16 @@
 # Red-green proof
 
+For a test-only block whose product fix is already in the block base, use
+`code-forge proof red-green <block> --run <r> --test <file[::case]> --red-base <git-ref>`.
+The ref must resolve to a commit and be an ancestor of the block base. RED keeps
+current tests, testdata and fixtures while restoring every differing product
+file to that commit; GREEN restores the tip. Only an assertion failure followed
+by GREEN proves the test. Compile failures and panics are invalid RED; this path
+never tries API stubs, repairs or fixture fallbacks. A passing ancestor remains
+unproven. `--mechanism assertion-deletion` cannot be combined with `--red-base`.
+The signed row and JSON record `mechanism: red-base` and `red_base` as the full
+commit SHA, with coverage for the selected test file.
+
 
 The native Go runner accepts `_test.go` files and `::TestName` filters.
 Both `proof red-green` and the maintainer's `cf-redgreen --base <sha>` first run

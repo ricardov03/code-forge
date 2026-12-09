@@ -1000,6 +1000,10 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			fmt.Fprint(stderr, w)
 		}
 		if !jsonFlag {
+			for _, proof := range closeRedBaseProofs(run, id, rows, key) {
+				p := proof.(ledger.Object)
+				fmt.Fprintf(stdout, "proof %s mechanism %s red_base %s\n", p.Get("test"), p.Get("mechanism"), p.Get("red_base"))
+			}
 			for _, line := range preExisting {
 				fmt.Fprint(stdout, line)
 			}
@@ -1113,6 +1117,9 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 				event = result.Event
 			}
 			out.Set("close_event", event)
+			if proofs := closeRedBaseProofs(run, id, rows, key); len(proofs) > 0 {
+				out.Set("proofs", proofs)
+			}
 			if result.Status == "awaiting_human_check" {
 				out.Set("human_checks", entry.Get("human_checks"))
 				out.Set("next_command", fmt.Sprintf("code-forge block human-pass %s --run %s --note \"<device check note>\"", id, run))

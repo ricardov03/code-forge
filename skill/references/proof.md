@@ -1,5 +1,16 @@
 # Proof — two tiers, red→green, the measurement export
 
+For a test-only block whose product fix is already in the block base, use
+`code-forge proof red-green <block> --run <r> --test <file[::case]> --red-base <git-ref>`.
+The ref must resolve to a commit and be an ancestor of the block base. RED keeps
+current tests, testdata and fixtures while restoring every differing product
+file to that commit; GREEN restores the tip. Only an assertion failure followed
+by GREEN proves the test. Compile failures and panics are invalid RED; this path
+never tries API stubs, repairs or fixture fallbacks. A passing ancestor remains
+unproven. `--mechanism assertion-deletion` cannot be combined with `--red-base`.
+The signed row and JSON record `mechanism: red-base` and `red_base` as the full
+commit SHA, with coverage for the selected test file.
+
 ## §1 Tiers and what the gate enforces (R16)
 
 Tier per file = `high` when `risk ≥ 2`, or a `proof.tiers.high.paths` match, or `security_sensitive`; else `light`. `forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]` prints it; it is decided at `review-file` time, recorded, and the block gate enforces the union.

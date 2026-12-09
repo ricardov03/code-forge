@@ -57,6 +57,7 @@ type proofRG struct {
 	home, runID, blockID, file, label, mechanism, isolation string
 	record, block                                           ledger.Object
 	dir, base, tree                                         string
+	redBase                                                 string
 	baseValue                                               any
 	argv, sources                                           []string
 	packSources                                             []string
@@ -85,7 +86,7 @@ func proofRGFail(err error) (*proofRG, *proofOutcome, handoverReason) {
 }
 
 // proofRedGreenPlan does every check Node does before the export is built.
-func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mechanism string) (*proofRG, *proofOutcome, handoverReason) {
+func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mechanism string, redBaseRef ...string) (*proofRG, *proofOutcome, handoverReason) {
 	const sub = "red-green"
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -121,6 +122,21 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 		}
 	}
 	rg.base, _ = rg.baseValue.(string)
+	if len(redBaseRef) > 0 && redBaseRef[0] != "" {
+		ref := redBaseRef[0]
+		if mechanism == "assertion-deletion" {
+			return nil, proofRefuse(sub, "--red-base cannot be combined with --mechanism assertion-deletion", 2), 0
+		}
+		sha, err := gitx.Run(rg.dir, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+		if err != nil {
+			return nil, proofRefuse(sub, "--red-base "+ref+" is not a commit in this repository", 2), 0
+		}
+		rg.redBase = strings.TrimSpace(sha)
+		if _, err := gitx.Run(rg.dir, "merge-base", "--is-ancestor", rg.redBase, rg.base); err != nil {
+			return nil, proofRefuse(sub, "--red-base "+ref+" must be an ancestor of block base "+rg.base, 2), 0
+		}
+		rg.mechanism = "red-base"
+	}
 
 	// proofRunners: the run snapshot's proof.runners.
 	snapshot, ok := blockSnapshot(record)
@@ -259,7 +275,21 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 			rg.sources = append(rg.sources, f)
 		}
 	}
-	if mechanism == "revert" && len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
+	if rg.redBase != "" {
+		// Compare complete commit trees, without rename pairing: added and
+		// deleted product files both need their historical state at RED.
+		listing, err := gitx.Run(rg.dir, "diff", "--no-renames", "--name-only", "-z", rg.redBase, "HEAD", "--")
+		if err != nil {
+			return proofRGFail(err)
+		}
+		rg.sources, rg.packSources, rg.fixtureSources = nil, nil, nil
+		for _, f := range strings.Split(listing, "\x00") {
+			if f != "" && f != file && !strings.HasSuffix(f, "_test.go") && !proofTestPath.MatchString(f) && !strings.Contains("/"+f, "/fixtures/") && !prRunnerCovers(rg.runners, f) {
+				rg.sources = append(rg.sources, f)
+			}
+		}
+	}
+	if rg.redBase == "" && mechanism == "revert" && len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
 		return nil, proofRefuse(sub, "block "+blockID+" changed no non-test source file to revert — use --mechanism assertion-deletion", 2), 0
 	}
 	// the adapter's precheck runs before the export is built and before any file is reverted
@@ -440,6 +470,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "red_kind", Value: redKind}, {Key: "red", Value: redVerdict}, {Key: "green", Value: result.green},
 		{Key: "proven", Value: proven}, {Key: "failed", Value: failed}, {Key: "covers", Value: proofList(coverList)},
 	}
+	if rg.redBase != "" {
+		fields.Set("red_base", rg.redBase)
+	}
 	if len(rg.packSources) > 0 {
 		fields = append(fields, ledger.Field{Key: "sources", Value: proofList(rg.sources)})
 	}
@@ -499,6 +532,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "isolation", Value: rg.isolation}, {Key: "red", Value: redVerdict}, {Key: "red_kind", Value: redKind},
 		{Key: "green", Value: result.green}, {Key: "proven", Value: proven},
 	}
+	if rg.redBase != "" {
+		out.Set("red_base", rg.redBase)
+	}
 	if result.guard {
 		out.Set("guard", true)
 	}
@@ -534,7 +570,9 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	}
 	label := rg.label
 	mechanism := "revert"
-	if rg.mechanism == "assertion-deletion" || len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
+	if rg.redBase != "" {
+		mechanism = "red-base"
+	} else if rg.mechanism == "assertion-deletion" || len(rg.sources) == 0 && (rg.hook == nil || rg.hook.runner.adapter != "go") {
 		mechanism = "assertion-deletion"
 	}
 	journal, err := proofReadJournal(workDir)
@@ -569,7 +607,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		bytes []byte
 	}
 	redState := []redFile{}
-	if mechanism == "revert" {
+	if mechanism == "revert" || mechanism == "red-base" {
 		files := []string{}
 		seen := map[string]bool{}
 		for _, s := range rg.sources {
@@ -579,7 +617,11 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			}
 		}
 		gitx.SortStrings(files)
-		base, err := proofReadBaseFiles(rg.dir, rg.base, files)
+		ref := rg.base
+		if rg.redBase != "" {
+			ref = rg.redBase
+		}
+		base, err := proofReadBaseFiles(rg.dir, ref, files)
 		if err != nil {
 			return nil, err
 		}
@@ -683,12 +725,14 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	if rg.fixture && red.verdict == "RED" && red.kind == "assertion" {
 		red.kind, runnerRed.kind = "fixture", "fixture"
 	}
-	guard := rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
+	guard := mechanism != "red-base" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
 	if guard {
 		red.verdict = "GUARD"
 	}
 	if red.verdict == "RED_INVALID" {
 		fmt.Fprint(stderr, "RED_INVALID "+label+" ("+red.kind+")\n")
+	} else if mechanism == "red-base" {
+		fmt.Fprint(stderr, red.verdict+" "+label+" ("+red.kind+")\n")
 	} else {
 		fmt.Fprint(stderr, red.verdict+" "+label+"\n")
 	}

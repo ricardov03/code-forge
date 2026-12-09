@@ -22,7 +22,7 @@ const proofUsage = "usage: code-forge proof tier --file <path> --risk <0-3> [--s
 	"       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n" +
 	"       code-forge proof export prune [--apply] [--json]\n" +
 	"       code-forge proof restore <block> --run <r>\n" +
-	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n"
+	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n"
 
 var proofSubUsage = map[string]string{
 	"tier":      "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n",
@@ -30,7 +30,7 @@ var proofSubUsage = map[string]string{
 	"lock":      "usage: code-forge proof lock <block> --run <r>\n",
 	"unlock":    "usage: code-forge proof unlock <block> --run <r>\n",
 	"restore":   "usage: code-forge proof restore <block> --run <r>\n",
-	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion]\n",
+	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n",
 }
 
 // proofOutcome is one Go-served answer: stdout, stderr and the exit code.
@@ -127,7 +127,7 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		}
 		return proofRunSub(sub, runID, positionals[0], flags["remove"] == true)
 	case "red-green":
-		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism"}})
+		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism", "red-base"}})
 		if message != "" {
 			return usage(message)
 		}
@@ -138,6 +138,10 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		}
 		if mechanism, ok := flags["mechanism"].(string); ok && mechanism != "revert" && mechanism != "assertion-deletion" {
 			return usage("--mechanism must be one of revert, assertion-deletion")
+		}
+		redBase, hasRedBase := flags["red-base"].(string)
+		if hasRedBase && (redBase == "" || flags["mechanism"] == "assertion-deletion") {
+			return usage("--red-base needs a nonempty git ref and cannot be combined with --mechanism assertion-deletion")
 		}
 		file := test
 		if sep := strings.Index(test, "::"); sep >= 0 {
@@ -162,7 +166,7 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		if sep := strings.Index(test, "::"); sep >= 0 {
 			testCase, hasCase = test[sep+2:], true
 		}
-		rg, outcome, reason := proofRedGreenPlan(runID, positionals[0], normalized, testCase, hasCase, mechanism)
+		rg, outcome, reason := proofRedGreenPlan(runID, positionals[0], normalized, testCase, hasCase, mechanism, redBase)
 		if rg == nil {
 			return outcome, reason
 		}
