@@ -21,6 +21,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Preserve added constants’ tip types, values and `iota` positions in mixed-group proof stubs without redeclaring or reporting existing base members (B1287).
 - Background hook audits use nice at least 10 without macOS background I/O throttling, preventing audit startup from stalling under heavy machine load before its review timeout starts (B1286).
 - Deferred hook reviews use nice at least 10 without macOS background I/O throttling, so reviews that the push gate waits for can make progress under machine load (B1295).
+- Recheck exited or reparented workers when their environment becomes unreadable during test TMPDIR cleanup, so SIGTERM cleanup finishes before exit while unknown live workers remain protected (B1299).
 
 ## [1.3.0] — 2026-12-09
 

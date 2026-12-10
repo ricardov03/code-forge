@@ -31,3 +31,8 @@ releases its registered children, stops its own fixture workers and removes its
 private TMPDIR before exiting nonzero. Fixture workers retain the test binary's
 owner identity and use a one-second owner grace, so SIGKILL of the test binary
 still permits workers with no coder block or ticket to stop themselves.
+If a worker exits between the process snapshot and its environment read,
+cleanup confirms that its identity is gone before proceeding. An unreadable
+live worker or a failed process scan still protects the directory.
+If the worker was reparented, cleanup reads its environment again using the
+fresh process snapshot and verifies directory ownership before acting.

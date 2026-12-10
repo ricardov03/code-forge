@@ -13,6 +13,8 @@ Regressions for fixture helpers run their fixture inside a subtest and assert
 shutdown after its cleanup finishes. Keep fallback child cleanup in the parent
 test so a failing base proof cannot leak the child. Cover missing PID/registry
 files, exact binary scope, and graceful shutdown of recorded children.
+SIGTERM cleanup must remove the test binary's private TMPDIR before its parent's
+Wait returns, including when a worker exits during cleanup's environment read.
 
 ## Child commands in tests (B1195)
 

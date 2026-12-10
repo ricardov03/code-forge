@@ -313,7 +313,42 @@ func (s LeakScan) CleanDir(dir string, own bool) error {
 		}
 		env := s.env(p)
 		if env == nil {
-			return fmt.Errorf("cannot read worker %d environment; directory retained", p.PID)
+			// The worker may have exited between the process snapshot and
+			// the environment read. Confirm that identity is gone before
+			// allowing cleanup. A reparented worker keeps its identity but
+			// needs a fresh PPID/command for the environment reader.
+			gone := false
+			for deadline := time.Now().Add(100 * time.Millisecond); ; {
+				current := s.processes()
+				if current == nil {
+					break
+				}
+				live := false
+				for _, q := range current {
+					if q.PID == p.PID && q.UID == p.UID && q.Start == p.Start && !strings.HasPrefix(q.State, "Z") {
+						live = true
+						env = s.env(q)
+						break
+					}
+				}
+				if !live {
+					gone = true
+					break
+				}
+				if env != nil {
+					break
+				}
+				if !time.Now().Before(deadline) {
+					break
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			if gone {
+				continue
+			}
+			if env == nil {
+				return fmt.Errorf("cannot read worker %d environment; directory retained", p.PID)
+			}
 		}
 		if !insideTemp(env["HOME"], dir) && !insideTemp(env["TMPDIR"], dir) {
 			continue
