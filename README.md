@@ -76,7 +76,8 @@ starts a brief run in a clean lane branch at the tip you supply. A lane defaults
 `lane.max_blocks: 2`; `--max-blocks <n>` overrides the limit. Pin an existing run with
 `code-forge lane pin --run <id> --base <sha>` after all block bases descend from that
 commit. Lanes run Go gates by test name and close blocks locally for the wave
-integrator. `code-forge lane ready --run <id>` verifies the committed evidence;
+integrator. `code-forge lane ready --run <id>` verifies the committed evidence,
+requiring review and proof for net changes from the pinned base;
 `code-forge lane combine --run <integration-run> <lane-run>...` merges ready local
 lanes with the full test set of every touched Go package and one regeneration. Then
 `code-forge lane combine --finish --run <integration-run>` reviews the generated

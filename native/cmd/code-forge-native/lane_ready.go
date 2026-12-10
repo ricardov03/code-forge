@@ -183,6 +183,12 @@ func laneVerify(home, run string) (*laneVerified, error) {
 	if len(byID) != len(blocks) {
 		return nil, fmt.Errorf("every lane block must have a commit")
 	}
+	// Match close's net-diff file set. The clean checkout above makes this
+	// base-to-HEAD; keep historical paths for commit ownership checks below.
+	netFiles, err := gitx.ChangedFiles(top, lane.base)
+	if err != nil {
+		return nil, err
+	}
 	// A path actually changed by an own block is checked by that block's
 	// signed reviews below. Bind it to the final tree too: a foreign edit
 	// after the last own commit must not hide behind earlier own work.
@@ -238,6 +244,9 @@ func laneVerify(home, run string) (*laneVerified, error) {
 		}
 		files := []gatecheck.File{}
 		for _, file := range b.files {
+			if !gates.Has(netFiles, file) {
+				continue
+			}
 			exists, err := gitx.Run(top, "ls-tree", "--name-only", b.last, "--", file)
 			if err != nil {
 				return nil, err

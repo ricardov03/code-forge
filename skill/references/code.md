@@ -13,7 +13,9 @@ you changed; `--full` and `--packages` refuse. Lane `block land` refuses: report
 the local branch, tip, worktree, run id, close/review outcomes, regeneration needs
 and leftovers to the wave integrator. Run `forge lane ready --run <r>` after the
 commits: it verifies ownership, open timing, signed close and current committed
-review hashes, clean history and the fixed 5 MB blob limit. Foreign commits must
+review hashes, clean history and the fixed 5 MB blob limit. Like block close,
+review and proof cover net changes from the pinned lane base: a file restored to
+that base needs neither. Commit ownership checks still cover its history. Foreign commits must
 have every changed path covered by signed closed-change evidence; unowned edits
 still refuse readiness (B1155). In a separate clean
 integration branch and ordinary active run, `forge lane combine --run <integration>
