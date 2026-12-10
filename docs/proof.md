@@ -29,6 +29,10 @@ Signed rows and JSON record `red_kind: stub`, `classification: new_package|new_a
 and `stubbed_symbols`. Close accepts this evidence for high-tier coverage only
 with signed Go RED/GREEN evidence and a nonempty symbol list. Ordinary assertion
 rows keep `red_kind: assertion`. Stub construction errors include `stub_error`.
+Go build/setup failure markers (`[build failed]`, `[setup failed]`) count as
+compile failures only in package-level events with no `Test` field. A test's
+own output may log those markers from a nested fixture; its terminal test
+outcome still determines assertion evidence.
 
 New packages reached only through the tested package's `_test.go` imports are
 copied from tip with their implementations, init functions and resources,

@@ -32,7 +32,9 @@ func Read(stdout, stderr string, names []string, processError bool) Result {
 		if ev.Action == "build-output" {
 			appendOutput(&build, ev.Output)
 		}
-		if ev.Action == "build-fail" || strings.Contains(ev.Output, "[build failed]") || strings.Contains(ev.Output, "[setup failed]") {
+		// A test may log a nested fixture's build failure; only package
+		// events describe a build failure of the run being classified.
+		if ev.Test == "" && (ev.Action == "build-fail" || strings.Contains(ev.Output, "[build failed]") || strings.Contains(ev.Output, "[setup failed]")) {
 			r.Invalid = "compile"
 		}
 		if strings.HasPrefix(ev.Output, "panic:") || strings.HasPrefix(ev.Output, "fatal error:") {
