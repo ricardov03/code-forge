@@ -6,6 +6,13 @@ execution, at the start row (B1173). Distinct lone surrogate IDs remain distinct
 equivalent escaped and literal Unicode IDs pair. Reusing an ID with a different
 command still exposes both commands (B1183).
 
+Repeated object keys, including the duplicate `id` in Codex `web_search` items,
+are accepted by the Go transcript scanner (B1296). Rendering keeps the key's
+first position and last value, as `JSON.parse` followed by `JSON.stringify` does.
+The rule scan also receives earlier values, including nested values, so a later
+value cannot hide a forbidden command or path. This applies to command and file
+items and Claude tool inputs too; command output remains excluded.
+
 ## B728 fixture evidence
 
 The unchanged `TestB728AcceptHitCodexLoneSurrogateIDs` in

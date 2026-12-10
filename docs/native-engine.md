@@ -445,6 +445,10 @@ non-empty line a JSON object with `type` `result` and a text `result`) is read a
 log in Go and Node: it holds no tool calls, so nothing in it counts as a command run, and a flag the
 coder only quotes in its answer (such as `--no-require-reviews`) is no `rule_break`. A file that mixes
 a result object with any other line stays a plain-text log.
+Since B1296, repeated keys in transcript items and tool inputs are accepted in Go:
+rendering keeps the first key position and last value, while earlier values are
+appended to the rule scan so commands and paths cannot hide behind duplicate keys.
+Codex `web_search` items with a repeated `id` no longer cause `close-transcript-format`.
 `close-transcript-format` now names only invalid UTF-8, a lone surrogate escape, a number JavaScript
 reads as infinite, and line separators JavaScript reads differently. An unreadable `--transcript`
 file prints Node's error (for example `ENOENT: no such file or directory, open '<path>'`), exits 1

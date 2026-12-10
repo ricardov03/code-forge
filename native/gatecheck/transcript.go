@@ -287,7 +287,18 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 			return nil, false, false
 		}
 		kind, _ := jsonString(item["type"])
+		omit := ""
+		if kind == "command_execution" {
+			omit = "aggregated_output"
+		}
+		earlier, good := transcriptEarlierValues(ev.item, omit)
+		if !good {
+			return nil, false, false
+		}
 		if kind == "agent_message" || kind == "reasoning" {
+			if earlier != "" {
+				out[i] = &codexLine{command: earlier, path: earlier, words: transcriptTokens.FindAllString(earlier, -1)}
+			}
 			continue
 		}
 		l := &codexLine{}
@@ -300,7 +311,7 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 				if key, isID := id.(string); err == nil && isID && key != "" {
 					identity := [2]string{key, command}
 					if seenCommands[identity] {
-						continue
+						break
 					}
 					// A conflicting command for the same id stays fail closed.
 					seenCommands[identity] = true
@@ -344,6 +355,11 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 				return nil, false, false
 			}
 			l.command, l.path = text, text
+		}
+		if earlier != "" {
+			l.command += "\n" + earlier
+			l.path += "\n" + earlier
+			l.words = append(l.words, transcriptTokens.FindAllString(earlier, -1)...)
 		}
 		out[i] = l
 	}
@@ -1017,6 +1033,17 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 				}
 			}
 		}
+		if p.input != nil {
+			earlier, ok := transcriptEarlierValues(p.input, "")
+			if !ok {
+				return claudeLine{}, false
+			}
+			if earlier != "" {
+				command += "\n" + earlier
+				pathText += "\n" + earlier
+				out.words = append(out.words, transcriptTokens.FindAllString(earlier, -1)...)
+			}
+		}
 		commands = append(commands, command)
 		paths = append(paths, pathText)
 	}
@@ -1034,14 +1061,74 @@ var (
 	jsSafeInt  = regexp.MustCompile(`^-?(?:0|[1-9][0-9]{0,14})$`)
 )
 
-// jsStringify is JSON.stringify(JSON.parse(raw)) for the values Go can render the same way:
-// ASCII strings, safe integers, no duplicate or array-index object keys (JS orders those first).
+// transcriptEarlierValues retains overwritten JSON values for the rule scan. Walk the
+// raw values before decoding into maps or ordered objects can discard them. Only the
+// root omit key is ignored (command output is not an executed input).
+func transcriptEarlierValues(raw json.RawMessage, omit string) (string, bool) {
+	var earlier []string
+	var walk func(json.RawMessage, bool) bool
+	walk = func(raw json.RawMessage, root bool) bool {
+		trimmed := strings.TrimSpace(string(raw))
+		if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+			return true
+		}
+		dec := json.NewDecoder(strings.NewReader(trimmed))
+		delim, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		seen := map[string]json.RawMessage{}
+		for dec.More() {
+			key := ""
+			if delim == json.Delim('{') {
+				tok, err := dec.Token()
+				if err != nil {
+					return false
+				}
+				key = tok.(string)
+			}
+			var value json.RawMessage
+			if dec.Decode(&value) != nil {
+				return false
+			}
+			if root && omit != "" && key == omit {
+				continue
+			}
+			if delim == json.Delim('{') {
+				if previous, exists := seen[key]; exists {
+					text, ok := jsStringify(previous)
+					if !ok {
+						return false
+					}
+					earlier = append(earlier, text)
+					if unescaped := transcriptUnescaped(text); unescaped != text {
+						earlier = append(earlier, unescaped)
+					}
+				}
+				seen[key] = value
+			}
+			if !walk(value, false) {
+				return false
+			}
+		}
+		_, err = dec.Token()
+		return err == nil
+	}
+	if !walk(raw, true) {
+		return "", false
+	}
+	return strings.Join(earlier, "\n"), true
+}
+
+// jsStringify is JSON.stringify(JSON.parse(raw)) for the values Go can render the same way.
+// Duplicate keys keep their first position and last value. Array-index object keys
+// still hand over (JS orders those first).
 func jsStringify(raw json.RawMessage) (string, bool) {
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.UseNumber()
 	var b strings.Builder
-	var walk func() bool
-	walk = func() bool {
+	var walk func(*strings.Builder) bool
+	walk = func(b *strings.Builder) bool {
 		tok, err := dec.Token()
 		if err != nil {
 			return false
@@ -1054,7 +1141,7 @@ func jsStringify(raw json.RawMessage) (string, bool) {
 					if n > 0 {
 						b.WriteByte(',')
 					}
-					if !walk() {
+					if !walk(b) {
 						return false
 					}
 				}
@@ -1062,31 +1149,42 @@ func jsStringify(raw json.RawMessage) (string, bool) {
 				b.WriteByte(']')
 				return err == nil
 			}
-			b.WriteByte('{')
-			seen := map[string]bool{}
-			for n := 0; dec.More(); n++ {
+			keys, values := []string{}, []string{}
+			positions := map[string]int{}
+			for dec.More() {
 				keyTok, err := dec.Token()
 				key, isKey := keyTok.(string)
-				if err != nil || !isKey || seen[key] || jsIndexKey.MatchString(key) {
+				if err != nil || !isKey || jsIndexKey.MatchString(key) {
 					return false
 				}
-				seen[key] = true
-				if n > 0 {
-					b.WriteByte(',')
-				}
-				if !jsQuote(&b, key) {
+				var value strings.Builder
+				if !walk(&value) {
 					return false
 				}
-				b.WriteByte(':')
-				if !walk() {
-					return false
+				if pos, exists := positions[key]; exists {
+					values[pos] = value.String()
+				} else {
+					positions[key] = len(keys)
+					keys = append(keys, key)
+					values = append(values, value.String())
 				}
 			}
 			_, err := dec.Token()
+			b.WriteByte('{')
+			for i, key := range keys {
+				if i > 0 {
+					b.WriteByte(',')
+				}
+				if !jsQuote(b, key) {
+					return false
+				}
+				b.WriteByte(':')
+				b.WriteString(values[i])
+			}
 			b.WriteByte('}')
 			return err == nil
 		case string:
-			return jsQuote(&b, v)
+			return jsQuote(b, v)
 		case json.Number:
 			s := v.String()
 			if !jsSafeInt.MatchString(s) || s == "-0" {
@@ -1106,7 +1204,7 @@ func jsStringify(raw json.RawMessage) (string, bool) {
 		}
 		return true
 	}
-	if !walk() {
+	if !walk(&b) {
 		return "", false
 	}
 	return b.String(), true
