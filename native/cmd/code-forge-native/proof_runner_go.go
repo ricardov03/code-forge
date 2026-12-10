@@ -132,7 +132,7 @@ func (h *prHook) goStep(cwd string, env map[string]string, timeout time.Duration
 // Do not parse failure messages as assertions or accept exit 0 without tests.
 func prGoRead(run *proofExecResult, names []string) prReport {
 	r := redgreen.Read(run.stdout, run.stderr, names, run.err != "" || run.overflow)
-	report := prReport{unreadable: r.Invalid}
+	report := prReport{unreadable: r.Invalid, output: r.Output}
 	for _, name := range names {
 		switch r.Outcomes[name] {
 		case "pass":
@@ -149,7 +149,7 @@ func prGoRed(s *prStep) prRed { return prGoRedWithStubs(s, false) }
 func prGoRedWithStubs(s *prStep, stub bool) prRed {
 	report := s.reports[0]
 	failed, names, ids := prFailures(report.tests, true)
-	out := prRed{failed: failed, failedTests: names, failedIDs: ids}
+	out := prRed{failed: failed, failedTests: names, failedIDs: ids, output: report.output}
 	r := redgreen.Result{Outcomes: map[string]string{}, Invalid: report.unreadable}
 	all := []string{}
 	for _, test := range report.tests {

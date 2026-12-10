@@ -17,7 +17,7 @@ The native Go runner accepts `_test.go` files and `::TestName` filters.
 Both `proof red-green` and the maintainer's `cf-redgreen --base <sha>` first run
 the real base. If it cannot compile because API is missing, they share a second
 attempt using zero-value stubs for declarations added by the tip. Existing base
-declarations are preserved. New packages have all function/method bodies and
+declarations are preserved. New product packages have all function/method bodies and
 variable initializers zeroed; embed directives and initialization functions are
 removed. Types and constants retain their declarations. Mixed const groups blank existing names to preserve added members’ tip types, values and `iota` positions, and `stubbed_symbols` lists only added names. Only an assertion
 failure on that stubbed base, followed by GREEN on the restored tip, is PROVEN.
@@ -29,6 +29,21 @@ Signed rows and JSON record `red_kind: stub`, `classification: new_package|new_a
 and `stubbed_symbols`. Close accepts this evidence for high-tier coverage only
 with signed Go RED/GREEN evidence and a nonempty symbol list. Ordinary assertion
 rows keep `red_kind: assertion`. Stub construction errors include `stub_error`.
+
+New packages reached only through the tested package's `_test.go` imports are
+copied from tip with their implementations, init functions and resources,
+including embed assets. Their new dependencies follow the same rule. Packages
+reachable through product imports in either base or tip remain zero-value
+stubs, and existing base packages keep their implementations. Copying helpers
+alone records ordinary assertion evidence; `red_kind: stub` and
+`stubbed_symbols` describe only zeroed product declarations. Temporary helper
+files are removed after the proof.
+
+Invalid Go build and panic results include `red_output` in signed proof rows
+and JSON: the first 20 lines, at most 2 KiB, of compiler or panic diagnostics.
+The diagnostics explain `RED_INVALID` without changing its verdict (also
+resolves B1294).
+
 
 A proven Go `revert` row also covers the selected `--test` file; unproven Go rows and node:test revert coverage stay unchanged.
 

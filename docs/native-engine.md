@@ -919,6 +919,21 @@ the test must fail by assertion on those stubs and pass on tip. A stub pass is
 complete evidence. Remaining compile errors and panics stay invalid.
 Mixed const groups blank existing names to preserve added members’ tip types, values and `iota` positions, and `stubbed_symbols` lists only added names.
 
+New packages reached only through the tested package's `_test.go` imports are
+copied from tip with their implementations, init functions and resources,
+including embed assets. Their new dependencies follow the same rule. Packages
+reachable through product imports in either base or tip remain zero-value
+stubs, and existing base packages keep their implementations. Copying helpers
+alone records ordinary assertion evidence; `red_kind: stub` and
+`stubbed_symbols` describe only zeroed product declarations. Temporary helper
+files are removed after the proof.
+
+Invalid Go build and panic results include `red_output` in signed proof rows
+and JSON: the first 20 lines, at most 2 KiB, of compiler or panic diagnostics.
+The diagnostics explain `RED_INVALID` without changing its verdict (also
+resolves B1294).
+
+
 B1174 adds signed `red_kind: fixture` evidence when ordinary source reversion
 passes: the runner restores every owned modified `_test.go` file to the block base,
 keeps added test files, and runs the same selected regression tests. This includes

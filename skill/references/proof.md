@@ -27,7 +27,7 @@ For Go only, a proven `revert` row also covers the selected `--test` file; unpro
 Go API additions (B1103): both `cf-redgreen` and the built-in Go proof runner
 run the real base first. On a build failure they share a stub builder: only
 declarations absent at the base are added, with zero-value function/method
-returns and variables, no init bodies or embed contents. New packages retain
+returns and variables, no init bodies or embed contents. New product packages retain
 types/constants but zero every implementation. An assertion must fail on this
 stubbed base and pass on the tip. A stub pass is `RED_INVALID` ("test passes
 without the code"), as are panics, skipped/missing tests, unsupported stubs and
@@ -35,6 +35,21 @@ remaining compile errors. No package-absence shortcut is evidence. Mixed const g
 The signed row records `red_kind: stub`, `runner: go`, `red: RED`, `green: GREEN`,
 `classification: new_package|new_api` and nonempty `stubbed_symbols`; close accepts
 that shape as proven coverage. Stub construction refusals include `stub_error`.
+
+New packages reached only through the tested package's `_test.go` imports are
+copied from tip with their implementations, init functions and resources,
+including embed assets. Their new dependencies follow the same rule. Packages
+reachable through product imports in either base or tip remain zero-value
+stubs, and existing base packages keep their implementations. Copying helpers
+alone records ordinary assertion evidence; `red_kind: stub` and
+`stubbed_symbols` describe only zeroed product declarations. Temporary helper
+files are removed after the proof.
+
+Invalid Go build and panic results include `red_output` in signed proof rows
+and JSON: the first 20 lines, at most 2 KiB, of compiler or panic diagnostics.
+The diagnostics explain `RED_INVALID` without changing its verdict (also
+resolves B1294).
+
 
 ### Go module inputs (B1126)
 

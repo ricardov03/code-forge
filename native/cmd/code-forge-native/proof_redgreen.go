@@ -493,6 +493,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		}...)
 		if result.runnerRed != nil {
 			r := result.runnerRed
+			if r.output != "" {
+				runnerFields = append(runnerFields, ledger.Field{Key: "red_output", Value: r.output})
+			}
 			if len(r.stubbedSymbols) > 0 {
 				runnerFields = append(runnerFields, ledger.Field{Key: "classification", Value: r.stubClassification}, ledger.Field{Key: "stubbed_symbols", Value: proofList(r.stubbedSymbols)})
 			}
@@ -691,7 +694,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 					if stepErr != nil {
 						return nil, stepErr
 					}
-					stubRed := prGoRedWithStubs(step, true)
+					stubRed := prGoRedWithStubs(step, len(stubs.Symbols) > 0)
 					r = &stubRed
 					r.stubClassification, r.stubbedSymbols = stubs.Classification, stubs.Symbols
 				}

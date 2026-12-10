@@ -566,6 +566,7 @@ type prTest struct {
 
 // prReport is ReportResult: tests, or unreadable (noReport: the file did not exist).
 type prReport struct {
+	output     string
 	tests      []prTest
 	unreadable string
 	noReport   bool
@@ -575,6 +576,7 @@ func (r prReport) readable() bool { return r.unreadable == "" && !r.noReport }
 
 // prRed is JUnitRedParse.
 type prRed struct {
+	output             string
 	verdict, kind      string
 	failed             any
 	failedTests        []string

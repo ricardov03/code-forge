@@ -33,6 +33,7 @@ func (s *Stubs) Cleanup() {
 	for _, f := range s.files {
 		_ = os.Remove(f)
 	}
+	sort.SliceStable(s.dirs, func(i, j int) bool { return len(s.dirs[i]) > len(s.dirs[j]) })
 	for _, d := range s.dirs {
 		_ = os.Remove(d)
 	}
@@ -51,7 +52,8 @@ type declaration struct {
 // Prepare supplements a failed base build with only declarations absent there.
 // Function bodies and variable initializers are discarded; embed directives and
 // init functions are discarded too. Constants/types retain their declarations.
-// No implementation from tip is executed. A still-unbuildable base stays invalid.
+// New test-only helper packages retain tip implementations and resources.
+// Product implementations stay zeroed. A still-unbuildable base stays invalid.
 func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
 	if err := tipModules(base, tip); err != nil {
 		return nil, err
@@ -76,7 +78,13 @@ func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
 	if module == "" {
 		return nil, fmt.Errorf("cannot find module path")
 	}
-	queue := []string{filepath.Clean(strings.TrimPrefix(pkg, "./"))}
+	root := filepath.Clean(strings.TrimPrefix(pkg, "./"))
+	helpers, err := testHelpers(base, tip, root, module)
+	if err != nil {
+		return nil, err
+	}
+	copied := map[string]bool{}
+	queue := []string{root}
 	seen := map[string]bool{}
 	required := map[string]map[string]bool{}
 	for len(queue) > 0 {
@@ -148,6 +156,24 @@ func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
 				}
 				return true
 			})
+		}
+		if helpers[rel] {
+			if !copied[rel] {
+				if e := s.copyHelper(base, tip, rel); e != nil {
+					return nil, e
+				}
+				copied[rel] = true
+				for _, src := range tipFiles {
+					follow(src, src.file)
+					for _, imp := range src.file.Imports {
+						path, _ := strconv.Unquote(imp.Path.Value)
+						if dep, ok := localPackage(path, module); ok {
+							queue = append(queue, dep)
+						}
+					}
+				}
+			}
+			continue
 		}
 		// Follow local imports (including tests) so a new imported package also
 		// receives stubs, without copying unrelated packages into the base.
@@ -397,7 +423,7 @@ func Prepare(base, tip, pkg string) (_ *Stubs, err error) {
 		}
 	}
 	sort.Strings(s.Symbols)
-	if len(s.Symbols) == 0 {
+	if len(s.files) == 0 {
 		return nil, fmt.Errorf("no added API used by the test")
 	}
 	return s, nil

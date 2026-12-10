@@ -257,7 +257,7 @@ func redgreenProve(base string, files []string) (*redgreenResult, error) {
 			t.Base = redgreenOutcome(baseResult, t.Name)
 			t.Tip = redgreenOutcome(tipResult, t.Name)
 			t.StubError = stubError
-			verdict, kind := baseResult.Verdict([]string{t.Name}, baseClean, stubs != nil)
+			verdict, kind := baseResult.Verdict([]string{t.Name}, baseClean, stubs != nil && len(stubs.Symbols) > 0)
 			if stubs != nil {
 				t.RedKind, t.Classification, t.StubbedSymbols = kind, stubs.Classification, stubs.Symbols
 				if verdict == "RED_INVALID" && kind == "test passes without the code" {
