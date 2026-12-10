@@ -1263,5 +1263,7 @@ Single and batch `block land` execute `land.local_checks` from the run-start sna
 on the merged tip in a temporary worktree after the merge gate, including CI-proof
 skips, before main moves. Commands receive `CODE_FORGE_LAND_TIP`, run with bounded
 parallelism, and write separate logs in main’s `.code-forge/tmp/land-checks/`.
+Each log starts empty and appends stdout and stderr writes so concurrent pipeline
+writers preserve both streams.
 A failure or timeout stops at `local-checks` and leaves main and the remote unchanged.
 See [configuration and output](how-it-works.md).

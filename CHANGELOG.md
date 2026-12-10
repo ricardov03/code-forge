@@ -11,6 +11,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Preserve local-check stdout and stderr with append writes and make the parallel-check fixture independent of racing directory utilities on Linux (B1290).
 - Check native speed-sensitive paths by behaviour in CI, including 50-file staged review batching, approvals and reviewer overlap; preserve four timing promises in opt-in `CODE_FORGE_SPEED_CHECK=1` checks documented in `docs/speed-baseline.md`, and give the daemon client's timeout guard fivefold headroom (B1284).
 - Preserve added constants’ tip types, values and `iota` positions in mixed-group proof stubs without redeclaring or reporting existing base members (B1287).
 

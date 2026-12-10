@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/config"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -20,6 +23,51 @@ func b1278Land(commands ...string) map[string]any {
 		checks = append(checks, map[string]any{"name": fmt.Sprintf("check-%d", i+1), "run": command})
 	}
 	return map[string]any{"local_checks": map[string]any{"parallel": float64(2), "commands": checks}}
+}
+
+func TestB1290LocalChecksKeepBothStreams(t *testing.T) {
+	if os.Getenv("CODE_FORGE_B1290_LOG_CHILD") == "1" {
+		// Model splice's stale shared-offset update deterministically: stdout
+		// snapshots its position before stderr writes, then restores it.
+		position, err := os.Stdout.Seek(0, io.SeekCurrent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fmt.Fprintln(os.Stderr, "stderr"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stdout.Seek(position, io.SeekStart); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fmt.Fprintln(os.Stdout, "stdout"); err != nil {
+			t.Fatal(err)
+		}
+		os.Exit(0)
+	}
+	t.Setenv("CODE_FORGE_B1290_LOG_CHILD", "1")
+	root := t.TempDir()
+	tip := strings.Repeat("a", 40)
+	log := filepath.Join(root, ".code-forge/tmp/land-checks", tip[:12], "check-1.log")
+	if err := os.MkdirAll(filepath.Dir(log), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(log, []byte("previous run\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	command := closeCommand([]string{os.Args[0], "-test.run=^TestB1290LocalChecksKeepBothStreams$"})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var output strings.Builder
+	if err := landLocalChecks(ctx, map[string]any{"land": b1278Land(command)}, root, root, tip, &output, false, nil); err != nil {
+		t.Fatalf("local check: %v; %s", err, &output)
+	}
+	data, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(data), "stderr\nstdout\n"; got != want {
+		t.Fatalf("command log=%q, want both streams and no previous output %q", got, want)
+	}
 }
 
 func TestB1278LocalChecksRunBeforeMain(t *testing.T) {
@@ -153,17 +201,19 @@ func TestB1278LocalChecksParallel(t *testing.T) {
 	out := t.TempDir()
 	commands := []string{}
 	for i := 1; i <= 4; i++ {
+		// Shell noclobber avoids mkdir implementations that incorrectly report
+		// success to two contenders. Keep the barrier independent of find races.
 		commands = append(commands, fmt.Sprintf(`cd %s
-while ! mkdir lock 2>/dev/null; do sleep 0.01; done
+while ! (set -C; : > lock) 2>/dev/null; do sleep 0.01; done
 printf 'start %d\n' >> events
-mkdir started-%d
-rmdir lock
+: > started-%d
+unlink lock
 n=0
-while [ "$(find . -name 'started-*' -type d | wc -l)" -lt 2 ] && [ "$n" -lt 200 ]; do sleep 0.01; n=$((n+1)); done
+while { [ ! -f started-1 ] || [ ! -f started-2 ]; } && [ "$n" -lt 200 ]; do sleep 0.01; n=$((n+1)); done
 sleep 0.02
-while ! mkdir lock 2>/dev/null; do sleep 0.01; done
+while ! (set -C; : > lock) 2>/dev/null; do sleep 0.01; done
 printf 'end %d\n' >> events
-rmdir lock`, closeCommand([]string{out}), i, i, i))
+unlink lock`, closeCommand([]string{out}), i, i, i))
 	}
 	f.b960Snapshot(b1278Land(commands...))
 	code, output := f.land("B1", "B2")

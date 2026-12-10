@@ -76,7 +76,9 @@ func landLocalChecks(ctx context.Context, cfg map[string]any, main, cwd, tip str
 				r.log = filepath.Join(logDir, r.name+".log")
 				start := time.Now()
 				func() {
-					log, err := os.OpenFile(r.log, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+					// Append each write so concurrent stdout/stderr writers cannot
+					// overwrite output through stale offsets (e.g. Linux splice).
+					log, err := os.OpenFile(r.log, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|os.O_APPEND, 0600)
 					if err != nil {
 						r.err = err
 						return

@@ -795,6 +795,8 @@ At most `parallel` commands run at once (default 2, minimum 1). Give every comma
 unique name using letters, digits, dots, underscores or hyphens, starting with a letter
 or digit. Each command's output goes to
 `<main checkout>/.code-forge/tmp/land-checks/<tip sha12>/<name>.log`.
+The log starts empty for each command invocation and appends stdout and stderr
+writes, preserving both streams when pipeline processes write concurrently.
 Land prints `local check <name>: ok|FAIL exit=<n> <seconds>s log=<path>` or one
 `local_check` JSON event per command. All commands must pass; a failure or land timeout
 stops at `local-checks` with the failed names and logs, leaves main and the remote
