@@ -54,7 +54,7 @@ func TestB1130BusyWorkerSIGTERM(t *testing.T) {
 		}
 		select {
 		case <-done:
-		case <-time.After(6 * time.Second):
+		case <-time.After(10 * time.Second):
 			_ = cmd.Process.Kill()
 		}
 	})
@@ -88,11 +88,12 @@ func TestB1130BusyWorkerSIGTERM(t *testing.T) {
 		if err != nil {
 			t.Fatalf("worker exit: %v", err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("busy worker did not exit within five seconds of SIGTERM")
+	// Hang guard is five times the configured two-second TERM grace.
+	case <-time.After(10 * time.Second):
+		t.Fatal("busy worker did not exit within ten seconds of SIGTERM")
 	}
-	if elapsed := time.Since(started); elapsed > 5*time.Second || elapsed < session.KillGraceMs*time.Millisecond {
-		t.Fatalf("stop took %s; want the two-second TERM grace preserved and exit within five seconds", elapsed)
+	if elapsed := time.Since(started); elapsed > 10*time.Second || elapsed < session.KillGraceMs*time.Millisecond {
+		t.Fatalf("stop took %s; want the two-second TERM grace preserved and exit within ten seconds", elapsed)
 	}
 	for _, pid := range children {
 		out, _ := testexec.Command(t, "/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
@@ -139,7 +140,9 @@ func TestB1130BusyWorkerSIGTERM(t *testing.T) {
 			data, _ := os.ReadFile(log.Name())
 			t.Fatalf("replacement worker: %v: %s", err, data)
 		}
-	case <-time.After(10 * time.Second):
+	// Hang guard leaves fivefold headroom over the 10s process-start/git probes
+	// used while acquiring the replacement worker and ticket locks.
+	case <-time.After(50 * time.Second):
 		_ = next.Process.Kill()
 		<-nextDone
 		t.Fatal("replacement worker could not acquire released locks")

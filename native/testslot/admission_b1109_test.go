@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"os"
 	"testing"
 	"time"
 )
@@ -56,19 +57,7 @@ func TestB1109MemoryAdmission(t *testing.T) {
 			}
 		})
 	}
-	t.Run("idle", func(t *testing.T) {
-		q := testQueue(t, idle)
-		before := time.Now()
-		release, err := q.Acquire(context.Background(), Request{Kind: Names})
-		elapsed := time.Since(before)
-		if err != nil {
-			t.Fatal(err)
-		}
-		release()
-		if elapsed >= 20*time.Millisecond {
-			t.Fatalf("idle acquire took %s, want <20ms", elapsed)
-		}
-	})
+	t.Run("idle", func(t *testing.T) { b1109IdleAcquire(t, false) })
 	t.Run("darwin", func(t *testing.T) {
 		word := func(n uint64) []byte { b := make([]byte, 8); binary.LittleEndian.PutUint64(b, n); return b }
 		load := make([]byte, 24)
@@ -83,4 +72,31 @@ func TestB1109MemoryAdmission(t *testing.T) {
 			t.Fatalf("darwin pressure lost: %+v", r)
 		}
 	})
+}
+
+func TestB1109SpeedCheckIdleAcquire(t *testing.T) {
+	if os.Getenv("CODE_FORGE_SPEED_CHECK") != "1" {
+		t.Skip("idle-acquire timing requires a quiet machine; set CODE_FORGE_SPEED_CHECK=1")
+	}
+	b1109IdleAcquire(t, true)
+}
+
+func b1109IdleAcquire(t *testing.T, speed bool) {
+	t.Helper()
+	q := testQueue(t, idle)
+	waits := 0
+	before := time.Now()
+	release, err := q.Acquire(context.Background(), Request{Kind: Names, OnWait: func(int, []Ticket) { waits++ }})
+	elapsed := time.Since(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if waits != 0 {
+		t.Fatalf("idle acquire waited %d times, want 0", waits)
+	}
+	t.Logf("idle acquire: %s; speed limit=20ms", elapsed)
+	if speed && elapsed >= 20*time.Millisecond {
+		t.Fatalf("idle acquire took %s, want <20ms", elapsed)
+	}
 }

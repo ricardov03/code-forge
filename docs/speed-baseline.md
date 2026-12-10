@@ -87,7 +87,7 @@ time against this set, keep report JSON evidence, and name regressions. An
 end-to-end real-model speed/quality benchmark and missing round telemetry
 remain separate follow-up work.
 
-## Opt-in speed checks (B1284)
+## Opt-in speed checks (B1284, B1285)
 
 CI checks behaviour and logs elapsed time. The following timing promises are
 checked only on a quiet machine: every speed check skips unless
@@ -100,9 +100,16 @@ assertions. Timeout/kill guards and minimum wait/grace assertions remain in CI.
 | `TestB1238SpeedCheckDeferredCommits` | Linked-worktree commits return in under 1.5 s (deferred review, push pass/timeout/death, and finding samples) | CLI checks |
 | `TestB1239SpeedCheckRunStart` | Each of two run starts with an unavailable background audit returns in under 3 s | CLI checks |
 | `TestB1266SpeedCheckStagedLedger` | One proof-ledger read for 200 files/20,000 rows takes at most 1 s (5 s under `-race`) | CLI checks |
+| `TestB1109SpeedCheckIdleAcquire` | Idle compile admission takes under 20 ms | Admission check |
+| `TestB1277SpeedCheckTicketStart` | Both review tickets start in under 5 s at CPU cap 1 | Ticket check |
 
 CI's `TestB1233BatchQueue50Files` requires all 50 approvals, 50 reviewer calls,
 one batch queueing process and at least two reviewers in flight at once.
+The remaining CI checks retain zero idle-admission waits and both held tickets
+starting.
+Owner-dead and busy-worker stop guards allow 15 s and 10 s respectively,
+five times their configured owner/kill grace and TERM grace. The replacement
+worker has a 50 s hang guard, five times the 10 s process-start/git probe budgets.
 
 Run these commands from the repository root on a quiet machine. Each command
 uses a fresh HOME and isolated git configuration. Remove
@@ -119,4 +126,24 @@ GOMAXPROCS=2 CODE_FORGE_SPEED_CHECK=1 GOFLAGS=-trimpath \
 go -C native test ./cmd/code-forge-native \
   -run '^(TestB1233SpeedCheck50Files|TestB1238SpeedCheckDeferredCommits|TestB1239SpeedCheckRunStart|TestB1266SpeedCheckStagedLedger)$' \
   -count=1 -p 2 -v
+```
+
+Admission check:
+
+```sh
+mkdir -p .code-forge/tmp/b1285
+HOME=$(mktemp -d "$PWD/.code-forge/tmp/b1285/b1285-speed-home.XXXXXX") \
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GOTOOLCHAIN=local \
+GOMAXPROCS=2 CODE_FORGE_SPEED_CHECK=1 GOFLAGS=-trimpath \
+go -C native test ./testslot -run '^TestB1109SpeedCheckIdleAcquire$' -count=1 -p 2 -v
+```
+
+Ticket check:
+
+```sh
+mkdir -p .code-forge/tmp/b1285
+HOME=$(mktemp -d "$PWD/.code-forge/tmp/b1285/b1285-speed-home.XXXXXX") \
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GOTOOLCHAIN=local \
+GOMAXPROCS=2 CODE_FORGE_SPEED_CHECK=1 GOFLAGS=-trimpath \
+go -C native test ./worker -run '^TestB1277SpeedCheckTicketStart$' -count=1 -p 2 -v
 ```

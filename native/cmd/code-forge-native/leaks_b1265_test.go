@@ -129,7 +129,8 @@ func TestB1265OwnerDeadReviewOnlyExits(t *testing.T) {
 	}
 	_ = owner.Process.Kill()
 	_ = owner.Wait()
-	b1265WaitNoWorkers(t, f.home, 3*time.Second)
+	// Hang guard leaves five times the 1s owner grace plus 2s child-kill grace.
+	b1265WaitNoWorkers(t, f.home, 15*time.Second)
 	// The existing exit path signs its reason and withdraws the registry.
 	runs, err := filepath.Glob(filepath.Join(f.home, ".code-forge", "runs", "*.key"))
 	if err != nil || len(runs) != 1 {
