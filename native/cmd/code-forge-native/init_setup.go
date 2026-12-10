@@ -1008,6 +1008,7 @@ func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
 // initNewKeys is the land, autopilot and release part of a new config (owner
 // rule: a new key goes into the default config): land.require_main_ci (B962),
 // land.regenerate (B959b, an empty list), land.after (B1193, an empty list),
+// land.local_checks (B1278, parallel: 2 and commands: an empty list),
 // land.max_file_mb (5) and land.min_free_gb (15),
 // autopilot.step_budgets.margin and .min_samples (B950) and release.max_blocks
 // (B951), each with its default. A value already in the config stays; a
