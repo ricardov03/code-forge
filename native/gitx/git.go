@@ -53,6 +53,10 @@ func (e *CommandError) Unwrap() error { return e.Cause }
 // exec (B567).
 var Started func(pid int, argv0 string) func()
 
+// CommandTimeout bounds ordinary git calls. Tests may shorten it before
+// starting any concurrent calls; production keeps the 30-second default.
+var CommandTimeout = 30 * time.Second
+
 func WithEnv(tree string, env []string, args ...string) (string, error) {
 	return WithInput(tree, env, nil, args...)
 }
@@ -60,8 +64,18 @@ func WithEnv(tree string, env []string, args ...string) (string, error) {
 // WithInput is WithEnv with stdin read from input (B1246: one
 // `cat-file --batch` for many objects); a nil input is WithEnv's.
 func WithInput(tree string, env []string, input []byte, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), CommandTimeout)
 	defer cancel()
+	return withInputContext(ctx, tree, env, input, args...)
+}
+
+// RunContext runs git under the caller's deadline instead of the ordinary
+// per-call cap, for whole-tree operations with their own bounded budget.
+func RunContext(ctx context.Context, tree string, args ...string) (string, error) {
+	return withInputContext(ctx, tree, ChildEnv(), nil, args...)
+}
+
+func withInputContext(ctx context.Context, tree string, env []string, input []byte, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = tree
 	cmd.Env = childreg.ChildEnv(env)

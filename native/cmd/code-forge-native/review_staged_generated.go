@@ -65,10 +65,9 @@ func stagedGenerated(root, tree string, cfg map[string]any, files []string, max 
 	}
 	defer os.RemoveAll(tmp)
 	work := filepath.Join(tmp, "repo")
-	if _, err = gitx.Run(root, "clone", "--shared", "--no-checkout", "--quiet", "--", root, work); err != nil {
-		return nil, err
-	}
-	if _, err = gitx.Run(work, "read-tree", "--reset", "-u", tree); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(max)*time.Second)
+	defer cancel()
+	if err = stagedSnapshot(ctx, root, work, tree); err != nil {
 		return nil, err
 	}
 	// The staged copies leave the checkout first: a generator that writes
@@ -80,8 +79,6 @@ func stagedGenerated(root, tree string, cfg map[string]any, files []string, max 
 			}
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(max)*time.Second)
-	defer cancel()
 	refusals := []string{}
 	for _, key := range order {
 		argv := argvOf[key]

@@ -80,7 +80,11 @@ so `--max 120` refuses about 1 commit in 10. Keep 300 or more; lower it only
 for small, fast commits. `hook install --max 600` changes the wait to 600
 seconds. A cached approval answers at once, whatever the limit.
 An outer deadline also bounds the review process startup and cleanup
-(review wait plus 10 seconds); local snapshot git operations each have a
+(review wait plus 10 seconds). Preparing the local snapshot shares one
+`--max` budget across its clone and checkout, so a busy machine can take
+longer than 30 seconds without losing the review. Generator checks likewise
+share their `--max` budget with their snapshot preparation. A snapshot that
+exceeds its budget refuses the commit. Ordinary short git calls retain their
 30-second deadline.
 The hook pins the installing binary's absolute path. When that file is gone (an
 npm or nvm reinstall moved it), the hook uses `code-forge` on `PATH` and says so;

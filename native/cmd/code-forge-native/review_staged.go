@@ -237,6 +237,16 @@ func stagedCopyContext(root, snapshot, head string, cfg map[string]any) error {
 	return nil
 }
 
+// stagedSnapshot materializes the index in an isolated shared clone. Both
+// whole-tree operations share the caller's budget, not git's short-call cap.
+func stagedSnapshot(ctx context.Context, root, snapshot, tree string) error {
+	if _, err := gitx.RunContext(ctx, root, "clone", "--shared", "--no-checkout", "--quiet", "--", root, snapshot); err != nil {
+		return err
+	}
+	_, err := gitx.RunContext(ctx, snapshot, "read-tree", "--reset", "-u", tree)
+	return err
+}
+
 func runReviewStaged(p cliParsed) int {
 	fail := func(code int, message string) int { fmt.Fprintln(safeStderr, "review --staged: "+message); return code }
 	for _, name := range []string{"base", "run"} {
@@ -249,6 +259,14 @@ func runReviewStaged(p cliParsed) int {
 	}
 	if p.booleans["keep-run"] {
 		return fail(2, "cannot combine --staged with --keep-run")
+	}
+	max := 60
+	if text := p.values["max"]; text != "" {
+		var parseErr error
+		max, parseErr = strconv.Atoi(strings.TrimSuffix(text, "s"))
+		if parseErr != nil || max <= 0 {
+			return fail(2, "invalid --max")
+		}
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -363,10 +381,10 @@ func runReviewStaged(p cliParsed) int {
 		return fail(1, err.Error())
 	}
 	snapshot := filepath.Join(tmp, "repo")
-	if _, err = gitx.Run(root, "clone", "--shared", "--no-checkout", "--quiet", "--", root, snapshot); err != nil {
-		return fail(1, err.Error())
-	}
-	if _, err = gitx.Run(snapshot, "read-tree", "--reset", "-u", tree); err != nil {
+	snapshotCtx, snapshotCancel := context.WithTimeout(context.Background(), time.Duration(max)*time.Second)
+	err = stagedSnapshot(snapshotCtx, root, snapshot, tree)
+	snapshotCancel()
+	if err != nil {
 		return fail(1, err.Error())
 	}
 	// Index entries can be symlinks. Never follow staged config/state links
@@ -395,14 +413,6 @@ func runReviewStaged(p cliParsed) int {
 	self, err := rvfSelf()
 	if err != nil {
 		return fail(1, err.Error())
-	}
-	max := 60
-	if text := p.values["max"]; text != "" {
-		var parseErr error
-		max, parseErr = strconv.Atoi(strings.TrimSuffix(text, "s"))
-		if parseErr != nil || max <= 0 {
-			return fail(2, "invalid --max")
-		}
 	}
 	changed, err := gitx.Run(root, "diff", "--name-only", "-z", head, tree)
 	if err != nil {
