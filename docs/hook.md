@@ -12,8 +12,15 @@ including IDs repeated across `### Added` and `### Fixed`. A duplicate refuses
 before review, naming both line numbers. Merge the second entry's text into the
 first entry under its original heading, remove the second entry, then run
 `git add CHANGELOG.md` and retry. The check leaves the index and worktree intact;
-unstaged edits and released history are excluded. Partial commits use Git's
-temporary index for the intended commit (B1151).
+unstaged edits are excluded. Partial commits use Git's temporary index for the
+intended commit (B1151).
+
+The same check compares staged released sections (`## [x.y.z]`) with HEAD.
+An added or changed line under a released heading refuses with its line number
+and text: put it under `## [Unreleased]`, stage `CHANGELOG.md` and retry.
+This shares the released-history rule with `release check`. A release commit
+may move the complete existing `[Unreleased]` body into one new version heading,
+leaving `[Unreleased]` empty, and update the comparison links (B1293).
 
 `code-forge hook install --changelog-only` installs only this check: no staged
 review, no model and no cost. It cannot be combined with `--max`; a later plain

@@ -320,7 +320,11 @@ an executable pre-commit that checks staged `CHANGELOG.md` block IDs with
 `code-forge hook check-changelog` before running `code-forge review --staged`.
 Duplicate `[Unreleased]` entries refuse with both line numbers and the fix: merge
 the second entry into the first under its original heading, remove the duplicate,
-and `git add CHANGELOG.md`. It preserves staged and unstaged bytes (B1151). It uses the
+and `git add CHANGELOG.md`. Added or changed lines under a released version heading
+also refuse against HEAD, naming the line and directing it to `## [Unreleased]`;
+moving the complete existing Unreleased body into one new version heading, leaving
+Unreleased empty, and updating release links still passes (B1293). It preserves
+staged and unstaged bytes (B1151). It uses the
 normal reviewers, lenses, budgets and authenticated pass cache; findings,
 unavailability and timeout refuse the commit; `--max` defaults to 300 s (p90 review 121 s per file, B1199). A matching cached pass starts
 no model. `.code-forge.yml` and the `context.rules`/`context.lessons` files HEAD tracks are read

@@ -133,26 +133,49 @@ func changelogOutside(git func(...string) Exec, text string) []string {
 	if old.Code != 0 {
 		return nil
 	}
-	oldSet := map[string]bool{}
-	for _, l := range strings.Split(old.Stdout, "\n") {
-		oldSet[l] = true
-	}
 	diff := git("diff", "-U0", tag, "--", "CHANGELOG.md")
 	if diff.Code != 0 {
 		return nil
 	}
-	return addedOutside(text, oldSet, diff.Stdout, tag)
+	return ChangelogReleasedFaults(old.Stdout, text, diff.Stdout, tag)
 }
 
-// addedOutside lists the lines diff (-U0, old to text) added under a released version of text
-// that the old CHANGELOG did not hold (a moved line is fine); since names the old side.
-func addedOutside(text string, oldSet map[string]bool, diff, since string) []string {
+// ChangelogReleasedFaults checks added lines in a zero-context diff against the
+// released sections. A release may move the complete previous Unreleased body
+// into one new version heading, leaving Unreleased empty. Link definitions are
+// outside sections and may be updated by the release tool.
+func ChangelogReleasedFaults(old, text, diff, since string) []string {
+	oldLines := strings.Split(old, "\n")
+	oldSections := changelogReleasedSections(oldLines)
+	start, end := unreleased(oldLines)
+	pending := ""
+	if start >= 0 {
+		pending = strings.TrimSpace(strings.Join(oldLines[start+1:end], "\n"))
+	}
 	lines := strings.Split(text, "\n")
-	firstRel := len(lines) + 1
-	for i, l := range lines {
-		if clReleasedRe.MatchString(l) {
-			firstRel = i + 1
-			break
+	start, end = unreleased(lines)
+	emptyPending := start >= 0 && strings.TrimSpace(strings.Join(lines[start+1:end], "\n")) == ""
+	blocked := map[int]bool{}
+	moved := false
+	for _, sec := range changelogReleasedSections(lines) {
+		body := strings.TrimSpace(strings.Join(lines[sec.start+1:sec.end], "\n"))
+		unchanged := false
+		oldHeading := false
+		for _, prev := range oldSections {
+			if lines[sec.start] == oldLines[prev.start] {
+				oldHeading = true
+				unchanged = strings.Join(lines[sec.start:sec.end], "\n") == strings.Join(oldLines[prev.start:prev.end], "\n")
+			}
+		}
+		if unchanged {
+			continue
+		}
+		if !oldHeading && !moved && emptyPending && pending != "" && body == pending {
+			moved = true
+			continue
+		}
+		for i := sec.start; i < sec.end; i++ {
+			blocked[i+1] = true
 		}
 	}
 	var out []string
@@ -163,7 +186,7 @@ func addedOutside(text string, oldSet map[string]bool, diff, since string) []str
 			n, _ = strconv.Atoi(m[2])
 		}
 		for ln := from; ln < from+n; ln++ {
-			if ln >= firstRel && ln-1 < len(lines) && strings.TrimSpace(lines[ln-1]) != "" && !oldSet[lines[ln-1]] {
+			if blocked[ln] && ln > 0 && ln-1 < len(lines) && strings.TrimSpace(lines[ln-1]) != "" {
 				l := lines[ln-1]
 				if r := []rune(l); len(r) > 80 {
 					l = string(r[:80]) + "…"
@@ -173,6 +196,22 @@ func addedOutside(text string, oldSet map[string]bool, diff, since string) []str
 		}
 	}
 	return out
+}
+
+// changelogReleasedSections returns the line ranges of version sections.
+func changelogReleasedSections(lines []string) []struct{ start, end int } {
+	var sections []struct{ start, end int }
+	for i, line := range lines {
+		if !clReleasedRe.MatchString(line) {
+			continue
+		}
+		end := i + 1
+		for end < len(lines) && !strings.HasPrefix(lines[end], "## ") && !clLinkDefRe.MatchString(lines[end]) {
+			end++
+		}
+		sections = append(sections, struct{ start, end int }{i, end})
+	}
+	return sections
 }
 
 // clNoEntries is the ChangelogFaults line a release needs and a docs commit does not.
@@ -205,15 +244,11 @@ func DocsChecks(git docsonly.Git, base, head string, files []string) string {
 		if err != nil {
 			continue
 		}
-		oldSet := map[string]bool{}
-		for _, l := range strings.Split(old, "\n") {
-			oldSet[l] = true
-		}
 		diff, err := git("diff", "-U0", base, head, "--", "CHANGELOG.md")
 		if err != nil {
 			return "cannot diff CHANGELOG.md since " + short(base) + ": " + firstLine(err.Error())
 		}
-		if out := addedOutside(text, oldSet, diff, short(base)); len(out) > 0 {
+		if out := ChangelogReleasedFaults(old, text, diff, short(base)); len(out) > 0 {
 			return out[0]
 		}
 	}

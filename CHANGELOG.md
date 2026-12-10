@@ -13,6 +13,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - Preserve local-check stdout and stderr with append writes and make the parallel-check fixture independent of racing directory utilities on Linux (B1290).
 - Make `lane ready` use block close's net-diff file helper for review and proof checks, so files restored to the pinned lane base no longer block readiness while real unreviewed changes still do (B1289).
+- Refuse staged CHANGELOG additions or edits under released version headings before commit, naming the line and the Unreleased fix; share release check's rule while allowing the complete Unreleased section to move into a new release (B1293).
+
 - Check native speed-sensitive paths by behaviour in CI, including 50-file staged review batching, approvals and reviewer overlap; preserve four timing promises in opt-in `CODE_FORGE_SPEED_CHECK=1` checks documented in `docs/speed-baseline.md`, and give the daemon client's timeout guard fivefold headroom (B1284).
 - Preserve added constants’ tip types, values and `iota` positions in mixed-group proof stubs without redeclaring or reporting existing base members (B1287).
 
