@@ -684,6 +684,10 @@ and exit 1.
 
 ## Gate children start at nice 10
 
+Background hook audits also start at nice at least 10, without Darwin's
+background I/O policy: under heavy load that policy could stall audit startup
+inside `setpriority`, before the review's timeout clock started (B1286).
+
 Every gate child that the Go engine starts (the full test suite above all)
 runs at nice 10, or at the engine's own nice when that is higher, so a gate
 cannot starve the rest of the machine. The engine starts the child through a

@@ -48,7 +48,9 @@ type verification struct {
 func main() {
 	cpuguard.Apply(nil)
 	if os.Getenv("CODE_FORGE_BACKGROUND_REVIEW") == "1" {
-		processBackground(safeStderr)
+		// Audit startup must keep making progress under load. Darwin's
+		// background I/O policy can stall even the priority syscall itself.
+		processLower(safeStderr)
 	}
 	childregInstall(os.Args[1:])
 	code, err := runGuarded(os.Args[1:])

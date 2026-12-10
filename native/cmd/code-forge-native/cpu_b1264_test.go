@@ -60,9 +60,9 @@ func b1264Kill(cmd *exec.Cmd) {
 }
 
 // A private copy of the test executable can run the real CLI, including all
-// its spawned worker/review commands. Only the QoS function seam differs: it
-// observes the real kernel policy and immediately revokes it from inside the
-// fixture. Darwin only permits that revocation for the current process.
+// its spawned worker/review commands. Priority seams observe the real kernel
+// policy; the fixture revokes Darwin background mode after observing it,
+// while irreversible nice changes stay inside these private subprocesses.
 func init() {
 	// Ordinary unit fixtures call worker serve in the test process. Keep its
 	// scheduler policy isolated; dedicated subprocess fixtures below exercise
@@ -71,6 +71,7 @@ func init() {
 	processLower = func(io.Writer) {}
 	if os.Getenv("B1264_NATIVE_FIXTURE") == "1" {
 		processBackground = b1264FixtureBackground
+		processLower = b1277FixtureLower
 		main()
 	}
 }
@@ -95,6 +96,16 @@ func b1264LoggedBackground(text string) bool {
 			if runtime.GOOS == "darwin" && priority == 1 || runtime.GOOS == "linux" && priority >= 10 {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func b1264LoggedLower(text string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		var nice, background int
+		if _, err := fmt.Sscanf(line, "B1277_LOWER nice=%d background=%d", &nice, &background); err == nil && nice >= 10 && background == 0 {
+			return true
 		}
 	}
 	return false
@@ -389,8 +400,8 @@ func TestB1264BackgroundQoS(t *testing.T) {
 			t.Fatalf("lock command: %v %s", err, stderr.String())
 		}
 		if background {
-			if !b1264LoggedBackground(stderr.String()) {
-				t.Errorf("audit-marked QoS: %s", stderr.String())
+			if !b1264LoggedLower(stderr.String()) {
+				t.Errorf("audit-marked priority: want nice >=10 without background I/O throttling: %s", stderr.String())
 			}
 		}
 	}
@@ -452,8 +463,8 @@ func TestB1264BackgroundQoS(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	auditLog, _ := os.ReadFile(filepath.Join(queue, tree+".out.err"))
-	if !b1264LoggedBackground(string(auditLog)) {
-		t.Fatalf("audit full review QoS: %s", auditLog)
+	if !b1264LoggedLower(string(auditLog)) {
+		t.Fatalf("audit full review priority: want nice >=10 without background I/O throttling: %s", auditLog)
 	}
 
 }

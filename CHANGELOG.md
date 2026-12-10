@@ -17,6 +17,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - Check native speed-sensitive paths by behaviour in CI, including 50-file staged review batching, approvals and reviewer overlap; preserve four timing promises in opt-in `CODE_FORGE_SPEED_CHECK=1` checks documented in `docs/speed-baseline.md`, and give the daemon client's timeout guard fivefold headroom (B1284).
 - Preserve added constants’ tip types, values and `iota` positions in mixed-group proof stubs without redeclaring or reporting existing base members (B1287).
+- Background hook audits use nice at least 10 without macOS background I/O throttling, preventing audit startup from stalling under heavy machine load before its review timeout starts (B1286).
 
 ## [1.3.0] — 2026-12-09
 

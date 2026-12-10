@@ -305,8 +305,8 @@ External tools retain their own settings. `doctor` reports GOMAXPROCS, the cap,
 core count, and the clamped ticket count (with a floor of two unless
 `review.parallel_tickets: 1` is explicit) in `review concurrency`.
 
-Worker serve lowers CPU priority with nice at least 10 on Darwin and Linux,
-without Darwin background I/O throttling. Deferred hook review and background
-hook audits keep Darwin background policy (Linux nice at least 10). Foreground
+Worker serve and background hook audits lower CPU priority with nice at least 10
+on Darwin and Linux, without Darwin background I/O throttling. Deferred hook
+review keeps Darwin background policy (Linux nice at least 10). Foreground
 commands retain normal priority. A priority error writes one log line and work
 continues. See [the runtime example](../examples/runtime.yml).
