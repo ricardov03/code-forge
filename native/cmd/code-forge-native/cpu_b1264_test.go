@@ -510,8 +510,8 @@ func TestB1264DeferredReviewSlots(t *testing.T) {
 			t.Fatalf("deferred: %v\n%s", err, data)
 		}
 		data, _ := os.ReadFile(j.log)
-		if (runtime.GOOS == "darwin" || runtime.GOOS == "linux") && !b1264LoggedBackground(string(data)) {
-			t.Errorf("deferred process did not lower QoS: %s", data)
+		if (runtime.GOOS == "darwin" || runtime.GOOS == "linux") && !b1264LoggedLower(string(data)) {
+			t.Errorf("deferred priority: want nice >=10 without background I/O throttling: %s", data)
 		}
 		waits += strings.Count(string(data), "waiting for a deferred-review slot (2 busy)")
 		state, ok := hookDeferredRead(filepath.Join(dir, config.Hash([]string{parent, j.tree})+".json"))

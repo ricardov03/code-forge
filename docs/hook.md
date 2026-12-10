@@ -378,9 +378,9 @@ Deferred reviews share **two machine-wide slots** under `~/.code-forge/locks/`.
 With both busy, a review queues and logs `waiting for a deferred-review slot (2 busy)`
 once. Queue time consumes its `--max` bound; a timeout records a refused review
 and the push gate refuses it. Kernel flock releases the slot on exit or crash.
-Deferred reviews and background hook audits lower their own process priority.
-Audits use nice at least 10 without macOS background I/O throttling, so
-starting an audit can still make progress under heavy machine load.
+Deferred reviews and background hook audits use nice at least 10 without macOS
+background I/O throttling, so reviews that the push gate waits for can still
+make progress under heavy machine load.
 
 The background review is `review --staged` on a snapshot of the commit's
 parent and index tree. Its log and state live in

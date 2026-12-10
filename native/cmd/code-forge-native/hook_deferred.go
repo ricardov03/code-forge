@@ -281,7 +281,9 @@ func runHookDeferredReview(args []string) int {
 		fmt.Fprintln(safeStderr, "hook deferred-review: usage: code-forge hook deferred-review --parent <sha> --tree <sha> --max <seconds>")
 		return 2
 	}
-	processBackground(safeStderr)
+	// The push gate waits for this review: lower CPU priority without
+	// Darwin background I/O throttling, which can stall progress under load.
+	processLower(safeStderr)
 	deadline := time.Now().Add(time.Duration(max) * time.Second)
 	syscall.CloseOnExec(3) // the review's children must not hold the lock
 	cwd, err := os.Getwd()

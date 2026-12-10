@@ -132,7 +132,7 @@ func TestB1277WorkerNiceNotBackground(t *testing.T) {
 	}
 	t.Log(strings.TrimSpace(out))
 	// Exercise the deferred-review startup path with a private copy of the
-	// executable, recording the actual kernel background policy.
+	// executable, recording the actual kernel nice and background policy.
 	f := b1235Setup(t)
 	b1264NativeFixture(t, &f.b1077Fixture)
 	parent := f.mustGit(t, f.repo, "rev-parse", "HEAD")
@@ -145,7 +145,7 @@ func TestB1277WorkerNiceNotBackground(t *testing.T) {
 	t.Cleanup(func() { b1264Kill(cmd) })
 	defer b1264Kill(cmd)
 	data, err := cmd.CombinedOutput()
-	if err != nil || !b1264LoggedBackground(string(data)) {
-		t.Fatalf("deferred QoS: %v %s", err, data)
+	if err != nil || !b1264LoggedLower(string(data)) {
+		t.Fatalf("deferred priority: want nice >=10 without background I/O throttling: %v %s", err, data)
 	}
 }
