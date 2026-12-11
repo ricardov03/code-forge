@@ -205,6 +205,10 @@ The version argument is `patch`, `minor`, `major` or an explicit `x.y.z`. Option
 | `--allow-no-audit` | a major release skips the command audit check (see "Major release: run the full audit"), with a loud warning. `--no-checks` alone does not skip it |
 | `--allow-branch <name>` | release from a branch other than `main` |
 
+For files whose line count stays the same, the plan diff prints one unchanged context line before
+each run of changes. Adjacent version pins appear only as deletions and additions; a changed line
+is never repeated as context.
+
 The dry run writes every planned release file and makes `Release vX.Y.Z` in a temporary clone
 sharing the repository's objects. It uses the installed hooks, resolving `core.hooksPath` or the
 common `.git/hooks`, and includes the repository's local Git config. Its independent Git directory

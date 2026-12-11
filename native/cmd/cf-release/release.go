@@ -386,7 +386,7 @@ func lineDiff(a, b string, context int) []string {
 			if line == y[i] {
 				continue
 			}
-			if i > 0 {
+			if i > 0 && x[i-1] == y[i-1] {
 				out = append(out, "  "+x[i-1])
 			}
 			out = append(out, "- "+line, "+ "+y[i])

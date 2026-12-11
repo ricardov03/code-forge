@@ -28,6 +28,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Report `review.exclude` files as skipped with their rule in serial and batch reviews, so excluded lock files do not refuse staged commits or pre-push reviews while other missing-ticket answers still fail closed (B1304).
 - Test the release commit with installed pre-commit and pre-push hooks during a dry run, awaiting review in a disposable clone and leaving the original repository unchanged (B1305).
 - Print one release dry-run hooks summary naming both pre-commit and pre-push results, including skipped hooks, without an intermediate success line before a refusal (B1306).
+- Show adjacent release version-pin changes once in the plan diff, without repeating changed lines as unchanged context (B1307).
 
 ## [1.3.0] — 2026-12-09
 

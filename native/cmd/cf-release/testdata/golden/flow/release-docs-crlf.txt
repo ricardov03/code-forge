@@ -63,7 +63,6 @@ README.md: Latest: 0.21.0 → 0.22.0
 docs/step-by-step.md: version pins: 0.21.0 → 0.22.0
     - npm install --save-dev --save-exact @codedology/code-forge@0.21.0
     + npm install --save-dev --save-exact @codedology/code-forge@0.22.0
-      npm install --save-dev --save-exact @codedology/code-forge@0.21.0
     - @codedology/code-forge 0.21.0
     + @codedology/code-forge 0.22.0
 
@@ -310,7 +309,6 @@ README.md: Latest: 0.22.0 → 0.22.1
 docs/step-by-step.md: version pins: 0.22.0 → 0.22.1
     - npm install --save-dev --save-exact @codedology/code-forge@0.22.0
     + npm install --save-dev --save-exact @codedology/code-forge@0.22.1
-      npm install --save-dev --save-exact @codedology/code-forge@0.22.0
     - @codedology/code-forge 0.22.0
     + @codedology/code-forge 0.22.1
 
