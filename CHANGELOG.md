@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-11
+
 ### Added
 
 - Run configured local checks on the merged land tip before main moves, with bounded parallelism and per-command logs; run all macOS shards and other Go packages locally before this repository lands (B1278).
