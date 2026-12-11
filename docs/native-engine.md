@@ -902,6 +902,8 @@ it also writes one platform package per target to `dist/npm/<target>/` and check
 Since B1305 a release dry run also commits the planned files in a disposable detached clone,
 runs the installed pre-commit and pre-push hooks, and refuses if either fails. Code-forge's
 pre-commit review runs in the foreground there; no background review is left unawaited.
+Since B1306 successful installed hooks produce one summary line naming both results, such as
+`hooks: pre-commit passed, pre-push passed`; a missing hook is reported as skipped.
 See [Releasing](releasing.md).
 
 ## Red→green proof for Go tests (B957)

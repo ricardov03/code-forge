@@ -104,9 +104,8 @@ func (a *app) dryRunHooks(root, branch, tag string, plan []planFile) (err error)
 	if hooks["pre-commit"] != "" {
 		preCommit = "passed"
 	}
-	a.out("hooks: pre-commit " + preCommit + "\n")
 	if hooks["pre-push"] == "" {
-		a.out("hooks: pre-push skipped (not installed)\n")
+		a.out("hooks: pre-commit " + preCommit + ", pre-push skipped (not installed)\n")
 		return nil
 	}
 	sha, err := a.gitOk(work, "rev-parse", "HEAD")

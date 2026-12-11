@@ -210,7 +210,8 @@ sharing the repository's objects. It uses the installed hooks, resolving `core.h
 common `.git/hooks`, and includes the repository's local Git config. Its independent Git directory
 makes code-forge's pre-commit review run in the foreground even when invoked from a linked worktree.
 It then invokes pre-push with `origin`, its push URL, and the release commit's ref/SHA and remote
-ref/SHA on stdin, without pushing. Each hook's result is printed; absent hooks are clearly skipped.
+ref/SHA on stdin, without pushing. When hooks are installed, one summary line reports both results,
+for example `hooks: pre-commit passed, pre-push passed`; absent hooks are clearly skipped.
 The temporary clone is removed on success or failure. Native builds and platform packages are
 only printed in the dry-run plan, since their outputs are not part of the release commit.
 
