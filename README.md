@@ -306,7 +306,9 @@ without it) and checks the generated config and command references. Record chang
 `npm run changelog -- <type> "<text>"`; record fixed error reports by adding an entry to
 `native/cmd/code-forge-native/data/known-fixes.json`. `npm run release -- <bump> [--dry-run]`
 bumps versions, releases the CHANGELOG, updates the optional Latest line, checks, commits, and
-tags. Publish with `npm publish`, then push the tag; CI creates the GitHub release.
+tags. A dry run tests the release commit with the installed pre-commit and pre-push hooks in a
+temporary detached clone, leaving the original repository unchanged. Publish with `npm publish`,
+then push the tag; CI creates the GitHub release.
 The merge driver and release checks flag repeated block IDs in `[Unreleased]`; combine near-duplicate entries into one before releasing.
 See [releasing](docs/releasing.md).
 

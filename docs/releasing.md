@@ -182,7 +182,7 @@ again. Patch and minor releases do not need the audit. `--no-checks` does not sk
 ```
 (cd native && go test -count=1 -run TestB690bKnownFixes ./cmd/code-forge-native)  # if this release fixes reported errors
 code-forge audit commands --out docs/audits/audit-<version>.md  # major only: run, commit (see above)
-npm run release -- minor --dry-run      # see the plan and the diffs; writes nothing
+npm run release -- minor --dry-run      # inspect diffs and test hooks; original repo unchanged
 npm run release -- minor                # bump, CHANGELOG, README, checks, commit, tag
 npm publish dist/npm/darwin-arm64       # the four platform packages first (B606)
 npm publish dist/npm/darwin-x64
@@ -199,11 +199,20 @@ The version argument is `patch`, `minor`, `major` or an explicit `x.y.z`. Option
 
 | Option | Effect |
 |---|---|
-| `--dry-run` | run the preflight, print the plan and the diffs, change nothing (no file, no commit, no tag, no fetch). Preflight failures are listed and the exit code is 1 |
+| `--dry-run` | run the preflight, print the plan and diffs, and test the release commit with installed hooks in a disposable detached clone. The original files, index, branch, tags and remotes stay unchanged. Preflight or hook refusals exit 1 |
 | `--date YYYY-MM-DD` | the date for the CHANGELOG heading (default: today, local time) |
 | `--no-checks` | skip the docs block preflight and the checks in step 4 (the CI run for HEAD, npm pack, npm ls, plugin validate), with loud warnings. For emergencies only |
 | `--allow-no-audit` | a major release skips the command audit check (see "Major release: run the full audit"), with a loud warning. `--no-checks` alone does not skip it |
 | `--allow-branch <name>` | release from a branch other than `main` |
+
+The dry run writes every planned release file and makes `Release vX.Y.Z` in a temporary clone
+sharing the repository's objects. It uses the installed hooks, resolving `core.hooksPath` or the
+common `.git/hooks`, and includes the repository's local Git config. Its independent Git directory
+makes code-forge's pre-commit review run in the foreground even when invoked from a linked worktree.
+It then invokes pre-push with `origin`, its push URL, and the release commit's ref/SHA and remote
+ref/SHA on stdin, without pushing. Each hook's result is printed; absent hooks are clearly skipped.
+The temporary clone is removed on success or failure. Native builds and platform packages are
+only printed in the dry-run plan, since their outputs are not part of the release commit.
 
 ### The release tools run in Go
 
@@ -321,7 +330,8 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    `docs/**`, `README.md` and `CHANGELOG.md` may have changed since `through`. A refusal names up
    to five disallowed files and directs you to `npm run docs-block -- brief`. No earlier release
    tag skips this check with a warning; `--no-checks` skips it with a loud warning.
-   `--dry-run` lists the same preflight failures and exits 1 without a commit or tag.
+   `--dry-run` lists the same preflight failures and exits 1, leaving the original repository
+   without a new commit or tag; its hook checks use a disposable release commit as described above.
 2. **Bump** every place that holds the version:
    - `package.json` `version`
    - `npm-shrinkwrap.json` `version` and `packages[""].version` (and `package-lock.json` if present)

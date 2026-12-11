@@ -899,6 +899,9 @@ workflow runs it for the GitHub release notes. Since B580 `npm run release` runs
 laptop: it builds the four native targets with `go build` itself and accepts a green `CI` run for
 HEAD in place of local checks. Since B606
 it also writes one platform package per target to `dist/npm/<target>/` and checks every pack size.
+Since B1305 a release dry run also commits the planned files in a disposable detached clone,
+runs the installed pre-commit and pre-push hooks, and refuses if either fails. Code-forge's
+pre-commit review runs in the foreground there; no background review is left unawaited.
 See [Releasing](releasing.md).
 
 ## Red→green proof for Go tests (B957)

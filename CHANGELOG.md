@@ -26,6 +26,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Classify Go assertion proof by its test outcome when test output logs nested build or setup failure text, while keeping real package build/setup failures invalid (B1297).
 - Name `land.local_checks` and its defaults in the init comment and new-config documentation (B1291).
 - Report `review.exclude` files as skipped with their rule in serial and batch reviews, so excluded lock files do not refuse staged commits or pre-push reviews while other missing-ticket answers still fail closed (B1304).
+- Test the release commit with installed pre-commit and pre-push hooks during a dry run, awaiting review in a disposable clone and leaving the original repository unchanged (B1305).
 
 ## [1.3.0] — 2026-12-09
 

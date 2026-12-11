@@ -1274,7 +1274,11 @@ func (a *app) release(root string, opts releaseOpts, written *[]planFile, restor
 		a.out("would run the checks: " + checks + "\n")
 		a.out(fmt.Sprintf("would commit \"Release %s\" (%d files) and create the annotated tag %s\n", tag, len(plan), tag))
 		a.out("would print: git push origin " + branch + " --follow-tags\n")
+		hookErr := a.dryRunHooks(root, branch, tag, plan)
 		a.out("dry run: 0 files changed, 0 commits, 0 tags\n")
+		if hookErr != nil {
+			return 0, hookErr
+		}
 		if len(refusals) > 0 {
 			lines := make([]string, len(refusals))
 			for i, r := range refusals {
