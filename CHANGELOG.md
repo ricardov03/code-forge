@@ -25,6 +25,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Bound staged-review and generator snapshot git calls by their review budget instead of the ordinary 30-second cap, so slow clone and checkout operations survive machine load while hung snapshots still refuse the commit (B1300).
 - Classify Go assertion proof by its test outcome when test output logs nested build or setup failure text, while keeping real package build/setup failures invalid (B1297).
 - Name `land.local_checks` and its defaults in the init comment and new-config documentation (B1291).
+- Report `review.exclude` files as skipped with their rule in serial and batch reviews, so excluded lock files do not refuse staged commits or pre-push reviews while other missing-ticket answers still fail closed (B1304).
 
 ## [1.3.0] — 2026-12-09
 

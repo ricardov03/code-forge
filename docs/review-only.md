@@ -65,6 +65,11 @@ each skip is named on stderr:
 - secret-like names (`.env*`, `*.pem`, `*.key`, `*.p12`, `id_rsa*`, `credentials*`): never sent to
   a reviewer;
 - code-forge's own state: `.code-forge/` and, when the files are found for you, `.code-forge.yml`.
+- files matching `review.exclude`, named as `skipped <file> (review.exclude <rule>)`.
+
+Excluded files appear in JSON `skipped` with their reason, outside `files` and its
+totals. They do not fail the review, including staged and pre-push reviews.
+Other missing-ticket answers remain `unavailable` and fail the review.
 
 No file left means `nothing to review` and exit 0. Nothing is started.
 

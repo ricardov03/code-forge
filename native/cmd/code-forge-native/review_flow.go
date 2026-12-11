@@ -534,6 +534,33 @@ func rvfLastJSON(text string) any {
 	return v
 }
 
+// rvfQueueExclusion accepts the structured exclusion dialect and the exact
+// single-file enqueue message (also carried inside a batch's stdout).
+// Other missing-ticket answers remain refusals.
+func rvfQueueExclusion(file, stdout string, answer any) (string, bool) {
+	if status, _ := rvfGet(answer, "status"); status == "excluded" {
+		if reason, ok := rvfGet(answer, "reason"); ok && runTruthy(reason) {
+			return runJSString(reason), true
+		}
+		if rule, ok := rvfGet(answer, "rule"); ok && runTruthy(rule) {
+			return "review.exclude " + runJSString(rule), true
+		}
+		return "excluded", true
+	}
+	if answer == nil {
+		text := strings.TrimSpace(stdout)
+		const prefix = "not reviewed (review.exclude "
+		suffix := "): " + file
+		if strings.HasPrefix(text, prefix) && strings.HasSuffix(text, suffix) {
+			rule := strings.TrimSuffix(strings.TrimPrefix(text, prefix), suffix)
+			if rule != "" && !strings.ContainsAny(rule, "\r\n") {
+				return "review.exclude " + rule, true
+			}
+		}
+	}
+	return "", false
+}
+
 // rvfGet is `v?.[key]`: the value and whether the property exists.
 func rvfGet(v any, key string) (any, bool) {
 	o, ok := v.(ledger.Object)
@@ -997,7 +1024,7 @@ func (f *rvfFlow) flow(code *int) error {
 	}
 	for _, file := range in.files {
 		line, ok := batched[file]
-		stdout, root := line.Stdout, line.Root
+		stdout, root, exitCode := line.Stdout, line.Root, line.Code
 		if !ok {
 			// Not answered by the batch: the serial child, as before.
 			res, err := f.cf([]string{"review-file", file, "--block", f.blockID, "--run", in.runID}, rvfStepTimeout)
@@ -1005,9 +1032,20 @@ func (f *rvfFlow) flow(code *int) error {
 				return err
 			}
 			stdout = res.stdout
+			exitCode = -1
+			if res.code != nil {
+				exitCode = *res.code
+			}
 		}
 		answer := rvfLastJSON(stdout)
 		ticket, has := rvfCoalesce(answer, []string{"ticket"}, nil).(string)
+		if !has && exitCode == 0 {
+			if reason, excluded := rvfQueueExclusion(file, stdout, answer); excluded {
+				in.skipped = append(in.skipped, reviewSkip{file: file, reason: reason})
+				f.note("skipped " + file + " (" + reason + ")")
+				continue
+			}
+		}
 		queue = append(queue, queued{file, ticket, has, answer, root})
 	}
 	deadline := rvfNow().UnixMilli() + int64(in.maxS*1000)

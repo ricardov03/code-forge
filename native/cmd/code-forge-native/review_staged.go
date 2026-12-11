@@ -344,13 +344,29 @@ func runReviewStaged(p cliParsed) int {
 		cacheEnabled = false
 	}
 	var proven []stagedProofSkip // B1235: files skipped by a signed ledger proof
+	var result struct {
+		OK      bool                `json:"ok"`
+		Files   json.RawMessage     `json:"files"`
+		Skipped []map[string]string `json:"skipped"`
+		Totals  json.RawMessage     `json:"totals"`
+	}
 	emit := func(cached bool) {
 		if p.booleans["json"] {
 			source := "review"
 			if cached {
 				source = "cache"
 			}
-			fmt.Fprintln(safeStdout, stagedProofJSON(source, proven))
+			text := stagedProofJSON(source, proven)
+			if !cached && len(result.Skipped) > 0 {
+				// Keep the staged/proven summary and expose exclusions from
+				// the completed review, outside its files and totals.
+				var summary map[string]any
+				_ = json.Unmarshal([]byte(text), &summary)
+				summary["files"], summary["skipped"], summary["totals"] = result.Files, result.Skipped, result.Totals
+				data, _ := json.Marshal(summary)
+				text = string(data)
+			}
+			fmt.Fprintln(safeStdout, text)
 		} else if cached {
 			fmt.Fprintln(safeStdout, "staged review approved (cache; no model calls)")
 		} else {
@@ -498,9 +514,6 @@ func runReviewStaged(p cliParsed) int {
 	if err != nil {
 		fmt.Fprint(safeStdout, out.String())
 		return fail(1, "review did not pass; commit refused")
-	}
-	var result struct {
-		OK bool `json:"ok"`
 	}
 	if json.Unmarshal(out.Bytes(), &result) != nil || !result.OK {
 		return fail(1, "review returned no approval; commit refused")

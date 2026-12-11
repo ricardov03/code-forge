@@ -31,6 +31,9 @@ It uses the project's configured reviewers, lenses and budgets through
 the normal review flow. It reviews an isolated local snapshot of the index;
 unstaged edits are excluded. Runtime `.code-forge.yml` and `.code-forge/`
 state are excluded from review, like ordinary discovered review.
+Files matching `review.exclude` are reported as `skipped <file> (review.exclude <rule>)`
+and listed in JSON `skipped`, outside the reviewed-file totals. They do not refuse
+the commit or the pre-push review; other missing-ticket answers still fail closed.
 
 A commit cannot relax the checks that judge it (B1209). The review reads
 `.code-forge.yml` from HEAD (`git show HEAD:.code-forge.yml`), never the staged

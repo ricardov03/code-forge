@@ -264,21 +264,16 @@ func TestB1233BatchFindingStillRefuses(t *testing.T) {
 	}
 }
 
-// Clause 4: a file the queue refuses (go.sum, a default review.exclude rule)
-// is reported as not queued, and the other files are queued and reviewed.
-// For an excluded file the queue prints `not reviewed (review.exclude …)`
-// and no JSON answer, so `review` reports status refused shown as result
-// `unavailable` with reason `not queued`: the reason the serial path gave
-// too (rvfClassify is unchanged). The exclude rule text never reached the
-// report on either path, so the test pins the reported reason, not the rule.
+// Clause 4 (B1304): a default review.exclude file is skipped with its rule,
+// and the other files are queued and reviewed.
 func TestB1233BatchNotQueuedFileReported(t *testing.T) {
 	s := b1233Setup(t, 5)
 	b460Write(t, filepath.Join(s.repo, "go.sum"), "example.com/x v1.0.0 h1:abc=\n")
 	s.mustGit(t, s.repo, "add", "--", "go.sum")
 	code, text := s.call(t, s.repo, "review", "--staged", "--max", "300")
 	labels := b1233Labels(text)
-	if labels["go.sum"] != "unavailable: not queued" {
-		t.Fatalf("go.sum label = %q, want \"unavailable: not queued\"\n%s", labels["go.sum"], text)
+	if labels["go.sum"] != "" || !strings.Contains(text, "skipped go.sum (review.exclude **/go.sum)") {
+		t.Fatalf("go.sum must be skipped with its rule\n%s", text)
 	}
 	if approved := s.approved(labels); approved != 5 {
 		t.Fatalf("approved = %d of the 5 other files\n%s", approved, text)
@@ -286,14 +281,14 @@ func TestB1233BatchNotQueuedFileReported(t *testing.T) {
 	if calls := s.reviewerCalls(t); calls != 5 {
 		t.Fatalf("reviewer calls = %d, want 5 (go.sum is never sent)", calls)
 	}
-	if code == 0 {
-		t.Fatalf("review --staged with a not-queued file = 0; want a refusal\n%s", text)
+	if code != 0 {
+		t.Fatalf("review --staged with an excluded file = %d; want 0\n%s", code, text)
 	}
-	// The result JSON names the refused file's status and reason, as before.
+	// The result JSON keeps excluded files out of outcomes and totals.
 	code, text = s.call(t, s.repo, "review", "--json", "--max", "300")
-	entry := `{"file":"go.sum","result":"unavailable","reason":"not queued","findings":[]}`
-	if code == 0 || strings.Count(text, entry) != 1 || !strings.Contains(text, `"unavailable":1}`) {
-		t.Fatalf("review --json = %d; want one %s entry and unavailable 1 in totals\n%s", code, entry, text)
+	entry := `{"file":"go.sum","reason":"review.exclude **/go.sum"}`
+	if code != 0 || strings.Count(text, entry) != 1 || !strings.Contains(text, `"unavailable":0}`) {
+		t.Fatalf("review --json = %d; want one skipped %s entry and unavailable 0 in totals\n%s", code, entry, text)
 	}
 }
 

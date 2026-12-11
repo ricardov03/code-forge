@@ -198,7 +198,7 @@ The worker runs `review.parallel_tickets` (1–16, default 6, clamped to the nat
 
 A human who wants a review and nothing else runs `forge review`: it reviews the changed files in one `R-<timestamp>` block at L2, prints each verdict as it finishes (all files wait together under one `--max` deadline, default 900 s), then stops the block and ends the run — no plan, no coder, no proof, never a close. Inside a block the orchestrator keeps using `forge review-file`.
 
-`forge review` (so also `review --staged` and the pre-commit hook) queues all its files in one step: one `review-file` process queues every file in path order instead of one process per file, and the worker starts the tickets at once up to its parallel limits, with no serial gap between files. The verdicts, the result JSON and the `not queued` report for a file the queue refuses stay the same (B1233).
+`forge review` (so also `review --staged` and the pre-commit hook) queues all its files in one step: one `review-file` process queues every file in path order instead of one process per file, and the worker starts the tickets at once up to its parallel limits, with no serial gap between files (B1233). Serial and batch exclusions appear as `skipped <file> (review.exclude <rule>)` and in JSON `skipped`, outside reviewed-file totals; they do not refuse the review, commit or pre-push check. Other missing-ticket answers remain unavailable and fail closed (B1304).
 
 ## Repository approval store (B1048)
 
