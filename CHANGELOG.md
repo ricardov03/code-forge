@@ -8,6 +8,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Added
 
 - Add a Go changelog digest library with semantic version ranges, command, flag and config-key summaries, and 60-line / 6 KB limits (B1308).
+- Record project and global version stamps and show a once-per-update stderr notice with an atomic changelog digest shared by linked worktrees, skipping hook and informational commands (B1309).
 
 ## [1.4.0] — 2026-12-11
 

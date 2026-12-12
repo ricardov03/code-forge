@@ -1,5 +1,7 @@
 # Continuity — the orchestrator will die mid-run
 
+After a code-forge update, read `.code-forge/whats-new.md` when the first-command notice points to it. The main checkout and its linked block worktrees share this digest; it lists the commands, flags and rules changed since the project’s last recorded version.
+
 ## §1 Three durable state sources, read in this order
 
 1. **The run record** — `~/.code-forge/runs/<run>.json` (authoritative, outside the workspace; `forge run status --run <id>` prints it) mirrored to `.code-forge/runs/<run>.json`: active blocks with base sha, owned files, level, attempt; orphans; the pinned worker pid and start time.

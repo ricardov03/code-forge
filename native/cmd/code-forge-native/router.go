@@ -47,6 +47,7 @@ func run(args []string) (int, error) {
 			if name, ok := helpTarget(args); ok {
 				return helpWrap(name, args[1:], route), nil
 			}
+			firstRunNotice(args, os.Stderr)
 			// B895: an unknown-flag refusal also prints the command's usage.
 			usageReset()
 			code := route(args[1:])

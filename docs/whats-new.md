@@ -53,3 +53,34 @@ full notes: <notesPath>
 `DigestFile` uses its input path for that pointer. Byte truncation preserves
 UTF-8 character boundaries. An exceptionally long pointer path is itself
 shortened to fit the byte limit; newlines in that path become spaces.
+
+
+## When it appears
+
+The first ordinary command after a code-forge update prints one line to stderr:
+`code-forge updated X → Y: read <absolute path>`. It writes the digest to
+`.code-forge/whats-new.md` in the main checkout of the current git repository,
+provided that checkout has `.code-forge.yml`. Linked block worktrees share that
+file and `.code-forge/last-version.json` with the main checkout. Simultaneous
+commands coordinate through a file lock, so the notice appears once in total.
+The next command at the same version prints nothing and leaves the stamp alone.
+
+The project stamp supplies X. For a project with no stamp, code-forge uses the
+last version recorded in `~/.code-forge/last-version.json`, or its `previous`
+version if the global version already equals Y. If neither supplies X, the
+notice says `unknown` and the digest contains only the newest applicable release.
+The global stamp records the current and previous versions across projects.
+A new project created by `code-forge init` starts stamped at Y, silently.
+
+On a project upgrade, registered first-run maintenance steps run after the
+notice and before the project stamp is saved. A downgrade prints only
+`code-forge downgraded X → Y`, saves the stamp, and leaves any existing digest
+alone; maintenance steps do not run. Outside a configured git project, only the
+global stamp is used: the first recorded version is silent, and subsequent
+changes print a notice without creating a digest or running maintenance steps.
+
+Development builds (`dev`), internal commands, help and version commands
+(including their aliases), command help, hook entry points (`hook check-changelog`,
+`hook pre-commit`, `hook pre-push`, and `review --staged`), and runs marked by
+`CODE_FORGE_HOOK` skip the check. Notices and maintenance lines use stderr so
+`--json` stdout remains valid JSON. Notice errors never fail the requested command.

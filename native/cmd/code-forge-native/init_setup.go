@@ -1589,6 +1589,7 @@ func initSetupRun(r initSetupResult) func(stdout, stderr io.Writer) int {
 					if err := initWriteText(r.configFile, r.configText); err != nil {
 						return err
 					}
+					firstRunInit(r.configFile)
 					wrote = append(wrote, r.configFile)
 					say(config.Filename + ": written")
 				}
