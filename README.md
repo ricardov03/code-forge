@@ -294,6 +294,7 @@ See [security details](skill/references/security.md) and [privacy](docs/privacy.
 ## Links
 
 - [Documentation](docs/): setup, concepts, tutorials, and reference pages.
+- [What's new digest](docs/whats-new.md): the Go changelog digest format and size limits.
 - [CHANGELOG.md](CHANGELOG.md): all per-version release history.
 - Roadmap: [public feature ideas](https://claude.ai/artifact/BmeWyqRxZYsWr7eH5vBtdF)
 

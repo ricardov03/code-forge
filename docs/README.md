@@ -46,6 +46,7 @@ local release with a run check → phase 2. Read the pages in this order:
 | Page | What it covers |
 |---|---|
 | [proof.md](proof.md) | red→green proof: signed rows, Go test proof, new APIs against zero-value base stubs, fixture and expectation-repair proofs |
+| [whats-new.md](whats-new.md) | the Go changelog digest library, Markdown shape and size limits |
 | [trivial-blocks.md](trivial-blocks.md), [trivial-gates.md](trivial-gates.md), [trivial-audits.md](trivial-audits.md) | the trivial lane: tiny risk-zero blocks, a warm pack and quick gates, a hashed 1-in-10 full audit |
 | [low-risk-review.md](low-risk-review.md) | one review of the frozen block diff, two fix rounds then the L3 patch, for low-risk blocks only |
 | [review-cache.md](review-cache.md) | reuse of approved reviews for identical content |

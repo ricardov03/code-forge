@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- Add a Go changelog digest library with semantic version ranges, command, flag and config-key summaries, and 60-line / 6 KB limits (B1308).
+
 ## [1.4.0] — 2026-12-11
 
 ### Added
