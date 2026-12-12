@@ -34,6 +34,13 @@ Symptoms: a PR flips to conflicting, or its diff suddenly shows the whole stack;
 
 ## §4 A config change mid-run
 
+After an update, the first ordinary command re-pins installed code-forge
+pre-commit and pre-push hooks in the main checkout to the current binary,
+preserving changelog-only mode and each max wait; no manual `hook install` is
+needed. Foreign hooks and block worktree hooks stay unchanged. It then prints
+`config fix --dry-run` result lines to stderr without writing `.code-forge.yml`.
+Apply any reported fixes explicitly with `forge config fix`.
+
 Edit `.code-forge.yml`, then `forge run reload --run <id>`. It validates the file (an invalid one is refused, nothing changes), prints the changed key paths — never values — and writes a signed `run.reload` row with the old and new snapshot hashes; no change prints `no config change` and writes nothing. Open blocks stay open at their attempt numbers; queued review tickets excluded by the effective new config are cancelled automatically (a nonzero count prints `dropped excluded review tickets: N`); running reviews and other runs are untouched. Remaining queued tickets finish on the config they were enqueued with, new tickets use the new one, and the worker picks it up without a restart. `project.slug`, `engine`, `tmp.root`, `keys`, `system1.key` and `version` are fixed for the run: a change to one is refused by name — put it back, or end the run and start a new one. Never `block stop` + `run end` + `run start` + `block open --attempt n+1` for a config change.
 
 **Old config shapes (B791).** `forge config fix` rewrites the `.code-forge.yml` shapes an older release accepted and this one refuses (each fix a named rule with a one-line reason, including `gates-extra-invariants`), keeping comments and key order. It also fills additive defaults: an explicit `review` mapping missing `machine_parallel` gets `4`, preserving unrelated layout and any existing limit; an omitted `review` section uses the runtime default. Optional `runtime.max_procs` uses the automatic CPU cap when absent; config fix leaves it absent and preserves explicit values. A fully current config stays byte-equal; `--dry-run` prints the diff only. Unknown keys are listed, never deleted; a file with YAML anchors, aliases or tags is never edited (it prints the change to make by hand). `code-forge upgrade` runs the same fixer on the cwd's config after a successful upgrade and never fails because of it. Mid-run, fix then `forge run reload --run <id>`.

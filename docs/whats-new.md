@@ -73,7 +73,9 @@ The global stamp records the current and previous versions across projects.
 A new project created by `code-forge init` starts stamped at Y, silently.
 
 On a project upgrade, registered first-run maintenance steps run after the
-notice and before the project stamp is saved. A downgrade prints only
+notice and before the project stamp is saved: re-pin installed code-forge hooks
+in the main checkout, then print `config fix --dry-run` results without changing
+`.code-forge.yml`. A downgrade prints only
 `code-forge downgraded X → Y`, saves the stamp, and leaves any existing digest
 alone; maintenance steps do not run. Outside a configured git project, only the
 global stamp is used: the first recorded version is silent, and subsequent

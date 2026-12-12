@@ -92,8 +92,12 @@ exceeds its budget refuses the commit. Ordinary short git calls retain their
 The hook pins the installing binary's absolute path. When that file is gone (an
 npm or nvm reinstall moved it), the hook uses `code-forge` on `PATH` and says so;
 with none on `PATH` it refuses the commit with the old path and
-`Run: code-forge hook install` instead of a bare exit 127. Run
-`code-forge hook install` again to pin the new path (B1197).
+`Run: code-forge hook install` instead of a bare exit 127 (B1197).
+After an update, the first ordinary command automatically re-pins installed
+code-forge pre-commit and pre-push hooks to the current binary, preserving
+`--changelog-only` and each `--max` value; no manual `hook install` is needed.
+It uses the main checkout's hooks directory, leaves foreign hooks and block
+worktree hooks alone, and leaves an already-current pin byte-identical.
 
 An exact approved index/base/config/lens/intent match uses the authenticated
 B1048 pass cache before starting a worker or model. The cached path has no
@@ -409,6 +413,7 @@ outgoing commit, up to the pre-push hook's `--max` for the whole push:
 
 The main checkout never defers: a commit there waits for its review as
 before. Hooks installed before B1238 run `review --staged` directly; run
-`code-forge hook install` again to get the deferred review. The hook runs
+the first ordinary command after an update to refresh the installed hook and get
+the deferred review. A manual `code-forge hook install` also refreshes it. The hook runs
 `hook pre-commit` and `hook deferred-review`, internal commands; you do not
 call them yourself.

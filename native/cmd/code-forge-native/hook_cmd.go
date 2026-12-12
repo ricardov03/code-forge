@@ -67,6 +67,31 @@ unset CODE_FORGE_RUN_ID
 # B1238: a linked worktree defers the model review to the background.
 exec "$cf" hook pre-commit --max ` + max + "\n"
 }
+
+// hookWriteScript atomically replaces the hook itself, including a symlink.
+func hookWriteScript(target, script string) error {
+	hooks := filepath.Dir(target)
+	if err := os.MkdirAll(hooks, 0755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(hooks, ".code-forge-"+filepath.Base(target)+"-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err = tmp.WriteString(script); err == nil {
+		err = tmp.Chmod(0755)
+	}
+	closeErr := tmp.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), target)
+	}
+	return err
+}
+
 func hookGitPath(root string, args ...string) (string, error) {
 	out, err := gitx.Run(root, append([]string{"rev-parse"}, args...)...)
 	if err != nil {
@@ -190,26 +215,7 @@ func runHookVerb(args []string) int {
 	if prePush {
 		script = hookPushScript(binary, max)
 	}
-	if err = os.MkdirAll(hooks, 0755); err != nil {
-		return fail(1, err.Error())
-	}
-	// Rename replaces a foreign symlink itself instead of following it.
-	tmp, err := os.CreateTemp(hooks, ".code-forge-"+name+"-")
-	if err != nil {
-		return fail(1, err.Error())
-	}
-	defer os.Remove(tmp.Name())
-	if _, err = tmp.WriteString(script); err == nil {
-		err = tmp.Chmod(0755)
-	}
-	closeErr := tmp.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), target)
-	}
-	if err != nil {
+	if err = hookWriteScript(target, script); err != nil {
 		return fail(1, err.Error())
 	}
 	audit, err := hookAuditDir(root)

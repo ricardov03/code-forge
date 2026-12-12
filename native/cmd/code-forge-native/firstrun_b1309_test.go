@@ -58,7 +58,7 @@ func b1309Fixture(t *testing.T) (string, string) {
 		}
 	})
 	b1309Git(t, root, "init", "-q")
-	b1309Write(t, filepath.Join(root, ".code-forge.yml"), "project:\n  slug: b1309\n")
+	b1309Write(t, filepath.Join(root, ".code-forge.yml"), b791Fixed)
 	b1309Write(t, filepath.Join(pkg, "CHANGELOG.md"), "## [Unreleased]\n- future\n## [1.5.0]\n- Use `code-forge doctor --quick`.\n## [1.4.0]\n- old\n")
 	if err := os.Chdir(root); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestB1309NoticeOnce(t *testing.T) {
 	b1309Stamp(t, root, "1.4.0", "")
 	b1309Stamp(t, home, "1.4.0", "1.3.0")
 	path := filepath.Join(root, ".code-forge", "whats-new.md")
-	want := "code-forge updated 1.4.0 → 1.5.0: read " + path + "\n"
+	want := "code-forge updated 1.4.0 → 1.5.0: read " + path + "\n" + filepath.Join(root, ".code-forge.yml") + ": config ok\n"
 	if got := b1309Probe(t); got != want {
 		t.Fatalf("first command notice=%q, want exactly %q", got, want)
 	}
@@ -153,7 +153,7 @@ func TestB1309NoticeOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		b1309Stamp(t, home, tc.global, tc.previous)
-		want := "code-forge updated " + tc.want + " → 1.5.0: read " + path + "\n"
+		want := "code-forge updated " + tc.want + " → 1.5.0: read " + path + "\n" + filepath.Join(root, ".code-forge.yml") + ": config ok\n"
 		if got := b1309Probe(t); got != want {
 			t.Fatalf("fallback notice=%q want=%q", got, want)
 		}
@@ -209,7 +209,7 @@ func TestB1309NoticeOnceParallel(t *testing.T) {
 			t.Fatalf("child: %v; stderr=%s%s", err, &outputs[0], &outputs[1])
 		}
 	}
-	want := "code-forge updated 1.4.0 → 1.5.0: read " + filepath.Join(root, ".code-forge", "whats-new.md") + "\n"
+	want := "code-forge updated 1.4.0 → 1.5.0: read " + filepath.Join(root, ".code-forge", "whats-new.md") + "\n" + filepath.Join(root, ".code-forge.yml") + ": config ok\n"
 	if got := outputs[0].String() + outputs[1].String(); got != want {
 		t.Fatalf("parallel notice=%q, want exactly one %q", got, want)
 	}
@@ -225,7 +225,7 @@ func TestB1309WorktreeSharesStamp(t *testing.T) {
 	if err := os.Chdir(wt); err != nil {
 		t.Fatal(err)
 	}
-	want := "code-forge updated 1.4.0 → 1.5.0: read " + filepath.Join(root, ".code-forge", "whats-new.md") + "\n"
+	want := "code-forge updated 1.4.0 → 1.5.0: read " + filepath.Join(root, ".code-forge", "whats-new.md") + "\n" + filepath.Join(root, ".code-forge.yml") + ": config ok\n"
 	if got := b1309Probe(t); got != want {
 		t.Fatalf("worktree notice=%q want=%q", got, want)
 	}
