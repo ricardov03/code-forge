@@ -10,8 +10,9 @@ Packs carry the block header, CLI path and version, configured commands, built-i
 brief and acceptance, selected skill paths, project rules and lessons. When the main
 checkout's `.code-forge/whats-new.md` is nonempty, a `## what's new in code-forge X → Y`
 section follows project rules and lessons, including when packing from a linked worktree.
-An unrecognized first line gives the heading `## what's new in code-forge` instead.
-The body excludes that first line and is capped at 60 lines and 6144 bytes, with overflow
+An unrecognized first line gives the heading `## what's new in code-forge` instead
+and remains the first body line. Only a recognized digest header is excluded from
+the body, which is capped at 60 lines and 6144 bytes, with overflow
 pointing to the absolute notes path. It also counts toward `context.max_lines` and is cut
 before project lessons and rules. An absent or empty file leaves the pack unchanged.
 
