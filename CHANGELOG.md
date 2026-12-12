@@ -10,6 +10,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Add a Go changelog digest library with semantic version ranges, command, flag and config-key summaries, and 60-line / 6 KB limits (B1308).
 - Record project and global version stamps and show a once-per-update stderr notice with an atomic changelog digest shared by linked worktrees, skipping hook and informational commands (B1309).
 - Re-pin installed code-forge hooks on the first command after an update while preserving their modes and leaving foreign and block worktree hooks unchanged, then print config fix dry-run results without writing the config (B1310).
+- Include bounded what's-new notes from the main checkout in coder context packs and read them first in skill preflight (B1311).
 
 ## [1.4.0] — 2026-12-11
 
