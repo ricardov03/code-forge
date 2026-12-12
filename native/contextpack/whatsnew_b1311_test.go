@@ -50,7 +50,11 @@ func TestB1311PackHasWhatsNew(t *testing.T) {
 		t.Run(tc.first, func(t *testing.T) {
 			b1311Write(t, root, ".code-forge/whats-new.md", tc.first+"\ncommands: code-forge lane ready\nflags: --json\n")
 			got := b1311Pack(t, root, cfg).Text
-			want := "## rules: rules.md\nproject rule\n## lessons: lessons.md\nproject lesson\n" + tc.heading + "\ncommands: code-forge lane ready\nflags: --json\n"
+			body := "commands: code-forge lane ready\nflags: --json\n"
+			if tc.first == "unrecognized first line" {
+				body = tc.first + "\n" + body
+			}
+			want := "## rules: rules.md\nproject rule\n## lessons: lessons.md\nproject lesson\n" + tc.heading + "\n" + body
 			if !strings.HasSuffix(got, want) || strings.Count(got, "## what's new in code-forge") != 1 {
 				t.Fatalf("pack must end with rules, lessons and one exact what's-new section:\n%s", got)
 			}
@@ -76,6 +80,23 @@ func TestB1311PackHasWhatsNew(t *testing.T) {
 			t.Fatalf("linked pack must use main checkout notes:\n%s", got)
 		}
 	})
+}
+
+func TestB1311PackKeepsUnrecognizedFirstLine(t *testing.T) {
+	root := t.TempDir()
+	for _, tc := range []struct{ first, heading, body string }{
+		{"unrecognized first line", "## what's new in code-forge", "unrecognized first line\nchanged command\n"},
+		{"# what's new in code-forge 1.3.0 → 1.4.0", "## what's new in code-forge 1.3.0 → 1.4.0", "changed command\n"},
+	} {
+		t.Run(tc.first, func(t *testing.T) {
+			b1311Write(t, root, ".code-forge/whats-new.md", tc.first+"\nchanged command\n")
+			got := b1311Pack(t, root, nil).Text
+			_, body, found := strings.Cut(got, tc.heading+"\n")
+			if !found || body != tc.body {
+				t.Fatalf("what's-new section body under %q = %q, want %q", tc.heading, body, tc.body)
+			}
+		})
+	}
 }
 
 func TestB1311PackUnchangedWithoutFile(t *testing.T) {

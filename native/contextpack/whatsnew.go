@@ -38,12 +38,14 @@ func appendWhatsNew(root string, sections []section) ([]section, error) {
 	if strings.TrimSpace(string(data)) == "" {
 		return sections, nil
 	}
-	// The notes format reserves line 1 for metadata even when unrecognized:
-	// use a generic heading then, but still exclude line 1 from the body.
-	first, body, _ := strings.Cut(string(data), "\n")
+	// Only a recognized digest header is metadata; otherwise keep line 1
+	// in the body under the generic heading.
+	body := string(data)
+	first, rest, _ := strings.Cut(body, "\n")
 	heading := "## what's new in code-forge"
 	if match := whatsNewHeading.FindStringSubmatch(strings.TrimSuffix(first, "\r")); match != nil {
 		heading += " " + match[1] + " → " + match[2]
+		body = rest
 	}
 	return append(sections, section{heading: heading, body: split(whatsnew.Cap(body, file))}), nil
 }
