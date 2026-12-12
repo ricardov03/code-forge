@@ -589,6 +589,10 @@ func Assemble(root, run, id string, entry ledger.Object, cfg map[string]any, nod
 			sections = append(sections, section{heading: "## lessons: " + s.lessons, body: lines})
 		}
 	}
+	sections, err = appendWhatsNew(root, sections)
+	if err != nil {
+		return r, err
+	}
 	brief := object(entry.Get("brief"))
 	var briefLines []string
 	briefPath, hasBrief := brief.Get("path").(string)

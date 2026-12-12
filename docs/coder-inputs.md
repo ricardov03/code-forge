@@ -6,6 +6,15 @@ code-forge source checkout containing that binary, or from the run's repository
 when it is a code-forge checkout. Built-in proof and forbidden rules ship in the
 binary. Installed packages continue to name their `bin/code-forge` launcher.
 
+Packs carry the block header, CLI path and version, configured commands, built-in rules,
+brief and acceptance, selected skill paths, project rules and lessons. When the main
+checkout's `.code-forge/whats-new.md` is nonempty, a `## what's new in code-forge X → Y`
+section follows project rules and lessons, including when packing from a linked worktree.
+An unrecognized first line gives the heading `## what's new in code-forge` instead.
+The body excludes that first line and is capped at 60 lines and 6144 bytes, with overflow
+pointing to the absolute notes path. It also counts toward `context.max_lines` and is cut
+before project lessons and rules. An absent or empty file leaves the pack unchanged.
+
 Claude coder sessions deny Read access to `~/.ssh/**`, `*.pem`, `*.key`, `.env*` (except the exact `.env.example` basename), `~/.aws/**`, `~/.config/gcloud/**`, `~/.docker/config.json`, `~/Library/Keychains/**` and `/Library/Keychains/**`. Rules accompany the fixed command deny list.
 
 Add project paths with `coder.read_deny` (see [example](../examples/coder-inputs.yml)). This additive list accepts `*`, `**` and `?` globs and never replaces defaults. Negation rules are refused. Absolute filesystem paths in project additions are rendered with Claude’s `//` absolute-path syntax. Close flags explicit sensitive-path access attempts in tool calls and shell transcripts as `sensitive-path-read`; tool results and prose inside structured messages do not count.
@@ -20,4 +29,4 @@ Path syntax follows the [Claude permission reference](https://code.claude.com/do
 
 Exact paths always apply. For glob candidates, local stack rules match the parent skill directory name to owned-file suffixes: Tailwind matches CSS, HTML, Vue, JSX, TSX and Blade; Laravel matches PHP, Composer files and artisan; Vue matches Vue and Nuxt config files; Go matches Go sources and module files; React matches JSX and TSX. Names containing tailwind, laravel, vue or react select that rule; Go names are `go` or `golang`. Other names always apply. A glob with existing candidates but no matching owned-file stack produces no skill lines. List an exact path to select it explicitly.
 
-Packs contain sorted, deduplicated exact paths under `## skills (paths only)`, never skill text. Paths count toward the unchanged `max_lines` default of 300: lessons are cut first, then rules, as before. Skill paths remain intact; if paths plus fixed header alone cannot fit, packing returns a context error. This metadata is not authority and uses the live config when packing, including in linked worktrees.
+Packs contain sorted, deduplicated exact paths under `## skills (paths only)`, never skill text. Paths count toward the unchanged `max_lines` default of 300: after any what's-new section, lessons are cut, then rules. Skill paths remain intact; if paths plus fixed header alone cannot fit, packing returns a context error. This metadata is not authority and uses the live config when packing, including in linked worktrees.

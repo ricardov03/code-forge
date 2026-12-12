@@ -124,7 +124,7 @@ When ready, use `--jev-ref <1Password item ID|link|op://vault/item/field>` or
 
 - The `code-forge` CLI and one prose-only [Agent Skill](skill/SKILL.md), with supporting
   [references](skill/references/). Model IDs, efforts, commands, thresholds, and paths come from
-  config or the CLI.
+  config or the CLI. The skill reads `.code-forge/whats-new.md` first when present.
 - A JSON Schema for `.code-forge.yml` and its generated [configuration reference](docs/reference/config.md).
 - A [recommended config](examples/recommended.yml): the `init` file with a comment on each setting
   and every setting added since 0.26 at its default.
