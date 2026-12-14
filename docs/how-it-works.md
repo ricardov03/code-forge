@@ -937,7 +937,8 @@ count against the limit) for the reset time and waits until then; when that give
 off 60 s, doubling to 15 min. Each wait prints one stderr line `ci watch: GitHub API rate limit; retry
 at HH:MM UTC`. When the next retry falls past `--timeout` it stops with status `rate_limited` and exit
 4 (`GitHub API rate limit, gave up watching <sha> ...; CI result unknown, not a CI failure`) and queues
-no heal item. Polling stays at one `gh run list` call per 30 s. Only one `ci watch` runs per repo and
+no heal item. Polling stays at one `gh run list` call per 30 s, with the last wait cut to the timeout
+before one final check. Only one `ci watch` runs per repo and
 commit: it holds a code-forge lock file (the shared lock files, keyed by repo top and full sha) while
 it watches, and a second start prints `another ci watch is already watching <sha>; not starting a
 second one` (status `already_running`) and exits 0 without calling `gh`. A watch that died leaves no

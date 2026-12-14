@@ -307,14 +307,15 @@ func ciWatch(o ciOptions) int {
 				return ciFailure(o, cwd, limiter, failed, &report, finish)
 			}
 		}
-		if ciNow().Sub(started) >= o.timeout {
+		remaining := limiter.deadline.Sub(ciNow())
+		if remaining <= 0 {
 			message := "CI still running for " + o.sha + " after " + o.timeout.String()
 			if lastError != "" && len(report.Runs) == 0 {
 				message += " (last gh error: " + lastError + ")"
 			}
 			return finish("timeout", message, 3)
 		}
-		ciSleep(ciPollInterval)
+		ciSleep(min(ciPollInterval, remaining))
 	}
 }
 

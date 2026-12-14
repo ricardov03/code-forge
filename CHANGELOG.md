@@ -15,6 +15,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).
 - Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).
 - Isolate release-version tests in guarded fixture directories so context packs cannot rewrite the source checkout's version stamp, including from linked worktrees (B1324).
 
