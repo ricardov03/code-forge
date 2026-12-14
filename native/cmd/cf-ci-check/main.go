@@ -73,6 +73,13 @@ func main() {
 	if !uok || !mok || mac.RunsOn != "macos-latest" || mac.If != "" || mac.Continue {
 		fail("required macos-latest native job missing or optional (it must run on every workflow run)")
 	}
+	for _, name := range []string{"go-native", "go-native-macos"} {
+		for _, s := range workflow.Jobs[name].Steps {
+			if strings.Contains(s.Run, "-skip") {
+				fail(name + " must not skip tests (-skip found)")
+			}
+		}
+	}
 	if !reflect.DeepEqual(ubuntu.Strategy.Matrix["shard"], []any{1, 2, 3, 4, 5, 6}) {
 		fail("Ubuntu's native matrix must list shards 1..6")
 	}

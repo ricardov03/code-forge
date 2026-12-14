@@ -39,8 +39,7 @@ func runCheck(t *testing.T, workflow string) (int, string) {
 
 const b1098Full = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))"
 
-// b1098Workflow is the B1098 layout: one macOS job (build + shard 1, race) on every run; the
-// six-shard matrix and the other-packages job on pushes to main and tags.
+// b1318LegacyWorkflow is the pre-B1318 layout without native test-time recording.
 var b1318LegacyWorkflow = `on:
   push:
     branches: [main, 'ci-*']
@@ -120,7 +119,8 @@ func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
 		{"other packages always", "    if: " + b1098Full + "\n    steps:", "    if: always()\n    steps:", "not on main and tags"},
 		{"no tag trigger", "    tags: ['v*']\n", "", "main, ci-* and tags"},
 		{"no ci-* trigger", "branches: [main, 'ci-*']", "branches: [main]", "main, ci-* and tags"},
-		{"skip list", `-run "$re" ./cmd/code-forge-native`, `-run "$re" -skip TestB1 ./cmd/code-forge-native`, "complete selection"},
+		{"macOS skip list", `--lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `--lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" -skip TestB1 ./cmd/code-forge-native`, "go-native-macos must not skip tests (-skip found)"},
+		{"Ubuntu skip list", `--lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `--lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" -skip TestB1 ./cmd/code-forge-native`, "go-native must not skip tests (-skip found)"},
 		{"other skip list", "go test -count=1 -timeout 30m $pkgs", "go test -count=1 -timeout 30m -skip TestX $pkgs", "no skip list"},
 		{"race off", "RACE: ${{ matrix.shard == 1 && '-race' || '' }}", "RACE: ''", "race on exactly shard 1"},
 		{"no build", "      - name: build\n        if: matrix.shard == 1\n        run: |\n          go build ./...\n", "", "must build"},
@@ -170,6 +170,7 @@ func TestB1318GuardRequiresTestTimes(t *testing.T) {
 	}
 }
 
+// b1098Workflow extends the scoped B1098 layout with B1318 test-time recording and uploads.
 var b1098Workflow = func() string {
 	s := b1318LegacyWorkflow
 	s = strings.Replace(s, "      NATIVE_SHARDS: 6", "      NATIVE_SHARDS: 6\n      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}", 1)

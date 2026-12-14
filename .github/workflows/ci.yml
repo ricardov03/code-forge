@@ -167,7 +167,6 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-
   # Every native package but cmd/code-forge-native.
   go-other:
     name: go other packages (${{ matrix.go }})
@@ -253,7 +252,6 @@ jobs:
           path: native/test-times.json
           if-no-files-found: error
           overwrite: true
-
 
   # B1098: every other native package on macOS, on pushes to main and tags only.
   go-other-macos:
