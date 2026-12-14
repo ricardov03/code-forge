@@ -737,7 +737,9 @@ An existing `GOMAXPROCS` is kept.
 `go -C native run ./cmd/cf-gotest --shards N --p N` builds one test binary and
 splits its tests with `scripts/ci-shards.sh pick` (B807). The splitter uses
 measured lane times; `TEST_LANE` defaults to `linux-go1.22` on every OS
-(B1319). See [testing](testing.md) for refresh and the pinned macOS race set.
+(B1319). The macOS layout uses five jobs: two race halves, then plain tests
+across all five, with other packages in shard 5 (B1320). See
+[testing](testing.md) for refresh and the pinned race set.
 `--p` limits how many
 shards run at once. Each shard's output stays together, in shard order.
 Any failed shard fails the command. Without files it shards `./cmd/code-forge-native`;

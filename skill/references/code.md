@@ -322,8 +322,10 @@ Land prints `local check <name>: ok|FAIL exit=<n> <seconds>s log=<path>` or one
 `local_check` JSON event per command. All commands must pass; a failure or land timeout
 stops at `local-checks` with the failed names and logs, leaves main and the remote
 unchanged, marks no block landed, and removes the temporary worktree.
-This repository runs all six macOS shards and the other Go packages with
-`scripts/ci-local.sh` before land; CI keeps its existing job selection.
+This repository runs five macOS shards with `scripts/ci-local.sh` before land.
+Shards 1 and 2 split the race set, then run plain tests; shard 5 includes the
+other Go packages. CI uses all five on main/tags and the two race halves on
+reduced runs (B1320).
 
 **land.after (B960).** Commands in `land.after` run in the main checkout after the merge and
 before the push (build, docs stamp); their tracked changes become one commit on main. A failing

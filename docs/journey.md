@@ -16,7 +16,8 @@ GOMAXPROCS=4 go -C native run ./cmd/cf-gotest native/cmd/code-forge-native/journ
 
 The Ubuntu native shards include it automatically. Reduced macOS shard-1
 runs also add it explicitly so the reduced CI matrix covers the journey. Full
-macOS runs execute it once in its assigned shard.
+macOS runs execute it once in its assigned plain part among five shards.
+Reduced runs use two race halves and add the journey only on shard 1 (B1320).
 The task is intentionally one document and one local shell assertion; every
 CLI step has a 45-second deadline. The test logs its measured wall time,
 including the shared binary build, for CI diagnostics.
