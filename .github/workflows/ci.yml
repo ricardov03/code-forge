@@ -96,7 +96,7 @@ jobs:
         run: go run ./cmd/cf-ci-check
 
       - name: shard coverage guard
-        run: sh ../scripts/ci-shards.sh check "$NATIVE_SHARDS"
+        run: sh ../scripts/ci-shards.sh check "$NATIVE_SHARDS" 5
 
   # All four release targets must build, and the host binary must run (B690b: plain go build,
   # the same flags the release tool uses; no Node).
@@ -197,24 +197,20 @@ jobs:
           echo "RACE='$RACE', $(printf '%s\n' "$pkgs" | wc -l) packages"
           go test $RACE -count=1 -timeout 30m $pkgs
 
-  # B1030 + B1098: macOS runs on every workflow run with no skip list, scoped by ref. ci-* pushes,
-  # pull requests and manual runs get ONE macOS job: the build plus native shard 1 (with -race).
-  # Pushes to main and tags get Ubuntu's full six-shard matrix (race on shard 1 only) plus
-  # go-other-macos. Seven macOS jobs per combine run exceeded the account's macOS runner limit, so
-  # shards started 5-9 min late. B1278: all six shards and go-other also run locally
-  # before land moves main. `go run ./cmd/cf-ci-check` guards this CI layout.
+  # B1320: one wave of five macOS jobs on main/tags; two race halves on other runs.
+  # Plain native tests fill all five jobs by time. Shard 5 also runs other packages.
+  # The splitter accounts for the extra builds and other packages in its planned loads.
   go-native-macos:
     name: go native (macOS stable, shard ${{ matrix.shard }})
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5, 6]' || '[1]') }}
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
-      NATIVE_SHARDS: 6
+      MACOS_SHARDS: 5
       MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
-      RACE: ${{ matrix.shard == 1 && '-race' || '' }}
     defaults:
       run:
         working-directory: native
@@ -238,43 +234,38 @@ jobs:
           JOBS: ${{ strategy.job-total }}
           GOFLAGS: -trimpath
         run: |
-          if [ "$MACOS_FULL" = true ]; then want=$NATIVE_SHARDS; else want=1; fi
+          if [ "$MACOS_FULL" = true ]; then want=$MACOS_SHARDS; else want=2; fi
           [ "$JOBS" -eq "$want" ] || { echo "macOS shard matrix has $JOBS jobs, want $want (MACOS_FULL=$MACOS_FULL)"; exit 1; }
-          re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
-          # B1071: include the offline CLI journey in the reduced shard-1 run too.
-          if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ]; then re="$re|^TestB1071Journey$"; fi
           reduced=""; if [ "$MACOS_FULL" != true ]; then reduced=--reduced; fi
-          go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+          status=0
+          for part in race plain; do
+            if [ "$part" = plain ] && [ "$MACOS_FULL" != true ]; then continue; fi
+            RACE=; if [ "$part" = race ]; then RACE=-race; fi
+            export RACE
+            re=$(CI_SHARDS_LIST_OUT=test-list.txt CI_SHARDS_RACE_OUT=race-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$MACOS_SHARDS" "$part") || { status=1; continue; }
+            # Reduced shard 1 adds the journey only if it is outside the race set.
+            if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
+            [ -n "$re" ] || continue
+            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+          done
+          exit "$status"
+      - name: go test (all other macOS packages)
+        if: ${{ !cancelled() && env.MACOS_FULL == 'true' && matrix.shard == 5 }}
+        env:
+          GOFLAGS: -trimpath
+        run: |
+          unset TEST_LANE RACE MACOS_FULL MACOS_SHARDS CI_LOCAL_RECORDS
+          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
+          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
+          go test -count=1 -timeout 30m $pkgs
       # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: test-times-macos-shard-${{ matrix.shard }}
-          path: native/test-times.json
+          path: native/test-times-*.json
           if-no-files-found: error
           overwrite: true
-
-  # B1098: every other native package on macOS, on pushes to main and tags only.
-  go-other-macos:
-    name: go other packages (macOS stable)
-    runs-on: macos-latest
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache-dependency-path: native/go.sum
-      - name: go test (all other macOS packages)
-        env:
-          GOFLAGS: -trimpath
-        run: |
-          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
-          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
-          go test -count=1 -timeout 30m $pkgs
 
   # B1318: verify the existing runs; no extra test execution or listing. Missing artifacts fail.
   test-times:
@@ -299,7 +290,7 @@ jobs:
           path: native/test-time-records
       - name: Check coverage and merge times
         run: |
-          if [ "$MACOS_FULL" = true ]; then macos=6; reduced=""; else macos=1; reduced="--reduced macos"; fi
+          if [ "$MACOS_FULL" = true ]; then macos=5; reduced=""; else macos=2; reduced="--reduced macos"; fi
           go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records
       - name: Ten slowest tests per lane
         if: ${{ !cancelled() }}

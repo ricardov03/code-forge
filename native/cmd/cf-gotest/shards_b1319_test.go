@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -49,7 +48,7 @@ func b1319Pick(t *testing.T, file, lane, names, locale string, i, n int) (string
 		shell = "sh"
 	}
 	cmd := testexec.Command(t, shell, b1319Script(t), "pick", strconv.Itoa(i), strconv.Itoa(n))
-	cmd.Env = append(os.Environ(), "CI_SHARD_TIMES="+file, "TEST_LANE="+lane, "LC_ALL="+locale)
+	cmd.Env = append(os.Environ(), "CI_SHARD_TIMES="+file, "TEST_LANE="+lane, "RACE=", "LC_ALL="+locale)
 	cmd.Stdin = strings.NewReader(names)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -85,7 +84,7 @@ func TestB1319SplitIsDeterministic(t *testing.T) {
 		{"linux-race", []string{"TestA\nTestD\n", "TestB\nTestC\n"}},
 		{"linux-go1.22", []string{"TestA\nTestD\n", "TestB\nTestC\n"}},
 		{"", []string{"TestA\nTestD\n", "TestB\nTestC\n"}},
-		{"macos", []string{"TestB\n", "TestA\nTestC\nTestD\n"}},
+		{"macos", []string{"TestA\nTestB\nTestC\nTestD\n", ""}},
 	} {
 		got := b1319Sets(t, file, tc.lane, names, "C", 2)
 		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
@@ -106,6 +105,9 @@ func TestB1319SplitIsDeterministic(t *testing.T) {
 		for _, locale := range []string{"C", "en_US.UTF-8"} {
 			got := b1319Sets(t, localeFile, lane, "TestAb\nTestAC\nTestA_b\nTestB\n", locale, 2)
 			want := []string{"TestAC\nTestAb\n", "TestA_b\nTestB\n"}
+			if lane == "macos" {
+				want = []string{"TestAC\nTestA_b\nTestAb\nTestB\n", ""}
+			}
 			if fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Fatalf("equal weights lane %q locale %q: shards %q, want %q", lane, locale, got, want)
 			}
@@ -166,7 +168,7 @@ func TestB1319SplitCoversEveryTestOnce(t *testing.T) {
 							t.Fatalf("%s N=%d %s count=%d", lane, n, name, seen[name])
 						}
 					}
-					if tc.name == "empty" || tc.name == "header" {
+					if lane != "macos" && (tc.name == "empty" || tc.name == "header") {
 						ordered := append([]string(nil), names...)
 						sort.Strings(ordered)
 						for i, s := range sets {
@@ -254,7 +256,7 @@ func TestB1319CommittedTimesBalanceShards(t *testing.T) {
 func b1319BalanceShards(t *testing.T, file string) {
 	t.Helper()
 	names, weights, _ := b1319Times(t, file)
-	for col, lane := range []string{"linux-race", "linux-go1.22", "macos"} {
+	for col, lane := range []string{"linux-race", "linux-go1.22"} {
 		listed := []string{}
 		for _, name := range names {
 			if weights[name][col] > 0 {
@@ -262,13 +264,9 @@ func b1319BalanceShards(t *testing.T, file string) {
 			}
 		}
 		sets := b1319Sets(t, file, lane, strings.Join(listed, "\n")+"\n", "C", 6)
-		start := 0
-		if lane == "macos" {
-			start = 1
-		}
 		total, heavy, largest := 0, 0, 0
 		loads := []int{}
-		for _, s := range sets[start:] {
+		for _, s := range sets {
 			sum := 0
 			for _, name := range strings.Fields(s) {
 				w := weights[name][col]
@@ -279,15 +277,15 @@ func b1319BalanceShards(t *testing.T, file string) {
 			total += sum
 			heavy = max(heavy, sum)
 		}
-		t.Logf("%s planned hundredths=%v heaviest/mean=%.6f", lane, loads, float64(heavy*(6-start))/float64(total))
+		t.Logf("%s planned hundredths=%v heaviest/mean=%.6f", lane, loads, float64(heavy*6)/float64(total))
 		if total == 0 {
 			t.Fatalf("%s loads=%v have zero total weight", lane, loads)
 		}
-		if largest*(6-start)*100 > total*110 {
+		if largest*6*100 > total*110 {
 			if heavy > largest {
 				t.Fatalf("%s loads=%v exceed dominant test weight %d", lane, loads, largest)
 			}
-		} else if heavy*(6-start)*100 > total*110 {
+		} else if heavy*6*100 > total*110 {
 			t.Fatalf("%s loads=%v exceed 1.10 mean", lane, loads)
 		}
 	}
@@ -326,10 +324,8 @@ func b1319MacRaceSet(t *testing.T, file string) {
 	}
 	for _, extra := range [][]string{nil, unknown} {
 		listed := append(append([]string(nil), macNames...), extra...)
-		got, err := b1319Pick(t, file, "macos", strings.Join(listed, "\n")+"\n", "C", 0, 6)
-		if err != nil {
-			t.Fatal(err, got)
-		}
+		got := append(b1320Part(t, file, listed, 0, 6, "race"), b1320Part(t, file, listed, 1, 6, "race")...)
+		sort.Strings(got)
 		want := append([]string(nil), wantKnown...)
 		ordered := append([]string(nil), extra...)
 		sort.Strings(ordered)
@@ -339,8 +335,8 @@ func b1319MacRaceSet(t *testing.T, file string) {
 			}
 		}
 		sort.Strings(want)
-		if strings.Join(strings.Fields(got), "\n") != strings.Join(want, "\n") {
-			t.Fatalf("race set with %d unknowns: got %q (%d names), want %q (%d names)", len(extra), got, len(strings.Fields(got)), want, len(want))
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Fatalf("race set with %d unknowns: got %q (%d names), want %q (%d names)", len(extra), got, len(got), want, len(want))
 		}
 	}
 }
@@ -352,12 +348,10 @@ func TestB1319UnknownMacRaceSetUsesOldRoundRobin(t *testing.T) {
 	}
 	// Deliberately unsorted input; all names are absent from this synthetic file.
 	sort.Sort(sort.Reverse(sort.StringSlice(names)))
-	got, err := b1319Pick(t, file, "macos", strings.Join(names, "\n")+"\n", "C", 0, 6)
-	if err != nil {
-		t.Fatal(err, got)
-	}
-	if want := "TestUnknown00\nTestUnknown06\nTestUnknown12\n"; got != want {
-		t.Fatalf("unknown race set = %q, want old round-robin shard 1 %q", got, want)
+	got := append(b1320Part(t, file, names, 0, 6, "race"), b1320Part(t, file, names, 1, 6, "race")...)
+	sort.Strings(got)
+	if want := "TestUnknown00\nTestUnknown06\nTestUnknown12"; strings.Join(got, "\n") != want {
+		t.Fatalf("unknown race set=%v want %s", got, want)
 	}
 }
 func TestB1319SplitRefusesBadInput(t *testing.T) {
@@ -381,69 +375,12 @@ func TestB1319SplitRefusesBadInput(t *testing.T) {
 	}
 }
 func TestB1319LocalMacShardsUseRaceSet(t *testing.T) {
-	// Copy the real scripts into a fixture so shard 1's build never writes into the checkout.
-	root := t.TempDir()
-	for _, d := range []string{"scripts", "native/bin-ci/darwin-host", "bin"} {
-		if err := os.MkdirAll(filepath.Join(root, d), 0755); err != nil {
+	// Keep the local lane override regression while checking the new five-job coverage.
+	h := b1320HarnessNew(t)
+	for i := 1; i <= 5; i++ {
+		if err := h.shell(t, fmt.Sprintf("sh ../scripts/ci-local.sh shard %d", i), i, true, "TEST_LANE=linux-race"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"ci-local.sh", "ci-shards.sh"} {
-		data, err := os.ReadFile("../../../scripts/" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err = os.WriteFile(filepath.Join(root, "scripts", name), data, 0755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	file := b1319File(t, b1319Small+"TestE\t1.00\t1.00\t1.00\tyes\nTestF\t1.00\t1.00\t1.00\t-\nTestG\t1.00\t1.00\t1.00\t-\nTestH\t1.00\t1.00\t1.00\t-\n")
-	log := filepath.Join(root, "b1319-runs")
-	fake := `#!/bin/sh
-case "$*" in *-list*) printf 'TestA\nTestB\nTestC\nTestD\nTestE\nTestF\nTestG\nTestH\n';; test*) printf '%s\n' "$*" >> "$B1319_LOG";; esac
-`
-	if err := os.WriteFile(filepath.Join(root, "bin/go"), []byte(fake), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "native/bin-ci/darwin-host/code-forge-native"), []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
-		t.Fatal(err)
-	}
-	seen := map[string]int{}
-	for i := 1; i <= 6; i++ {
-		cmd := testexec.Command(t, "sh", filepath.Join(root, "scripts/ci-local.sh"), "shard", strconv.Itoa(i))
-		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(root, "bin")+":/usr/bin:/bin", "CI_SHARD_TIMES="+file, "TEST_LANE=linux-race", "B1319_LOG="+log)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("shard %d: %v %s", i, err, out)
-		}
-	}
-	data, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
-		if strings.Contains(line, "-race") != (i == 0) {
-			t.Fatalf("race flag on shard %d: %s", i+1, line)
-		}
-		_, re, _ := strings.Cut(line, "-run ")
-		re, _, _ = strings.Cut(re, " ./")
-		re = strings.TrimSuffix(re, "|^TestB1071Journey$")
-		names := strings.Split(strings.TrimSuffix(strings.TrimPrefix(re, "^("), ")$"), "|")
-		if i == 0 && strings.Join(names, ",") != "TestB,TestE" {
-			t.Fatalf("local race set=%v want TestB,TestE", names)
-		}
-		for _, name := range names {
-			seen[name]++
-		}
-	}
-	if len(seen) != 8 {
-		t.Fatalf("local union=%v", seen)
-	}
-	for name, count := range seen {
-		if count != 1 {
-			t.Fatalf("%s count=%d", name, count)
-		}
-	}
-	if bytes.Count(data, []byte("-run ")) != 6 {
-		t.Fatalf("wanted six shard executions: %s", data)
-	}
+	h.assertCoverage(t, true)
 }

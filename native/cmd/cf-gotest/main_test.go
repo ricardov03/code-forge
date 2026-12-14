@@ -266,6 +266,11 @@ func shardFixture(t *testing.T, names string) (goLog, runsLog string) {
 	t.Helper()
 	t.Setenv("CODE_FORGE_TEST_RUN", "")
 	t.Setenv("CODE_FORGE_RUN_ID", "")
+	// The default splitter fixture is independent of a calling CI job's shard lane.
+	for _, key := range []string{"TEST_LANE", "RACE", "MACOS_FULL", "MACOS_SHARDS", "CI_LOCAL_RECORDS"} {
+		t.Setenv(key, "")
+	}
+
 	dir := t.TempDir()
 	goLog, runsLog = filepath.Join(dir, "go.log"), filepath.Join(dir, "runs.log")
 	bin := "#!/bin/sh\n" +

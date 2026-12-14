@@ -38,7 +38,7 @@ func refreshCommand(args []string) error {
 	} else {
 		dir = f.Arg(0)
 	}
-	rows, _, problems := checkedRecords(dir, map[string]int{"linux-race": 6, "linux-go1.22": 6, "macos": 6}, map[string]bool{})
+	rows, _, problems := checkedRecords(dir, map[string]int{"linux-race": 6, "linux-go1.22": 6, "macos": 5}, map[string]bool{})
 	if len(problems) > 0 {
 		return errors.New(strings.Join(problems, "\n"))
 	}
@@ -66,7 +66,7 @@ func refreshCommand(args []string) error {
 				table.WriteString("\t-")
 			}
 		}
-		if row, ok := values[name]["macos"]; ok && row.shard == 1 {
+		if row, ok := values[name]["macos"]; ok && row.race {
 			table.WriteString("\tyes\n")
 		} else {
 			table.WriteString("\t-\n")
