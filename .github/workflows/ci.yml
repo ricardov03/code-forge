@@ -1,305 +1,83 @@
 name: CI
 
+# B1321 trial branch only (ci-check-b1321, never lands). It replaces the normal jobs with a
+# measurement: each job runs its shard with 1, 2 and 3 test processes on the same runner.
+# The push runs round 1; rounds 2 to 5 start by hand on the same commit, one after another.
 on:
   push:
-    # ci-* (ci-check-* since B239, lane and combined branches since B956) runs the full suite on the
-    # pushed sha too, not only on the pull request merge commit: the land gate needs every run of a
-    # tip green (B948 had a green PR run and a red push run for the same sha).
-    branches: [main, 'ci-*']
-    # B1098: release tags run the full macOS matrix like main does.
-    tags: ['v*']
+    branches: ['ci-check-b1321']
   workflow_dispatch:
-  pull_request:
+    inputs:
+      round:
+        description: trial round, 1 to 5
+        required: true
+        type: choice
+        options: ['1', '2', '3', '4', '5']
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:
+  group: b1321-trial
+
+run-name: B1321 trial round ${{ inputs.round || '1' }}
+
+env:
+  ROUND: ${{ inputs.round || '1' }}
 
 jobs:
-  # B690b: the product is the Go binary; Node is gone from it. This job checks what npm ships and the
-  # generated docs. npm itself needs Node, so setup-node stays here only to run npm and the pack
-  # check (B760: the config doc generator is Go, `sh scripts/cf-release.sh config-doc`).
-  package:
-    name: package
+  linux:
+    name: linux-race shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
-
-      # npm ci fails outright if npm-shrinkwrap.json and package.json disagree: the shrinkwrap check.
-      - name: Install (shrinkwrap-checked)
-        run: npm ci
-
-      - name: npm pack --dry-run ships no src/, no Node entry and no maintainer .mjs
-        run: |
-          npm pack --dry-run --json > pack.json
-          node -e '
-            const files = JSON.parse(require("fs").readFileSync("pack.json", "utf8"))[0].files.map((f) => f.path);
-            const bad = files.filter((p) => p.startsWith("src/") || p === "bin/code-forge.mjs" || /^scripts\/.*\.mjs$/.test(p) || p.startsWith("test/"));
-            if (!files.includes("bin/code-forge") || !files.includes("scripts/install.sh")) { console.error("pack misses bin/code-forge or scripts/install.sh"); process.exit(1); }
-            if (bad.length) { console.error("pack ships Node files:\n" + bad.join("\n")); process.exit(1); }
-            console.log(files.length + " files, no src/, no Node entry");'
-
-      - name: npm audit (high severity)
-        run: npm audit --audit-level=high
-
-      - name: config-doc --check
-        run: sh scripts/cf-release.sh config-doc --check
-
-      - name: gen-commands-doc --check
-        run: sh scripts/gen-commands-doc.sh --check
-
-  # B237: the Go core (native/) has its own tests, on the go.mod floor and on the newest Go.
-  # B777: split for wall clock, same coverage. cmd/code-forge-native (~11 min under -race in one
-  # process) runs in shards (scripts/ci-shards.sh: measured lane times, median fallback
-  # for new tests without a hand list); every other package runs in go-other. Go stable runs every
-  # test under -race; Go 1.22.x (the floor) runs the same tests without -race. gofmt, vet, the shard
-  # coverage guard and the four release builds run once, on stable, beside the tests.
-  # Go cache: setup-go's key is the OS, Go version and native/go.sum (no commit), and the first job
-  # to finish saves it. Only the test jobs use it, so the stable cache holds -race builds (std and
-  # deps); go-lint, build-native and package keep cache: false so they cannot save a cache with no
-  # -race builds under that key first.
-  # The shard count is NATIVE_SHARDS: the shard matrices must list 1..NATIVE_SHARDS (each shard job
-  # checks strategy.job-total against it, and go-lint proves the union of NATIVE_SHARDS shards).
-  go-lint:
-    name: go lint (stable)
-    runs-on: ubuntu-latest
-    env:
-      NATIVE_SHARDS: 6
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
-
-      - name: gofmt (no unformatted files)
-        run: test -z "$(find . -path ./vendor -prune -o -name '*.go' -print | xargs gofmt -l)" || { find . -path ./vendor -prune -o -name '*.go' -print | xargs gofmt -l; exit 1; }
-
-      - name: go vet
-        run: go vet ./...
-
-      # Each shard's -run regex selects exactly its tests, no test is in two shards, and the union
-      # is the full `go test -list` of cmd/code-forge-native.
-      - name: required macOS matrix guard
-        run: go run ./cmd/cf-ci-check
-
-      - name: shard coverage guard
-        run: sh ../scripts/ci-shards.sh check "$NATIVE_SHARDS" 5
-
-  # All four release targets must build, and the host binary must run (B690b: plain go build,
-  # the same flags the release tool uses; no Node).
-  build-native:
-    name: build-native (stable)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
-
-      - name: build-native (all release targets)
-        run: |
-          for t in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
-            CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -trimpath -ldflags "-s -w" -o "bin-ci/${t%/*}-${t#*/}/code-forge-native" ./cmd/code-forge-native
-          done
-          bin-ci/linux-amd64/code-forge-native version
-
-  # cmd/code-forge-native in shards. RACE (-race on stable) is a go test flag, read by the step and by
-  # ci-shards.sh, so the -list build and the test run share one compile. Never -race in GOFLAGS: tests
-  # that run `go build` with CGO_ENABLED=0 inherit it, and -race needs cgo. GOFLAGS=-trimpath (B952) is
-  # safe there and is what local gates use (cf-gotest), so CI proves every test passes under it.
-  go-native:
-    name: go native (${{ matrix.go }}, shard ${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
-        go: [stable, '1.22.x']
-        shard: &native-shards [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
-      NATIVE_SHARDS: 6
-      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}
-      RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ matrix.go }}
-          cache-dependency-path: native/go.sum
-
-      - name: go test (shard ${{ matrix.shard }} of cmd/code-forge-native)
-        env:
-          SHARD: ${{ matrix.shard }}
-          JOBS: ${{ strategy.job-total }}
-          GOFLAGS: -trimpath
-        run: |
-          [ "$JOBS" -eq $((2 * NATIVE_SHARDS)) ] || { echo "the go-native matrix has $JOBS jobs, NATIVE_SHARDS=$NATIVE_SHARDS needs $((2 * NATIVE_SHARDS)) (2 Go versions)"; exit 1; }
-          re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
-          echo "RACE='$RACE', shard $SHARD of $NATIVE_SHARDS: $(printf '%s\n' "$re" | tr '|' '\n' | wc -l | tr -d ' ') tests"
-          go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
-      # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: test-times-${{ env.TEST_LANE }}-shard-${{ matrix.shard }}
-          path: native/test-times.json
-          if-no-files-found: error
-          overwrite: true
-
-  # Every native package but cmd/code-forge-native.
-  go-other:
-    name: go other packages (${{ matrix.go }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        go: [stable, '1.22.x']
-    env:
-      RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: ${{ matrix.go }}
-          cache-dependency-path: native/go.sum
-
-      - name: go test (all packages but cmd/code-forge-native)
-        env:
-          GOFLAGS: -trimpath
-        run: |
-          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
-          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
-          echo "RACE='$RACE', $(printf '%s\n' "$pkgs" | wc -l) packages"
-          go test $RACE -count=1 -timeout 30m $pkgs
-
-  # B1320: one wave of five macOS jobs on main/tags; two race halves on other runs.
-  # Plain native tests fill all five jobs by time. Shard 5 also runs other packages.
-  # The splitter accounts for the extra builds and other packages in its planned loads.
-  go-native-macos:
-    name: go native (macOS stable, shard ${{ matrix.shard }})
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
-    env:
-      TEST_LANE: macos
-      MACOS_SHARDS: 5
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
-    defaults:
-      run:
-        working-directory: native
-    steps:
+      TEST_LANE: linux-race
+      OF: 6
+      SHARD: ${{ matrix.shard }}
+      GOFLAGS: -trimpath
+    steps: &steps
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: stable
           cache-dependency-path: native/go.sum
-      - name: go build (macOS, every native package and the host binary)
-        if: matrix.shard == 1
-        env:
-          GOFLAGS: -trimpath
-        run: |
-          go build ./...
-          go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
-          bin-ci/darwin-host/code-forge-native version
-      - name: go test (macOS shard ${{ matrix.shard }})
-        env:
-          SHARD: ${{ matrix.shard }}
-          JOBS: ${{ strategy.job-total }}
-          GOFLAGS: -trimpath
-        run: |
-          if [ "$MACOS_FULL" = true ]; then want=$MACOS_SHARDS; else want=2; fi
-          [ "$JOBS" -eq "$want" ] || { echo "macOS shard matrix has $JOBS jobs, want $want (MACOS_FULL=$MACOS_FULL)"; exit 1; }
-          reduced=""; if [ "$MACOS_FULL" != true ]; then reduced=--reduced; fi
-          status=0
-          for part in race plain; do
-            if [ "$part" = plain ] && [ "$MACOS_FULL" != true ]; then continue; fi
-            RACE=; if [ "$part" = race ]; then RACE=-race; fi
-            export RACE
-            re=$(CI_SHARDS_LIST_OUT=test-list.txt CI_SHARDS_RACE_OUT=race-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$MACOS_SHARDS" "$part") || { status=1; continue; }
-            # Reduced shard 1 adds the journey only if it is outside the race set.
-            if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
-            [ -n "$re" ] || continue
-            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
-          done
-          exit "$status"
-      - name: go test (all other macOS packages)
-        if: ${{ !cancelled() && env.MACOS_FULL == 'true' && matrix.shard == 5 }}
-        env:
-          GOFLAGS: -trimpath
-        run: |
-          unset TEST_LANE RACE MACOS_FULL MACOS_SHARDS CI_LOCAL_RECORDS
-          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
-          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
-          go test -count=1 -timeout 30m $pkgs
-      # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: test-times-macos-shard-${{ matrix.shard }}
-          path: native/test-times-*.json
-          if-no-files-found: error
-          overwrite: true
-
-  # B1318: verify the existing runs; no extra test execution or listing. Missing artifacts fail.
-  test-times:
-    runs-on: ubuntu-latest
-    needs: [go-native, go-native-macos]
-    if: ${{ !cancelled() }}
-    env:
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
-    defaults:
-      run:
-        working-directory: native
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
+      # Test times of main run 49296000947 on this code, to split a shard into even processes.
       - uses: actions/download-artifact@v4
         with:
-          # The merged artifact is exactly test-times, so this does not download it on a rerun.
-          pattern: test-times-*-shard-*
-          path: native/test-time-records
-      - name: Check coverage and merge times
-        run: |
-          if [ "$MACOS_FULL" = true ]; then macos=5; reduced=""; else macos=2; reduced="--reduced macos"; fi
-          go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records
-      - name: Ten slowest tests per lane
-        if: ${{ !cancelled() }}
-        run: |
-          awk -F '\t' 'NR == 1 { print "| Test | Lane | Seconds | Result |\n| --- | --- | --- | --- |"; next } ++n[$2] <= 10 { printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }' test-times.tsv >> "$GITHUB_STEP_SUMMARY"
+          name: test-times
+          run-id: 49296000947
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/times
+      - name: P = 1, 2, 3
+        working-directory: native
+        run: python3 ../.github/trial/b1321.py --round "$ROUND" --shard "$SHARD" --of "$OF" --times "$RUNNER_TEMP/times/test-times.tsv" --out "$RUNNER_TEMP/trial"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: test-times
-          path: native/test-times.tsv
+          name: trial-${{ env.TEST_LANE }}-shard-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/trial/result.json
+            ${{ runner.temp }}/trial/*.txt
           if-no-files-found: error
           overwrite: true
+
+  # Two macOS jobs a round; five rounds cover each of the five macOS shards twice.
+  macos:
+    name: macos shard ${{ matrix.shard }}
+    runs-on: macos-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON('{"1":[1,3],"2":[2,4],"3":[5,1],"4":[3,2],"5":[4,5]}')[inputs.round || '1'] }}
+    env:
+      TEST_LANE: macos
+      OF: 5
+      SHARD: ${{ matrix.shard }}
+      GOFLAGS: -trimpath
+    steps: *steps
