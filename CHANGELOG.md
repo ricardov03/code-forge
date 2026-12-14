@@ -9,6 +9,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - Record native CI test times without another test run, retain failure logs, and check every lane for lost, doubled or failed tests with downloadable timing tables (B1318).
 
+### Fixed
+
+- Isolate release-version tests in guarded fixture directories so context packs cannot rewrite the source checkout's version stamp, including from linked worktrees (B1324).
+
 ## [1.5.0] — 2026-12-13
 
 ### Added

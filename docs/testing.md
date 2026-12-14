@@ -1,5 +1,7 @@
 # Testing
 
+Tests that set a release `version` use `b1324ReleaseVersion` to reject the source checkout (including linked worktrees), run in a private fixture directory, and restore cwd and version in cleanup.
+
 Worker fixtures register `t.Cleanup` through the shared `b1113FixtureWorkers`
 helper (or B553's immediate reap). Scope cleanup to a fresh private HOME or
 an exact test binary path. Match process identity before signalling, stop

@@ -42,15 +42,12 @@ func b1309Fixture(t *testing.T) (string, string) {
 	}
 	t.Setenv("HOME", home)
 	t.Setenv("CODE_FORGE_HOOK", "")
-	oldVersion, oldRoot := version, upgradePackageRoot
-	version = "1.5.0"
+	oldRoot := upgradePackageRoot
 	upgradePackageRoot = func() (string, bool) { return pkg, true }
 	oldRoute, hadRoute := routes["b1309-probe"]
 	routes["b1309-probe"] = func([]string) int { fmt.Fprintln(os.Stdout, `{"ok":true}`); return 0 }
-	cwd, _ := os.Getwd()
 	t.Cleanup(func() {
-		version, upgradePackageRoot = oldVersion, oldRoot
-		_ = os.Chdir(cwd)
+		upgradePackageRoot = oldRoot
 		if hadRoute {
 			routes["b1309-probe"] = oldRoute
 		} else {
@@ -60,9 +57,7 @@ func b1309Fixture(t *testing.T) (string, string) {
 	b1309Git(t, root, "init", "-q")
 	b1309Write(t, filepath.Join(root, ".code-forge.yml"), b791Fixed)
 	b1309Write(t, filepath.Join(pkg, "CHANGELOG.md"), "## [Unreleased]\n- future\n## [1.5.0]\n- Use `code-forge doctor --quick`.\n## [1.4.0]\n- old\n")
-	if err := os.Chdir(root); err != nil {
-		t.Fatal(err)
-	}
+	b1324ReleaseVersion(t, root, "1.5.0")
 	return root, home
 }
 
@@ -162,7 +157,11 @@ func TestB1309NoticeOnce(t *testing.T) {
 
 func TestB1309NoticeOnceParallel(t *testing.T) {
 	if os.Getenv("B1309_CHILD") != "" {
-		version = "1.5.0"
+		cwd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b1324ReleaseVersion(t, cwd, "1.5.0")
 		upgradePackageRoot = func() (string, bool) { return os.Getenv("B1309_PACKAGE"), true }
 		routes["b1309-probe"] = func([]string) int { return 0 }
 		_, _ = io.ReadAll(os.Stdin)
@@ -186,6 +185,7 @@ func TestB1309NoticeOnceParallel(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, exe, "-test.run=^TestB1309NoticeOnceParallel$")
+		cmd.Dir = root
 		cmd.Env = append(os.Environ(), "B1309_CHILD=1", "B1309_PACKAGE="+pkg)
 		cmd.Stderr = &outputs[i]
 		// The helper route is installed here too because child init does not run the fixture.
@@ -279,7 +279,7 @@ func TestB1309SkippedVerbs(t *testing.T) {
 	if got := b1309Probe(t); got != "" {
 		t.Fatalf("dev notice=%q", got)
 	}
-	version = "1.5.0"
+	b1324ReleaseVersion(t, root, "1.5.0")
 	t.Setenv("CODE_FORGE_HOOK", "1")
 	if got := b1309Probe(t); got != "" {
 		t.Fatalf("hook env notice=%q", got)
@@ -315,7 +315,11 @@ func TestB1309DowngradeAndNoProject(t *testing.T) {
 				t.Fatalf("repeat downgrade=%q", got)
 			}
 			if !project {
-				version = "1.6.0"
+				cwd, err := os.Getwd()
+				if err != nil {
+					t.Fatal(err)
+				}
+				b1324ReleaseVersion(t, cwd, "1.6.0")
 				if got := b1309Probe(t); got != "code-forge updated 1.5.0 → 1.6.0\n" {
 					t.Fatalf("global upgrade=%q", got)
 				}

@@ -204,9 +204,7 @@ func TestB690dLogsReportNodeNone(t *testing.T) {
 // not the install's package.json.
 func TestB690dContextPackNamesGoVersion(t *testing.T) {
 	f := newContextFixture(t, b572Blocks, b572Config)
-	old := version
-	version = "1.2.3"
-	t.Cleanup(func() { version = old })
+	b1324ReleaseVersion(t, f.workspace, "1.2.3")
 	got := b572Pack(t, f)
 	if !strings.Contains(got, "\nversion: 1.2.3\n") || strings.Contains(got, "9.8.7") {
 		t.Fatalf("pack does not name the Go version:\n%s", got)
