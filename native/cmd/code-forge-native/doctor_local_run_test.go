@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ricardov03/code-forge/native/worker"
 )
 
 // B504: the full doctor run without a project config runs in Go. The rows
@@ -55,6 +58,8 @@ func b504CheckRows(t *testing.T, got string, want []string) {
 func b504NoConfig(t *testing.T) (home, repo string) {
 	t.Helper()
 	home, repo = b474Project(t, "", 0)
+	// B1319: keep leftover-directory checks inside this fixture, away from other tests' roots.
+	t.Setenv("TMPDIR", t.TempDir())
 	t.Setenv("CODE_FORGE_NATIVE", "0") // B760: no effect any more; the test binary is in no package, so "not found"
 	// B552: no provider CLI and no app of this machine shows in the rows.
 	t.Setenv("PATH", "/usr/bin:/bin")
@@ -157,5 +162,44 @@ func TestB504DoctorNoConfigStaleState(t *testing.T) {
 	}
 	if !strings.Contains(out, "\nWARN tmp: 1 stale roots, 1 stale pids (the next code-forge run start removes them)\n") {
 		t.Errorf("tmp row: %s", out)
+	}
+}
+
+func TestB1319DoctorNoConfigSealedFromOtherTestRoots(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("TMPDIR", base)
+	stale := filepath.Join(base, "cf-b753-test-b1319-foreign")
+	if err := os.Mkdir(stale, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(stale, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if dirs := (worker.LeakScan{}).StaleDirs(base); len(dirs) != 1 || dirs[0] != stale {
+		t.Fatalf("real stale dirs=%v, want only %s", dirs, stale)
+	}
+
+	home, _ := b504NoConfig(t)
+	code, out, errText := runCaptured(t, "doctor")
+	if code != 1 {
+		t.Fatalf("code=%d stdout=%s stderr=%s", code, out, errText)
+	}
+	b504CheckRows(t, out, b504NoConfigRows(home))
+
+	code, out, errText = runCaptured(t, "doctor", "--json")
+	if code != 1 {
+		t.Fatalf("JSON code=%d stdout=%s stderr=%s", code, out, errText)
+	}
+	var doc struct {
+		Rows []struct{ ID string } `json:"rows"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	for _, row := range doc.Rows {
+		if strings.HasPrefix(row.ID, "leak.dir.") {
+			t.Errorf("foreign test root leaked into doctor JSON: id=%s rows=%s", row.ID, out)
+		}
 	}
 }
