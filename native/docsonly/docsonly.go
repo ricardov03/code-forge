@@ -9,7 +9,6 @@ package docsonly
 
 import (
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
 )
@@ -160,12 +159,52 @@ func FindChecked(git Git, probe Probe, head string, check Checker) Result {
 	return r
 }
 
-// projectNames matches the names of the real projects code-forge never names in any package or
+// projectNames lists the names of the real projects code-forge never names in any package or
 // repository content (B690b). They are built from parts so no file holds either one.
-var projectNames = regexp.MustCompile("(?i)" + strings.Join([]string{"condo" + "mera", "finance" + "360"}, "|"))
+var projectNames = []string{"condo" + "mera", "finance" + "360"}
 
 // ProjectNameHits counts the excluded project names in text (B690b).
-func ProjectNameHits(text []byte) int { return len(projectNames.FindAllIndex(text, -1)) }
+func ProjectNameHits(text []byte) int {
+	// The patterns are ASCII. These are exactly their regexp (?i) folds; general
+	// Unicode lowercasing would also turn U+0130 into an ASCII i and add false hits.
+	folded := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'A' && r <= 'Z':
+			return r + ('a' - 'A')
+		case r == '\u017f':
+			return 's'
+		case r == '\u212a':
+			return 'k'
+		}
+		return r
+	}, string(text))
+	next := make([]int, len(projectNames))
+	for i := range next {
+		next[i] = -1
+	}
+	hits, offset := 0, 0
+	for offset < len(folded) {
+		start, width := len(folded), 0
+		for i, name := range projectNames {
+			// Keep later matches cached, so repeated hits never rescan the tail.
+			if next[i] < offset {
+				next[i] = len(folded)
+				if at := strings.Index(folded[offset:], name); at >= 0 {
+					next[i] = offset + at
+				}
+			}
+			if next[i] < start {
+				start, width = next[i], len(name)
+			}
+		}
+		if width == 0 {
+			break
+		}
+		hits++
+		offset = start + width // Leftmost, non-overlapping; the first alternative wins ties.
+	}
+	return hits
+}
 
 // ProjectNamesSkipped reports whether the B690b sweep skips a repository path: docs/design is the
 // maintainer's private note and never ships.
