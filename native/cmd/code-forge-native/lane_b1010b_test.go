@@ -47,6 +47,7 @@ func b1010bWrite(t *testing.T, file string, body []byte) {
 
 func b1010bLane(t *testing.T) (startFixture, string, string) {
 	t.Helper()
+	b1322HostGoCache(t)
 	t.Setenv("CODE_FORGE_RUN_ID", "")
 	f, base := b1010StartFixture(t)
 	if err := os.WriteFile(filepath.Join(f.repo, "go.mod"), []byte("module fixture\n\ngo 1.22\n"), 0600); err != nil {

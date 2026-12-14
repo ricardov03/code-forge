@@ -253,6 +253,7 @@ func b1031Flow(t *testing.T, bin string, task b1031Task) b1031Measurement {
 	if err := os.Symlink(goBin, filepath.Join(fake, "go")); err != nil {
 		t.Fatal(err)
 	}
+	b1322HostGoCache(t)
 	env := []string{}
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")

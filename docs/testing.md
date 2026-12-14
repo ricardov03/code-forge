@@ -1,5 +1,12 @@
 # Testing
 
+Fixtures that replace `HOME` and run Go opt in to `b1322HostGoCache(t)`.
+It preserves an explicit `GOCACHE`, otherwise uses the host cache resolved
+before tests change `HOME`. Keep this opt-in: disk guard tests trim their
+cache and must use private directories. Builds in `b511BuildNative` use the
+host cache only in the build command's environment. Tests copy that shared
+binary to a private executable; never run or link the shared file directly.
+
 Tests that set a release `version` use `b1324ReleaseVersion` to reject the source checkout (including linked worktrees), run in a private fixture directory, and restore cwd and version in cleanup.
 
 Worker fixtures register `t.Cleanup` through the shared `b1113FixtureWorkers`

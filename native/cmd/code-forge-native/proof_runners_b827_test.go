@@ -108,6 +108,7 @@ func b827Commit(t *testing.T, dir, message string) {
 // repo (its base is committed and becomes the block's base_sha).
 func b827Fixture(t *testing.T, snapshot string, setup func(t *testing.T, repo string)) (home, repo string) {
 	t.Helper()
+	b1322HostGoCache(t)
 	block := ledger.Object{{Key: "status", Value: "open"}, {Key: "base_sha", Value: "main"},
 		{Key: "owned_files", Value: []any{"app/**", "routes/**", "tests/**", "Sources/**", "Tests/**", "lib/**"}}, {Key: "owned_kinds", Value: ledger.Object{}}}
 	var extra ledger.Object
@@ -168,6 +169,7 @@ func b827Tools(t *testing.T, tools map[string]string, claudecode string) string 
 // pass: CODE_FORGE_NODE does not resolve and no node is faked.
 func b827Call(t *testing.T, home, repo string, args ...string) (int, string, string) {
 	t.Helper()
+	b1322HostGoCache(t)
 	t.Setenv("HOME", home)
 	t.Setenv("CODE_FORGE_NODE", "/nonexistent-b827-node")
 	t.Setenv("CODE_FORGE_NO_ERROR_LOG", "1")

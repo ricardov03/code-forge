@@ -143,10 +143,17 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 	// The binary finds its package root at native/bin/<target>/../../..;
 	// the package files are links to this checkout.
 	s.bin = filepath.Join(s.pkg, "native", "bin", "test", "code-forge-native")
-	build := testexec.Slow(t, "go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", s.bin, ".")
-	build.Env = append(os.Environ(), "CGO_ENABLED=0")
-	if text, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, text)
+	built := b511BuildNative(t)
+	data, err := os.ReadFile(built)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(s.bin), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// B909: never run or link the shared build; each sandbox owns its copy.
+	if err := os.WriteFile(s.bin, data, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	entries, err := os.ReadDir(repoRoot)
 	if err != nil {

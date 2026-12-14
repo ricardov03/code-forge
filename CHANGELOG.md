@@ -12,6 +12,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Changed
 
 - Balance native CI shards by measured lane times, keep the macOS race set pinned, and refresh planning times from validated full CI records (B1319).
+- Reuse host Go build caches in opted-in test fixtures and private binary builds, and shorten unregistered doctor Git waits while preserving test coverage and binary isolation (B1322).
 
 ### Fixed
 

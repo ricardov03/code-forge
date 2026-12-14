@@ -24,6 +24,29 @@ import (
 // needed. These tests build the real binary, point run start at it and check
 // the process that serves the queue, the record, the signed rows and the stop.
 
+// Resolve before fixtures replace HOME. Opt in per fixture: the disk guard
+// tests must keep their private caches because low-disk checks trim GOCACHE.
+var b1322HostBuildCache = func() string {
+	if cache := os.Getenv("GOCACHE"); cache != "" {
+		return cache
+	}
+	if cache, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(cache, "go-build")
+	}
+	return ""
+}()
+
+func b1322HostGoCache(t *testing.T) string {
+	t.Helper()
+	if cache := os.Getenv("GOCACHE"); cache != "" {
+		return cache
+	}
+	if b1322HostBuildCache != "" {
+		t.Setenv("GOCACHE", b1322HostBuildCache)
+	}
+	return b1322HostBuildCache
+}
+
 // b511BuildNative builds this package once per test process (call before a
 // chdir) and returns the binary. B909: the build shares the user's Go build
 // cache, which other processes on the machine trim (disk-guard.sh deletes
@@ -56,6 +79,9 @@ func b511BuildNative(t *testing.T) string {
 			cmd := testexec.Slow(t, "go", "build", "-ldflags", "-X github.com/ricardov03/code-forge/native/procguard.builtForTest=1", "-o", out, ".")
 			cmd.Dir = pkg
 			cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+			if os.Getenv("GOCACHE") == "" && b1322HostBuildCache != "" {
+				cmd.Env = append(cmd.Env, "GOCACHE="+b1322HostBuildCache)
+			}
 			text, err := cmd.CombinedOutput()
 			if err == nil {
 				b511Build.path = out

@@ -7,7 +7,10 @@
 # the temp root (a provider session's env drops CODE_FORGE_TMP_ROOT).
 # The parent writes the entry after the child starts (a ps call for the
 # start time comes first), so under machine load that can take seconds: the
-# wait is capped at 30 s and ends as soon as the entry is there. A temp root
+# wait is capped at 30 s and ends as soon as the entry is there. The doctor's
+# git check-ignore/ls-files calls use gitx.Run without a pid entry: wait only
+# about 1 s for those, recording an entry if present, otherwise no record.
+# A temp root
 # this user cannot write can hold no entry: the fake says NOENTRY at once
 # instead of spending the wait (B661: the 10 s --version timeout fired under
 # load while the fake waited for an entry that could never come).
@@ -19,9 +22,13 @@ if [ "$name" = git ] && [ -n "$CODE_FORGE_OWNER_PID" ] &&
 fi
 if [ -n "$log" ]; then
   a="$1${2:+ $2}"
+  limit=3000
+  if [ "$name" = git ]; then
+    case "$1" in check-ignore|ls-files) limit=100 ;; esac
+  fi
   i=0
-  [ -w "$B567_TMP" ] || i=3000
-  while [ $i -lt 3000 ]; do
+  [ -w "$B567_TMP" ] || i=$limit
+  while [ $i -lt $limit ]; do
     for f in "$B567_TMP"/*/pids/$$.json; do
       [ -f "$f" ] || continue
       d=${f%/*}; r=${d%/pids}; r=${r##*/}; r=${r%%-*}
@@ -31,7 +38,9 @@ if [ -n "$log" ]; then
     [ $i -eq 99999 ] && break
     i=$((i+1)); sleep 0.01
   done
-  [ $i -eq 99999 ] || printf '%s %s %s NOENTRY\n' "$name" "$a" "$$" >> "$FAKELOG"
+  if [ $i -ne 99999 ] && { [ $limit -eq 3000 ] || [ ! -w "$B567_TMP" ]; }; then
+    printf '%s %s %s NOENTRY\n' "$name" "$a" "$$" >> "$FAKELOG"
+  fi
 fi
 case "$name" in
   git) exec /usr/bin/git "$@" ;;
