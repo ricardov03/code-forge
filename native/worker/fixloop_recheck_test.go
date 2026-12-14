@@ -153,7 +153,8 @@ func b517WorkDir(t *testing.T, dir string) any {
 // B517: the worker plays Node's recheck and patch_check rounds, reopens a
 // cap stop under a raised cap and a split stop under a new full_in budget,
 // with the same outcome, signed rows, state files, loaded state, session
-// options and prompt bytes as Node.
+// options and prompt bytes as Node. B1325 updates only the stale scenario:
+// its missing quote gets one second check and closes only on resolved:true.
 func TestFixLoopRecheckMatchesNode(t *testing.T) {
 	b517Lenses(t)
 	for _, sc := range b517Scenarios(t) {

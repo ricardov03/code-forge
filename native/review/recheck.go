@@ -582,7 +582,7 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 			if plan.stop != nil {
 				return stopBeforeRound(state, deps, kind, plan.rel, plan.hash, plan.stop), nil
 			}
-			resolved, stale := map[int]bool{}, map[int]bool{}
+			resolved := map[int]bool{}
 			inside, blocking := []any{}, []any{}
 			nextRound := float64(num(state, "round") + 1)
 			for pi, part := range plan.parts {
@@ -621,36 +621,77 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 					}
 					return retry(state, kind, reason), nil
 				}
-				review := session.verdict.Review
-				resolvedAnswers, _ := review.Get("resolved").([]any)
-				// only this packet's findings can close here
+				reviews := []ledger.Object{session.verdict.Review}
+				resolvedAnswers, _ := reviews[0].Get("resolved").([]any)
+				misquoted, quotes, misquotedIndices := []any{}, []string{}, []int{}
 				for _, i := range part.open {
 					f := asObject(pending[i])
-					var answer ledger.Object
-					for _, r := range resolvedAnswers {
-						if idKey(asObject(r).Get("id")) == idKey(f.Get("id")) {
-							answer = asObject(r)
-							break
-						}
-					}
-					if answer != nil && answer.Get("resolved") == true {
-						resolved[i] = true
-						continue
-					}
-					lines := ""
-					if answer != nil {
-						if l, ok := answer.Get("current_lines").(string); ok {
-							lines = l
-						}
-					}
-					quote := normaliseWhitespace(lines)
-					if quote != "" && !strings.Contains(currentText, quote) {
-						stale[i] = true
-						staleRows = append(staleRows, ledger.Object{{Key: "event", Value: "review.stale_finding"}, {Key: "file", Value: plan.rel}, {Key: "round", Value: nextRound},
-							{Key: "finding", Value: f.Get("id")}, {Key: "reason", Value: "current_lines_not_found"}})
+					yes, quote := recheckAnswer(resolvedAnswers, f.Get("id"), currentText)
+					resolved[i] = yes
+					if quote != "" {
+						misquoted = append(misquoted, f)
+						quotes = append(quotes, quote)
+						misquotedIndices = append(misquotedIndices, i)
 					}
 				}
-				found, _ := review.Get("findings").([]any)
+				if len(misquoted) > 0 {
+					secondPacket := quoteCheckPacket(packet, partOpen, misquoted, quotes, plan.content, deps.Cfg)
+					if secondPacket != nil {
+						second, err := recheckSession(secondPacket, deps, misquoted)
+						if err != nil {
+							return state, err
+						}
+						tokensIn = addAny(tokensIn, second.tokensIn)
+						tokensOut = addAny(tokensOut, second.tokensOut)
+						if !second.verdict.OK {
+							row := ledger.Object{{Key: "event", Value: "review.unavailable"}, {Key: "file", Value: plan.rel}, {Key: "lens", Value: "recheck"}, {Key: "reason", Value: second.verdict.Reason}}
+							if part.index != 0 {
+								row.Set("section", float64(part.index))
+							}
+							note(deps.WriteRow, row)
+							reason := second.verdict.Reason
+							if reason == "" {
+								reason = "unavailable"
+							}
+							return retry(state, kind, reason), nil
+						}
+						reviews = append(reviews, second.verdict.Review)
+						answers, _ := second.verdict.Review.Get("resolved").([]any)
+						for _, i := range misquotedIndices {
+							resolved[i], _ = recheckAnswer(answers, asObject(pending[i]).Get("id"), currentText)
+						}
+					}
+					for _, i := range misquotedIndices {
+						outcome := "open"
+						if resolved[i] {
+							outcome = "resolved"
+						}
+						staleRows = append(staleRows, ledger.Object{{Key: "event", Value: "review.stale_finding"}, {Key: "file", Value: plan.rel}, {Key: "round", Value: nextRound},
+							{Key: "finding", Value: asObject(pending[i]).Get("id")}, {Key: "reason", Value: "current_lines_not_found"}, {Key: "outcome", Value: outcome}})
+					}
+				}
+				findingIdentity := func(f ledger.Object) string {
+					return idKey([]any{findingKey(f), f.Get("line_start"), f.Get("line_end")})
+				}
+				found := []any{}
+				firstFindings := map[string]bool{}
+				for sessionIndex, review := range reviews {
+					findings, _ := review.Get("findings").([]any)
+					for _, v := range findings {
+						f := asObject(v)
+						identity := findingIdentity(f)
+						// Only the quote check can repeat its own packet's
+						// first session. Equal claims at other locations, in
+						// another packet, or within one session all survive.
+						if sessionIndex == 1 && firstFindings[identity] {
+							continue
+						}
+						if sessionIndex == 0 {
+							firstFindings[identity] = true
+						}
+						found = append(found, v)
+					}
+				}
 				if part.index != 0 {
 					found = sectionFindings(found, part.index)
 				}
@@ -659,6 +700,17 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 				for _, v := range found {
 					f := asObject(v)
 					key := findingKey(f)
+					collision := roundIDs.seen[idKey(f.Get("id"))]
+					for _, v := range stateOpen {
+						prior := asObject(v)
+						if idKey(prior.Get("id")) == idKey(f.Get("id")) && findingIdentity(prior) != findingIdentity(f) {
+							collision = true
+						}
+					}
+					if collision {
+						f = f.Clone()
+						f.Set("id", recheckFreshID(f.Get("id"), func(id any) bool { return knownIDs.seen[idKey(id)] || roundIDs.seen[idKey(id)] }))
+					}
 					add(&roundFindings, key)
 					add(&roundIDs, f.Get("id"))
 					if kind == "recheck" && !knownIDs.seen[idKey(f.Get("id"))] && history.seen[idKey(key)] {
@@ -683,7 +735,7 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 			}
 			stillOpen := []any{}
 			for i, f := range pending {
-				if !resolved[i] && !stale[i] {
+				if !resolved[i] {
 					stillOpen = append(stillOpen, f)
 				}
 			}

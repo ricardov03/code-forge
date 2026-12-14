@@ -15,6 +15,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).
 - Isolate release-version tests in guarded fixture directories so context packs cannot rewrite the source checkout's version stamp, including from linked worktrees (B1324).
 
 ## [1.5.0] — 2026-12-13

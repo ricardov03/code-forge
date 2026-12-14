@@ -155,7 +155,11 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 2600
+     },
+     "context": {
+      "min_context_lines": 0,
+      "hunk_context_lines": 0
      }
     }
    },
@@ -263,6 +267,28 @@
         "resolved": false,
         "why": "still",
         "current_lines": "a line that is gone"
+       }
+      ],
+      "needs_file": []
+     },
+     "usage": {
+      "tokens_in": 900,
+      "tokens_out": 300
+     }
+    },
+    {
+     "status": "ok",
+     "exit_code": 0,
+     "answer": {
+      "passed": true,
+      "summary": "s",
+      "reviewed_hunks": "$HUNKS",
+      "findings": [],
+      "resolved": [
+       {
+        "id": "B1",
+        "resolved": true,
+        "why": "current line fixes it"
        }
       ],
       "needs_file": []

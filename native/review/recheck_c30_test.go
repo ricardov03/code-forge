@@ -6,6 +6,8 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 )
 
+// B1325: the stale section now gets one quote check; only its explicit
+// resolved:true closes B1. The fixture budgets the added check with bounded current lines.
 func TestC30SectionRecheckRetainsReviewerAnswers(t *testing.T) {
 	useRepoLenses(t)
 	t.Setenv("HOME", t.TempDir())
