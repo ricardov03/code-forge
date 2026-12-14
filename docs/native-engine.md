@@ -735,7 +735,10 @@ It reads `/proc/loadavg` on Linux and `sysctl vm.loadavg` on macOS.
 An existing `GOMAXPROCS` is kept.
 
 `go -C native run ./cmd/cf-gotest --shards N --p N` builds one test binary and
-splits its tests with `scripts/ci-shards.sh pick` (B807). `--p` limits how many
+splits its tests with `scripts/ci-shards.sh pick` (B807). The splitter uses
+measured lane times; `TEST_LANE` defaults to `linux-go1.22` on every OS
+(B1319). See [testing](testing.md) for refresh and the pinned macOS race set.
+`--p` limits how many
 shards run at once. Each shard's output stays together, in shard order.
 Any failed shard fails the command. Without files it shards `./cmd/code-forge-native`;
 with files they must select one package. A package with no tests fails.

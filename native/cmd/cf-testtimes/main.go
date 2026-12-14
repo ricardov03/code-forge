@@ -48,7 +48,7 @@ func (s *stringsFlag) Set(v string) error { *s = append(*s, v); return nil }
 func main()                               { os.Exit(run(os.Args[1:])) }
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: cf-testtimes record|check")
+		fmt.Fprintln(os.Stderr, "usage: cf-testtimes record|check|refresh")
 		return 2
 	}
 	var err error
@@ -57,6 +57,8 @@ func run(args []string) int {
 		err = recordCommand(args[1:])
 	case "check":
 		err = checkCommand(args[1:])
+	case "refresh":
+		err = refreshCommand(args[1:])
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}
@@ -386,6 +388,27 @@ func checkCommand(args []string) error {
 		}
 		red[l] = true
 	}
+	rows, summaries, problems := checkedRecords(f.Arg(0), expected, red)
+	var table strings.Builder
+	table.WriteString("test\tlane\tseconds\tresult\n")
+	for _, r := range rows {
+		fmt.Fprintf(&table, "%s\t%s\t%.3f\t%s\n", r.Test, r.lane, r.Seconds, r.Result)
+	}
+	fmt.Print(table.String())
+	for _, s := range summaries {
+		fmt.Println(s)
+	}
+	if err := os.WriteFile(out, []byte(table.String()), 0644); err != nil {
+		problems = append(problems, fmt.Sprintf("%s: %v", out, err))
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "\n"))
+	}
+	return nil
+}
+
+// checkedRecords is the coverage proof shared by check and refresh.
+func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([]tableRow, []string, []string) {
 	problems := []string{}
 	problem := func(format string, a ...any) { problems = append(problems, fmt.Sprintf(format, a...)) }
 	type shardRecord struct {
@@ -393,7 +416,7 @@ func checkCommand(args []string) error {
 		file string
 	}
 	records := map[string][]shardRecord{}
-	err := filepath.WalkDir(f.Arg(0), func(path string, d os.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			problem("%s: %v", path, err)
 			return nil
@@ -435,7 +458,7 @@ func checkCommand(args []string) error {
 		return nil
 	})
 	if err != nil {
-		problem("%s: %v", f.Arg(0), err)
+		problem("%s: %v", dir, err)
 	}
 	rows := []tableRow{}
 	laneNames := make([]string, 0, len(expected))
@@ -447,7 +470,7 @@ func checkCommand(args []string) error {
 	for _, lane := range laneNames {
 		rs := records[lane]
 		if len(rs) == 0 {
-			problem("%s: missing lane in %s", lane, f.Arg(0))
+			problem("%s: missing lane in %s", lane, dir)
 		}
 		shards := map[int]string{}
 		ran := map[string][]int{}
@@ -500,7 +523,7 @@ func checkCommand(args []string) error {
 		}
 		for i := 1; i <= expected[lane]; i++ {
 			if shards[i] == "" {
-				problem("%s: missing shard %d in %s", lane, i, f.Arg(0))
+				problem("%s: missing shard %d in %s", lane, i, dir)
 			}
 		}
 		if !red[lane] {
@@ -557,20 +580,5 @@ func checkCommand(args []string) error {
 		}
 		return a.shard < b.shard
 	})
-	var table strings.Builder
-	table.WriteString("test\tlane\tseconds\tresult\n")
-	for _, r := range rows {
-		fmt.Fprintf(&table, "%s\t%s\t%.3f\t%s\n", r.Test, r.lane, r.Seconds, r.Result)
-	}
-	fmt.Print(table.String())
-	for _, s := range summaries {
-		fmt.Println(s)
-	}
-	if err := os.WriteFile(out, []byte(table.String()), 0644); err != nil {
-		problem("%s: %v", out, err)
-	}
-	if len(problems) > 0 {
-		return errors.New(strings.Join(problems, "\n"))
-	}
-	return nil
+	return rows, summaries, problems
 }

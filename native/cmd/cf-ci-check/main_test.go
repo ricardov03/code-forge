@@ -172,7 +172,7 @@ func TestB1318GuardRequiresTestTimes(t *testing.T) {
 
 // b1098Workflow extends the scoped B1098 layout with B1318 test-time recording and uploads.
 var b1098Workflow = func() string {
-	s := b1318LegacyWorkflow
+	s := strings.Replace(b1318LegacyWorkflow, "      MACOS_FULL:", "      TEST_LANE: macos\n      MACOS_FULL:", 1)
 	s = strings.Replace(s, "      NATIVE_SHARDS: 6", "      NATIVE_SHARDS: 6\n      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}", 1)
 	linux := `    steps:
       - name: test
@@ -224,4 +224,29 @@ func b1318Upload(lane string) string {
           if-no-files-found: error
           overwrite: true
 `
+}
+
+func TestB1319GuardRequiresMacLane(t *testing.T) {
+	// Supply a valid new-layout fixture even on the base, then change only the lane policy.
+	workflow := b1098Workflow
+	if !strings.Contains(workflow, "      TEST_LANE: macos\n") {
+		workflow = strings.Replace(workflow, "      MACOS_FULL:", "      TEST_LANE: macos\n      MACOS_FULL:", 1)
+	}
+	for _, tc := range []struct{ name, old, new, job string }{
+		{"missing", "      TEST_LANE: macos\n", "", "go-native-macos"},
+		{"wrong", "      TEST_LANE: macos\n", "      TEST_LANE: linux-race\n", "go-native-macos"},
+		{"empty", "      TEST_LANE: macos\n", "      TEST_LANE: ''\n", "go-native-macos"},
+		{"linux override", "      - name: test\n        run:", "      - name: test\n        env:\n          TEST_LANE: linux-go1.22\n        run:", "go-native"},
+		{"mac override", "          JOBS: ${{ strategy.job-total }}\n", "          JOBS: ${{ strategy.job-total }}\n          TEST_LANE: macos\n", "go-native-macos"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if !strings.Contains(workflow, tc.old) {
+				t.Fatalf("fixture lacks %q", tc.old)
+			}
+			code, out := runCheck(t, strings.Replace(workflow, tc.old, tc.new, 1))
+			if code == 0 || !strings.Contains(out, tc.job) || !strings.Contains(out, "TEST_LANE") {
+				t.Fatalf("lane policy accepted: exit=%d want %s TEST_LANE: %s", code, tc.job, out)
+			}
+		})
+	}
 }

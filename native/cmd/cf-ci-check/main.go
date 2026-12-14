@@ -73,8 +73,16 @@ func main() {
 	if !uok || !mok || mac.RunsOn != "macos-latest" || mac.If != "" || mac.Continue {
 		fail("required macos-latest native job missing or optional (it must run on every workflow run)")
 	}
+	if mac.Env["TEST_LANE"] != "macos" {
+		fail("go-native-macos TEST_LANE must be macos")
+	}
 	for _, name := range []string{"go-native", "go-native-macos"} {
 		for _, s := range workflow.Jobs[name].Steps {
+			if strings.Contains(s.Run, "ci-shards.sh regex") || strings.Contains(s.Run, "go test") || strings.Contains(s.Run, "cf-testtimes record") {
+				if _, exists := s.Env["TEST_LANE"]; exists {
+					fail(name + " test step overrides TEST_LANE")
+				}
+			}
 			if strings.Contains(s.Run, "-skip") {
 				fail(name + " must not skip tests (-skip found)")
 			}

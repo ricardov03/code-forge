@@ -37,8 +37,18 @@ cleanup (see above). One-off children written inline in a test (a single
 ## Run cmd/code-forge-native in shards
 
 The `cmd/code-forge-native` tests take over 30 minutes in one local process.
-CI splits them with `scripts/ci-shards.sh` (round-robin over the sorted
-`go test -list`, `NATIVE_SHARDS` shards). The same split in 4 local shards,
+CI splits them with `scripts/ci-shards.sh` using committed lane times in
+`scripts/ci-shard-times.tsv` and `NATIVE_SHARDS` shards. Tests go longest first
+to the least loaded shard, with name and shard-index ties in C order. Unknown
+tests and missing lane times use the lane’s lower median (at least 0.01 seconds).
+Removed tests never enter the runtime list.
+
+`TEST_LANE` selects `linux-race`, `linux-go1.22` or `macos`; unset or empty
+always selects `linux-go1.22`, including on macOS and in `cf-gotest --shards`.
+It does not depend on the OS or `RACE`. The macOS lane pins shard 1 to the
+recorded race set and assigns every Nth unknown test to it; the other shards
+share the remaining tests by time. With one shard, everything runs.
+The default lane’s split in 4 local shards,
 from the repository root:
 
 ```sh
@@ -52,6 +62,25 @@ when any shard fails. To run one shard by hand (shard index 0 to 3), from
 ```sh
 go test ./cmd/code-forge-native -count=1 -timeout 30m -run "$(sh ../scripts/ci-shards.sh regex 0 4)"
 ```
+
+Refresh times after a successful full main/tag CI run, or after test costs have
+changed enough to skew balance. From `native/`:
+
+```sh
+go run ./cmd/cf-testtimes refresh --run <run-id> --out ../scripts/ci-shard-times.tsv
+# Or use already downloaded test-times-*-shard-* artifact directories:
+go run ./cmd/cf-testtimes refresh --out ../scripts/ci-shard-times.tsv <record-directory>
+```
+
+Refresh requires all six shards of all three full lanes. It shares `check`’s
+coverage proof and refuses reduced, missing, duplicated, failed or incomplete
+records before atomically replacing the file. The same input produces the same
+bytes. Review and commit the TSV. `CI_SHARD_TIMES` overrides its location;
+a missing file or malformed row is an error with a line number. An empty file
+uses equal weights and reproduces the sorted round-robin split.
+`sh ../scripts/ci-shards.sh check 6` compiles one test binary, proves all three
+lanes’ regexes and exact coverage, and prints planned seconds and heaviest/mean.
+It lists the binary from its package directory and cleans up temporary files.
 
 ## Flaky tests in a block's own change (B1211)
 

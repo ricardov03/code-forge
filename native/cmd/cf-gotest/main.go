@@ -21,7 +21,7 @@
 //
 // B807: `cf-gotest --shards N [file ...]` runs one package's tests the way CI does, on this
 // machine: one `go test -c` build, the test list from that binary, the split of
-// scripts/ci-shards.sh (`pick I N`, the same round-robin CI's shards use: one split rule), then N
+// scripts/ci-shards.sh (`pick I N`, the same measured-time split CI uses), then N
 // runs of the same binary with disjoint -test.run sets, at most --p of them at once. Each shard's
 // output is printed whole, in shard order; any red shard makes the run red. With no file it shards
 // ./cmd/code-forge-native (the slow package); a selection must be one package.

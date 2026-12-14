@@ -58,8 +58,8 @@ jobs:
 
   # B237: the Go core (native/) has its own tests, on the go.mod floor and on the newest Go.
   # B777: split for wall clock, same coverage. cmd/code-forge-native (~11 min under -race in one
-  # process) runs in shards (scripts/ci-shards.sh: sorted `go test -list`, round-robin, so a new test
-  # lands in a shard with no hand list); every other package runs in go-other. Go stable runs every
+  # process) runs in shards (scripts/ci-shards.sh: measured lane times, median fallback
+  # for new tests without a hand list); every other package runs in go-other. Go stable runs every
   # test under -race; Go 1.22.x (the floor) runs the same tests without -race. gofmt, vet, the shard
   # coverage guard and the four release builds run once, on stable, beside the tests.
   # Go cache: setup-go's key is the OS, Go version and native/go.sum (no commit), and the first job
@@ -211,6 +211,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5, 6]' || '[1]') }}
     env:
+      TEST_LANE: macos
       NATIVE_SHARDS: 6
       MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
       RACE: ${{ matrix.shard == 1 && '-race' || '' }}

@@ -362,9 +362,12 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    `scripts/ci-shards.sh`, `go other packages`; `-race` on Go stable, plain on the 1.22.x floor);
    the run's conclusion is `success` only when every job passed, so the run must be `completed` with
    conclusion `success` for that exact HEAD. The Go test steps run with `GOFLAGS=-trimpath`, as
-   code-forge's own test gate `cf-gotest` does (B952). The same shard split runs on a laptop with
+   code-forge's own test gate `cf-gotest` does (B952). The measured-time splitter also runs on a laptop with
    `go -C native run ./cmd/cf-gotest --shards 6 --p 3`: one `go test -c` build, the
    `scripts/ci-shards.sh pick` split, at most `--p` shards at once, red when any shard is red (B807).
+   `TEST_LANE` defaults to `linux-go1.22` on every OS; select `linux-race` for
+   race timings or use `scripts/ci-local.sh` for the pinned macOS race set.
+   See [testing](testing.md) for refreshing committed times after a full CI run.
    A missing, running or failed run, or a `gh` error,
    refuses with exit 1 and one line that names HEAD and the run state, for example
    `CI for HEAD <sha> is not green: run status in_progress; push HEAD and wait for a green CI run`.

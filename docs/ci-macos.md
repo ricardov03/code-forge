@@ -13,7 +13,13 @@ macOS runner limit and shards started 5 to 9 minutes late:
   other Go package.
 
 The native matrix shares Ubuntu's shard list and the
-`scripts/ci-shards.sh` round-robin splitter. Each shard job checks its
+`scripts/ci-shards.sh` measured-time splitter, with `TEST_LANE=macos` in CI
+and `scripts/ci-local.sh`. The recorded macOS shard-1 race set stays pinned;
+adding a test does not shift known tests into or out of it. Every sixth unknown
+test joins the race set. The other five shards share the remaining tests by time.
+Shard 1 remains the heaviest: the initial records plan about 838 seconds there
+and 555 seconds on each other shard. B1320 will split the race set in two;
+B1319 does not change the matrix or race policy. Each shard job checks its
 job count: 1 off main and tags, 6 on them (`MACOS_FULL`).
 
 From `native/`, run `go run ./cmd/cf-ci-check` to validate the workflow
@@ -21,8 +27,9 @@ without CI. The check refuses a missing or optional macOS job, a shard-1
 job that does not run on every run or does not build, a full matrix or
 other-packages job off main and tags, a changed shard list, exclusions,
 skip flags, a missing tag trigger, or a changed race policy. Ubuntu's
-existing coverage guard proves the shared splitter covers the complete
-native list.
+coverage guard proves the splitter covers the complete native list in all
+three timing lanes. The workflow guard also refuses a missing or incorrect
+macOS `TEST_LANE`, or a native test step that overrides it.
 
 Combine CI must confirm the macOS shard-1 job (build and race detector)
 passes on the actual macOS runner. The full Darwin matrix and other
@@ -50,3 +57,8 @@ Download the merged table with `gh run download <run> -n test-times`.
 workflow summary shows the ten slowest per lane. Missing shard artifacts
 fail the check, including when a native job failed. The workflow guard also
 requires recording, failure-time uploads and the complete timing check.
+
+Refresh the committed planning times from a successful full run with
+`go run ./cmd/cf-testtimes refresh --run <run-id>` from `native/`, then review
+and commit `scripts/ci-shard-times.tsv`. Reduced runs cannot refresh it.
+See [testing](testing.md) for the directory input and timing-file rules.

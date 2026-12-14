@@ -16,7 +16,8 @@ case "${1:-}" in
       bin-ci/darwin-host/code-forge-native version
       RACE=-race
     fi
-    export RACE
+    TEST_LANE=macos
+    export RACE TEST_LANE
     re=$(sh ../scripts/ci-shards.sh regex $(( $2 - 1 )) 6)
     if [ "$2" -eq 1 ]; then re="$re|^TestB1071Journey$"; fi
     go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
