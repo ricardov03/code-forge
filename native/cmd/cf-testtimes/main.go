@@ -28,6 +28,8 @@ type testTime struct {
 	Result  string  `json:"result"`
 }
 type record struct {
+	Race     bool       `json:"race"`
+	RaceSet  []string   `json:"race_set,omitempty"`
 	Lane     string     `json:"lane"`
 	Shard    int        `json:"shard"`
 	Of       int        `json:"of"`
@@ -161,9 +163,10 @@ func recordCommand(args []string) error {
 	f.IntVar(&r.Shard, "shard", 0, "1-based shard")
 	f.IntVar(&r.Of, "of", 0, "full shard count")
 	f.BoolVar(&r.Reduced, "reduced", false, "reduced lane")
-	list, out := "", ""
+	list, out, raceList := "", "", ""
 	f.StringVar(&list, "list", "", "full sorted list")
 	f.StringVar(&out, "out", "", "record JSON")
+	f.StringVar(&raceList, "race-list", "", "full macOS race set")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -177,6 +180,36 @@ func recordCommand(args []string) error {
 	r.List = strings.Fields(string(data))
 	if !validNames(r.List) {
 		return fmt.Errorf("%s: bad or empty test list", list)
+	}
+	// Derive the detector mode from the executed command, including an explicit false.
+	for _, a := range f.Args()[1:] {
+		if a == "-args" || a == "--" {
+			break
+		}
+		if a == "-race" {
+			r.Race = true
+		}
+		if strings.HasPrefix(a, "-race=") {
+			r.Race, err = strconv.ParseBool(strings.TrimPrefix(a, "-race="))
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if r.Lane == "macos" {
+		data, err := os.ReadFile(raceList)
+		if err != nil {
+			return fmt.Errorf("macos race set: %w", err)
+		}
+		r.RaceSet = strings.Fields(string(data))
+		if !validNames(r.RaceSet) {
+			return errors.New("macos: bad or empty race set")
+		}
+		for _, n := range r.RaceSet {
+			if !hasName(r.List, n) {
+				return fmt.Errorf("macos: race set test %s not listed", n)
+			}
+		}
 	}
 	r.Selected, err = selection(f.Args(), r.List)
 	if err != nil {
@@ -357,6 +390,7 @@ type tableRow struct {
 	testTime
 	lane  string
 	shard int
+	race  bool
 }
 
 func checkCommand(args []string) error {
@@ -473,15 +507,48 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 			problem("%s: missing lane in %s", lane, dir)
 		}
 		shards := map[int]string{}
+		parts := map[string]string{}
+		var raceSet []string
+		if lane == "macos" && ((!red[lane] && expected[lane] != 5) || (red[lane] && expected[lane] != 2)) {
+			problem("macos: expected five full shards or two reduced race shards")
+		}
 		ran := map[string][]int{}
 		var list []string
 		of := 0
 		skipped := 0
 		seconds := 0.0
 		for _, r := range rs {
-			if prev := shards[r.Shard]; prev != "" {
-				problem("%s: duplicate shard %d in %s and %s", lane, r.Shard, prev, r.file)
+			key := fmt.Sprintf("%d", r.Shard)
+			if lane == "macos" {
+				kind := "plain"
+				if r.Race {
+					kind = "race"
+				}
+				key += "/" + kind
+				if r.Of != 5 {
+					problem("macos shard %d: full shard count must be 5", r.Shard)
+				}
+				if !validNames(r.RaceSet) {
+					problem("macos shard %d: missing or bad race set", r.Shard)
+				}
+				if raceSet == nil {
+					raceSet = r.RaceSet
+				} else if !sameNames(raceSet, r.RaceSet) {
+					problem("macos shard %d: different race set", r.Shard)
+				}
+				for _, n := range r.RaceSet {
+					if !hasName(r.List, n) {
+						problem("macos shard %d: race set test %s not listed", r.Shard, n)
+					}
+				}
+				if r.Race && r.Shard > 2 || !r.Race && red[lane] {
+					problem("macos shard %d: unexpected %s part", r.Shard, kind)
+				}
 			}
+			if prev := parts[key]; prev != "" {
+				problem("%s: duplicate shard %d part %s in %s and %s", lane, r.Shard, key, prev, r.file)
+			}
+			parts[key] = r.file
 			shards[r.Shard] = r.file
 			if r.Shard > expected[lane] {
 				problem("%s: unexpected shard %d in %s", lane, r.Shard, r.file)
@@ -507,13 +574,23 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 				if t.Result == "fail" || t.Result == "incomplete" {
 					problem("%s shard %d: %s %s", lane, r.Shard, t.Test, t.Result)
 				}
+				if lane == "macos" {
+					inRace := hasName(r.RaceSet, t.Test)
+					journey := red[lane] && t.Test == "TestB1071Journey" && !inRace && r.Shard == 1
+					if r.Race != inRace && !journey {
+						problem("macos shard %d: %s ran with race=%t, race set=%t", r.Shard, t.Test, r.Race, inRace)
+					}
+					if red[lane] && !inRace && !journey {
+						problem("macos shard %d: unexpected reduced test %s", r.Shard, t.Test)
+					}
+				}
 				local[t.Test]++
 				ran[t.Test] = append(ran[t.Test], r.Shard)
 				seconds += t.Seconds
 				if t.Result == "skip" {
 					skipped++
 				}
-				rows = append(rows, tableRow{t, lane, r.Shard})
+				rows = append(rows, tableRow{t, lane, r.Shard, r.Race})
 			}
 			for _, n := range r.Selected {
 				if local[n] == 0 {
@@ -524,6 +601,27 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 		for i := 1; i <= expected[lane]; i++ {
 			if shards[i] == "" {
 				problem("%s: missing shard %d in %s", lane, i, dir)
+			}
+		}
+		if lane == "macos" {
+			for i := 1; i <= expected[lane]; i++ {
+				kinds := []string{}
+				if i <= 2 {
+					kinds = append(kinds, "race")
+				}
+				if !red[lane] {
+					kinds = append(kinds, "plain")
+				}
+				for _, kind := range kinds {
+					if parts[fmt.Sprintf("%d/%s", i, kind)] == "" {
+						problem("macos: missing shard %d %s part", i, kind)
+					}
+				}
+			}
+			for _, n := range list {
+				if (!red[lane] || hasName(raceSet, n) || n == "TestB1071Journey") && len(ran[n]) == 0 {
+					problem("macos: lost test %s across parts", n)
+				}
 			}
 		}
 		if !red[lane] {
@@ -542,7 +640,7 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 		for _, n := range names {
 			count += len(ran[n])
 			limit := 1
-			if red[lane] && n == "TestB1071Journey" {
+			if lane != "macos" && red[lane] && n == "TestB1071Journey" {
 				limit = 2
 			}
 			if len(ran[n]) > limit {

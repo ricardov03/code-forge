@@ -1,9 +1,12 @@
 package main
 
 import (
+	"gopkg.in/yaml.v3"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,7 +42,6 @@ func runCheck(t *testing.T, workflow string) (int, string) {
 
 const b1098Full = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))"
 
-// b1318LegacyWorkflow is the pre-B1318 layout without native test-time recording.
 var b1318LegacyWorkflow = `on:
   push:
     branches: [main, 'ci-*']
@@ -91,120 +93,148 @@ jobs:
           go test -count=1 -timeout 30m $pkgs
 `
 
-// B1098: the guard accepts the scoped macOS layout (shard 1 on every run, the full set on main
-// and tags) and the repository's own workflow.
-func TestB1098GuardAcceptsScopedMacOS(t *testing.T) {
-	if code, out := runCheck(t, b1098Workflow); code != 0 || !strings.Contains(out, "shard 1 (race) on every run") {
-		t.Fatalf("scoped layout: exit %d\n%s", code, out)
-	}
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "ci.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code, out := runCheck(t, string(data)); code != 0 {
-		t.Fatalf("repository ci.yml: exit %d\n%s", code, out)
-	}
-}
+const b1320Workflow = `on:
+  push:
+    branches: [main, 'ci-*']
+    tags: ['v*']
+jobs:
+  go-native:
+    name: go native (${{ matrix.go }}, shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [stable, '1.22.x']
+        shard: &native-shards [1, 2, 3, 4, 5, 6]
+    env:
+      NATIVE_SHARDS: 6
+      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}
+      RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
 
-// B1098: every way to drop shard 1 from a run, run the full set off main/tags, lose the tag
-// trigger, skip tests or make a job optional is refused.
-func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
-	for _, tc := range []struct{ name, old, new, want string }{
-		{"six shards on every run", "${{ fromJSON((" + b1098Full + ") && '[1, 2, 3, 4, 5, 6]' || '[1]') }}", "[1, 2, 3, 4, 5, 6]", "shard 1 on every run"},
-		{"shard 1 not on every run", "${{ fromJSON((" + b1098Full + ") && '[1, 2, 3, 4, 5, 6]' || '[1]') }}", "${{ fromJSON((" + b1098Full + ") && '[1, 2, 3, 4, 5, 6]' || '[]') }}", "shard 1 on every run"},
-		{"five shards on main", "'[1, 2, 3, 4, 5, 6]'", "'[1, 2, 3, 4, 5]'", "six shards on main and tags"},
-		{"shard job gated", "  go-native-macos:\n    runs-on: macos-latest\n", "  go-native-macos:\n    runs-on: macos-latest\n    if: " + b1098Full + "\n", "every workflow run"},
-		{"shard job optional", "  go-native-macos:\n    runs-on: macos-latest\n", "  go-native-macos:\n    runs-on: macos-latest\n    continue-on-error: true\n", "every workflow run"},
-		{"other packages on every run", "    if: " + b1098Full + "\n    steps:", "    steps:", "not on main and tags"},
-		{"other packages always", "    if: " + b1098Full + "\n    steps:", "    if: always()\n    steps:", "not on main and tags"},
-		{"no tag trigger", "    tags: ['v*']\n", "", "main, ci-* and tags"},
-		{"no ci-* trigger", "branches: [main, 'ci-*']", "branches: [main]", "main, ci-* and tags"},
-		{"macOS skip list", `--lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `--lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" -skip TestB1 ./cmd/code-forge-native`, "go-native-macos must not skip tests (-skip found)"},
-		{"Ubuntu skip list", `--lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `--lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" -skip TestB1 ./cmd/code-forge-native`, "go-native must not skip tests (-skip found)"},
-		{"other skip list", "go test -count=1 -timeout 30m $pkgs", "go test -count=1 -timeout 30m -skip TestX $pkgs", "no skip list"},
-		{"race off", "RACE: ${{ matrix.shard == 1 && '-race' || '' }}", "RACE: ''", "race on exactly shard 1"},
-		{"no build", "      - name: build\n        if: matrix.shard == 1\n        run: |\n          go build ./...\n", "", "must build"},
-		{"build skipped", "        if: matrix.shard == 1\n        run: |\n          go build", "        if: false\n        run: |\n          go build", "build step"},
-		{"no job count check", `[ "$JOBS" -eq "$want" ] || exit 1`, "true", "job count"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if !strings.Contains(b1098Workflow, tc.old) {
-				t.Fatalf("fixture lacks %q", tc.old)
-			}
-			code, out := runCheck(t, strings.Replace(b1098Workflow, tc.old, tc.new, 1))
-			if code != 1 || !strings.Contains(out, tc.want) {
-				t.Fatalf("exit %d, want 1 with %q:\n%s", code, tc.want, out)
-			}
-		})
-	}
-}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: native/go.sum
 
-func TestB1318GuardRequiresTestTimes(t *testing.T) {
-	// The pre-B1318 fixture has no timing evidence. Keep this assertion red on the base.
-	legacy := b1318LegacyWorkflow
-	if code, out := runCheck(t, legacy); code == 0 {
-		t.Fatalf("guard accepted native jobs without test times: exit=%d %s", code, out)
-	}
-	for _, tc := range []struct{ old, new, want string }{
-		{"go run ./cmd/cf-testtimes record", "echo removed-record", "record"},
-		{b1318Upload("${{ env.TEST_LANE }}"), "", "upload"},
-		{b1318Upload("macos"), "", "upload"},
-		{"  test-times:", "  renamed-times:", "test-times job"},
-		{"needs: [go-native, go-native-macos]", "needs: [go-native]", "need both"},
-		{"    if: ${{ !cancelled() }}\n    env:", "    if: success()\n    env:", "after failed shards"},
-		{"  test-times:\n    runs-on: ubuntu-latest", "  test-times:\n    continue-on-error: true\n    runs-on: ubuntu-latest", "optional"},
-		{"--lane linux-go1.22=6", "", "all three"},
-		{"--lane \"macos=$macos\"", "--lane macos=1", "all three"},
-		{"[ \"$MACOS_FULL\" != true ]; then re=", "[ true ]; then re=", "reduced shard 1"},
-		{"          overwrite: true", "          overwrite: false", "overwrite"},
-		{"pattern: test-times-*-shard-*", "pattern: test-times*", "download"},
-		{"      - run: |\n          if [ \"$MACOS_FULL\" = true ]; then macos", "      - if: success()\n        run: |\n          if [ \"$MACOS_FULL\" = true ]; then macos", "optional"},
-	} {
-		if !strings.Contains(b1098Workflow, tc.old) {
-			t.Fatalf("fixture missing %q", tc.old)
-		}
-		code, out := runCheck(t, strings.Replace(b1098Workflow, tc.old, tc.new, 1))
-		if code == 0 || !strings.Contains(out, tc.want) {
-			t.Fatalf("mutation %q: exit=%d want %s: %s", tc.old, code, tc.want, out)
-		}
-	}
-}
-
-// b1098Workflow extends the scoped B1098 layout with B1318 test-time recording and uploads.
-var b1098Workflow = func() string {
-	s := strings.Replace(b1318LegacyWorkflow, "      MACOS_FULL:", "      TEST_LANE: macos\n      MACOS_FULL:", 1)
-	s = strings.Replace(s, "      NATIVE_SHARDS: 6", "      NATIVE_SHARDS: 6\n      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}", 1)
-	linux := `    steps:
-      - name: test
+      - name: go test (shard ${{ matrix.shard }} of cmd/code-forge-native)
+        env:
+          SHARD: ${{ matrix.shard }}
+          JOBS: ${{ strategy.job-total }}
+          GOFLAGS: -trimpath
         run: |
+          [ "$JOBS" -eq $((2 * NATIVE_SHARDS)) ] || { echo "the go-native matrix has $JOBS jobs, NATIVE_SHARDS=$NATIVE_SHARDS needs $((2 * NATIVE_SHARDS)) (2 Go versions)"; exit 1; }
           re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
+          echo "RACE='$RACE', shard $SHARD of $NATIVE_SHARDS: $(printf '%s\n' "$re" | tr '|' '\n' | wc -l | tr -d ' ') tests"
           go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
-` + b1318Upload("${{ env.TEST_LANE }}")
-	s = strings.Replace(s, "  go-native-macos:", linux+"  go-native-macos:", 1)
-	s = strings.Replace(s, `re=$(sh ../scripts/ci-shards.sh regex`, `re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex`, 1)
-	s = strings.Replace(s, `          go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `          if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ]; then re="$re|^TestB1071Journey$"; fi
+      # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times-${{ env.TEST_LANE }}-shard-${{ matrix.shard }}
+          path: native/test-times.json
+          if-no-files-found: error
+          overwrite: true
+
+  go-native-macos:
+    name: go native (macOS stable, shard ${{ matrix.shard }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
+    env:
+      TEST_LANE: macos
+      MACOS_SHARDS: 5
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: native/go.sum
+      - name: go build (macOS, every native package and the host binary)
+        if: matrix.shard == 1
+        env:
+          GOFLAGS: -trimpath
+        run: |
+          go build ./...
+          go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
+          bin-ci/darwin-host/code-forge-native version
+      - name: go test (macOS shard ${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+          JOBS: ${{ strategy.job-total }}
+          GOFLAGS: -trimpath
+        run: |
+          if [ "$MACOS_FULL" = true ]; then want=$MACOS_SHARDS; else want=2; fi
+          [ "$JOBS" -eq "$want" ] || { echo "macOS shard matrix has $JOBS jobs, want $want (MACOS_FULL=$MACOS_FULL)"; exit 1; }
           reduced=""; if [ "$MACOS_FULL" != true ]; then reduced=--reduced; fi
-          go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
-`+b1318Upload("macos"), 1)
-	return s + `  test-times:
+          status=0
+          for part in race plain; do
+            if [ "$part" = plain ] && [ "$MACOS_FULL" != true ]; then continue; fi
+            RACE=; if [ "$part" = race ]; then RACE=-race; fi
+            export RACE
+            re=$(CI_SHARDS_LIST_OUT=test-list.txt CI_SHARDS_RACE_OUT=race-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$MACOS_SHARDS" "$part") || { status=1; continue; }
+            # Reduced shard 1 adds the journey only if it is outside the race set.
+            if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
+            [ -n "$re" ] || continue
+            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+          done
+          exit "$status"
+      - name: go test (all other macOS packages)
+        if: ${{ !cancelled() && env.MACOS_FULL == 'true' && matrix.shard == 5 }}
+        env:
+          GOFLAGS: -trimpath
+        run: |
+          pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
+          [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
+          go test -count=1 -timeout 30m $pkgs
+      # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times-macos-shard-${{ matrix.shard }}
+          path: native/test-times-*.json
+          if-no-files-found: error
+          overwrite: true
+
+  # B1318: verify the existing runs; no extra test execution or listing. Missing artifacts fail.
+  test-times:
     runs-on: ubuntu-latest
     needs: [go-native, go-native-macos]
     if: ${{ !cancelled() }}
     env:
-      MACOS_FULL: ${{ ` + b1098Full + ` }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+    defaults:
+      run:
+        working-directory: native
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: stable
           cache: false
       - uses: actions/download-artifact@v4
         with:
+          # The merged artifact is exactly test-times, so this does not download it on a rerun.
           pattern: test-times-*-shard-*
           path: native/test-time-records
-      - run: |
-          if [ "$MACOS_FULL" = true ]; then macos=6; reduced=""; else macos=1; reduced="--reduced macos"; fi
+      - name: Check coverage and merge times
+        run: |
+          if [ "$MACOS_FULL" = true ]; then macos=5; reduced=""; else macos=2; reduced="--reduced macos"; fi
           go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records
-      - run: awk '++n[$2] <= 10' test-times.tsv >> "$GITHUB_STEP_SUMMARY"
+      - name: Ten slowest tests per lane
+        if: ${{ !cancelled() }}
+        run: |
+          awk -F '\t' 'NR == 1 { print "| Test | Lane | Seconds | Result |\n| --- | --- | --- | --- |"; next } ++n[$2] <= 10 { printf "| %s | %s | %s | %s |\n", $1, $2, $3, $4 }' test-times.tsv >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -213,40 +243,123 @@ var b1098Workflow = func() string {
           if-no-files-found: error
           overwrite: true
 `
-}()
 
-func b1318Upload(lane string) string {
-	return `      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
-        with:
-          name: test-times-` + lane + `-shard-${{ matrix.shard }}
-          path: native/test-times.json
-          if-no-files-found: error
-          overwrite: true
-`
-}
-
-func TestB1319GuardRequiresMacLane(t *testing.T) {
-	// Supply a valid new-layout fixture even on the base, then change only the lane policy.
-	workflow := b1098Workflow
-	if !strings.Contains(workflow, "      TEST_LANE: macos\n") {
-		workflow = strings.Replace(workflow, "      MACOS_FULL:", "      TEST_LANE: macos\n      MACOS_FULL:", 1)
+func TestB1098GuardAcceptsScopedMacOS(t *testing.T) {
+	for _, w := range []string{b1320Workflow, b1320Repo(t)} {
+		if code, out := runCheck(t, w); code != 0 || !strings.Contains(out, "five full jobs / two reduced race halves") {
+			t.Fatalf("layout refused: %d %s", code, out)
+		}
 	}
-	for _, tc := range []struct{ name, old, new, job string }{
-		{"missing", "      TEST_LANE: macos\n", "", "go-native-macos"},
-		{"wrong", "      TEST_LANE: macos\n", "      TEST_LANE: linux-race\n", "go-native-macos"},
-		{"empty", "      TEST_LANE: macos\n", "      TEST_LANE: ''\n", "go-native-macos"},
-		{"linux override", "      - name: test\n        run:", "      - name: test\n        env:\n          TEST_LANE: linux-go1.22\n        run:", "go-native"},
-		{"mac override", "          JOBS: ${{ strategy.job-total }}\n", "          JOBS: ${{ strategy.job-total }}\n          TEST_LANE: macos\n", "go-native-macos"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if !strings.Contains(workflow, tc.old) {
+}
+func b1320Repo(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+func b1320Refusals(t *testing.T, cases []struct{ old, new, want, job string }) {
+	t.Helper()
+	var before struct{ Jobs map[string]any }
+	if err := yaml.Unmarshal([]byte(b1320Workflow), &before); err != nil {
+		t.Fatal(err)
+	}
+	for i, tc := range cases {
+		t.Run("case-"+strconv.Itoa(i+1), func(t *testing.T) {
+			if !strings.Contains(b1320Workflow, tc.old) {
 				t.Fatalf("fixture lacks %q", tc.old)
 			}
-			code, out := runCheck(t, strings.Replace(workflow, tc.old, tc.new, 1))
-			if code == 0 || !strings.Contains(out, tc.job) || !strings.Contains(out, "TEST_LANE") {
-				t.Fatalf("lane policy accepted: exit=%d want %s TEST_LANE: %s", code, tc.job, out)
+			changed := strings.Replace(b1320Workflow, tc.old, tc.new, 1)
+			var after struct{ Jobs map[string]any }
+			if err := yaml.Unmarshal([]byte(changed), &after); err != nil {
+				t.Fatal(err)
+			}
+			for name, j := range before.Jobs {
+				if name != tc.job && !reflect.DeepEqual(j, after.Jobs[name]) {
+					t.Fatalf("mutation for %q changed job %q", tc.job, name)
+				}
+			}
+			if tc.job != "" && reflect.DeepEqual(before.Jobs[tc.job], after.Jobs[tc.job]) {
+				t.Fatalf("mutation did not change job %s", tc.job)
+			}
+			code, out := runCheck(t, changed)
+			if code != 1 || !strings.Contains(out, tc.want) {
+				t.Fatalf("wrong refusal for %q: exit=%d want %q: %s", tc.old, code, tc.want, out)
 			}
 		})
 	}
+}
+func TestB1320GuardRefusesWrongLayout(t *testing.T) {
+	if code, out := runCheck(t, b1320Workflow); code != 0 {
+		t.Fatalf("five-job/two-race layout rejected: %d %s", code, out)
+	}
+	const matrix = "go-native-macos: must run five shards on main and tags and two race shards on every reduced run"
+	const parts = "go-native-macos: test parts must check job count, run both race halves with -race, full plain parts, reduced shard 1 journey and record every part after failure"
+	const other = "go-native-macos: other packages must run once on full shard 5 after failure, every package but the native package, no skip list"
+	const runner = "extra: runs-on must be exactly ubuntu-latest outside go-native-macos"
+	b1320Refusals(t, []struct{ old, new, want, job string }{
+		{"'[1, 2, 3, 4, 5]'", "'[1, 2, 3, 4, 5, 6]'", matrix, "go-native-macos"},
+		{"'[1, 2, 3, 4, 5]'", "'[1, 2, 3, 4]'", matrix, "go-native-macos"},
+		{"|| '[1, 2]'", "|| '[1]'", matrix, "go-native-macos"},
+		{"|| '[1, 2]'", "|| '[2, 3]'", matrix, "go-native-macos"},
+		{"  go-native-macos:", "  extra:\n    runs-on: macos-14\n  go-native-macos:", runner, "extra"},
+		{"  go-native-macos:", "  extra:\n    runs-on: ${{ matrix.os }}\n    strategy:\n      matrix:\n        os: [ubuntu-latest, macos-14]\n  go-native-macos:", runner, "extra"},
+		{"  go-native-macos:", "  extra:\n    uses: ./.github/workflows/reusable.yml\n  go-native-macos:", "extra: reusable workflow jobs are not allowed outside go-native-macos", "extra"},
+		{"  go-native-macos:", "  extra:\n    runs-on: [macos-14]\n  go-native-macos:", runner, "extra"},
+		{"  go-native-macos:", "  extra:\n    runs-on: {group: macos}\n  go-native-macos:", runner, "extra"},
+		{"for part in race plain; do", "for part in plain; do", parts, "go-native-macos"},
+		{"for part in race plain; do", "for part in race plain; do\n            [ \"$SHARD\" -eq 1 ] || continue", parts, "go-native-macos"},
+		{"RACE=-race", "RACE=", parts, "go-native-macos"},
+		{"--race-list race-list.txt", "--race-list race-list.txt -skip TestX", "go-native-macos must not skip tests (-skip found)", "go-native-macos"},
+		{"matrix.shard == 5 }}", "matrix.shard == 1 }}", other, "go-native-macos"},
+		{"env.MACOS_FULL == 'true'", "env.MACOS_FULL != 'true'", other, "go-native-macos"},
+		{"!cancelled() && env.MACOS_FULL", "success() && env.MACOS_FULL", other, "go-native-macos"},
+		{"grep -v '/cmd/code-forge-native$'", "grep -v '/cmd/'", other, "go-native-macos"},
+		{"go test -count=1 -timeout 30m $pkgs", "go test -count=1 -timeout 30m $pkgs\n          go test -count=1 -timeout 30m $pkgs", other, "go-native-macos"},
+		{"go test -count=1 -timeout 30m $pkgs", "echo lost-other", other, "go-native-macos"},
+	})
+}
+func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
+	const parts = "go-native-macos: test parts must check job count, run both race halves with -race, full plain parts, reduced shard 1 journey and record every part after failure"
+	const required = "go-native-macos: required macos-latest job missing or optional (it must run on every workflow run)"
+	b1320Refusals(t, []struct{ old, new, want, job string }{
+		{"    tags: ['v*']\n", "", "the workflow must run on pushes to main, ci-* and tags", ""},
+		{"branches: [main, 'ci-*']", "branches: [main]", "the workflow must run on pushes to main, ci-* and tags", ""},
+		{"    runs-on: macos-latest", "    runs-on: macos-latest\n    if: false", required, "go-native-macos"},
+		{"    runs-on: macos-latest", "    runs-on: macos-latest\n    continue-on-error: true", required, "go-native-macos"},
+		{"matrix.shard == 1\n        env:", "false\n        env:", "go-native-macos: build step must build every package and host binary on shard 1", "go-native-macos"},
+		{"go build ./...", "echo lost-build", "go-native-macos: build step must build every package and host binary on shard 1", "go-native-macos"},
+		{"TestB1071Journey race-list.txt", "TestOther race-list.txt", parts, "go-native-macos"},
+		{"[ \"$JOBS\" -eq \"$want\" ]", "true", parts, "go-native-macos"},
+		{"      fail-fast: false\n      matrix:\n        shard:", "      fail-fast: true\n      matrix:\n        shard:", "go-native-macos: fail-fast must be false", "go-native-macos"},
+		{"-run \"$re\" ./cmd/code-forge-native", "-run \"$re\" -skip TestX ./cmd/code-forge-native", "go-native must not skip tests (-skip found)", "go-native"},
+	})
+}
+func TestB1318GuardRequiresTestTimes(t *testing.T) {
+	if code, out := runCheck(t, b1318LegacyWorkflow); code == 0 {
+		t.Fatalf("accepted legacy records: %s", out)
+	}
+	const check = "test-times must check all three complete lanes and reduced macOS off main/tags"
+	b1320Refusals(t, []struct{ old, new, want, job string }{
+		{"go run ./cmd/cf-testtimes record", "echo lost-record", "go-native must record test times", "go-native"},
+		{"path: native/test-times-*.json", "path: native/test-times-race.json", "go-native-macos: must upload race and plain records after failure, missing files an error, overwrite true", "go-native-macos"},
+		{"name: test-times-macos-shard-${{ matrix.shard }}", "name: lost-upload", "go-native-macos: must upload both test times records once", "go-native-macos"},
+		{"  test-times:", "  renamed-times:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
+		{"needs: [go-native, go-native-macos]", "needs: [go-native]", "test-times must need both native jobs", "test-times"},
+		{"--lane linux-go1.22=6", "", check, "test-times"},
+		{"then macos=5;", "then macos=6;", check, "test-times"},
+		{"else macos=2;", "else macos=1;", check, "test-times"},
+		{"          overwrite: true", "          overwrite: false", "go-native must upload test times even after failure, with missing files an error and overwrite enabled", "go-native"},
+		{"pattern: test-times-*-shard-*", "pattern: test-times*", "test-times must download shard artifacts without matching its merged artifact", "test-times"},
+		{"    if: ${{ !cancelled() }}\n    env:", "    if: success()\n    env:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
+	})
+}
+func TestB1319GuardRequiresMacLane(t *testing.T) {
+	b1320Refusals(t, []struct{ old, new, want, job string }{
+		{"      TEST_LANE: macos\n", "", "go-native-macos TEST_LANE must be macos", "go-native-macos"},
+		{"      TEST_LANE: macos\n", "      TEST_LANE: linux-race\n", "go-native-macos TEST_LANE must be macos", "go-native-macos"},
+		{"          JOBS: ${{ strategy.job-total }}\n", "          JOBS: ${{ strategy.job-total }}\n          TEST_LANE: macos\n", "go-native test step overrides TEST_LANE", "go-native"},
+		{"      - name: go test (macOS shard ${{ matrix.shard }})\n        env:\n", "      - name: go test (macOS shard ${{ matrix.shard }})\n        env:\n          TEST_LANE: linux-race\n", "go-native-macos test step overrides TEST_LANE", "go-native-macos"},
+	})
 }

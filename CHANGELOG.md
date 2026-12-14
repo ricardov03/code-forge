@@ -11,6 +11,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Run macOS CI in five balanced jobs, split race tests between two jobs, and prove race and plain coverage in CI and local records (B1320).
 - Balance native CI shards by measured lane times, keep the macOS race set pinned, and refresh planning times from validated full CI records (B1319).
 
 ### Fixed

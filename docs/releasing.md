@@ -366,7 +366,9 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    `go -C native run ./cmd/cf-gotest --shards 6 --p 3`: one `go test -c` build, the
    `scripts/ci-shards.sh pick` split, at most `--p` shards at once, red when any shard is red (B807).
    `TEST_LANE` defaults to `linux-go1.22` on every OS; select `linux-race` for
-   race timings or use `scripts/ci-local.sh` for the pinned macOS race set.
+   race timings or use `scripts/ci-local.sh shard 1` through `shard 5` for
+   the full macOS layout: two race halves plus plain tests, with other packages
+   in shard 5 (B1320).
    See [testing](testing.md) for refreshing committed times after a full CI run.
    A missing, running or failed run, or a `gh` error,
    refuses with exit 1 and one line that names HEAD and the run state, for example

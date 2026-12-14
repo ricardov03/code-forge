@@ -1,64 +1,72 @@
-# macOS Go CI (B1030, B1098)
+# macOS Go CI (B1320)
 
-macOS Go CI is required on every workflow run and has no Darwin skip
-list, excluded shard, optional job, or path filter. B1098 scopes it by
-ref, because seven macOS jobs per combine run exceeded the account's
-macOS runner limit and shards started 5 to 9 minutes late:
+macOS Go CI is required on every workflow run, with no skip list or optional
+job. Main and release tags use exactly five `macos-latest` jobs, matching the
+account's five runners. This avoids the second wave of the old seven-job layout.
 
-- **Every run** (`ci-*` combine pushes, pull requests, manual runs): one
-  `macos-latest` job on stable Go. It builds every native package and
-  the host binary, then runs native shard 1 with `-race`.
-- **Pushes to `main` and tags (`v*`)**: Ubuntu's full six-shard native
-  matrix (race on shard 1 only) plus `go-other-macos`, which tests every
-  other Go package.
+- **Pushes to main and tags (`v*`)**: `go-native-macos` shards 1 to 5.
+  Shards 1 and 2 run half the race set each with `-race`, then their plain
+  native tests. Shards 3 to 5 run plain native tests. Shard 5 also tests every
+  other Go package, even after native test failure, unless cancelled.
+- **Other runs** (`ci-*` pushes, pull requests, manual runs): shards 1 and 2
+  run the two race halves only. Shard 1 also builds every native package and
+  the host binary, and includes `TestB1071Journey` with race checking.
+  The build runs once on shard 1 in full runs too.
 
-The native matrix shares Ubuntu's shard list and the
-`scripts/ci-shards.sh` measured-time splitter, with `TEST_LANE=macos` in CI
-and `scripts/ci-local.sh`. The recorded macOS shard-1 race set stays pinned;
-adding a test does not shift known tests into or out of it. Every sixth unknown
-test joins the race set. The other five shards share the remaining tests by time.
-Shard 1 remains the heaviest: the initial records plan about 838 seconds there
-and 555 seconds on each other shard. B1320 will split the race set in two;
-B1319 does not change the matrix or race policy. Each shard job checks its
-job count: 1 off main and tags, 6 on them (`MACOS_FULL`).
+`scripts/ci-shards.sh` uses `TEST_LANE=macos` and committed lane times.
+It places race tests longest first on the less loaded race shard, then places
+plain tests on the least loaded of all five shards. Ties use C name order and
+shard index. The plain split starts with the race loads, 40 seconds for another
+package build on each race shard, and 360 seconds for other packages on shard 5.
+These estimates come from the B949 CI study: another build took about 40 seconds;
+other packages had a 352-second median across 12 main runs, rounded to 360.
 
-From `native/`, run `go run ./cmd/cf-ci-check` to validate the workflow
-without CI. The check refuses a missing or optional macOS job, a shard-1
-job that does not run on every run or does not build, a full matrix or
-other-packages job off main and tags, a changed shard list, exclusions,
-skip flags, a missing tag trigger, or a changed race policy. Ubuntu's
-coverage guard proves the splitter covers the complete native list in all
-three timing lanes. The workflow guard also refuses a missing or incorrect
-macOS `TEST_LANE`, or a native test step that overrides it.
+With the committed times, planned job loads are 810.55, 810.78, 810.78, 810.78
+and 810.78 seconds. Race halves are 419.32 and 419.31 seconds. Planning clamps
+zero durations to 0.01 seconds. These are planned loads; GitHub queue and wall
+time will be measured after this layout is on main, across three main runs.
+The goal is a median below 1000 seconds and no queue over 60 seconds when no
+other run is active.
 
-Combine CI must confirm the macOS shard-1 job (build and race detector)
-passes on the actual macOS runner. The full Darwin matrix and other
-packages are confirmed on the `main` push and on release tags. A local
-workflow check does not establish Darwin test success. Repository
-branch-protection settings are managed by the owner, outside this
-workflow.
+The known race set stays pinned. Every sixth unknown test joins it, independent
+of shard count; its two halves also stay the same across counts of two or more.
+`MACOS_SHARDS=5` is separate from Linux's unchanged `NATIVE_SHARDS=6`.
+Each macOS job checks its matrix job count: five on full runs, two otherwise.
+From `native/`, `go run ./cmd/cf-ci-check` checks the required jobs, race and
+plain parts, build, journey, other packages, and failure-time record uploads. Every other job must use
+`ubuntu-latest`
+directly; reusable workflow jobs are refused, so a hidden macOS job cannot
+exceed the five-runner layout.
+`sh ../scripts/ci-shards.sh check 6 5` compiles once and proves exact coverage
+and disjoint macOS parts. Per-job totals and the heaviest/mean ratio include
+the fixed build and other-package estimates, shown beside the planned seconds. These local checks do not
+establish Darwin success;
+CI must pass on actual macOS runners. The owner manages branch protection.
 
-Native shards record per-test seconds from the existing `go test -json` run
-with `cf-testtimes record` (B1318). Passing test output stays out of the log;
-failure, unfinished test, build and package output remain visible. Each shard
-uploads `test-times-<lane>-shard-<n>` even after failure. The required
-`test-times` job checks all three lanes (`linux-race`, `linux-go1.22`, `macos`)
-for missing or doubled tests and failed or incomplete results. It uses the
-full list saved by the splitter without listing or running tests again.
+Every native part records the existing `go test -json` run with `cf-testtimes
+record`. Records include the command's race mode and the full macOS race set.
+Each shard uploads `test-times-macos-shard-<n>` after failure too, containing
+`test-times-race.json` and/or `test-times-plain.json`. Passing test output stays
+out of logs; failed, incomplete, build and package output remain visible.
+The required `test-times` job refuses missing shards or parts, mismatched race
+sets, duplicate parts, lost or doubled tests, wrong race mode, and failed runs.
+Full runs execute each listed test once. Reduced runs execute every race test
+once plus the journey on shard 1. The journey is added only when outside the
+race set, so it is never doubled.
 
-Full macOS runs execute `TestB1071Journey` once in its assigned shard.
-Reduced runs add it to shard 1, which keeps the journey covered with race
-checking. Only a reduced lane permits a repeated journey; other duplicates
-fail the timing check. The same `MACOS_FULL` expression selects the matrix
-and the timing check's six-shard or reduced one-shard coverage.
+`scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
+land. A failed part still permits the other part to run, then fails the shard.
+Set `CI_LOCAL_RECORDS` to an absolute directory to write matching timing records;
+check them with `go run ./cmd/cf-testtimes check --lane macos=5 --out times.tsv
+<directory>` from `native/`. `other` still runs other packages alone. Legacy
+`shard 6` is a no-op for runs whose frozen config still names it; their old
+`other` check also still works.
 
 Download the merged table with `gh run download <run> -n test-times`.
 `test-times.tsv` lists test, lane, seconds and result, slowest first; the
-workflow summary shows the ten slowest per lane. Missing shard artifacts
-fail the check, including when a native job failed. The workflow guard also
-requires recording, failure-time uploads and the complete timing check.
-
-Refresh the committed planning times from a successful full run with
-`go run ./cmd/cf-testtimes refresh --run <run-id>` from `native/`, then review
-and commit `scripts/ci-shard-times.tsv`. Reduced runs cannot refresh it.
-See [testing](testing.md) for the directory input and timing-file rules.
+workflow summary shows the ten slowest per lane. Refresh the committed times
+from a successful full run with `go run ./cmd/cf-testtimes refresh --run <run-id>`
+from `native/`, then review and commit `scripts/ci-shard-times.tsv`. Refresh
+requires six shards in each Linux lane and five macOS shards; race markers
+come from the race records. Reduced runs cannot refresh it.
+See [testing](testing.md) for directory input and timing-file rules.

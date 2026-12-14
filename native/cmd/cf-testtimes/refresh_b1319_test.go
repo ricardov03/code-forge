@@ -11,11 +11,19 @@ import (
 
 func b1319Records(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
-	list := []string{"TestA", "TestB", "TestC", "TestD", "TestE", "TestF"}
-	for _, lane := range []string{"linux-race", "linux-go1.22", "macos"} {
-		for i, n := range list {
-			b1318Record(t, dir, lane, i+1, 6, false, list, []string{n}, "["+b1318Entry(n, float64(i)+0.25, "pass")+"]")
+	dir := b1320Records(t, false)
+	list := []string{"TestA", "TestB", "TestC", "TestD", "TestE", "TestF", "TestG", "TestB1071Journey"}
+	for _, lane := range []string{"linux-race", "linux-go1.22"} {
+		for i := 1; i <= 6; i++ {
+			selected := []string{list[i-1]}
+			if i == 6 {
+				selected = list[5:]
+			}
+			var tests []string
+			for _, n := range selected {
+				tests = append(tests, b1318Entry(n, b1320FixtureSeconds[lane][n], "pass"))
+			}
+			b1318Record(t, dir, lane, i, 6, false, list, selected, "["+strings.Join(tests, ",")+"]")
 		}
 	}
 	return dir
@@ -24,12 +32,12 @@ func TestB1319RefreshWritesTimesFile(t *testing.T) {
 	dir := b1319Records(t)
 	out := filepath.Join(t.TempDir(), "b1319-times.tsv")
 	want := "test\tlinux-race\tlinux-go1.22\tmacos\tmacos-race\n"
-	for i, n := range []string{"TestA", "TestB", "TestC", "TestD", "TestE", "TestF"} {
+	for _, n := range []string{"TestA", "TestB", "TestB1071Journey", "TestC", "TestD", "TestE", "TestF", "TestG"} {
 		mark := "-"
-		if i == 0 {
+		if n == "TestA" || n == "TestB" {
 			mark = "yes"
 		}
-		want += fmt.Sprintf("%s\t%.2f\t%.2f\t%.2f\t%s\n", n, float64(i)+0.25, float64(i)+0.25, float64(i)+0.25, mark)
+		want += fmt.Sprintf("%s\t%.2f\t%.2f\t%.2f\t%s\n", n, b1320FixtureSeconds["linux-race"][n], b1320FixtureSeconds["linux-go1.22"][n], b1320FixtureSeconds["macos"][n], mark)
 	}
 	for i := 0; i < 2; i++ {
 		code, log := b1318Command(t, "", "refresh", "--out", out, dir)
@@ -45,20 +53,20 @@ func TestB1319RefreshWritesTimesFile(t *testing.T) {
 	if err := json.Unmarshal(data, &r); err != nil {
 		t.Fatal(err)
 	}
-	r.List = append(r.List[:5], "TestOnlyLinux")
-	r.Selected = []string{"TestOnlyLinux"}
-	r.Tests = []testTime{{"TestOnlyLinux", 0, "skip"}}
+	r.List = append(r.List[:7], "TestOnlyLinux")
+	r.Selected = []string{"TestF", "TestG", "TestOnlyLinux"}
+	r.Tests = []testTime{{"TestF", b1320FixtureSeconds["linux-race"]["TestF"], "pass"}, {"TestG", b1320FixtureSeconds["linux-race"]["TestG"], "pass"}, {"TestOnlyLinux", 0, "skip"}}
 	data, _ = json.Marshal(r)
 	b1318Write(t, p, string(data))
 	for i := 1; i < 6; i++ {
 		p := filepath.Join(dir, fmt.Sprintf("linux-race-%d.json", i))
 		data, _ := os.ReadFile(p)
-		data = []byte(strings.ReplaceAll(string(data), "TestF", "TestOnlyLinux"))
+		data = []byte(strings.ReplaceAll(string(data), "TestB1071Journey", "TestOnlyLinux"))
 		b1318Write(t, p, string(data))
 	}
 	code, log := b1318Command(t, "", "refresh", "--out", out, dir)
 	data, _ = os.ReadFile(out)
-	if code != 0 || !strings.Contains(string(data), "TestOnlyLinux\t0.00\t-\t-\t-\n") || !strings.Contains(string(data), "TestF\t-\t5.25\t5.25\t-\n") {
+	if code != 0 || !strings.Contains(string(data), "TestOnlyLinux\t0.00\t-\t-\t-\n") || !strings.Contains(string(data), fmt.Sprintf("TestB1071Journey\t-\t%.2f\t%.2f\t-\n", b1320FixtureSeconds["linux-go1.22"]["TestB1071Journey"], b1320FixtureSeconds["macos"]["TestB1071Journey"])) {
 		t.Fatalf("lane-specific refresh exit=%d %s %s", code, log, data)
 	}
 	// Fake gh proves exact download args and that the owned temporary download is removed.
@@ -103,7 +111,7 @@ func TestB1319RefreshRefusesIncompleteRun(t *testing.T) {
 			dir := b1319Records(t)
 			out := filepath.Join(t.TempDir(), "b1319-old.tsv")
 			b1318Write(t, out, "OLD BYTES\n")
-			p := filepath.Join(dir, "macos-1.json")
+			p := filepath.Join(dir, "macos-1-true.json")
 			data, _ := os.ReadFile(p)
 			var r record
 			if err := json.Unmarshal(data, &r); err != nil {

@@ -131,14 +131,14 @@ func TestB1318JourneyTwiceOnlyInReducedLane(t *testing.T) {
 				dir := t.TempDir()
 				list := []string{name}
 				e := b1318Entry(name, 1, "pass")
-				b1318Record(t, dir, "macos", 1, 6, reduced, list, list, "["+e+","+e+"]")
-				args := []string{"--lane", "macos=1"}
+				b1318Record(t, dir, "local", 1, 6, reduced, list, list, "["+e+","+e+"]")
+				args := []string{"--lane", "local=1"}
 				if reduced {
-					args = append(args, "--reduced", "macos")
+					args = append(args, "--reduced", "local")
 				}
 				// Full records must use the declared full count.
 				if !reduced {
-					b1318Record(t, dir, "macos", 1, 1, false, list, list, "["+e+","+e+"]")
+					b1318Record(t, dir, "local", 1, 1, false, list, list, "["+e+","+e+"]")
 				}
 				code, log, _ := b1318Check(t, dir, args...)
 				if (code == 0) != (reduced && name == "TestB1071Journey") {
@@ -150,15 +150,15 @@ func TestB1318JourneyTwiceOnlyInReducedLane(t *testing.T) {
 
 	dir2 := t.TempDir()
 	journey := "TestB1071Journey"
-	b1318Record(t, dir2, "macos", 1, 6, true, []string{journey}, []string{journey}, "["+b1318Entry(journey, 1, "skip")+","+b1318Entry(journey, 2, "pass")+"]")
-	if code, log, table := b1318Check(t, dir2, "--lane", "macos=1", "--reduced", "macos"); code != 0 || table != "test\tlane\tseconds\tresult\nTestB1071Journey\tmacos\t3.000\tpass\n" {
+	b1318Record(t, dir2, "local", 1, 6, true, []string{journey}, []string{journey}, "["+b1318Entry(journey, 1, "skip")+","+b1318Entry(journey, 2, "pass")+"]")
+	if code, log, table := b1318Check(t, dir2, "--lane", "local=1", "--reduced", "local"); code != 0 || table != "test\tlane\tseconds\tresult\nTestB1071Journey\tlocal\t3.000\tpass\n" {
 		t.Fatalf("reduced journey table: exit=%d table=%q %s", code, table, log)
 	}
 	dir := t.TempDir()
 	name := "TestB1071Journey"
 	e := b1318Entry(name, 1, "pass")
-	b1318Record(t, dir, "macos", 1, 6, true, []string{name}, []string{name}, "["+e+","+e+","+e+"]")
-	if code, log, _ := b1318Check(t, dir, "--lane", "macos=1", "--reduced", "macos"); code == 0 || !strings.Contains(log, "doubled") {
+	b1318Record(t, dir, "local", 1, 6, true, []string{name}, []string{name}, "["+e+","+e+","+e+"]")
+	if code, log, _ := b1318Check(t, dir, "--lane", "local=1", "--reduced", "local"); code == 0 || !strings.Contains(log, "doubled") {
 		t.Fatalf("third journey accepted: exit=%d %s", code, log)
 	}
 }

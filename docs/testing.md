@@ -38,16 +38,17 @@ cleanup (see above). One-off children written inline in a test (a single
 
 The `cmd/code-forge-native` tests take over 30 minutes in one local process.
 CI splits them with `scripts/ci-shards.sh` using committed lane times in
-`scripts/ci-shard-times.tsv` and `NATIVE_SHARDS` shards. Tests go longest first
+`scripts/ci-shard-times.tsv` and six Linux shards or five macOS shards. Tests go longest first
 to the least loaded shard, with name and shard-index ties in C order. Unknown
 tests and missing lane times use the lane’s lower median (at least 0.01 seconds).
 Removed tests never enter the runtime list.
 
 `TEST_LANE` selects `linux-race`, `linux-go1.22` or `macos`; unset or empty
 always selects `linux-go1.22`, including on macOS and in `cf-gotest --shards`.
-It does not depend on the OS or `RACE`. The macOS lane pins shard 1 to the
-recorded race set and assigns every Nth unknown test to it; the other shards
-share the remaining tests by time. With one shard, everything runs.
+It does not depend on the OS or `RACE`. The macOS lane splits the recorded race set between shards 1 and 2. Every
+sixth unknown test joins that set, independent of shard count. Plain tests
+fill all shards by time, counting race work, an extra 40-second build on each
+race shard, and 360 seconds for other packages on the last shard. With one shard, everything runs.
 The default lane’s split in 4 local shards,
 from the repository root:
 
@@ -72,15 +73,28 @@ go run ./cmd/cf-testtimes refresh --run <run-id> --out ../scripts/ci-shard-times
 go run ./cmd/cf-testtimes refresh --out ../scripts/ci-shard-times.tsv <record-directory>
 ```
 
-Refresh requires all six shards of all three full lanes. It shares `check`’s
+Refresh requires six shards in each Linux lane and five macOS shards, including
+race and plain records. Race markers come from the race records. It shares `check`’s
 coverage proof and refuses reduced, missing, duplicated, failed or incomplete
 records before atomically replacing the file. The same input produces the same
 bytes. Review and commit the TSV. `CI_SHARD_TIMES` overrides its location;
 a missing file or malformed row is an error with a line number. An empty file
-uses equal weights and reproduces the sorted round-robin split.
-`sh ../scripts/ci-shards.sh check 6` compiles one test binary, proves all three
-lanes’ regexes and exact coverage, and prints planned seconds and heaviest/mean.
+uses equal weights (sorted round-robin for Linux).
+`sh ../scripts/ci-shards.sh check 6 5` compiles one test binary, proves all three
+lanes’ regexes and exact coverage, including both macOS parts, and prints
+planned seconds per part and heaviest/mean. The macOS job totals and ratio
+include the fixed build and other-package costs and show those costs explicitly.
 It lists the binary from its package directory and cleans up temporary files.
+
+For a macOS part, use `TEST_LANE=macos RACE=-race sh ../scripts/ci-shards.sh
+regex 0 5 race` (indices are zero based). Use `plain` without `RACE` for plain
+tests. An empty part prints nothing and succeeds; callers must skip it rather
+than run Go with an empty regex. `CI_SHARDS_RACE_OUT` saves the full sorted race
+set for `cf-testtimes record --race-list <file>`. Race mode is read from the
+executed command. For a full local run, use `scripts/ci-local.sh shard 1` through
+`shard 5`; shard 1 builds and shard 5 includes other packages. An absolute
+`CI_LOCAL_RECORDS` directory enables records for `cf-testtimes check --lane
+macos=5 --out times.tsv <directory>`. See [macOS CI](ci-macos.md).
 
 ## Flaky tests in a block's own change (B1211)
 

@@ -1,32 +1,52 @@
 #!/bin/sh
-# B1278: the macOS CI commands, run on the merged tip before land moves main.
+# B1320: five macOS jobs, two race halves then plain tests; shard 5 also tests other packages.
+# Local land runs use the same split and failure handling as CI.
 set -eu
 cd "$(dirname "$0")/../native"
 GOMAXPROCS=${GOMAXPROCS:-2}
 GOFLAGS=-trimpath
-export GOMAXPROCS GOFLAGS
+TEST_LANE=macos
+export GOMAXPROCS GOFLAGS TEST_LANE
+other() {
+  pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$') || return 1
+  [ -n "$pkgs" ] || { echo 'no packages' >&2; return 1; }
+  go test -count=1 -timeout 30m $pkgs
+}
 case "${1:-}" in
   shard)
-    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh shard <1..6> | other' >&2; exit 2; }
-    case "$2" in 1|2|3|4|5|6) ;; *) echo 'shard must be 1..6' >&2; exit 2 ;; esac
-    RACE=
+    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2; }
+    case "$2" in 1|2|3|4|5) ;; 6)
+      # Runs started with the old config still ask for shard 6.
+      echo 'macOS shards 1 to 5 hold every test; legacy shard 6 has no work'
+      exit 0;; *) echo 'shard must be 1..5 (6 is a legacy no-op)' >&2; exit 2 ;; esac
+    status=0
     if [ "$2" -eq 1 ]; then
-      go build ./...
-      go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native
-      bin-ci/darwin-host/code-forge-native version
-      RACE=-race
+      go build ./... || status=1
+      go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native || status=1
+      bin-ci/darwin-host/code-forge-native version || status=1
     fi
-    TEST_LANE=macos
-    export RACE TEST_LANE
-    re=$(sh ../scripts/ci-shards.sh regex $(( $2 - 1 )) 6)
-    if [ "$2" -eq 1 ]; then re="$re|^TestB1071Journey$"; fi
-    go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+    work=$(mktemp -d "${TMPDIR:-/tmp}/b1320-ci-local.XXXXXX")
+    cleanup() { for f in "$work"/*; do [ ! -f "$f" ] || unlink "$f"; done; rmdir "$work"; }
+    trap cleanup EXIT
+    trap 'exit 1' HUP INT TERM
+    if [ -n "${CI_LOCAL_RECORDS:-}" ]; then mkdir -p "$CI_LOCAL_RECORDS"; fi
+    for part in race plain; do
+      RACE=; [ "$part" != race ] || RACE=-race
+      export RACE
+      re=$(CI_SHARDS_LIST_OUT="$work/list" CI_SHARDS_RACE_OUT="$work/race" sh ../scripts/ci-shards.sh regex $(( $2 - 1 )) 5 "$part") || { status=1; continue; }
+      [ -n "$re" ] || continue
+      if [ -n "${CI_LOCAL_RECORDS:-}" ]; then
+        go run ./cmd/cf-testtimes record --lane macos --shard "$2" --of 5 --list "$work/list" --race-list "$work/race" --out "$CI_LOCAL_RECORDS/test-times-$2-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+      else
+        go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+      fi
+    done
+    if [ "$2" -eq 5 ]; then other || status=1; fi
+    exit "$status"
     ;;
   other)
-    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh shard <1..6> | other' >&2; exit 2; }
-    pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
-    [ -n "$pkgs" ] || { echo 'no packages' >&2; exit 1; }
-    go test -count=1 -timeout 30m $pkgs
+    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2; }
+    other
     ;;
-  *) echo 'usage: ci-local.sh shard <1..6> | other' >&2; exit 2 ;;
+  *) echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2 ;;
 esac
