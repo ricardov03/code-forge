@@ -37,7 +37,7 @@ func b1320Go(args []string) int {
 	if err != nil {
 		return 2
 	}
-	err = json.NewEncoder(f).Encode(b1320Call{args, os.Getenv("TEST_LANE"), os.Getenv("RACE")})
+	err = json.NewEncoder(f).Encode(b1320Call{Args: args, Lane: os.Getenv("TEST_LANE"), Race: os.Getenv("RACE")})
 	_ = f.Close()
 	if err != nil {
 		return 2
@@ -89,6 +89,28 @@ func b1320Go(args []string) int {
 			}
 		}
 		return 2
+	}
+	if args[0] == "run" && len(args) > 1 && args[1] == "./cmd/cf-gotest" {
+		translated := []string{"test", "-json", "-b1321-simulated"}
+		for i := 2; i < len(args); i++ {
+			switch args[i] {
+			case "--shards":
+				i++
+			case "--json":
+			case "--count=1":
+				translated = append(translated, "-count=1")
+			case "--timeout":
+				i++
+				translated = append(translated, "-timeout", args[i])
+			case "--run":
+				i++
+				translated = append(translated, "-run", args[i])
+			default:
+				translated = append(translated, args[i])
+			}
+		}
+		translated = append(translated, "./cmd/code-forge-native")
+		return b1320Go(translated)
 	}
 	names := strings.Fields(os.Getenv("B1320_NAMES"))
 	if args[0] == "list" {
@@ -206,7 +228,7 @@ func (h *b1320Harness) env(shard int, full bool) []string {
 		}
 		n = len(strings.Split(sets[index], ","))
 	}
-	env := append(os.Environ(), "PATH="+filepath.Join(h.root, "bin")+":/usr/bin:/bin", "B1320_LOG="+h.log, "B1320_NAMES="+strings.Join(h.names, " "), "B1320_TIMES="+h.times, "SHARD="+strconv.Itoa(shard), "JOBS="+strconv.Itoa(n), "RACE=", "TEST_LANE=", "MACOS_FULL=", "MACOS_SHARDS=", "CI_LOCAL_RECORDS=", "B1320_FAIL=")
+	env := append(os.Environ(), "PATH="+filepath.Join(h.root, "bin")+":/usr/bin:/bin", "B1320_LOG="+h.log, "B1320_NAMES="+strings.Join(h.names, " "), "B1320_TIMES="+h.times, "SHARD="+strconv.Itoa(shard), "JOBS="+strconv.Itoa(n), "RACE=", "TEST_LANE=", "MACOS_FULL=", "MACOS_SHARDS=", "CI_LOCAL_RECORDS=", "B1320_FAIL=", "TEST_PROCESSES=")
 	for key, value := range h.jobs["go-native-macos"].Env {
 		if key == "MACOS_FULL" {
 			value = strconv.FormatBool(full)

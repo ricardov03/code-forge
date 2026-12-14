@@ -37,6 +37,8 @@ Review and CI hold no block lock. Report any preserved dirty review checkout.
 Go test gates (`go test` and `cf-gotest`/`cf-redgreen` Go runs) and the repository's
 `cf-gotest`/`cf-redgreen` tools use a temporary
 HOME, disable global/system Git configuration and force `GOTOOLCHAIN=local`.
+Direct CI `cf-gotest --shards P --run REGEX` calls keep the caller environment;
+existing calls without `--run` keep the clean HOME.
 Fixtures configure repository-local Git identity and use the module minimum Go
 version. Go build/module caches are retained across worktrees. Other test gates
 (such as sh, npm, Gradle and xcodebuild) keep their inherited HOME and explicit Env.
@@ -226,7 +228,7 @@ Direct Go vet/build gates also use the selected packages. Wrappers receive the f
 `go -C native run ./cmd/cf-gotest <test files...>` also infers names per package
 when that variable is unset. Select `_test.go` files with top-level tests;
 source-only or helper-only selections refuse instead of running whole packages
-(B1026). Explicit `--shards` and no-file runs retain their broader scope. The test result and `gate.done` say
+(B1026). Explicit `--shards` without `--run` and no-file runs retain their broader scope. The test result and `gate.done` say
 `changed tests only (N tests)` in `tests_only`, with `test_names` and `packages` (B1009).
 Changes to code-forge CLI flag literals also select the two B801 reference-contract tests,
 so add each flag's command-specific meaning before closing the block (B1023).
@@ -325,7 +327,9 @@ unchanged, marks no block landed, and removes the temporary worktree.
 This repository runs five macOS shards with `scripts/ci-local.sh` before land.
 Shards 1 and 2 split the race set, then run plain tests; shard 5 includes the
 other Go packages. CI uses all five on main/tags and the two race halves on
-reduced runs (B1320).
+reduced runs (B1320). Native parts use 3 processes on Linux race and 2 on macOS;
+local macOS shards default to 2 (`TEST_PROCESSES=1` lowers it).
+See [testing](../../docs/testing.md#run-cmdcode-forge-native-in-shards) for the trial and command (B1321).
 
 **land.after (B960).** Commands in `land.after` run in the main checkout after the merge and
 before the push (build, docs stamp); their tracked changes become one commit on main. A failing

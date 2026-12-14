@@ -1,12 +1,15 @@
 #!/bin/sh
 # B1320: five macOS jobs, two race halves then plain tests; shard 5 also tests other packages.
-# Local land runs use the same split and failure handling as CI.
+# B1321: Linux race uses 3 processes; macOS and this local layout use 2.
+# TEST_PROCESSES=1 lowers the local count.
+# Kept per lane because all five trial rounds on the same runner were green and cut test time by more than a third.
 set -eu
 cd "$(dirname "$0")/../native"
 GOMAXPROCS=${GOMAXPROCS:-2}
 GOFLAGS=-trimpath
+TEST_PROCESSES=${TEST_PROCESSES:-2}
 TEST_LANE=macos
-export GOMAXPROCS GOFLAGS TEST_LANE
+export GOMAXPROCS GOFLAGS TEST_LANE TEST_PROCESSES
 other() (
   unset TEST_LANE RACE MACOS_FULL MACOS_SHARDS CI_LOCAL_RECORDS
   pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$') || return 1
@@ -37,9 +40,9 @@ case "${1:-}" in
       re=$(CI_SHARDS_LIST_OUT="$work/list" CI_SHARDS_RACE_OUT="$work/race" sh ../scripts/ci-shards.sh regex $(( $2 - 1 )) 5 "$part") || { status=1; continue; }
       [ -n "$re" ] || continue
       if [ -n "${CI_LOCAL_RECORDS:-}" ]; then
-        go run ./cmd/cf-testtimes record --lane macos --shard "$2" --of 5 --list "$work/list" --race-list "$work/race" --out "$CI_LOCAL_RECORDS/test-times-$2-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+        go run ./cmd/cf-testtimes record --lane macos --shard "$2" --of 5 --list "$work/list" --race-list "$work/race" --out "$CI_LOCAL_RECORDS/test-times-$2-$part.json" -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re" || status=1
       else
-        go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+        go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re" || status=1
       fi
     done
     if [ "$2" -eq 5 ]; then other || status=1; fi

@@ -55,6 +55,7 @@ jobs:
         shard: &native-shards [1, 2, 3, 4, 5, 6]
     env:
       NATIVE_SHARDS: 6
+      TEST_PROCESSES: 3
       TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}
       RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
     defaults:
@@ -77,7 +78,11 @@ jobs:
           [ "$JOBS" -eq $((2 * NATIVE_SHARDS)) ] || { echo "the go-native matrix has $JOBS jobs, NATIVE_SHARDS=$NATIVE_SHARDS needs $((2 * NATIVE_SHARDS)) (2 Go versions)"; exit 1; }
           re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
           echo "RACE='$RACE', shard $SHARD of $NATIVE_SHARDS: $(printf '%s\n' "$re" | tr '|' '\n' | wc -l | tr -d ' ') tests"
-          go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+          if [ "$TEST_LANE" = linux-race ]; then
+            go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re"
+          else
+            go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+          fi
       # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -96,6 +101,7 @@ jobs:
         shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
+      TEST_PROCESSES: 2
       MACOS_SHARDS: 5
       MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
@@ -133,7 +139,7 @@ jobs:
             # Reduced shard 1 adds the journey only if it is outside the race set.
             if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
             [ -n "$re" ] || continue
-            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re" || status=1
           done
           exit "$status"
       - name: go test (all other macOS packages)
@@ -290,7 +296,7 @@ func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
 func TestB1318GuardRequiresTestTimes(t *testing.T) {
 	const check = "test-times must check all three complete lanes and reduced macOS off main/tags"
 	b1320Refusals(t, []struct{ old, new, want, job string }{
-		{"go run ./cmd/cf-testtimes record", "echo lost-record", "go-native must record test times", "go-native"},
+		{"go run ./cmd/cf-testtimes record", "echo lost-record", "go-native must record its complete selection and test times without optional steps", "go-native"},
 		{"path: native/test-times-*.json", "path: native/test-times-race.json", "go-native-macos: must upload race and plain records after failure, missing files an error, overwrite true", "go-native-macos"},
 		{"name: test-times-macos-shard-${{ matrix.shard }}", "name: lost-upload", "go-native-macos: must upload both test times records once", "go-native-macos"},
 		{"  test-times:", "  renamed-times:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
@@ -310,4 +316,105 @@ func TestB1319GuardRequiresMacLane(t *testing.T) {
 		{"          JOBS: ${{ strategy.job-total }}\n", "          JOBS: ${{ strategy.job-total }}\n          TEST_LANE: macos\n", "go-native test step overrides TEST_LANE", "go-native"},
 		{"      - name: go test (macOS shard ${{ matrix.shard }})\n        env:\n", "      - name: go test (macOS shard ${{ matrix.shard }})\n        env:\n          TEST_LANE: linux-race\n", "go-native-macos test step overrides TEST_LANE", "go-native-macos"},
 	})
+}
+
+func TestB1321GuardRefusesWrongProcesses(t *testing.T) {
+	workflow := b1320Repo(t)
+	// Exercise the intended job-scoped configuration even against the old checker.
+	var configured map[string]any
+	if err := yaml.Unmarshal([]byte(workflow), &configured); err != nil {
+		t.Fatal(err)
+	}
+	delete(configured, "env")
+	jobs := configured["jobs"].(map[string]any)
+	for name, value := range map[string]int{"go-native": 3, "go-native-macos": 2} {
+		jobs[name].(map[string]any)["env"].(map[string]any)["TEST_PROCESSES"] = value
+	}
+	baseline, err := yaml.Marshal(configured)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out := runCheck(t, string(baseline)); code != 0 {
+		t.Fatalf("job counts refused: %d %s", code, out)
+	}
+	for _, tc := range []struct{ name, job, kind, value, want string }{
+		{"global", "", "global", "3", "workflow must not define TEST_PROCESSES"},
+		{"global empty", "", "global", "", "workflow must not define TEST_PROCESSES"},
+		{"linux missing", "go-native", "missing", "", "go-native TEST_PROCESSES must be 3"},
+		{"linux wrong", "go-native", "value", "2", "go-native TEST_PROCESSES must be 3"},
+		{"mac missing", "go-native-macos", "missing", "", "go-native-macos TEST_PROCESSES must be 2"},
+		{"mac wrong", "go-native-macos", "value", "3", "go-native-macos TEST_PROCESSES must be 2"},
+		{"linux step", "go-native", "step", "3", "go-native step overrides TEST_PROCESSES"},
+		{"mac step", "go-native-macos", "step", "2", "go-native-macos step overrides TEST_PROCESSES"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var w map[string]any
+			if err := yaml.Unmarshal(baseline, &w); err != nil {
+				t.Fatal(err)
+			}
+			if tc.kind == "global" {
+				w["env"] = map[string]any{"TEST_PROCESSES": tc.value}
+			} else {
+				j := w["jobs"].(map[string]any)[tc.job].(map[string]any)
+				env := j["env"].(map[string]any)
+				switch tc.kind {
+				case "missing":
+					delete(env, "TEST_PROCESSES")
+				case "value":
+					env["TEST_PROCESSES"] = tc.value
+				case "step":
+					st := j["steps"].([]any)[0].(map[string]any)
+					st["env"] = map[string]any{"TEST_PROCESSES": tc.value}
+				}
+			}
+			b, err := yaml.Marshal(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code, out := runCheck(t, string(b)); code != 1 || out != "ci-check: "+tc.want+"\n" {
+				t.Fatalf("%s: code=%d out=%q want %q", tc.name, code, out, "ci-check: "+tc.want+"\n")
+			}
+		})
+	}
+	const command = `go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re"`
+	for _, job := range []string{"go-native", "go-native-macos"} {
+		want := job + " must record its complete selection and test times without optional steps"
+		if job == "go-native-macos" {
+			want = "go-native-macos: test parts must check job count, run both race halves with -race, full plain parts, reduced shard 1 journey and record every part after failure"
+		}
+		for _, tc := range []struct{ old, new string }{
+			{`--shards "$TEST_PROCESSES"`, `--shards 1`},
+			{"--timeout 30m", "--timeout 1m"},
+			{"--count=1", "--count=2"},
+			{command, `go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`},
+			{"go run ./cmd/cf-testtimes record", "echo lost-record"},
+		} {
+			// Decode the fixture and change exactly one job, leaving the other intact.
+			var w map[string]any
+			if err := yaml.Unmarshal([]byte(workflow), &w); err != nil {
+				t.Fatal(err)
+			}
+			jobs := w["jobs"].(map[string]any)
+			j := jobs[job].(map[string]any)
+			changes := 0
+			for _, raw := range j["steps"].([]any) {
+				st := raw.(map[string]any)
+				run, _ := st["run"].(string)
+				if strings.Contains(run, tc.old) {
+					st["run"] = strings.Replace(run, tc.old, tc.new, 1)
+					changes++
+				}
+			}
+			if changes != 1 {
+				t.Fatalf("%s changed %d steps for %q", job, changes, tc.old)
+			}
+			b, err := yaml.Marshal(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if code, out := runCheck(t, string(b)); code != 1 || !strings.Contains(out, want) {
+				t.Fatalf("%s guard (%q): %d want %q: %s", job, tc.old, code, want, out)
+			}
+		}
+	}
 }

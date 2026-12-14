@@ -43,6 +43,22 @@ cleanup (see above). One-off children written inline in a test (a single
 
 ## Run cmd/code-forge-native in shards
 
+Linux race jobs use 3 processes and each macOS race or plain part uses 2.
+`cf-gotest --shards P --run REGEX --json --count=1 --timeout 30m` builds one
+test binary and splits selected names longest first by lane times, without the
+macOS job split's race restriction or fixed loads. Every selected test must start
+and finish once. A failed or crashed process makes the run red after its peers
+finish; the log names its exit and unfinished tests. Whole JSON event lines
+stream into `cf-testtimes record`. Go 1.22 Linux jobs keep `go test`.
+Kept per lane because all five trial rounds on the same runner were green and cut test time by more than a third.
+Local macOS shards default to 2 processes; `TEST_PROCESSES=1` lowers the count.
+CI pins the count in each job and refuses workflow or step overrides.
+
+The selected CI mode keeps the caller’s HOME and supplies GOROOT and PATH as
+`go test` does. Existing unselected `--shards` calls still use a clean HOME.
+`--shards` sets the process count in selected mode; `--p` only limits the build.
+An empty selection fails. SIGINT or SIGTERM stops every test process.
+
 The `cmd/code-forge-native` tests take over 30 minutes in one local process.
 CI splits them with `scripts/ci-shards.sh` using committed lane times in
 `scripts/ci-shard-times.tsv` and six Linux shards or five macOS shards. Tests go longest first
@@ -132,7 +148,7 @@ command for each shard with its own output directory):
 ```sh
 mkdir -p test-time-records/shard-1
 re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex 0 6)
-go run ./cmd/cf-testtimes record --lane local --shard 1 --of 6 --list test-list.txt --out test-time-records/shard-1/times.json -- go test -json -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+go run ./cmd/cf-testtimes record --lane local --shard 1 --of 6 --list test-list.txt --out test-time-records/shard-1/times.json -- go run ./cmd/cf-gotest --shards 3 --json --count=1 --timeout 30m --run "$re"
 # After recording all six shards:
 go run ./cmd/cf-testtimes check --lane local=6 --out test-times.tsv test-time-records
 ```

@@ -121,6 +121,8 @@ jobs:
           done
           bin-ci/linux-amd64/code-forge-native version
 
+  # B1321: Linux race uses 3 processes; macOS uses 2.
+  # Kept per lane because all five trial rounds on the same runner were green and cut test time by more than a third.
   # cmd/code-forge-native in shards. RACE (-race on stable) is a go test flag, read by the step and by
   # ci-shards.sh, so the -list build and the test run share one compile. Never -race in GOFLAGS: tests
   # that run `go build` with CGO_ENABLED=0 inherit it, and -race needs cgo. GOFLAGS=-trimpath (B952) is
@@ -135,6 +137,7 @@ jobs:
         shard: &native-shards [1, 2, 3, 4, 5, 6]
     env:
       NATIVE_SHARDS: 6
+      TEST_PROCESSES: 3
       TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}
       RACE: ${{ matrix.go == 'stable' && '-race' || '' }}
     defaults:
@@ -157,7 +160,11 @@ jobs:
           [ "$JOBS" -eq $((2 * NATIVE_SHARDS)) ] || { echo "the go-native matrix has $JOBS jobs, NATIVE_SHARDS=$NATIVE_SHARDS needs $((2 * NATIVE_SHARDS)) (2 Go versions)"; exit 1; }
           re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
           echo "RACE='$RACE', shard $SHARD of $NATIVE_SHARDS: $(printf '%s\n' "$re" | tr '|' '\n' | wc -l | tr -d ' ') tests"
-          go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+          if [ "$TEST_LANE" = linux-race ]; then
+            go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re"
+          else
+            go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+          fi
       # Preserve failure records too; overwrite permits rerunning failed jobs on the same run.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -209,6 +216,7 @@ jobs:
         shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
+      TEST_PROCESSES: 2
       MACOS_SHARDS: 5
       MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
@@ -246,7 +254,7 @@ jobs:
             # Reduced shard 1 adds the journey only if it is outside the race set.
             if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
             [ -n "$re" ] || continue
-            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+            go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re" || status=1
           done
           exit "$status"
       - name: go test (all other macOS packages)

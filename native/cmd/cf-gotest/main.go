@@ -27,6 +27,11 @@
 // ./cmd/code-forge-native (the slow package); a selection must be one package.
 //
 //	cf-gotest --shards N [--p N] [file ...]
+//
+// B1321: --shards P --run REGEX [--json] [-race] [--timeout D] runs a CI
+// selection in P processes, with the caller environment and live test2json events.
+// CI uses 3 processes on Linux race and 2 on macOS.
+// Kept per lane because all five trial rounds on the same runner were green and cut test time by more than a third.
 package main
 
 import (
@@ -70,15 +75,29 @@ const shardDefaultPkg = "./cmd/code-forge-native"
 const usage = "usage: cf-gotest [--shards N] [--p N] [file ...]"
 
 type options struct {
-	p      int
-	vet    bool
-	shards int // 0: one plain go test run
+	p        int
+	vet      bool
+	shards   int // 0: one plain go test run
+	run      string
+	selected bool
+	json     bool
+	race     bool
+	timeout  time.Duration
 }
 
 // parseFlags reads the leading flags; the rest are the selected files.
 func parseFlags(args []string) (options, []string, error) {
-	o := options{p: defaultP}
-	for len(args) > 0 && strings.HasPrefix(args[0], "--") {
+	o := options{p: defaultP, timeout: 30 * time.Minute}
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+		if args[0] == "--json" || args[0] == "-race" {
+			if args[0] == "--json" {
+				o.json = true
+			} else {
+				o.race = true
+			}
+			args = args[1:]
+			continue
+		}
 		if args[0] == "--vet" {
 			o.vet = true
 			args = args[1:]
@@ -94,6 +113,24 @@ func parseFlags(args []string) (options, []string, error) {
 				return o, nil, fmt.Errorf("--%s needs a value", name)
 			}
 			val, args = args[0], args[1:]
+		}
+		switch name {
+		case "run":
+			o.run = val
+			o.selected = true
+			continue
+		case "count":
+			if val != "1" {
+				return o, nil, fmt.Errorf("--count must be 1")
+			}
+			continue
+		case "timeout":
+			d, err := time.ParseDuration(val)
+			if err != nil || d <= 0 {
+				return o, nil, fmt.Errorf("--timeout needs a positive duration")
+			}
+			o.timeout = d
+			continue
 		}
 		n, err := strconv.Atoi(val)
 		if err != nil || n < 1 {
@@ -123,8 +160,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	// A by-name block gate is already a small selection; do not shard it
 	// using a fresh unfiltered test list.
-	if os.Getenv("CODE_FORGE_TEST_RUN") != "" {
+	if os.Getenv("CODE_FORGE_TEST_RUN") != "" && !o.selected {
 		o.shards = 0
+	}
+	if (o.selected || o.json || o.race) && (o.shards == 0 || !o.selected || o.vet) {
+		fmt.Fprintln(stderr, "cf-gotest: CI flags require --shards and --run")
+		return 2
 	}
 	pkgs, all := packages(args)
 	if o.vet {
@@ -137,6 +178,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	defer release()
 	if o.shards > 0 {
+		if o.selected {
+			return runProcesses(o, pkgs, all, stdout, stderr)
+		}
 		return runShards(o, pkgs, all, stdout, stderr)
 	}
 	if !all && len(pkgs) == 0 {

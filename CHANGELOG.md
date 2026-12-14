@@ -11,6 +11,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Run native CI parts in 3 processes on Linux race and 2 on macOS, with live timing events and exact test coverage checks; print an expired approval restore only once across command calls (B1321).
+
 - Run macOS CI in five balanced jobs, split race tests between two jobs, and prove race and plain coverage in CI and local records (B1320).
 - Balance native CI shards by measured lane times, keep the macOS race set pinned, and refresh planning times from validated full CI records (B1319).
 - Reuse host Go build caches in opted-in test fixtures and private binary builds, and shorten unregistered doctor Git waits while preserving test coverage and binary isolation (B1322).

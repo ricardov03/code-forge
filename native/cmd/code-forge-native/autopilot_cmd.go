@@ -143,6 +143,7 @@ func autopilotHandover(args []string, reason handoverReason) int {
 }
 
 func runAutopilot(args []string) int {
+	autopilotRestored, autopilotLate = nil, 0 // each invocation starts with no restore state
 	help := func(s string) bool { return s == "--help" || s == "-h" }
 	// The Node router answers help before breadcrumbs and handlers.
 	if len(args) > 0 && help(args[0]) {
@@ -170,20 +171,16 @@ func runAutopilot(args []string) int {
 		if sub == "approve" && slices.ContainsFunc(args[1:], func(a string) bool { return a == "--yes" || strings.HasPrefix(a, "--yes=") }) {
 			plan = func(o *runOut) int { o.err(autopilotApproveNoYes + "\n"); return 2 }
 		} else if apdgSub(sub) {
-			autopilotRestored, autopilotLate = nil, 0
 			plan = func(o *runOut) int { return apdgRun(o, home, sub, args[1:]) }
 		} else if apfSub(sub) {
-			autopilotRestored, autopilotLate = nil, 0
 			plan = func(o *runOut) int { return apfRun(o, home, args[1:]) }
 		} else if stepSub(sub) {
-			autopilotRestored, autopilotLate = nil, 0
 			plan = func(o *runOut) int { return stepRun(o, home, args[1:]) }
 		} else {
 			var flags autopilotFlags
 			flags, parseErr = autopilotParse(sub, args[1:])
 			if parseErr == nil {
 				var reason handoverReason
-				autopilotRestored, autopilotLate = nil, 0
 				plan, reason = autopilotPlan(home, sub, flags)
 				if plan == nil {
 					autopilotRestoredFirst(home, true)

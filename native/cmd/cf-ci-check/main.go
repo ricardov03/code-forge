@@ -1,5 +1,6 @@
 // cf-ci-check validates the required Darwin test matrix without running CI.
 //
+// B1321: Linux race uses 3 processes; macOS uses 2; Go 1.22 is unchanged.
 // B1320: main/tags use five macOS jobs; reduced runs use two race halves.
 package main
 
@@ -55,13 +56,17 @@ func main() {
 				Tags     []string `yaml:"tags"`
 			} `yaml:"push"`
 		} `yaml:"on"`
-		Jobs map[string]job `yaml:"jobs"`
+		Env  map[string]string `yaml:"env"`
+		Jobs map[string]job    `yaml:"jobs"`
 	}
 	if err = yaml.Unmarshal(data, &workflow); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	fail := func(message string) { fmt.Fprintln(os.Stderr, "ci-check: "+message); os.Exit(1) }
+	if _, defined := workflow.Env["TEST_PROCESSES"]; defined {
+		fail("workflow must not define TEST_PROCESSES")
+	}
 	expr := func(s string) string { return "${{ " + s + " }}" }
 	push := workflow.On.Push
 	if !contains(push.Branches, "main") || !contains(push.Branches, "ci-*") || len(push.Tags) == 0 {
@@ -76,7 +81,17 @@ func main() {
 		fail("go-native-macos TEST_LANE must be macos")
 	}
 	for _, name := range []string{"go-native", "go-native-macos"} {
+		want := "3"
+		if name == "go-native-macos" {
+			want = "2"
+		}
+		if workflow.Jobs[name].Env["TEST_PROCESSES"] != want {
+			fail(name + " TEST_PROCESSES must be " + want)
+		}
 		for _, s := range workflow.Jobs[name].Steps {
+			if _, ok := s.Env["TEST_PROCESSES"]; ok {
+				fail(name + " step overrides TEST_PROCESSES")
+			}
 			if strings.Contains(s.Run, "ci-shards.sh regex") || strings.Contains(s.Run, "go test") || strings.Contains(s.Run, "cf-testtimes record") {
 				if _, exists := s.Env["TEST_LANE"]; exists {
 					fail(name + " test step overrides TEST_LANE")
@@ -156,7 +171,7 @@ func main() {
 		job          job
 		lane, record string
 	}{
-		{"go-native", ubuntu, "${{ env.TEST_LANE }}", `go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`},
+		{"go-native", ubuntu, "${{ env.TEST_LANE }}", linuxRecord},
 	} {
 		if item.job.If != "" || item.job.Continue {
 			fail(item.name + " test times cannot be optional")
@@ -164,7 +179,7 @@ func main() {
 		recorded, uploaded := false, false
 		for _, st := range item.job.Steps {
 			if strings.Contains(st.Run, "cf-testtimes record") {
-				if st.If != nil || st.Continue || !strings.Contains(st.Run, item.record) || !strings.Contains(st.Run, `CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS"`) {
+				if st.If != nil || st.Continue || !strings.HasSuffix(strings.TrimSpace(st.Run), item.record) || !strings.Contains(st.Run, `CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS"`) {
 					fail(item.name + " must record its complete selection and test times without optional steps")
 				}
 				recorded = true
@@ -272,10 +287,16 @@ for part in race plain; do
   # Reduced shard 1 adds the journey only if it is outside the race set.
   if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ] && ! grep -qx TestB1071Journey race-list.txt; then re="${re:+$re|}^TestB1071Journey$"; fi
   [ -n "$re" ] || continue
-  go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native || status=1
+  go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$MACOS_SHARDS" $reduced --list test-list.txt --race-list race-list.txt --out "test-times-$part.json" -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re" || status=1
 done
 exit "$status"`
 const macOther = `unset TEST_LANE RACE MACOS_FULL MACOS_SHARDS CI_LOCAL_RECORDS
 pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$')
 [ -n "$pkgs" ] || { echo "no packages"; exit 1; }
 go test -count=1 -timeout 30m $pkgs`
+
+const linuxRecord = `if [ "$TEST_LANE" = linux-race ]; then
+  go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go run ./cmd/cf-gotest --shards "$TEST_PROCESSES" --json $RACE --count=1 --timeout 30m --run "$re"
+else
+  go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+fi`

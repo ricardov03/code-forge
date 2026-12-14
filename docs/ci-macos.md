@@ -43,8 +43,8 @@ the fixed build and other-package estimates, shown beside the planned seconds. T
 establish Darwin success;
 CI must pass on actual macOS runners. The owner manages branch protection.
 
-Every native part records the existing `go test -json` run with `cf-testtimes
-record`. Records include the command's race mode and the full macOS race set.
+Every native part records the merged `cf-gotest --json` events with
+`cf-testtimes record`. Records include the command's race mode and the full macOS race set.
 Each shard uploads `test-times-macos-shard-<n>` after failure too, containing
 `test-times-race.json` and/or `test-times-plain.json`. Passing test output stays
 out of logs; failed, incomplete, build and package output remain visible.
@@ -74,3 +74,7 @@ See [testing](testing.md) for directory input and timing-file rules.
 The other-package command clears the native shard lane settings before listing
 or testing packages (`TEST_LANE`, `RACE`, `MACOS_FULL`, `MACOS_SHARDS` and
 `CI_LOCAL_RECORDS`). This also applies to `scripts/ci-local.sh other` alone.
+
+Native parts use 2 processes on macOS and 3 on Linux race; local macOS shards
+also default to 2 (`TEST_PROCESSES=1` lowers it), with or without records.
+See [testing](testing.md#run-cmdcode-forge-native-in-shards) for the trial and command.

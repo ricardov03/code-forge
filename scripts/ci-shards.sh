@@ -11,6 +11,9 @@
 #                     CI_SHARDS_LIST_OUT and CI_SHARDS_RACE_OUT save sorted full sets
 #   check N [M]       one compile; Linux N / macOS M shards, prove both macOS parts
 #   pick I N < names  same split for cf-gotest --shards, without calling Go
+#   processes I N < names  lane times, no macOS race restriction or fixed job loads
+# B1321: Linux race uses 3 processes; macOS uses 2.
+# Kept per lane because all five trial rounds on the same runner were green and cut test time by more than a third.
 set -eu
 LC_ALL=C
 export LC_ALL
@@ -66,15 +69,15 @@ plan() { # stdin names; $1 shard count; output index, name, hundredths
 	case $lane in linux-race) col=2;; linux-go1.22) col=3;; macos) col=4;; esac
 	awk -F '\t' -v c="$col" '$c!="-" {print $c}' "$work/times" | sort -n > "$work/weights"
 	median=$(awk '{v[NR]=$1} END {print (NR ? v[int((NR+1)/2)] : 1)}' "$work/weights")
-	awk -F '\t' -v c="$col" -v m="$median" -v lane="$lane" -v n="$1" '
+	awk -F '\t' -v c="$col" -v m="$median" -v lane="$lane" -v processes="${process_split:-0}" -v n="$1" '
 	 FILENAME==ARGV[1] {known[$1]=1;w[$1]=$c;race[$1]=($5=="yes");next}
-	 {r=0;if(lane=="macos") {if(known[$1]) r=race[$1];else r=(unknown++%6==0)}
+	 {r=0;if(lane=="macos" && !processes) {if(known[$1]) r=race[$1];else r=(unknown++%6==0)}
 	 printf "%d\t%s\t%d\n",(known[$1] && w[$1]!="-" ? w[$1] : m),$1,r}
 	' "$work/times" "$work/names" | sort -k3,3nr -k1,1nr -k2,2 > "$work/weighted"
-	awk -F '\t' -v n="$1" -v lane="$lane" -v build="$macos_extra_build" -v other="$macos_other_packages" '
+	awk -F '\t' -v n="$1" -v lane="$lane" -v processes="${process_split:-0}" -v build="$macos_extra_build" -v other="$macos_other_packages" '
 	 {
 	 target=0
-	 if (lane=="macos" && n>=2) {
+	 if (lane=="macos" && n>=2 && !processes) {
 	   if ($3) { if(load[1]<load[0]) target=1 }
 	   else {
 	     if (!started++) {load[0]+=build;load[1]+=build;load[n-1]+=other}
@@ -89,6 +92,7 @@ cmd=${1:-}
 [ $# -gt 0 ] && shift
 [ "$cmd" = list ] || scratch
 case $cmd in
+processes) shard_args "$@"; macos_extra_build=0; macos_other_packages=0; process_split=1; pick "$1" "$2" ;;
 list) list ;;
 names)
 	shard_args "$@"
@@ -180,5 +184,5 @@ check)
 		echo "ci-shards: $lane $n shards, $total tests, union == full list, no test in two shards"
 	done
 	;;
-*) die "usage: list | names I N | regex I N [race|plain] | check N [M] | pick I N" ;;
+*) die "usage: list | names I N | regex I N [race|plain] | check N [M] | pick I N | processes I N" ;;
 esac
