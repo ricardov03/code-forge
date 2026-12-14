@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- Record native CI test times without another test run, retain failure logs, and check every lane for lost, doubled or failed tests with downloadable timing tables (B1318).
+
 ## [1.5.0] — 2026-12-13
 
 ### Added

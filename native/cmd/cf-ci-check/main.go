@@ -19,6 +19,8 @@ import (
 const fullRuns = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))"
 
 type step struct {
+	Uses     string            `yaml:"uses"`
+	With     map[string]string `yaml:"with"`
 	Run      string            `yaml:"run"`
 	If       any               `yaml:"if"`
 	Continue bool              `yaml:"continue-on-error"`
@@ -32,6 +34,7 @@ type job struct {
 	Strategy struct {
 		Matrix map[string]any `yaml:"matrix"`
 	} `yaml:"strategy"`
+	Needs []string          `yaml:"needs"`
 	Env   map[string]string `yaml:"env"`
 	Steps []step            `yaml:"steps"`
 }
@@ -113,8 +116,96 @@ func main() {
 	if !strings.Contains(script, `if [ "$MACOS_FULL" = true ]; then want=$NATIVE_SHARDS; else want=1; fi`) || !strings.Contains(script, `[ "$JOBS" -eq "$want" ]`) {
 		fail("macOS must check its job count against MACOS_FULL")
 	}
-	if !strings.Contains(script, `sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS"`) || !strings.Contains(script, `go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`) || strings.Contains(script, "-skip") || strings.Contains(script, "grep -v") {
+	if !strings.Contains(script, `CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS"`) || !strings.Contains(script, `go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`) || strings.Contains(script, "-skip") || strings.Contains(script, "grep -v") {
 		fail("macOS must run the shared splitter's complete selection")
+	}
+	if !strings.Contains(script, `if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ]; then re="$re|^TestB1071Journey$"; fi`) {
+		fail("macOS must include TestB1071Journey in reduced shard 1 only")
+	}
+	for _, item := range []struct {
+		name         string
+		job          job
+		lane, record string
+	}{
+		{"go-native", ubuntu, "${{ env.TEST_LANE }}", `go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`},
+		{"go-native-macos", mac, "macos", `go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`},
+	} {
+		if item.job.If != "" || item.job.Continue {
+			fail(item.name + " test times cannot be optional")
+		}
+		recorded, uploaded := false, false
+		for _, st := range item.job.Steps {
+			if strings.Contains(st.Run, "cf-testtimes record") {
+				if st.If != nil || st.Continue || !strings.Contains(st.Run, item.record) || !strings.Contains(st.Run, `CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS"`) {
+					fail(item.name + " must record its complete selection and test times without optional steps")
+				}
+				if item.name == "go-native-macos" && !strings.Contains(st.Run, `reduced=""; if [ "$MACOS_FULL" != true ]; then reduced=--reduced; fi`) {
+					fail("macOS test times must mark reduced records")
+				}
+				recorded = true
+			}
+			if st.Uses == "actions/upload-artifact@v4" && st.With["name"] == "test-times-"+item.lane+"-shard-${{ matrix.shard }}" {
+				if st.If != expr("!cancelled()") || st.Continue || st.With["path"] != "native/test-times.json" || st.With["if-no-files-found"] != "error" || st.With["overwrite"] != "true" {
+					fail(item.name + " must upload test times even after failure, with missing files an error and overwrite enabled")
+				}
+				uploaded = true
+			}
+		}
+		if !recorded {
+			fail(item.name + " must record test times")
+		}
+		if !uploaded {
+			fail(item.name + " must upload test times")
+		}
+	}
+	if ubuntu.Env["TEST_LANE"] != expr("matrix.go == 'stable' && 'linux-race' || 'linux-go1.22'") {
+		fail("Ubuntu test times need distinct linux-race and linux-go1.22 lanes")
+	}
+	times, tok := workflow.Jobs["test-times"]
+	if !tok || times.RunsOn != "ubuntu-latest" || times.If != expr("!cancelled()") || times.Continue {
+		fail("test-times job must run after failed shards and cannot be missing or optional")
+	}
+	if len(times.Needs) != 2 || !contains(times.Needs, "go-native") || !contains(times.Needs, "go-native-macos") {
+		fail("test-times must need both native jobs")
+	}
+	if times.Env["MACOS_FULL"] != expr(fullRuns) {
+		fail("test-times needs the same MACOS_FULL expression")
+	}
+	checked, downloaded, setup, merged, summary := false, false, false, false, false
+	for _, st := range times.Steps {
+		if st.Continue || (st.If != nil && st.If != expr("!cancelled()")) {
+			fail("test-times steps cannot be optional")
+		}
+		if st.Uses == "actions/setup-go@v5" {
+			setup = st.With["go-version"] == "stable" && st.With["cache"] == "false"
+		}
+		if st.Uses == "actions/download-artifact@v4" {
+			downloaded = st.If == nil && st.With["pattern"] == "test-times-*-shard-*" && st.With["path"] == "native/test-time-records"
+		}
+		if strings.Contains(st.Run, "cf-testtimes check") {
+			if st.If != nil || !strings.Contains(st.Run, `if [ "$MACOS_FULL" = true ]; then macos=6; reduced=""; else macos=1; reduced="--reduced macos"; fi`) || !strings.Contains(st.Run, `go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records`) {
+				fail("test-times must check all three complete lanes and reduced macOS off main/tags")
+			}
+			checked = true
+		}
+		if st.Uses == "actions/upload-artifact@v4" && st.With["name"] == "test-times" {
+			merged = st.If == expr("!cancelled()") && st.With["path"] == "native/test-times.tsv" && st.With["if-no-files-found"] == "error" && st.With["overwrite"] == "true"
+		}
+		if strings.Contains(st.Run, "GITHUB_STEP_SUMMARY") && strings.Contains(st.Run, "++n[$2] <= 10") {
+			summary = true
+		}
+	}
+	if !checked {
+		fail("test-times must check all three lanes")
+	}
+	if !downloaded {
+		fail("test-times must download shard artifacts without matching its merged artifact")
+	}
+	if !setup {
+		fail("test-times needs stable Go with cache false")
+	}
+	if !merged || !summary {
+		fail("test-times must upload its merged TSV and summarize ten slowest per lane")
 	}
 	other, ok := workflow.Jobs["go-other-macos"]
 	if !ok || other.RunsOn != "macos-latest" || (other.If != fullRuns && other.If != expr(fullRuns)) || other.Continue {

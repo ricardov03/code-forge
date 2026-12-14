@@ -41,7 +41,7 @@ const b1098Full = "github.event_name == 'push' && (github.ref == 'refs/heads/mai
 
 // b1098Workflow is the B1098 layout: one macOS job (build + shard 1, race) on every run; the
 // six-shard matrix and the other-packages job on pushes to main and tags.
-var b1098Workflow = `on:
+var b1318LegacyWorkflow = `on:
   push:
     branches: [main, 'ci-*']
     tags: ['v*']
@@ -137,4 +137,90 @@ func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1318GuardRequiresTestTimes(t *testing.T) {
+	// The pre-B1318 fixture has no timing evidence. Keep this assertion red on the base.
+	legacy := b1318LegacyWorkflow
+	if code, out := runCheck(t, legacy); code == 0 {
+		t.Fatalf("guard accepted native jobs without test times: exit=%d %s", code, out)
+	}
+	for _, tc := range []struct{ old, new, want string }{
+		{"go run ./cmd/cf-testtimes record", "echo removed-record", "record"},
+		{b1318Upload("${{ env.TEST_LANE }}"), "", "upload"},
+		{b1318Upload("macos"), "", "upload"},
+		{"  test-times:", "  renamed-times:", "test-times job"},
+		{"needs: [go-native, go-native-macos]", "needs: [go-native]", "need both"},
+		{"    if: ${{ !cancelled() }}\n    env:", "    if: success()\n    env:", "after failed shards"},
+		{"  test-times:\n    runs-on: ubuntu-latest", "  test-times:\n    continue-on-error: true\n    runs-on: ubuntu-latest", "optional"},
+		{"--lane linux-go1.22=6", "", "all three"},
+		{"--lane \"macos=$macos\"", "--lane macos=1", "all three"},
+		{"[ \"$MACOS_FULL\" != true ]; then re=", "[ true ]; then re=", "reduced shard 1"},
+		{"          overwrite: true", "          overwrite: false", "overwrite"},
+		{"pattern: test-times-*-shard-*", "pattern: test-times*", "download"},
+		{"      - run: |\n          if [ \"$MACOS_FULL\" = true ]; then macos", "      - if: success()\n        run: |\n          if [ \"$MACOS_FULL\" = true ]; then macos", "optional"},
+	} {
+		if !strings.Contains(b1098Workflow, tc.old) {
+			t.Fatalf("fixture missing %q", tc.old)
+		}
+		code, out := runCheck(t, strings.Replace(b1098Workflow, tc.old, tc.new, 1))
+		if code == 0 || !strings.Contains(out, tc.want) {
+			t.Fatalf("mutation %q: exit=%d want %s: %s", tc.old, code, tc.want, out)
+		}
+	}
+}
+
+var b1098Workflow = func() string {
+	s := b1318LegacyWorkflow
+	s = strings.Replace(s, "      NATIVE_SHARDS: 6", "      NATIVE_SHARDS: 6\n      TEST_LANE: ${{ matrix.go == 'stable' && 'linux-race' || 'linux-go1.22' }}", 1)
+	linux := `    steps:
+      - name: test
+        run: |
+          re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex $((SHARD - 1)) "$NATIVE_SHARDS")
+          go run ./cmd/cf-testtimes record --lane "$TEST_LANE" --shard "$SHARD" --of "$NATIVE_SHARDS" --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+` + b1318Upload("${{ env.TEST_LANE }}")
+	s = strings.Replace(s, "  go-native-macos:", linux+"  go-native-macos:", 1)
+	s = strings.Replace(s, `re=$(sh ../scripts/ci-shards.sh regex`, `re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex`, 1)
+	s = strings.Replace(s, `          go test $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native`, `          if [ "$SHARD" -eq 1 ] && [ "$MACOS_FULL" != true ]; then re="$re|^TestB1071Journey$"; fi
+          reduced=""; if [ "$MACOS_FULL" != true ]; then reduced=--reduced; fi
+          go run ./cmd/cf-testtimes record --lane macos --shard "$SHARD" --of "$NATIVE_SHARDS" $reduced --list test-list.txt --out test-times.json -- go test -json $RACE -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+`+b1318Upload("macos"), 1)
+	return s + `  test-times:
+    runs-on: ubuntu-latest
+    needs: [go-native, go-native-macos]
+    if: ${{ !cancelled() }}
+    env:
+      MACOS_FULL: ${{ ` + b1098Full + ` }}
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-times-*-shard-*
+          path: native/test-time-records
+      - run: |
+          if [ "$MACOS_FULL" = true ]; then macos=6; reduced=""; else macos=1; reduced="--reduced macos"; fi
+          go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records
+      - run: awk '++n[$2] <= 10' test-times.tsv >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times
+          path: native/test-times.tsv
+          if-no-files-found: error
+          overwrite: true
+`
+}()
+
+func b1318Upload(lane string) string {
+	return `      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-times-` + lane + `-shard-${{ matrix.shard }}
+          path: native/test-times.json
+          if-no-files-found: error
+          overwrite: true
+`
 }

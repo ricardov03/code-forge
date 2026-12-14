@@ -66,7 +66,9 @@ pick)
 	;;
 regex)
 	shard_args "$@"
-	names=$(list | pick "$1" "$2")
+	full=$(list)
+	if [ -n "${CI_SHARDS_LIST_OUT:-}" ]; then printf '%s\n' "$full" > "$CI_SHARDS_LIST_OUT"; fi
+	names=$(printf '%s\n' "$full" | pick "$1" "$2")
 	[ -n "$names" ] || die "shard $1 of $2 has no tests"
 	printf '%s\n' "$names" | to_regex
 	;;

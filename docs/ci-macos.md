@@ -30,3 +30,23 @@ packages are confirmed on the `main` push and on release tags. A local
 workflow check does not establish Darwin test success. Repository
 branch-protection settings are managed by the owner, outside this
 workflow.
+
+Native shards record per-test seconds from the existing `go test -json` run
+with `cf-testtimes record` (B1318). Passing test output stays out of the log;
+failure, unfinished test, build and package output remain visible. Each shard
+uploads `test-times-<lane>-shard-<n>` even after failure. The required
+`test-times` job checks all three lanes (`linux-race`, `linux-go1.22`, `macos`)
+for missing or doubled tests and failed or incomplete results. It uses the
+full list saved by the splitter without listing or running tests again.
+
+Full macOS runs execute `TestB1071Journey` once in its assigned shard.
+Reduced runs add it to shard 1, which keeps the journey covered with race
+checking. Only a reduced lane permits a repeated journey; other duplicates
+fail the timing check. The same `MACOS_FULL` expression selects the matrix
+and the timing check's six-shard or reduced one-shard coverage.
+
+Download the merged table with `gh run download <run> -n test-times`.
+`test-times.tsv` lists test, lane, seconds and result, slowest first; the
+workflow summary shows the ten slowest per lane. Missing shard artifacts
+fail the check, including when a native job failed. The workflow guard also
+requires recording, failure-time uploads and the complete timing check.

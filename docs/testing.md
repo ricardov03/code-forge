@@ -68,3 +68,24 @@ A test of this rule must not be flaky itself: make the fixture test fail on
 its first run only, by a counter file in a temp dir
 (`native/cmd/code-forge-native/b1211_flaky_own_test.go`), not by timing or
 load.
+
+## Per-test CI times (B1318)
+
+Use `gh run download <run> -n test-times` to get `test-times.tsv`, sorted by
+seconds with test, lane and result columns. CI records its existing test run;
+passing test logs are suppressed and failures still fail the job. To record
+and check a complete lane by hand, run from `native/` (repeat the record
+command for each shard with its own output directory):
+
+```sh
+mkdir -p test-time-records/shard-1
+re=$(CI_SHARDS_LIST_OUT=test-list.txt sh ../scripts/ci-shards.sh regex 0 6)
+go run ./cmd/cf-testtimes record --lane local --shard 1 --of 6 --list test-list.txt --out test-time-records/shard-1/times.json -- go test -json -count=1 -timeout 30m -run "$re" ./cmd/code-forge-native
+# After recording all six shards:
+go run ./cmd/cf-testtimes check --lane local=6 --out test-times.tsv test-time-records
+```
+
+For an intentionally reduced lane, pass `--reduced` to `record` and
+`--reduced local --lane local=1` to `check`. This checks every test in the
+recorded selection rather than the full list. The full lane checks every
+listed test exactly once; both modes reject failed or incomplete results.
