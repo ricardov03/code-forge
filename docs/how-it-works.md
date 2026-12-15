@@ -927,6 +927,24 @@ test is `NO BLOCK` (`ci: main red only on known reds (B9), landing allowed`). He
 A green run prints `ci: main push run <id> green (<sha8>)`; a base with no completed push run passes
 with a note.
 
+
+B1345: When GitHub's only red jobs are macOS jobs with zero steps and a
+`not acquired by Runner` annotation, plus `test-times` diagnostics solely for
+the macos lane and those missing shards, land and `ci watch` accept a signed
+local proof for the exact commit before spending any rerun. Linux jobs must
+be green; a macOS job that ran tests and failed still blocks. Create the proof
+on this Mac with `code-forge ci mac-proof --sha <full-sha> --cwd <worktree>`.
+The worktree must be clean with HEAD equal to that SHA. The command runs all
+five local shards, then `sh scripts/ci-local.sh check <records>`, and signs a
+record with the existing per-user hook signer under the main checkout's
+`.code-forge/ci-proofs/<sha>.json`. It records shard exits and seconds, check
+exit and summary, host and time; a failure produces no proof. Keep that
+ignored directory local. Missing, changed or wrong-SHA proofs retain the
+existing rerun/refusal behavior and eligible refusals name the proof command.
+Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
+<path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
+still requires GitHub CI green for HEAD and never accepts this local proof.
+
 `code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]` polls
 `gh run list --commit <sha> --json databaseId,status,conclusion,name` every 30 s, with `gh` from
 `PATH`. When every run is completed and each concluded `success`, `skipped` or `neutral`, it exits 0.

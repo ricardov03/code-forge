@@ -2937,7 +2937,8 @@ Usage:
   usage: code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]
 
 Available commands:
-  ci watch  Wait for the CI runs of a commit; name failed tests
+  ci mac-proof  Record signed local macOS CI proof for an exact commit
+  ci watch      Wait for the CI runs of a commit; name failed tests
 
 Options:
   -h, --help  Show this help
@@ -2959,6 +2960,51 @@ Takes `--json`; the examples above refuse, so no shape is recorded.
 
 - [`ci watch`](#ci-watch)
 - [`block land`](#block-land)
+
+### ci mac-proof
+
+Record signed local macOS CI proof for an exact commit
+
+```text
+usage: code-forge ci mac-proof --sha <sha> --cwd <dir>
+```
+
+#### When to use
+
+GitHub macOS jobs got no runner: run all five local shards and their coverage check in a clean worktree.
+
+#### Flags
+
+| Flag | Type | Default | Meaning |
+|---|---|---|---|
+| `--sha <sha>` | string | not set | Exact full HEAD commit to prove. |
+| `--cwd <dir>` | path | not set | Clean worktree containing scripts/ci-local.sh. |
+
+#### Examples
+
+```sh
+code-forge ci mac-proof
+```
+
+Exit 2. Output:
+
+```text
+usage: code-forge ci mac-proof --sha <sha> --cwd <dir>
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | A shard, coverage check, clean-tree/HEAD check, macOS host check or proof write failed. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`ci watch`](#ci-watch)
+- [`block land`](#block-land)
+- [`release check`](#release-check)
 
 ### ci watch
 

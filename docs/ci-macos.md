@@ -37,7 +37,8 @@ after multiple attempts" and names capacity limits for macOS arm64 runners.
 The cause is GitHub's hosted macOS capacity, not the job count of this
 repository. A job that got no runner may be started again with
 `gh run rerun <id> --failed`; a job that ran tests and failed must be fixed.
-How land and release treat missing macOS jobs is open as B1345.
+Land may accept a signed local macOS proof for such jobs; release check still
+requires green GitHub CI (B1345, below).
 
 The known race set stays pinned. Every sixth unknown test joins it, independent
 of shard count; its two halves also stay the same across counts of two or more.
@@ -72,6 +73,24 @@ runnerless jobs use `--failed` only if every other job is green. The watch exclu
 log lines only within their own run, preserving same-named failures in other runs.
 When a shard is missing, `test-times` still fails but reports one count of
 tests not run for that lane instead of one lost-test line per test.
+
+
+B1345: When GitHub's only red jobs are macOS jobs with zero steps and a
+`not acquired by Runner` annotation, plus `test-times` diagnostics solely for
+the macos lane and those missing shards, land and `ci watch` accept a signed
+local proof for the exact commit before spending any rerun. Linux jobs must
+be green; a macOS job that ran tests and failed still blocks. Create the proof
+on this Mac with `code-forge ci mac-proof --sha <full-sha> --cwd <worktree>`.
+The worktree must be clean with HEAD equal to that SHA. The command runs all
+five local shards, then `sh scripts/ci-local.sh check <records>`, and signs a
+record with the existing per-user hook signer under the main checkout's
+`.code-forge/ci-proofs/<sha>.json`. It records shard exits and seconds, check
+exit and summary, host and time; a failure produces no proof. Keep that
+ignored directory local. Missing, changed or wrong-SHA proofs retain the
+existing rerun/refusal behavior and eligible refusals name the proof command.
+Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
+<path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
+still requires GitHub CI green for HEAD and never accepts this local proof.
 
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.

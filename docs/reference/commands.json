@@ -4085,7 +4085,7 @@
         {
           "command": "code-forge ci --help",
           "exit": 0,
-          "output": "Description:\n  Watch the CI runs of one commit\n\nUsage:\n  usage: code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]\n\nAvailable commands:\n  ci watch  Wait for the CI runs of a commit; name failed tests\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Watch the CI runs of one commit\n\nUsage:\n  usage: code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]\n\nAvailable commands:\n  ci mac-proof  Record signed local macOS CI proof for an exact commit\n  ci watch      Wait for the CI runs of a commit; name failed tests\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -4110,6 +4110,58 @@
       "related": [
         "ci watch",
         "block land"
+      ]
+    },
+    {
+      "name": "ci mac-proof",
+      "purpose": "Record signed local macOS CI proof for an exact commit.",
+      "when": "GitHub macOS jobs got no runner: run all five local shards and their coverage check in a clean worktree.",
+      "owner_only": false,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge ci mac-proof --sha <sha> --cwd <dir>",
+      "flags": [
+        {
+          "name": "--sha",
+          "value": "<sha>",
+          "type": "string",
+          "default": "not set",
+          "meaning": "Exact full HEAD commit to prove."
+        },
+        {
+          "name": "--cwd",
+          "value": "<dir>",
+          "type": "path",
+          "default": "not set",
+          "meaning": "Clean worktree containing scripts/ci-local.sh."
+        }
+      ],
+      "examples": [
+        {
+          "command": "code-forge ci mac-proof",
+          "exit": 2,
+          "output": "usage: code-forge ci mac-proof --sha <sha> --cwd <dir>"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "A shard, coverage check, clean-tree/HEAD check, macOS host check or proof write failed."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "ci watch",
+        "block land",
+        "release check"
       ]
     },
     {

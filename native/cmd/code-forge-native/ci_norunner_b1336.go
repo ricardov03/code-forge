@@ -17,6 +17,7 @@ type ciNoRunnerJob struct {
 
 type ciNoRunnerCheck struct {
 	Jobs               []ciNoRunnerJob
+	AllJobs            []ciNoRunnerJob
 	Attempt            int
 	Retry              bool
 	Status, Conclusion string
@@ -47,6 +48,7 @@ func ciNoRunnerInspect(gh func(...string) (string, error), run ciRun) (ciNoRunne
 	if err := json.Unmarshal([]byte(out), &view); err != nil {
 		return check, err
 	}
+	check.AllJobs = view.Jobs
 	check.Attempt = view.Attempt
 	check.Status, check.Conclusion = view.Status, view.Conclusion
 	// run list may still describe the previous attempt. The view is fresher.

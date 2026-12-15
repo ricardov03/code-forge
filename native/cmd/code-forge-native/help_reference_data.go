@@ -448,6 +448,13 @@ var helpRefs = map[string]helpRef{
 		related:  []string{"ci watch", "block land"},
 		examples: []helpRefExample{helpRefEx("none", "ci --help")},
 	},
+	"ci mac-proof": {
+		when:     "GitHub macOS jobs got no runner: run all five local shards and their coverage check in a clean worktree.",
+		flags:    map[string]string{"--sha": "Exact full HEAD commit to prove.", "--cwd": "Clean worktree containing scripts/ci-local.sh."},
+		related:  []string{"ci watch", "block land", "release check"},
+		exits:    map[int]string{1: "A shard, coverage check, clean-tree/HEAD check, macOS host check or proof write failed."},
+		examples: []helpRefExample{helpRefEx("none", "ci mac-proof")},
+	},
 	"ci watch": {
 		when:     "After a push: wait until the CI runs for a commit finish.",
 		related:  []string{"block land", "ledger outcome"},

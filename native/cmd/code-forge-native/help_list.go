@@ -90,6 +90,7 @@ var helpCommands = []helpEntry{
 	{name: "block human-pass", summary: "Record the owner's device check and close", owner: true},
 	{name: "block amend-acceptance", summary: "Change the acceptance clauses of a block", owner: true},
 	{name: "ci", summary: "Watch the CI runs of one commit", namespace: true},
+	{name: "ci mac-proof", summary: "Record signed local macOS CI proof for an exact commit"},
 	{name: "ci watch", summary: "Wait for the CI runs of a commit; name failed tests"},
 	{name: "cloud-coder", summary: "Send a block to the cloud coder and commit its patch"},
 	{name: "config", summary: "Check and fix the project configuration", namespace: true},

@@ -61,7 +61,7 @@ var handoverCommands = map[string]string{
 	"autopilot":     "start status stop ask waive round level approve binnacle log",
 	"bench":         "mvp review",
 	"block":         "open attempt rebase claim ready close land stop waive reopen accept-hit unwaive ack-waivers human-pass amend-acceptance",
-	"ci":            "watch",
+	"ci":            "watch mac-proof",
 	"cloud-coder":   "",
 	"config":        "fix",
 	"context":       "pack",

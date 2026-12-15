@@ -290,6 +290,24 @@ job has completed and started at or after it ended. Several runnerless jobs use 
 if every other job is green. The watch excludes runnerless log lines only within their own run,
 preserving same-named failures in other runs. The watch keeps going and `--json` records
 `{run, job, attempt}` in `no_runner_reruns`.
+
+B1345: When GitHub's only red jobs are macOS jobs with zero steps and a
+`not acquired by Runner` annotation, plus `test-times` diagnostics solely for
+the macos lane and those missing shards, land and `ci watch` accept a signed
+local proof for the exact commit before spending any rerun. Linux jobs must
+be green; a macOS job that ran tests and failed still blocks. Create the proof
+on this Mac with `code-forge ci mac-proof --sha <full-sha> --cwd <worktree>`.
+The worktree must be clean with HEAD equal to that SHA. The command runs all
+five local shards, then `sh scripts/ci-local.sh check <records>`, and signs a
+record with the existing per-user hook signer under the main checkout's
+`.code-forge/ci-proofs/<sha>.json`. It records shard exits and seconds, check
+exit and summary, host and time; a failure produces no proof. Keep that
+ignored directory local. Missing, changed or wrong-SHA proofs retain the
+existing rerun/refusal behavior and eligible refusals name the proof command.
+Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
+<path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
+still requires GitHub CI green for HEAD and never accepts this local proof.
+
 A GitHub API rate limit is not a CI result (B448): the watch waits for the
 reset (one `ci watch: GitHub API rate limit; retry at HH:MM UTC` line per wait) and, if the retry
 is past `--timeout`, exits 4 with `rate limit, gave up` and no heal item. One watch per repo and

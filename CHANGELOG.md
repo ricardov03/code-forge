@@ -7,6 +7,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Added
 
+- Accept signed local macOS shard proof for exact-commit lands and CI watches when GitHub macOS jobs got no runner, while retaining GitHub-only release checks (B1345).
 - Record native CI test times without another test run, retain failure logs, and check every lane for lost, doubled or failed tests with downloadable timing tables (B1318).
 
 ### Changed

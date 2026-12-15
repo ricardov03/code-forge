@@ -237,7 +237,14 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 	var red []ciRun
 	docsChecked := false
 	rerunAttempt := map[int64]int{}
+	macProofOnly := false
+	defer func() {
+		if refusal != "" && macProofOnly {
+			refusal += "; local macOS proof: " + ciMacProofHint(main, sha)
+		}
+	}()
 	for {
+		macProofOnly = false
 		var gherr string
 		runs, running, red, gherr = landCIPoll(land, main, sha)
 		// B1190: a docs-only tip on a green ancestor lands with no CI wait.
@@ -253,6 +260,8 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 			checks := map[int64]ciNoRunnerCheck{}
 			remaining := []ciRun{}
 			terminal := false
+			eligibleReds := 0
+			proofJobs := 0
 			for _, r := range red {
 				check, err := ciNoRunnerInspect(func(args ...string) (string, error) { return landCIGh(main, args...) }, r)
 				if err == nil && check.Status != "" {
@@ -272,11 +281,23 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 					rerunPending = true
 					continue
 				}
+				eligible := err == nil && ciMacProofEligible(check, func(args ...string) (string, error) { return landCIGh(main, args...) }, r)
+				if eligible {
+					eligibleReds++
+				}
+				if eligible && ciMacProofValid(main, sha) {
+					proofJobs += len(check.Jobs)
+					continue
+				}
 				checks[r.DatabaseID] = check
 				remaining = append(remaining, r)
 				if err != nil || !check.Retry {
 					terminal = true
 				}
+			}
+			macProofOnly = len(red) > 0 && eligibleReds == len(red)
+			if proofJobs > 0 && len(remaining) == 0 && len(running) == 0 && !rerunPending {
+				return []string{ciMacProofLine(main, sha, proofJobs)}, "", ""
 			}
 			red = remaining
 			// Read every red workflow before making any change to GitHub.

@@ -47,6 +47,7 @@
   {"name":"block unwaive","summary":"Undo an agent waiver of a finding","owner":true,"group":"block"},
   {"name":"block waive","summary":"Accept one review finding without a fix","owner":true,"group":"block"},
   {"name":"ci","summary":"Watch the CI runs of one commit","owner":false,"group":"ci"},
+  {"name":"ci mac-proof","summary":"Record signed local macOS CI proof for an exact commit","owner":false,"group":"ci"},
   {"name":"ci watch","summary":"Wait for the CI runs of a commit; name failed tests","owner":false,"group":"ci"},
   {"name":"cloud-coder","summary":"Send a block to the cloud coder and commit its patch","owner":false,"group":""},
   {"name":"config","summary":"Check and fix the project configuration","owner":false,"group":"config"},

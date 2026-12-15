@@ -18,21 +18,21 @@ other() (
 )
 case "${1:-}" in
   shard)
-    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2; }
+    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2; }
     case "$2" in 1|2|3|4|5) ;; 6)
       # Runs started with the old config still ask for shard 6.
       echo 'macOS shards 1 to 5 hold every test; legacy shard 6 has no work'
       exit 0;; *) echo 'shard must be 1..5 (6 is a legacy no-op)' >&2; exit 2 ;; esac
-    status=0
-    if [ "$2" -eq 1 ]; then
-      go build ./... || status=1
-      go build -o bin-ci/darwin-host/code-forge-native ./cmd/code-forge-native || status=1
-      bin-ci/darwin-host/code-forge-native version || status=1
-    fi
     work=$(mktemp -d "${TMPDIR:-/tmp}/b1320-ci-local.XXXXXX")
     cleanup() { for f in "$work"/*; do [ ! -f "$f" ] || unlink "$f"; done; rmdir "$work"; }
     trap cleanup EXIT
     trap 'exit 1' HUP INT TERM
+    status=0
+    if [ "$2" -eq 1 ]; then
+      go build ./... || status=1
+      go build -o "$work/code-forge-native" ./cmd/code-forge-native || status=1
+      "$work/code-forge-native" version || status=1
+    fi
     if [ -n "${CI_LOCAL_RECORDS:-}" ]; then mkdir -p "$CI_LOCAL_RECORDS"; fi
     for part in race plain; do
       RACE=; [ "$part" != race ] || RACE=-race
@@ -48,9 +48,13 @@ case "${1:-}" in
     if [ "$2" -eq 5 ]; then other || status=1; fi
     exit "$status"
     ;;
+  check)
+    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh check <records>' >&2; exit 2; }
+    go run ./cmd/cf-testtimes check --lane macos=5 --out "$2/test-times.tsv" "$2"
+    ;;
   other)
-    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2; }
+    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2; }
     other
     ;;
-  *) echo 'usage: ci-local.sh shard <1..5> | other' >&2; exit 2 ;;
+  *) echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2 ;;
 esac

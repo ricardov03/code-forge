@@ -116,6 +116,15 @@ func ciParse(args []string) (ciOptions, string) {
 }
 
 func runCI(args []string) int {
+	if len(args) > 0 && args[0] == "mac-proof" {
+		for _, arg := range args[1:] {
+			if arg == "--help" || arg == "-h" {
+				fmt.Fprintln(safeStdout, ciMacProofUsage)
+				return 0
+			}
+		}
+		return ciMacProofCommand(args[1:])
+	}
 	for _, arg := range args {
 		if arg == "--help" || arg == "-h" {
 			fmt.Fprintln(safeStdout, ciUsage)
@@ -238,16 +247,17 @@ func ciLock(cwd, sha string) (release func(), ok bool) {
 }
 
 type ciReport struct {
-	SHA            string            `json:"sha"`
-	Status         string            `json:"status"`
-	Runs           []ciRun           `json:"runs"`
-	FailedJobs     []string          `json:"failed_jobs,omitempty"`
-	FailedTests    []string          `json:"failed_tests,omitempty"`
-	Blocks         []string          `json:"blocks,omitempty"`
-	Heal           string            `json:"heal,omitempty"`
-	Message        string            `json:"message,omitempty"`
-	NoRunnerReruns []ciNoRunnerRerun `json:"no_runner_reruns,omitempty"`
-	noRunnerJobs   map[int64][]ciNoRunnerJob
+	SHA              string            `json:"sha"`
+	Status           string            `json:"status"`
+	Runs             []ciRun           `json:"runs"`
+	FailedJobs       []string          `json:"failed_jobs,omitempty"`
+	FailedTests      []string          `json:"failed_tests,omitempty"`
+	Blocks           []string          `json:"blocks,omitempty"`
+	Heal             string            `json:"heal,omitempty"`
+	Message          string            `json:"message,omitempty"`
+	NoRunnerReruns   []ciNoRunnerRerun `json:"no_runner_reruns,omitempty"`
+	noRunnerJobs     map[int64][]ciNoRunnerJob
+	macProofEligible map[int64]bool
 }
 
 func ciWatch(o ciOptions) int {
@@ -315,6 +325,8 @@ func ciWatch(o ciOptions) int {
 				terminal := []ciRun{}
 				freshGreen := 0
 				report.noRunnerJobs = map[int64][]ciNoRunnerJob{}
+				report.macProofEligible = map[int64]bool{}
+				proofJobs := 0
 				for _, r := range failed {
 					check, err := ciNoRunnerInspect(limiter.gh, r)
 					if limiter.gaveUp {
@@ -348,6 +360,21 @@ func ciWatch(o ciOptions) int {
 						}
 					}
 					report.noRunnerJobs[r.DatabaseID] = check.Jobs
+					eligible := err == nil && ciMacProofEligible(check, limiter.gh, r)
+					if limiter.gaveUp {
+						if len(terminal) > 0 {
+							return ciFailure(o, cwd, limiter, terminal, &report, finish)
+						}
+						return rateLimited()
+					}
+					if eligible {
+						report.macProofEligible[r.DatabaseID] = true
+						if ciMacProofValid(cwd, o.sha) {
+							proofJobs += len(check.Jobs)
+							freshGreen++
+							continue
+						}
+					}
 					if err == nil && check.Attempt > 0 && rerunAttempt[r.DatabaseID] == check.Attempt {
 						continue
 					}
@@ -382,6 +409,13 @@ func ciWatch(o ciOptions) int {
 					return ciFailure(o, cwd, limiter, terminal, &report, finish)
 				}
 				if freshGreen == len(failed) {
+					if proofJobs > 0 {
+						writer := safeStdout
+						if o.json {
+							writer = safeStderr
+						}
+						fmt.Fprintln(writer, ciMacProofLine(cwd, o.sha, proofJobs))
+					}
 					return finish("success", fmt.Sprintf("CI passed for %s (%d runs)", o.sha, len(runs)), 0)
 				}
 			}
@@ -477,6 +511,15 @@ func ciFailure(o ciOptions, cwd string, limiter *ciLimiter, failed []ciRun, repo
 	report.FailedJobs, report.FailedTests = jobs, tests
 	report.Blocks = ciBlocks(cwd, o.sha)
 	detail := "CI failed for " + o.sha + "; jobs: " + strings.Join(jobs, ", ")
+	onlyNoRunner := len(failed) > 0
+	for _, r := range failed {
+		if !report.macProofEligible[r.DatabaseID] {
+			onlyNoRunner = false
+		}
+	}
+	if onlyNoRunner {
+		detail += "; local macOS proof: " + ciMacProofHint(cwd, o.sha)
+	}
 	if len(tests) > 0 {
 		detail += "; tests: " + strings.Join(tests, ", ")
 	}

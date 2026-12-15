@@ -1342,7 +1342,7 @@
         {
           "args": "ci --help",
           "exit": 0,
-          "out": "Description:\n  Watch the CI runs of one commit\n\nUsage:\n  usage: code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]\n\nAvailable commands:\n  ci watch  Wait for the CI runs of a commit; name failed tests\n\nOptions:\n  -h, --help  Show this help"
+          "out": "Description:\n  Watch the CI runs of one commit\n\nUsage:\n  usage: code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]\n\nAvailable commands:\n  ci mac-proof  Record signed local macOS CI proof for an exact commit\n  ci watch      Wait for the CI runs of a commit; name failed tests\n\nOptions:\n  -h, --help  Show this help"
         }
       ]
     },
@@ -3358,6 +3358,15 @@
           "args": "worker --help",
           "exit": 0,
           "out": "Description:\n  Serve a run's review queue\n\nUsage:\n  usage: code-forge worker --run <id> [--cwd <dir>] [--poll-ms <n>] [--once]\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ]
+    },
+    "ci mac-proof": {
+      "examples": [
+        {
+          "args": "ci mac-proof",
+          "exit": 2,
+          "out": "usage: code-forge ci mac-proof --sha <sha> --cwd <dir>"
         }
       ]
     }
