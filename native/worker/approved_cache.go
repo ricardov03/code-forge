@@ -47,17 +47,22 @@ func (w *TicketRunner) approvalCacheFields(p *enginePlan) (reviewcache.Fields, b
 }
 
 func (w *TicketRunner) storeApproval(p *enginePlan, fields reviewcache.Fields) {
-	rows, err := w.readRunObjects()
+	rows, err := w.readRunRows()
 	if err != nil {
 		return
 	}
 	for i := len(rows) - 1; i >= 0; i-- {
-		row := rows[i]
-		if row.Get("run") != w.RunID || row.Get("block") != p.ticket.Block || row.Get("file") != p.ticket.File || row.Get("content_hash") != p.ticket.ContentHash {
+		row, ok := rows[i].(map[string]any)
+		if !ok {
 			continue
 		}
-		if row.Get("event") == "review.approved" {
-			_ = (reviewcache.Store{Root: w.RepoRoot}).Put(fields, row.Map(), w.Key)
+		if row["run"] != w.RunID || row["block"] != p.ticket.Block || row["file"] != p.ticket.File || row["content_hash"] != p.ticket.ContentHash {
+			continue
+		}
+		if row["event"] == "review.approved" {
+			if !review.ApprovalHasLegacyStale(rows, row) {
+				_ = (reviewcache.Store{Root: w.RepoRoot}).Put(fields, row, w.Key)
+			}
 			return
 		}
 	}
@@ -91,6 +96,10 @@ func (w *TicketRunner) reuseApproval(p *enginePlan, fields reviewcache.Fields) (
 	// The old run key is deliberately not loaded or replaced by this run key.
 	from, ok := (reviewcache.Store{Root: w.RepoRoot}).Get(fields)
 	if !ok {
+		return nil, false
+	}
+	rows, err := w.readRows()
+	if err != nil || review.ApprovalHasLegacyStale(rows, from) {
 		return nil, false
 	}
 	row, err := w.signObject(ledger.Object{{Key: "run", Value: w.RunID}, {Key: "event", Value: "review.approved"}, {Key: "block", Value: p.ticket.Block}, {Key: "file", Value: p.ticket.File}, {Key: "content_hash", Value: p.ticket.ContentHash}, {Key: "ticket", Value: p.input.Ticket}, {Key: "source", Value: "cache"}, {Key: "from", Value: from}, {Key: "cache_key", Value: fields.Key()}})

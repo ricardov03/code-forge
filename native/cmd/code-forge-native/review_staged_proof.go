@@ -153,6 +153,13 @@ func stagedProvenWithLedger(root, head, tree string, cfg map[string]any, fields 
 // non-approving review of the same bytes takes that proof back (as the block
 // close gate reads it), whatever its context.
 func stagedProofRow(rows []map[string]any, slug, file, hash, context string, keyOf func(string) []byte) *stagedProofSkip {
+	// Include stale rows even when they carry no content hash or occur later.
+	staleRows := []any{}
+	for _, row := range rows {
+		if row["event"] == "review.stale_finding" {
+			staleRows = append(staleRows, row)
+		}
+	}
 	var proof *stagedProofSkip
 	for _, r := range rows {
 		if r["file"] != file || r["content_hash"] != hash {
@@ -160,6 +167,9 @@ func stagedProofRow(rows []map[string]any, slug, file, hash, context string, key
 		}
 		switch r["event"] {
 		case "review.approved", "review.answered":
+			if r["event"] == "review.approved" && review.ApprovalHasLegacyStale(staleRows, r) {
+				continue
+			}
 			if r["review_context"] != context {
 				continue // other or no review context: the row cannot vouch for this judgment
 			}

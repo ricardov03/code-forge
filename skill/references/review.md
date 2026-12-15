@@ -209,7 +209,10 @@ Never copy cache files into a commit. `report` counts repeat ticket reviews unde
 
 With `review.cache` (default true), a matching ticket reuses that pass with a new
 signed `review.approved {source: cache, from: <original row>}` and no model
-session. `report` shows hits. Reopens, later attempts, accepted-landed re-reviews
+session. Approvals with a same-run/file/round legacy `review.stale_finding`
+row lacking the `outcome` key are neither stored nor reused; block must match
+when the stale row names one. Reuse checks the source run in the project ledger
+(B1335). `report` shows hits. Reopens, later attempts, accepted-landed re-reviews
 and lane reruns use the same identity checks. Disable the cache before requesting
 a new model review when an unchanged approval must be challenged (B1049).
 
@@ -343,7 +346,9 @@ staged review and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
 A staged file skips the reviewer when it matches a signed pass in the per-file cache shared by every
 linked worktree (B1234, `review.cache: false` turns it off), a signed approved ledger row for its exact
-bytes and context (B1235, B1248), or its generator output (B1236). Each commit gets a signed receipt
+bytes and context (B1235, B1248), or its generator output (B1236). The ledger
+skip rejects approvals tied to a legacy stale row without `outcome`, including
+a cache approval’s `from` row (B1335). Each commit gets a signed receipt
 (B1240); `run start` audits 1 in 10 skipped commits and a finding turns the skips off until the owner
 signs them on (B1239). In a linked worktree the review runs in the background and the commit returns at
 once (B1238); `hook install --pre-push` refuses a push whose commits lack a verifying receipt or a

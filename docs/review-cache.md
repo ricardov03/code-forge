@@ -25,6 +25,13 @@ A matching ticket writes a new signed `review.approved` row with `source: cache`
 and `from` containing the original approval row. A hit starts no review session.
 `report` lists `review_cache.hits` alongside repeat requests.
 
+An approval is neither stored nor reused if the project ledger contains a
+`review.stale_finding` row for its run, file and round without an `outcome`
+key. The block must also match when the stale row names one. Reuse checks the
+original `from` approval’s run, including across runs. These legacy entries
+fall back to ordinary review; explicit outcomes keep the normal cache rules
+(B1335).
+
 The same worker path serves reopened blocks, later attempts, lane reruns and
 re-reviews queued by `block rebase --accept-landed`. Every request recomputes
 its identity after content and acceptance checks. Different hunks or acceptance

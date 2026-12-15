@@ -1648,7 +1648,10 @@ flowchart TD
   check drops its added context window first to fit the packet budget, and keeps the finding
   open if it still cannot fit. A failed quote check retries without closing findings or counting
   the round. A `review.stale_finding` row records `outcome: resolved|open`; both sessions' tokens
-  count in the round. A real `resolved: false` still counts and can stall. An unchanged `patch_check`
+  count in the round. Approvals tied to legacy stale rows without an `outcome` key
+  are not stored or reused by the approval cache and do not prove staged bytes,
+  including cache provenance. Matching uses run, file, round and block when the
+  stale row names one; explicit outcomes keep the normal rules (B1335). A real `resolved: false` still counts and can stall. An unchanged `patch_check`
   still stops with `l3_patch_exhausted` (B73). The worker's recheck session summary shows `status`,
   `tokens_in`, `tokens_out`, and `reason` for a string status other than `ok`; missing status is
   `null` with no reason.

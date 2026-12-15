@@ -182,6 +182,12 @@ The same bytes judged under other rules, another reviewer config or another
 intent prove nothing: the file is reviewed. A row with no `review_context`
 (rows written before B1235) proves nothing either.
 
+An approval whose run, file and round also has a `review.stale_finding` row
+without an `outcome` key does not prove the bytes. The block must match when
+the stale row names one. This also applies to a cache approval’s `from` row:
+the file is reviewed again. Stale rows with an explicit `outcome` keep the
+normal proof rules (B1335).
+
 A `review.waived` row never counts: a waiver accepts a finding, it does not
 prove the bytes clean. A later review of the same path and bytes that did not
 approve (a result that is not a clean approval, a round with open findings,
