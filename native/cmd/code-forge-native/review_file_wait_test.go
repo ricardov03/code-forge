@@ -48,6 +48,10 @@ func TestReviewWaitProcess(t *testing.T) {
 func reviewWaitTestEnv(home string) []string {
 	env := []string{}
 	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, b753TmpEnv+"=") {
+			env = append(env, entry)
+			continue
+		}
 		if !strings.HasPrefix(entry, "HOME=") && !strings.HasPrefix(entry, "GIT_") && !strings.HasPrefix(entry, "CODE_FORGE_") && !strings.HasPrefix(entry, "REVIEW_WAIT_TEST_") {
 			env = append(env, entry)
 		}
