@@ -92,15 +92,20 @@ changed enough to skew balance. From `native/`:
 
 ```sh
 go run ./cmd/cf-testtimes refresh --run <run-id> --out ../scripts/ci-shard-times.tsv
-# Or use already downloaded test-times-*-shard-* artifact directories:
-go run ./cmd/cf-testtimes refresh --out ../scripts/ci-shard-times.tsv <record-directory>
+go run ./cmd/cf-testtimes verify
+# Directory input is for local inspection only; it records no source run:
+go run ./cmd/cf-testtimes refresh --out times-local.tsv <record-directory>
 ```
 
 Refresh requires six shards in each Linux lane and five macOS shards, including
 race and plain records. Race markers come from the race records. It shares `check`’s
 coverage proof and refuses reduced, missing, duplicated, failed or incomplete
 records before atomically replacing the file. The same input produces the same
-bytes. Review and commit the TSV. `CI_SHARD_TIMES` overrides its location;
+bytes. Commit both `scripts/ci-shard-times.tsv` and `scripts/ci-shard-times.run`;
+never edit either by hand. `--run-out` overrides the source file (by default beside
+`--out`). The table is not model-reviewed: CI's go-lint job checks it equals the
+refresh of its named green run, and `ci-shards.sh check` must pass.
+Use `go run ./cmd/cf-testtimes verify` locally. `CI_SHARD_TIMES` overrides the table's location;
 a missing file or malformed row is an error with a line number. An empty file
 uses equal weights (sorted round-robin for Linux).
 `sh ../scripts/ci-shards.sh check 6 5` compiles one test binary, proves all three

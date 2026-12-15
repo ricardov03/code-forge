@@ -69,6 +69,7 @@ jobs:
   # The shard count is NATIVE_SHARDS: the shard matrices must list 1..NATIVE_SHARDS (each shard job
   # checks strategy.job-total against it, and go-lint proves the union of NATIVE_SHARDS shards).
   go-lint:
+    permissions: {contents: read, actions: read}
     name: go lint (stable)
     runs-on: ubuntu-latest
     env:
@@ -97,6 +98,25 @@ jobs:
 
       - name: shard coverage guard
         run: sh ../scripts/ci-shards.sh check "$NATIVE_SHARDS" 5
+
+      - name: shard times match their source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base=$PR_BASE
+          elif [ "$EVENT_NAME" = push ] && [ "$EVENT_REF" = refs/heads/main ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            base=$PUSH_BEFORE
+          else
+            base=main
+          fi
+          git fetch --no-tags --depth=1 origin "$base"
+          base=$(git rev-parse FETCH_HEAD)
+          go run ./cmd/cf-testtimes verify --changed-since "$base"
 
   # All four release targets must build, and the host binary must run (B690b: plain go build,
   # the same flags the release tool uses; no Node).

@@ -11,6 +11,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Verify generated shard times against their recorded green source run in CI instead of model-reviewing the table (B1339).
+
 - Run native CI parts in 3 processes on Linux race and 2 on macOS, with live timing events and exact test coverage checks; print an expired approval restore only once across command calls (B1321).
 
 - Run macOS CI in five balanced jobs, split race tests between two jobs, and prove race and plain coverage in CI and local records (B1320).

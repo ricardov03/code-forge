@@ -50,7 +50,7 @@ func (s *stringsFlag) Set(v string) error { *s = append(*s, v); return nil }
 func main()                               { os.Exit(run(os.Args[1:])) }
 func run(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: cf-testtimes record|check|refresh")
+		fmt.Fprintln(os.Stderr, "usage: cf-testtimes record|check|refresh|verify")
 		return 2
 	}
 	var err error
@@ -59,6 +59,8 @@ func run(args []string) int {
 		err = recordCommand(args[1:])
 	case "check":
 		err = checkCommand(args[1:])
+	case "verify":
+		err = verifyCommand(args[1:])
 	case "refresh":
 		err = refreshCommand(args[1:])
 	default:

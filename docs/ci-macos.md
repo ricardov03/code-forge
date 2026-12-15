@@ -66,7 +66,11 @@ Download the merged table with `gh run download <run> -n test-times`.
 `test-times.tsv` lists test, lane, seconds and result, slowest first; the
 workflow summary shows the ten slowest per lane. Refresh the committed times
 from a successful full run with `go run ./cmd/cf-testtimes refresh --run <run-id>`
-from `native/`, then review and commit `scripts/ci-shard-times.tsv`. Refresh
+from `native/`, then commit both `scripts/ci-shard-times.tsv` and
+`scripts/ci-shard-times.run`; never edit either by hand. The table is not
+model-reviewed: CI's go-lint job checks it equals the refresh of the named green
+run, and `ci-shards.sh check` must pass. Run `go run ./cmd/cf-testtimes verify`
+locally. Refresh
 requires six shards in each Linux lane and five macOS shards; race markers
 come from the race records. Reduced runs cannot refresh it.
 See [testing](testing.md) for directory input and timing-file rules.
