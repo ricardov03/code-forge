@@ -600,8 +600,10 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 				}
 			}
 		}
+		missing := []string{}
 		for i := 1; i <= expected[lane]; i++ {
 			if shards[i] == "" {
+				missing = append(missing, strconv.Itoa(i))
 				problem("%s: missing shard %d in %s", lane, i, dir)
 			}
 		}
@@ -621,12 +623,22 @@ func checkedRecords(dir string, expected map[string]int, red map[string]bool) ([
 				}
 			}
 			for _, n := range list {
-				if (!red[lane] || hasName(raceSet, n) || n == "TestB1071Journey") && len(ran[n]) == 0 {
+				if len(missing) == 0 && (!red[lane] || hasName(raceSet, n) || n == "TestB1071Journey") && len(ran[n]) == 0 {
 					problem("macos: lost test %s across parts", n)
 				}
 			}
 		}
-		if !red[lane] {
+		if len(missing) > 0 {
+			lost := 0
+			for _, n := range list {
+				if len(ran[n]) == 0 && (!red[lane] || lane == "macos" && (hasName(raceSet, n) || n == "TestB1071Journey")) {
+					lost++
+				}
+			}
+			if lost > 0 {
+				problem("%s: %d tests not run (missing shard %s)", lane, lost, strings.Join(missing, ","))
+			}
+		} else if !red[lane] {
 			for _, n := range list {
 				if len(ran[n]) == 0 {
 					problem("%s: lost test %s across shards", lane, n)

@@ -65,6 +65,14 @@ Full runs execute each listed test once. Reduced runs execute every race test
 once plus the journey on shard 1. The journey is added only when outside the
 race set, so it is never doubled.
 
+`ci watch` and the land CI gate report a job with no steps and a `not acquired by Runner`
+annotation as no runner and start it again at most twice. A single runnerless job uses `--job`
+only if every other non-green job has completed and started at or after it ended. Several
+runnerless jobs use `--failed` only if every other job is green. The watch excludes runnerless
+log lines only within their own run, preserving same-named failures in other runs.
+When a shard is missing, `test-times` still fails but reports one count of
+tests not run for that lane instead of one lost-test line per test.
+
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.
 Set `CI_LOCAL_RECORDS` to an absolute directory to write matching timing records;

@@ -22,12 +22,15 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Keep independent CI failures red when several jobs lost their runner, and preserve same-named failed jobs and tests across runs (B1352).
 - Record signed rows for S1 resolution answers and require a recheck reviewer to close critical or warning findings (B1333).
 - Retry transient permission errors during MVP benchmark process-group cleanup for up to five seconds while preserving persistent cleanup failures (B1346).
 - Requeue cached round-1 split reviews after a budget reload for plain review-file and --fresh, keeping the ticket id and preserving cached recheck stops (B1341).
 - Review the whole amended commit against its real parent in linked-worktree background reviews, including slow-editor amends, so the push gate reuses the correct signed receipt without restoring consumed review state (B1334).
 - Keep test children in the parent's private test folder so they leave no folders behind (B1330).
 - Fail the real-binary command audit test on handovers, including recovered Go engine crashes (B1331).
+- Report CI jobs GitHub never starts as no runner, retry them at most twice, and group missing-shard test counts by lane (B1336).
+
 - Speed up excluded project-name checks with plain searches while preserving case-insensitive match counts (B1328).
 - Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).
 - Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).

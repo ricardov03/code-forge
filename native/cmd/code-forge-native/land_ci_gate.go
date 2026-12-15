@@ -236,6 +236,7 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 	var running []string
 	var red []ciRun
 	docsChecked := false
+	rerunAttempt := map[int64]int{}
 	for {
 		var gherr string
 		runs, running, red, gherr = landCIPoll(land, main, sha)
@@ -247,6 +248,60 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 			}
 		}
 		waiting := ""
+		rerunPending := false
+		if gherr == "" {
+			checks := map[int64]ciNoRunnerCheck{}
+			remaining := []ciRun{}
+			terminal := false
+			for _, r := range red {
+				check, err := ciNoRunnerInspect(func(args ...string) (string, error) { return landCIGh(main, args...) }, r)
+				if err == nil && check.Status != "" {
+					if check.Status != "completed" {
+						rerunPending = true
+						continue
+					}
+					if ciGreen(check.Conclusion) {
+						continue
+					}
+				}
+				if err != nil && rerunAttempt[r.DatabaseID] > 0 {
+					rerunPending = true
+					continue
+				}
+				if err == nil && check.Attempt > 0 && rerunAttempt[r.DatabaseID] == check.Attempt {
+					rerunPending = true
+					continue
+				}
+				checks[r.DatabaseID] = check
+				remaining = append(remaining, r)
+				if err != nil || !check.Retry {
+					terminal = true
+				}
+			}
+			red = remaining
+			// Read every red workflow before making any change to GitHub.
+			if !terminal {
+				for _, r := range red {
+					check := checks[r.DatabaseID]
+					// A rerun changes GitHub; an ambiguous error must not resend it.
+					if _, err := ciGh(main, ciNoRunnerRerunArgs(r.DatabaseID, check.Jobs)...); err != nil {
+						return nil, fmt.Sprintf("tip %s CI is red (%s: no runner); cannot start jobs again: %s", short, r.Name, err), next
+					}
+					for _, job := range check.Jobs {
+						fmt.Fprintln(out, ciNoRunnerLine("ci", r.DatabaseID, job, check.Attempt))
+					}
+					rerunAttempt[r.DatabaseID] = check.Attempt
+					rerunPending = true
+				}
+				red = nil
+			} else {
+				for i, r := range red {
+					for _, job := range checks[r.DatabaseID].Jobs {
+						red[i].Name += " / " + job.Name + " (no runner)"
+					}
+				}
+			}
+		}
 		switch {
 		case gherr != "":
 			return nil, "cannot read CI runs for tip " + short + ": " + gherr, next
@@ -258,6 +313,8 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 			waiting = "no CI run yet"
 		case len(runs) == 0:
 			waiting = "no CI run yet"
+		case len(red) == 0 && rerunPending:
+			waiting = "waiting for no runner rerun"
 		case len(red) == 0 && len(running) > 0:
 			waiting = "running: " + strings.Join(running, ", ")
 		}
@@ -265,6 +322,9 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 			break
 		}
 		if settings.wait == 0 {
+			if rerunPending {
+				return nil, "tip " + short + " waiting for no runner rerun; wait for green CI (land.require_ci: github)", next
+			}
 			if len(runs) == 0 {
 				return nil, "tip " + short + " has no CI run yet; wait for green CI (land.require_ci: github)", next
 			}

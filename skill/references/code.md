@@ -284,6 +284,12 @@ stops at step `push`, queues a heal item and exits 1. `--watch-ci` (needs push) 
 `forge ci watch --sha <sha> --run <r>` and returns at once; land never waits for CI. `ci watch`
 exits 0 when every run is green, and on a red run names the failing jobs and tests and queues a
 heal item of kind `ci`. The last poll wait is cut to `--timeout` before one final check.
+A job with no steps and a `not acquired by Runner` annotation is reported as no runner and
+started again at most twice. A single runnerless job uses `--job` only if every other non-green
+job has completed and started at or after it ended. Several runnerless jobs use `--failed` only
+if every other job is green. The watch excludes runnerless log lines only within their own run,
+preserving same-named failures in other runs. The watch keeps going and `--json` records
+`{run, job, attempt}` in `no_runner_reruns`.
 A GitHub API rate limit is not a CI result (B448): the watch waits for the
 reset (one `ci watch: GitHub API rate limit; retry at HH:MM UTC` line per wait) and, if the retry
 is past `--timeout`, exits 4 with `rate limit, gave up` and no heal item. One watch per repo and
@@ -347,7 +353,9 @@ run, or no `gh` stops at step `ci` with exit 1; nothing is merged or written. **
 run is pushed (never forced) to `ci-<block>` or, after a rebase, a new `ci-<block>-<n>` with a draft
 PR that replaces and closes the old one (`land.ci_branch_prefix`, `land.ci_remote`); land then waits
 for CI on that sha up to `land.ci_wait` (default `30m`, one progress line a minute) and a timeout
-refuses with the same land command to resume; red refuses with the failed jobs. An SSH push that
+refuses with the same land command to resume; red refuses with the failed jobs. A job GitHub never
+starts is reported as no runner and started again at most twice under the watch's rule above;
+land keeps waiting within `land.ci_wait` (`off` returns a waiting refusal). An SSH push that
 fails on auth is retried once over HTTPS with the gh credential helper. After the land the block's
 CI PRs are closed. Do not write poll scripts or open replacement PRs by hand. A red run lands only
 when every failing test matches a `<block> <regexp>` line of `land.ci_red_list` for a block named in

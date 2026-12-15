@@ -86,6 +86,46 @@ func TestB1318CheckMergesTimesSlowestFirst(t *testing.T) {
 		t.Fatalf("exit=%d table=%q log=%s", code, table, log)
 	}
 }
+
+func TestB1336CheckOneLineForMissingShard(t *testing.T) {
+	for _, lane := range []string{"linux", "macos"} {
+		t.Run(lane, func(t *testing.T) {
+			dir := t.TempDir()
+			list := []string{"TestA", "TestB", "TestC"}
+			b1318Record(t, dir, lane, 1, 3, false, list, list[:1], "["+b1318Entry("TestA", 1, "pass")+"]")
+			count, missing := 3, "2,3"
+			if lane == "macos" {
+				dir = b1320Records(t, false)
+				for _, shard := range []int{3, 4} {
+					if err := os.Remove(filepath.Join(dir, fmt.Sprintf("macos-%d-false.json", shard))); err != nil {
+						t.Fatal(err)
+					}
+				}
+				count, missing = 5, "3,4"
+			}
+			code, log, _ := b1318Check(t, dir, "--lane", fmt.Sprintf("%s=%d", lane, count))
+			want := lane + ": 2 tests not run (missing shard " + missing + ")"
+			if code != 1 || strings.Count(log, want) != 1 || strings.Contains(log, "lost test") || strings.Count(log, "tests not run") != 1 {
+				t.Fatalf("exit=%d want one %q and no per-test loss lines: %s", code, want, log)
+			}
+		})
+	}
+	for _, reduced := range []bool{false, true} {
+		t.Run(fmt.Sprintf("unknown-count/%t", reduced), func(t *testing.T) {
+			dir := t.TempDir()
+			args := []string{"--lane", "local=2"}
+			if reduced {
+				list := []string{"TestA", "TestUnknown"}
+				b1318Record(t, dir, "local", 1, 6, true, list, list[:1], "["+b1318Entry("TestA", 1, "pass")+"]")
+				args = append(args, "--reduced", "local")
+			}
+			code, log, _ := b1318Check(t, dir, args...)
+			if code != 1 || !strings.Contains(log, "missing shard 2") || strings.Contains(log, "0 tests not run") {
+				t.Fatalf("unknown count reported as zero: exit=%d log=%s", code, log)
+			}
+		})
+	}
+}
 func TestB1318CheckNamesLostAndDoubledTests(t *testing.T) {
 	for _, same := range []bool{false, true} {
 		t.Run(fmt.Sprint(same), func(t *testing.T) {

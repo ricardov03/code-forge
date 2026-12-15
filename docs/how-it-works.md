@@ -878,6 +878,8 @@ branch name with `gh pr list --head` (B805, B981).
   `ci: waiting for tip <sha8> (running: CI), 3m10s of 30m0s`. Green lands; red refuses at once; at
   the limit it refuses with `tip <sha8> CI not green after 30m0s (...)` and next command the same
   `block land` call, so running it again resumes the wait. Nothing is merged before green.
+  A job GitHub never starts is reported as no runner and started again at most twice; land keeps
+  waiting within `land.ci_wait` (with `off`, it returns a waiting refusal).
 - A push over SSH (the CI branch, and main with `--push` or `land.push`) that fails on SSH
   authentication (`communication with agent failed`, `Permission denied (publickey)`, ...) is retried
   once over HTTPS with the gh credential helper (`git -c credential.helper= -c
@@ -928,6 +930,12 @@ with a note.
 `code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]` polls
 `gh run list --commit <sha> --json databaseId,status,conclusion,name` every 30 s, with `gh` from
 `PATH`. When every run is completed and each concluded `success`, `skipped` or `neutral`, it exits 0.
+Before reporting failure, a job with no steps and a `not acquired by Runner` annotation is
+reported as no runner and started again at most twice. A single runnerless job uses `--job`
+only if every other non-green job has completed and started at or after it ended. Several
+runnerless jobs use `--failed` only if every other job is green. The watch excludes runnerless
+log lines only within their own run, preserving same-named failures in other runs.
+`--json` records `{run, job, attempt}` in `no_runner_reruns`. The watch keeps going.
 Otherwise it reads `gh run view <id> --log-failed` (first 200 lines) of each failed run, names the
 failing jobs (`<workflow> / <job>`) and tests (`--- FAIL: <name>`, `not ok <n> - <name>`,
 `✖ <name>`), takes the block ids (`B<n>`) from the subjects of `git log --format=%s <sha>^..<sha>`

@@ -238,14 +238,16 @@ func ciLock(cwd, sha string) (release func(), ok bool) {
 }
 
 type ciReport struct {
-	SHA         string   `json:"sha"`
-	Status      string   `json:"status"`
-	Runs        []ciRun  `json:"runs"`
-	FailedJobs  []string `json:"failed_jobs,omitempty"`
-	FailedTests []string `json:"failed_tests,omitempty"`
-	Blocks      []string `json:"blocks,omitempty"`
-	Heal        string   `json:"heal,omitempty"`
-	Message     string   `json:"message,omitempty"`
+	SHA            string            `json:"sha"`
+	Status         string            `json:"status"`
+	Runs           []ciRun           `json:"runs"`
+	FailedJobs     []string          `json:"failed_jobs,omitempty"`
+	FailedTests    []string          `json:"failed_tests,omitempty"`
+	Blocks         []string          `json:"blocks,omitempty"`
+	Heal           string            `json:"heal,omitempty"`
+	Message        string            `json:"message,omitempty"`
+	NoRunnerReruns []ciNoRunnerRerun `json:"no_runner_reruns,omitempty"`
+	noRunnerJobs   map[int64][]ciNoRunnerJob
 }
 
 func ciWatch(o ciOptions) int {
@@ -273,11 +275,17 @@ func ciWatch(o ciOptions) int {
 	defer release()
 	started := ciNow()
 	limiter := &ciLimiter{cwd: cwd, deadline: started.Add(o.timeout)}
+	rateLimited := func() int {
+		return finish("rate_limited", fmt.Sprintf("GitHub API rate limit, gave up watching %s: the next retry (%s UTC) is past the %s timeout; CI result unknown, not a CI failure", o.sha, limiter.retryAt.UTC().Format("15:04"), o.timeout), 4)
+	}
+	// GitHub may serve the old completed attempt for a while after a rerun.
+	rerunAttempt := map[int64]int{}
+	inspectFailures := map[int64]int{}
 	lastError := ""
 	for {
 		out, err := limiter.gh("run", "list", "--commit", o.sha, "--json", "databaseId,status,conclusion,name")
 		if limiter.gaveUp {
-			return finish("rate_limited", fmt.Sprintf("GitHub API rate limit, gave up watching %s: the next retry (%s UTC) is past the %s timeout; CI result unknown, not a CI failure", o.sha, limiter.retryAt.UTC().Format("15:04"), o.timeout), 4)
+			return rateLimited()
 		}
 		runs := []ciRun{}
 		if err == nil {
@@ -304,7 +312,78 @@ func ciWatch(o ciOptions) int {
 				if len(failed) == 0 {
 					return finish("success", fmt.Sprintf("CI passed for %s (%d runs)", o.sha, len(runs)), 0)
 				}
-				return ciFailure(o, cwd, limiter, failed, &report, finish)
+				terminal := []ciRun{}
+				freshGreen := 0
+				report.noRunnerJobs = map[int64][]ciNoRunnerJob{}
+				for _, r := range failed {
+					check, err := ciNoRunnerInspect(limiter.gh, r)
+					if limiter.gaveUp {
+						if len(terminal) > 0 {
+							return ciFailure(o, cwd, limiter, terminal, &report, finish)
+						}
+						return rateLimited()
+					}
+					// Before a rerun, retry short network errors for at most three
+					// reads. An accepted rerun stays pending until the watch timeout.
+					if err != nil && (rerunAttempt[r.DatabaseID] > 0 || landCIGhNetwork(err) && inspectFailures[r.DatabaseID] < 2) {
+						inspectFailures[r.DatabaseID]++
+						fmt.Fprintln(safeStderr, "ci watch: "+err.Error())
+						continue
+					}
+					if err == nil {
+						inspectFailures[r.DatabaseID] = 0
+					}
+					if err == nil && check.Status != "" {
+						if check.Status != "completed" {
+							continue
+						}
+						if ciGreen(check.Conclusion) {
+							freshGreen++
+							for i := range report.Runs {
+								if report.Runs[i].DatabaseID == r.DatabaseID {
+									report.Runs[i].Status, report.Runs[i].Conclusion = check.Status, check.Conclusion
+								}
+							}
+							continue
+						}
+					}
+					report.noRunnerJobs[r.DatabaseID] = check.Jobs
+					if err == nil && check.Attempt > 0 && rerunAttempt[r.DatabaseID] == check.Attempt {
+						continue
+					}
+					if err == nil && check.Retry {
+						_, err = limiter.gh(ciNoRunnerRerunArgs(r.DatabaseID, check.Jobs)...)
+						if limiter.gaveUp {
+							if len(terminal) > 0 {
+								return ciFailure(o, cwd, limiter, terminal, &report, finish)
+							}
+							return rateLimited()
+						}
+						if err == nil {
+							for _, job := range check.Jobs {
+								line := ciNoRunnerLine("ci watch", r.DatabaseID, job, check.Attempt)
+								if o.json {
+									fmt.Fprintln(safeStderr, line)
+								} else {
+									fmt.Fprintln(safeStdout, line)
+								}
+								report.NoRunnerReruns = append(report.NoRunnerReruns, ciNoRunnerRerun{r.DatabaseID, job.DatabaseID, check.Attempt})
+							}
+							rerunAttempt[r.DatabaseID] = check.Attempt
+							continue
+						}
+					}
+					if err != nil {
+						fmt.Fprintln(safeStderr, "ci watch: "+err.Error())
+					}
+					terminal = append(terminal, r)
+				}
+				if len(terminal) > 0 {
+					return ciFailure(o, cwd, limiter, terminal, &report, finish)
+				}
+				if freshGreen == len(failed) {
+					return finish("success", fmt.Sprintf("CI passed for %s (%d runs)", o.sha, len(runs)), 0)
+				}
 			}
 		}
 		remaining := limiter.deadline.Sub(ciNow())
@@ -346,6 +425,15 @@ func ciFailure(o ciOptions, cwd string, limiter *ciLimiter, failed []ciRun, repo
 	jobs, tests := []string{}, []string{}
 	seenJob, seenTest := map[string]bool{}, map[string]bool{}
 	for _, r := range failed {
+		noRunner := map[string]bool{}
+		for _, job := range report.noRunnerJobs[r.DatabaseID] {
+			noRunner[job.Name] = true
+			name := r.Name + " / " + job.Name + " (no runner)"
+			if !seenJob[name] {
+				seenJob[name] = true
+				jobs = append(jobs, name)
+			}
+		}
 		log, err := limiter.gh("run", "view", fmt.Sprint(r.DatabaseID), "--log-failed")
 		lines := strings.Split(log, "\n")
 		if len(lines) > 200 {
@@ -358,6 +446,9 @@ func ciFailure(o ciOptions, cwd string, limiter *ciLimiter, failed []ciRun, repo
 			fields := strings.SplitN(line, "\t", 3)
 			if len(fields) == 3 && fields[0] != "" {
 				job := r.Name + " / " + fields[0]
+				if noRunner[fields[0]] {
+					continue
+				}
 				if !seenJob[job] {
 					seenJob[job] = true
 					jobs = append(jobs, job)
