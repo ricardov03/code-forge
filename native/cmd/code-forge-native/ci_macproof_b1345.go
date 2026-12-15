@@ -2,17 +2,20 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
@@ -56,6 +59,8 @@ func ciMacProofCommand(args []string) int {
 	if runtime.GOOS != "darwin" {
 		return fail(fmt.Errorf("macOS proof must run on macOS"))
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
 	root, err := gitx.RepoTop(*cwd)
 	if err != nil {
 		return fail(err)
@@ -87,17 +92,37 @@ func ciMacProofCommand(args []string) int {
 			argv = []string{"scripts/ci-local.sh", "check", records}
 			stdout = io.MultiWriter(safeStdout, &check)
 		}
-		cmd := exec.Command("sh", argv...)
+		cmd := exec.CommandContext(ctx, "sh", argv...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		killGroup := func() error {
+			if cmd.Process == nil {
+				return os.ErrProcessDone
+			}
+			err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			// Darwin can return EPERM for a group that has already exited.
+			if err == syscall.ESRCH || (runtime.GOOS == "darwin" && err == syscall.EPERM) {
+				return os.ErrProcessDone
+			}
+			return err
+		}
+		cmd.Cancel = killGroup
+		cmd.WaitDelay = time.Second
 		cmd.Dir = root
 		cmd.Env = append(gitx.ChildEnv(), "CI_LOCAL_RECORDS="+records)
 		cmd.Stdout, cmd.Stderr = stdout, safeStderr
 		start := time.Now()
-		if err = cmd.Run(); err != nil {
+		err = cmd.Run()
+		// Also stop descendants left behind by a step that exited on its own.
+		_ = killGroup()
+		if err != nil {
 			return fail(fmt.Errorf("%s failed: %w", step, err))
 		}
 		if n <= 5 {
 			shards = append(shards, map[string]any{"shard": n, "exit_code": 0, "seconds": time.Since(start).Seconds()})
 		}
+	}
+	if err = ctx.Err(); err != nil {
+		return fail(err)
 	}
 	// A moving or edited checkout cannot attest to the requested commit.
 	if err = ciMacProofTree(root, *sha); err != nil {

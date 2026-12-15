@@ -10,6 +10,19 @@ GOFLAGS=-trimpath
 TEST_PROCESSES=${TEST_PROCESSES:-2}
 TEST_LANE=macos
 export GOMAXPROCS GOFLAGS TEST_LANE TEST_PROCESSES
+build() (
+  # version resolves package.json relative to this executable's location.
+  host=bin-ci/darwin-host/code-forge-native
+  cleanup_build() {
+    [ ! -f "$host" ] || unlink "$host"
+    rmdir bin-ci/darwin-host bin-ci 2>/dev/null || :
+  }
+  trap cleanup_build EXIT
+  trap 'exit 1' HUP INT TERM
+  go build ./... || exit 1
+  go build -o "$host" ./cmd/code-forge-native || exit 1
+  "$host" version
+)
 other() (
   unset TEST_LANE RACE MACOS_FULL MACOS_SHARDS CI_LOCAL_RECORDS
   pkgs=$(go list ./... | grep -v '/cmd/code-forge-native$') || return 1
@@ -17,8 +30,12 @@ other() (
   go test -count=1 -timeout 30m $pkgs
 )
 case "${1:-}" in
+  build)
+    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh build' >&2; exit 2; }
+    build
+    ;;
   shard)
-    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2; }
+    [ "$#" -eq 2 ] || { echo 'usage: ci-local.sh build | shard <1..5> | check <records> | other' >&2; exit 2; }
     case "$2" in 1|2|3|4|5) ;; 6)
       # Runs started with the old config still ask for shard 6.
       echo 'macOS shards 1 to 5 hold every test; legacy shard 6 has no work'
@@ -29,9 +46,7 @@ case "${1:-}" in
     trap 'exit 1' HUP INT TERM
     status=0
     if [ "$2" -eq 1 ]; then
-      go build ./... || status=1
-      go build -o "$work/code-forge-native" ./cmd/code-forge-native || status=1
-      "$work/code-forge-native" version || status=1
+      build || status=1
     fi
     if [ -n "${CI_LOCAL_RECORDS:-}" ]; then mkdir -p "$CI_LOCAL_RECORDS"; fi
     for part in race plain; do
@@ -53,8 +68,8 @@ case "${1:-}" in
     go run ./cmd/cf-testtimes check --lane macos=5 --out "$2/test-times.tsv" "$2"
     ;;
   other)
-    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2; }
+    [ "$#" -eq 1 ] || { echo 'usage: ci-local.sh build | shard <1..5> | check <records> | other' >&2; exit 2; }
     other
     ;;
-  *) echo 'usage: ci-local.sh shard <1..5> | check <records> | other' >&2; exit 2 ;;
+  *) echo 'usage: ci-local.sh build | shard <1..5> | check <records> | other' >&2; exit 2 ;;
 esac

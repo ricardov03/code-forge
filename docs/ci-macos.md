@@ -86,14 +86,18 @@ five local shards, then `sh scripts/ci-local.sh check <records>`, and signs a
 record with the existing per-user hook signer under the main checkout's
 `.code-forge/ci-proofs/<sha>.json`. It records shard exits and seconds, check
 exit and summary, host and time; a failure produces no proof. Keep that
-ignored directory local. Missing, changed or wrong-SHA proofs retain the
-existing rerun/refusal behavior and eligible refusals name the proof command.
+ignored directory local. Interrupting or terminating the command stops the
+running step and its child processes. Missing, changed or wrong-SHA proofs retain
+the existing rerun/refusal behavior and eligible refusals name the proof command.
 Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
 <path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
 still requires GitHub CI green for HEAD and never accepts this local proof.
 
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.
+Shard 1 calls `sh scripts/ci-local.sh build`, which can also run alone to
+build the host binary inside `native/bin-ci/darwin-host/` and print its version.
+That step removes its binary and empty build directories even if version fails.
 Set `CI_LOCAL_RECORDS` to an absolute directory to write matching timing records;
 check them with `go run ./cmd/cf-testtimes check --lane macos=5 --out times.tsv
 <directory>` from `native/`. `other` still runs other packages alone. Legacy

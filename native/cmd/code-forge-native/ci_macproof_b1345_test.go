@@ -5,16 +5,170 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/testexec"
 )
 
 const b1345Summary = "macos: listed=10 run=10 skipped=0 seconds=1.000"
+
+func TestB1345LocalBuildServesVersionAndCleans(t *testing.T) {
+	// Export the actual native sources into a clean fixture so this exercises
+	// the real build and executable-relative package lookup, without shards.
+	source, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	copyFile := func(name string) {
+		data, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b1345Write(t, filepath.Join(repo, name), string(data))
+	}
+	err = filepath.Walk(filepath.Join(source, "native"), func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		name, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		if info.IsDir() && (name == "native/bin" || name == "native/bin-ci") {
+			return filepath.SkipDir
+		}
+		if info.Mode().IsRegular() {
+			copyFile(name)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyFile("package.json")
+	copyFile("scripts/ci-local.sh")
+	b1345Git(t, repo, "init", "-q")
+	b1345Git(t, repo, "config", "user.name", "Fixture")
+	b1345Git(t, repo, "config", "user.email", "fixture@example.invalid")
+	b1345Git(t, repo, "config", "commit.gpgsign", "false")
+	b1345Git(t, repo, "add", "native", "package.json", "scripts/ci-local.sh")
+	b1345Git(t, repo, "commit", "-qm", "fixture build")
+	pkgData, err := os.ReadFile(filepath.Join(repo, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct{ Name, Version string }
+	if err := json.Unmarshal(pkgData, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"real-build", "version-fails"} {
+		t.Run(mode, func(t *testing.T) {
+			if mode == "version-fails" {
+				bin := t.TempDir()
+				goPath := filepath.Join(bin, "go")
+				b1345Write(t, goPath, "#!/bin/sh\n[ \"$1\" = build ] || exit 9\nif [ \"${2:-}\" = -o ]; then\n mkdir -p \"$(dirname \"$3\")\"\n printf '#!/bin/sh\\nexit 7\\n' > \"$3\"\n chmod +x \"$3\"\nfi\n")
+				if err := os.Chmod(goPath, 0700); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			}
+			cmd := testexec.Slow(t, "sh", "scripts/ci-local.sh", "build")
+			cmd.Dir = repo
+			out, err := cmd.CombinedOutput()
+			if mode == "real-build" && (err != nil || string(out) != pkg.Name+" "+pkg.Version+"\n") {
+				t.Errorf("build exit=%v output=%q; want version %s %s", err, out, pkg.Name, pkg.Version)
+			}
+			if mode == "version-fails" {
+				exit, ok := err.(*exec.ExitError)
+				if !ok || exit.ExitCode() != 7 {
+					t.Errorf("build exit=%v output=%q; want version exit 7", err, out)
+				}
+			}
+			if status := b1345Git(t, repo, "status", "--porcelain", "--untracked-files=all"); status != "" {
+				t.Errorf("build left dirty worktree: %s", status)
+			}
+			if _, err := os.Stat(filepath.Join(repo, "native", "bin-ci")); !os.IsNotExist(err) {
+				t.Errorf("build left bin-ci directories: %v", err)
+			}
+		})
+	}
+}
+
+func TestB1345MacProofKillsStepGroupOnSignal(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("local macOS proof runs on macOS")
+	}
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
+		t.Run(sig.String(), func(t *testing.T) {
+			f := b1345Fixture(t, 1)
+			b1345Write(t, filepath.Join(f.repo, "scripts", "ci-local.sh"), "#!/bin/sh\nsleep 60 &\necho $! > \"$HOME/b1345-child\"\nwait\n")
+			b1345Git(t, f.repo, "add", "scripts/ci-local.sh")
+			b1345Git(t, f.repo, "commit", "-qm", "fixture sleeping step")
+			f.sha = b1345Git(t, f.repo, "rev-parse", "HEAD")
+			cmd := exec.Command(os.Args[0], "ci", "mac-proof", "--sha", f.sha, "--cwd", f.repo)
+			cmd.Env = b1264Env(os.Environ(), map[string]string{"B1264_NATIVE_FIXTURE": "1", "CODE_FORGE_RUN_ID": ""})
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			// No output pipes: a leaked child must produce our assertion, not
+			// hang Wait by holding a pipe open on the old implementation.
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			pid := 0
+			cleanup := func() {
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+				if pid > 0 {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+				}
+			}
+			t.Cleanup(cleanup)
+			defer cleanup()
+			done := make(chan error, 1)
+			go func() { done <- cmd.Wait() }()
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) {
+				data, _ := os.ReadFile(filepath.Join(f.home, "b1345-child"))
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+				if pid > 0 {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if pid <= 0 {
+				t.Fatal("mac-proof did not start the sleeping child")
+			}
+			if err := cmd.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case err := <-done:
+				if err == nil {
+					t.Error("signalled mac-proof succeeded")
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("mac-proof did not exit after signal")
+			}
+			deadline = time.Now().Add(2 * time.Second)
+			for time.Now().Before(deadline) && syscall.Kill(pid, 0) == nil {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if err := syscall.Kill(pid, 0); err != syscall.ESRCH {
+				t.Errorf("sleeping step child %d survived %s: %v", pid, sig, err)
+			}
+			if _, err := os.Stat(filepath.Join(f.repo, ".code-forge", "ci-proofs", f.sha+".json")); !os.IsNotExist(err) {
+				t.Errorf("signalled mac-proof wrote a proof: %v", err)
+			}
+		})
+	}
+}
 
 func b1345Git(t *testing.T, repo string, args ...string) string {
 	t.Helper()
