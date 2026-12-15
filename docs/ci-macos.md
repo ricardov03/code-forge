@@ -23,10 +23,21 @@ other packages had a 352-second median across 12 main runs, rounded to 360.
 
 With the committed times, planned job loads are 827.23, 827.23, 827.23, 827.23
 and 827.23 seconds. Race halves are 529.91 and 529.91 seconds. Planning clamps
-zero durations to 0.01 seconds. These are planned loads; GitHub queue and wall
-time will be measured after this layout is on main, across three main runs.
-The goal is a median below 1000 seconds and no queue over 60 seconds when no
-other run is active.
+zero durations to 0.01 seconds. These are planned loads, not wall time.
+
+Measured (B1340, 2026-12-15), three main runs with this layout and no other run
+of the repository active: 49296000947 (846 s), 49376393946 (577 s) and
+49571681129 (1336 s), counting the green attempt only. The median is 846 s,
+below the 1000-second goal. The queue goal (no macOS queue over 60 seconds) was
+not met: every run needed 2 or 3 attempts because hosted macOS arm64 jobs got
+no runner. Queues come in steps of about 300 seconds (305, 605 s), and a job
+that never gets a runner is cancelled at exactly 15 minutes with no steps run.
+GitHub's job note says the job "was not acquired by Runner of type hosted even
+after multiple attempts" and names capacity limits for macOS arm64 runners.
+The cause is GitHub's hosted macOS capacity, not the job count of this
+repository. A job that got no runner may be started again with
+`gh run rerun <id> --failed`; a job that ran tests and failed must be fixed.
+How land and release treat missing macOS jobs is open as B1345.
 
 The known race set stays pinned. Every sixth unknown test joins it, independent
 of shard count; its two halves also stay the same across counts of two or more.
