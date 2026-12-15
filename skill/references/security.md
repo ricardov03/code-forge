@@ -37,3 +37,5 @@ No telemetry (`telemetry: off`, reserved). No `postinstall`. No secret in argv â
 ### Sensitive coder inputs (B1032)
 
 Claude coders receive permanent Read deny patterns for SSH, AWS and gcloud credentials, Docker config, macOS keychains, `*.pem`, `*.key` and `.env*` except `.env.example`. `coder.read_deny` adds project globs; it cannot remove defaults. Close scans tool-call paths and shell commands for attempts and reports `sensitive-path-read`. These Read rules do not sandbox arbitrary Bash programs; the transcript check is additional detection, not filesystem isolation.
+
+Selector calls such as `f.key(...)` are exempt from the sensitive filename-suffix check. Bare filenames (`cat f.key`) and paths (`cat ./certs/server.pem`) still refuse. Directory and project read-deny rules still apply to calls; executable heredoc bodies remain scanned.

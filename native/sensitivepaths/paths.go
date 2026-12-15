@@ -58,6 +58,16 @@ func ClaudeRules(extra []string) []string {
 // Match checks paths without opening them. It recognizes home spellings and
 // nested project paths; .env.example remains readable unless a project denies it.
 func Match(file string, extra []string) bool {
+	return match(file, extra, true)
+}
+
+// MatchCall checks a code selector call against directory and project denies,
+// without treating its method name as a sensitive filename extension.
+func MatchCall(file string, extra []string) bool {
+	return match(file, extra, false)
+}
+
+func match(file string, extra []string, filename bool) bool {
 	file = filepath.ToSlash(file)
 	home := filepath.ToSlash(os.Getenv("HOME"))
 	for _, p := range []string{"$HOME/", "${HOME}/"} {
@@ -74,7 +84,7 @@ func Match(file string, extra []string) bool {
 		file = path.Clean(file)
 	}
 	base := path.Base(file)
-	if strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") || strings.HasPrefix(base, ".env") && base != ".env.example" {
+	if filename && (strings.HasSuffix(base, ".pem") || strings.HasSuffix(base, ".key") || strings.HasPrefix(base, ".env") && base != ".env.example") {
 		return true
 	}
 	for _, dir := range []string{"~/.ssh", "~/.aws", "~/.config/gcloud", "~/Library/Keychains", "/Library/Keychains"} {

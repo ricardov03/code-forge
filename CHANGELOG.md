@@ -31,6 +31,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Fail the real-binary command audit test on handovers, including recovered Go engine crashes (B1331).
 - Report CI jobs GitHub never starts as no runner, retry them at most twice, and group missing-shard test counts by lane (B1336).
 
+- Distinguish selector calls such as `f.key(...)` from sensitive filenames in close transcripts while retaining real path and project deny checks (B1344).
 - Speed up excluded project-name checks with plain searches while preserving case-insensitive match counts (B1328).
 - Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).
 - Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).
