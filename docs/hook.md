@@ -400,6 +400,18 @@ signed receipt (B1240), so the push gate accepts the commit with no further
 call. A commit whose files are all skipped, any setup doubt, or a background
 review that cannot start falls back to the blocking review, as before.
 
+Before reviewing, the child waits up to 30 seconds for the commit to appear.
+For `git commit --amend`, it reviews the whole amended commit against its
+real first parent, moves its state while holding the new lock, and signs
+that parent/tree pair. An immediate push waits for the replaced HEAD's live
+review to publish the amended key. A normal commit keeps the previous HEAD
+as its parent.
+If the commit does not appear within that wait (for example, an aborted
+commit or a slow editor), it reviews the original snapshot; the push gate
+still requires a receipt or review for the commit's actual parent and tree.
+After that fallback review, the same child polls HEAD every second until ten
+minutes from startup and reviews a late amend against its real first parent.
+
 The push gate (B1237) waits for an unfinished background review of an
 outgoing commit, up to the pre-push hook's `--max` for the whole push:
 

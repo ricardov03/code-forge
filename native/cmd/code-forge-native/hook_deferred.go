@@ -15,6 +15,7 @@ package main
 // pre-commit falls back to the blocking review.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -36,7 +37,8 @@ type hookDeferredState struct {
 	Parent   string   `json:"parent"`
 	Tree     string   `json:"tree"`
 	Files    []string `json:"files"`
-	State    string   `json:"state"` // running, passed, refused
+	State    string   `json:"state"`             // running, passed, refused
+	Settled  bool     `json:"settled,omitempty"` // parent selection finished
 	PID      int      `json:"pid"`
 	Started  string   `json:"started"`
 	Finished string   `json:"finished,omitempty"`
@@ -270,10 +272,55 @@ func runHookPreCommit(args []string) int {
 	return 0
 }
 
+// hookDeferredCommitParent recognizes an amend after pre-commit returns.
+// pending means no matching commit appeared before the review-clock deadline.
+// finalCheck allows one bounded HEAD read after an overlong fallback review.
+func hookDeferredCommitParent(root, parent, tree string, deadline time.Time, poll time.Duration, finalCheck bool) (actual string, pending bool) {
+	budget := deadline.Sub(rvfNow())
+	if finalCheck && budget < 5*time.Second {
+		budget = 5 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	defer cancel()
+	out, err := gitx.RunContext(ctx, root, "show", "-s", "--format=%P", parent)
+	previous := strings.Fields(out)
+	if err != nil {
+		return parent, true
+	}
+	if len(previous) == 0 {
+		return parent, false // a root commit has no parent to retarget to
+	}
+	for {
+		if !finalCheck && !rvfNow().Before(deadline) {
+			return parent, true
+		}
+		finalCheck = false
+		out, err = gitx.RunContext(ctx, root, "show", "-s", "--format=%H %T %P", "HEAD")
+		commit := strings.Fields(out)
+		if err == nil && len(commit) >= 3 && commit[0] != parent && commit[1] == tree {
+			if commit[2] != parent && commit[2] == previous[0] {
+				return commit[2], false
+			}
+			if commit[2] == parent {
+				return parent, false // a normal commit needs no second review
+			}
+		}
+		if !rvfNow().Before(deadline) {
+			return parent, true
+		}
+		select {
+		case <-ctx.Done():
+			return parent, true
+		case <-time.After(poll):
+		}
+	}
+}
+
 // runHookDeferredReview is `hook deferred-review --parent <sha> --tree <sha>
 // --max <seconds>`, the detached background review. fd 3 is the lock its
 // starter took; it is held until this process ends.
 func runHookDeferredReview(args []string) int {
+	started := rvfNow()
 	p, bad := cliParseFlags(args, cliSpec{values: []string{"parent", "tree", "max"}})
 	parent, tree := p.values["parent"], p.values["tree"]
 	max, err := strconv.Atoi(p.values["max"])
@@ -284,7 +331,6 @@ func runHookDeferredReview(args []string) int {
 	// The push gate waits for this review: lower CPU priority without
 	// Darwin background I/O throttling, which can stall progress under load.
 	processLower(safeStderr)
-	deadline := time.Now().Add(time.Duration(max) * time.Second)
 	syscall.CloseOnExec(3) // the review's children must not hold the lock
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -296,53 +342,141 @@ func runHookDeferredReview(args []string) int {
 		fmt.Fprintln(safeStderr, "hook deferred-review: not inside a git repository")
 		return 1
 	}
-	statePath, _, _, err := hookDeferredPaths(root, parent, tree)
+	statePath, logPath, _, err := hookDeferredPaths(root, parent, tree)
 	if err != nil {
 		fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
 		return 1
 	}
 	state, _ := hookDeferredRead(statePath)
 	state.Parent, state.Tree, state.State, state.PID = parent, tree, "running", os.Getpid()
+	state.Settled = false
 	if err = hookDeferredWrite(statePath, state); err != nil {
 		fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
 		return 1
 	}
-	fmt.Fprintf(safeStdout, "hook deferred-review: parent %s tree %s files %s\n", parent, tree, strings.Join(state.Files, ", "))
-	release, err := hookDeferredSlot(deadline, safeStdout)
-	out := ""
-	if err == nil {
-		defer release()
-		remaining := int(math.Ceil(time.Until(deadline).Seconds()))
-		if remaining <= 0 {
-			err = fmt.Errorf("timeout waiting for a deferred-review slot")
-		} else {
-			out, err = hookPushReview(root, hookPushCommit{parent: parent, tree: tree}, remaining)
+	actual, pending := hookDeferredCommitParent(root, parent, tree, started.Add(30*time.Second), 100*time.Millisecond, false)
+	for {
+		state.Settled = !pending
+		if actual != parent {
+			path, log, lockPath, err := hookDeferredPaths(root, actual, tree)
+			if err != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
+				return 1
+			}
+			lock, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0600)
+			if err != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
+				return 1
+			}
+			defer lock.Close()
+			if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: amended snapshot already under review")
+				return 1
+			}
+			// Keep the printed pre-commit log path usable, and make the push
+			// gate's derived log path refer to the same open file.
+			_ = os.Remove(log)
+			if err = os.Link(logPath, log); err != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
+				return 1
+			}
+			state.Parent, state.Log = actual, log
+			if err = hookDeferredWrite(path, state); err != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
+				return 1
+			}
+			// Publish the new running state under its live lock before dropping
+			// the old key. fd 3 also stays held until this process exits.
+			_ = os.Remove(statePath)
+			statePath, parent = path, actual
+			state.Files = hookPushPending(root, hookPushCommit{parent: actual, tree: tree, sha: tree})
 		}
+		if err = hookDeferredWrite(statePath, state); err != nil {
+			fmt.Fprintln(safeStderr, "hook deferred-review: "+err.Error())
+			return 1
+		}
+		fmt.Fprintf(safeStdout, "hook deferred-review: parent %s tree %s files %s\n", parent, tree, strings.Join(state.Files, ", "))
+		deadline := time.Now().Add(time.Duration(max) * time.Second)
+		release, err := hookDeferredSlot(deadline, safeStdout)
+		out := ""
+		if err == nil {
+			remaining := int(math.Ceil(time.Until(deadline).Seconds()))
+			if remaining <= 0 {
+				err = fmt.Errorf("timeout waiting for a deferred-review slot")
+			} else {
+				out, err = hookPushReview(root, hookPushCommit{parent: parent, tree: tree}, remaining)
+			}
+			release() // polling for a late amend must not occupy a review slot
+		}
+		fmt.Fprint(safeStdout, out)
+		state.Finished = time.Now().UTC().Format(time.RFC3339)
+		state.State = "passed"
+		if err == nil && !hookReceiptValid(root, parent, tree) {
+			err = fmt.Errorf("review passed but wrote no valid signed receipt")
+		}
+		if err != nil {
+			state.State, state.Detail = "refused", err.Error()
+		}
+		fmt.Fprintln(safeStdout, "hook deferred-review: "+state.State+" "+state.Detail)
+		if werr := hookDeferredWrite(statePath, state); werr != nil {
+			fmt.Fprintln(safeStderr, "hook deferred-review: "+werr.Error())
+			return 1
+		}
+		if pending {
+			actual, _ = hookDeferredCommitParent(root, parent, tree, started.Add(10*time.Minute), time.Second, true)
+			if actual != parent {
+				pending = false
+				state.State, state.Finished, state.Detail = "running", "", ""
+				continue // the same child takes the amended key before dropping this one
+			}
+			state.Settled = true
+			if werr := hookDeferredSettle(statePath, state); werr != nil {
+				fmt.Fprintln(safeStderr, "hook deferred-review: "+werr.Error())
+				return 1
+			}
+		}
+		if err != nil {
+			return 1
+		}
+		return 0
 	}
-	fmt.Fprint(safeStdout, out)
-	state.Finished = time.Now().UTC().Format(time.RFC3339)
-	state.State = "passed"
-	if err == nil && !hookReceiptValid(root, parent, tree) {
-		err = fmt.Errorf("review passed but wrote no valid signed receipt")
-	}
+}
+
+// Settlement and consumption share a short lock, separate from the child's
+// lifetime lock. Never unlink it: all callers must lock the same inode.
+func hookDeferredStateLock(path string) (*os.File, error) {
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		state.State, state.Detail = "refused", err.Error()
+		return nil, err
 	}
-	fmt.Fprintln(safeStdout, "hook deferred-review: "+state.State+" "+state.Detail)
-	if werr := hookDeferredWrite(statePath, state); werr != nil {
-		fmt.Fprintln(safeStderr, "hook deferred-review: "+werr.Error())
-		return 1
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
 	}
+	return lock, nil
+}
+
+func hookDeferredSettle(path string, state hookDeferredState) error {
+	lock, err := hookDeferredStateLock(path)
 	if err != nil {
-		return 1
+		return err
 	}
-	return 0
+	defer lock.Close()
+	if current, ok := hookDeferredRead(path); !ok || current.PID != state.PID {
+		return nil // the push consumed it, or another child owns the key now
+	}
+	return hookDeferredWrite(path, state)
 }
 
 // hookDeferredClear removes the state of parent with tree so the next push
 // reviews the commit itself.
 func hookDeferredClear(root, parent, tree string) {
 	if statePath, _, _, err := hookDeferredPaths(root, parent, tree); err == nil {
+		lock, err := hookDeferredStateLock(statePath)
+		if err != nil {
+			return
+		}
+		defer lock.Close()
 		_ = os.Remove(statePath)
 	}
 }
@@ -356,7 +490,29 @@ func hookDeferredWait(root string, c hookPushCommit, deadline time.Time) (found 
 		return false, "", nil
 	}
 	if _, ok := hookDeferredRead(statePath); !ok {
-		return false, "", nil
+		// An immediate push can beat the child's HEAD poll. Only follow the
+		// replaced HEAD's live review for this exact tree and real parent.
+		old := reviewCommitOf("HEAD@{1}", root)
+		if reviewCommitOf("HEAD", root) != c.sha || old == "" || reviewCommitOf(old+"^", root) != c.parent {
+			return false, "", nil
+		}
+		oldPath, _, oldLock, err := hookDeferredPaths(root, old, c.tree)
+		for {
+			if _, ok := hookDeferredRead(statePath); ok {
+				break
+			}
+			state, ok := hookDeferredRead(oldPath)
+			if err != nil || !ok || state.Parent != old || state.Tree != c.tree || state.Settled || !hookDeferredAlive(oldLock) {
+				if _, ok := hookDeferredRead(statePath); ok {
+					break // the child published the new key before dropping the old
+				}
+				return false, "", nil // original snapshot finished without retargeting
+			}
+			if !time.Now().Before(deadline) {
+				return true, "", fmt.Errorf("timeout waiting for the background review to recognize the amended commit")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
 	said := false
 	for {
