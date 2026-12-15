@@ -3,6 +3,7 @@ package worker
 import (
 	"encoding/json"
 	"errors"
+	"github.com/ricardov03/code-forge/native/ledger"
 	"os"
 	"path/filepath"
 	"testing"
@@ -62,6 +63,8 @@ func TestB545LadderNoProviderMatchesNode(t *testing.T) {
 				t.Fatalf("Node threw %s", want.Error)
 			}
 			got, err := adaptiveRoutes(c.Cfg, 10, false, 300, c.Rows, "t1", "r1", now)
+			// B1359 owner exception: errRouteUnsure yields no Go timeout/rows/cfg.
+			// These two historical Node outputs remain input; golden edits are forbidden.
 			if c.Go == "unsure" {
 				if !errors.Is(err, errRouteUnsure) {
 					t.Fatalf("a chosen reviewer with no provider: got %v, want errRouteUnsure (kept with Node)", err)
@@ -70,6 +73,18 @@ func TestB545LadderNoProviderMatchesNode(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatalf("Go refused a route Node takes: %v", err)
+			}
+			rs := []any{}
+			for _, r := range got.rows {
+				b, err := json.Marshal(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rs = append(rs, string(b))
+			}
+			cb := b1359JSONString(t, want.Cfg, got.cfg)
+			if b1359Record(t, "b545_ladder_golden.json", []string{"cases", c.Name}, ledger.Object{{Key: "timeoutS", Value: got.timeoutS}, {Key: "rows", Value: rs}, {Key: "cfg", Value: cb}}) {
+				return
 			}
 			if got.timeoutS != want.TimeoutS {
 				t.Errorf("timeout %v, Node %v", got.timeoutS, want.TimeoutS)
@@ -95,4 +110,10 @@ func TestB545LadderNoProviderMatchesNode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenB545Ladder(t *testing.T) {
+	b1359CheckRegen(t, []string{"b545_ladder_golden.json"}, func(t *testing.T) {
+		t.Run("TestB545LadderNoProviderMatchesNode", TestB545LadderNoProviderMatchesNode)
+	})
 }

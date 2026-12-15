@@ -182,6 +182,30 @@ func TestReviewFileMatchesNode(t *testing.T) {
 				t.Fatalf("Check refused a case Node reviews: %v", err)
 			}
 			run := runEngine(t, in, c.Get("script").([]any), c.Get("writer") == true)
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				if run.err != nil {
+					t.Fatalf("File: %v", run.err)
+				}
+				recordedSpawns := []any{}
+				for k, spawn := range run.spawns {
+					copy := spawn.Clone()
+					// Node schema identity has no counterpart in Go SpawnOpts.
+					// B1359 explicitly retains Node-only metadata and forbids golden edits.
+					if prior := want.Get("spawns").([]any); k < len(prior) {
+						if old := prior[k].(ledger.Object).Get("schemaSame"); old != nil {
+							copy.Set("schemaSame", old)
+						}
+					}
+					recordedSpawns = append(recordedSpawns, copy)
+				}
+				fields := ledger.Object{{Key: "result", Value: mustJSON(t, run.result)}, {Key: "rows", Value: toAny(run.rows)}, {Key: "spawns", Value: recordedSpawns}, {Key: "left", Value: b1359Left(t, work)}}
+
+				if b1359Record(t, "engine_golden.json", []string{name}, fields) {
+					return
+				}
+			}
+
 			wantRows := want.Get("rows").([]any)
 			if gap, ok := gapCases[name]; ok {
 				var ge *GapError
@@ -335,4 +359,10 @@ func TestReviewFileUnsupportedBeforeSpawn(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenEngine(t *testing.T) {
+	b1359CheckRegen(t, []string{"engine_golden.json"}, func(t *testing.T) {
+		t.Run("TestReviewFileMatchesNode", TestReviewFileMatchesNode)
+	})
 }

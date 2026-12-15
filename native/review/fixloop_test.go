@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -92,6 +93,9 @@ func TestRunRoundFullMatchesNode(t *testing.T) {
 			if calls != 1 {
 				t.Fatalf("review ran %d times", calls)
 			}
+			if b1359Record(t, "fixloop_golden.json", []string{"rounds", name}, ledger.Object{{Key: "rows", Value: rows}, {Key: "state", Value: got}}) {
+				return
+			}
 			if a, b := js(t, rows), js(t, tc.Get("rows")); a != b {
 				t.Fatalf("rows differ\n go: %s\nnode: %s", a, b)
 			}
@@ -163,15 +167,21 @@ func TestBudgetRowsAndRulesRiskMatchNode(t *testing.T) {
 			for _, r := range BudgetRows(files, cfg, "B1") {
 				rows = append(rows, r)
 			}
+			if b1359Record(t, "fixloop_golden.json", []string{"budgets", tc.Get("name").(string)}, ledger.Object{{Key: "rows", Value: rows}}) {
+				return
+			}
 			if a, b := js(t, rows), js(t, tc.Get("rows")); a != b {
 				t.Fatalf("rows differ\n go: %s\nnode: %s", a, b)
 			}
 		})
 	}
 	risks, _ := g.Get("risks").([]any)
-	for _, c := range risks {
+	for i, c := range risks {
 		tc := c.(ledger.Object)
 		got := RulesRisk(tc.Get("file").(string), int(tc.Get("plus").(float64)), int(tc.Get("minus").(float64)), plain(t, tc.Get("cfg")))
+		if b1359Record(t, "fixloop_golden.json", []string{"risks", strconv.Itoa(i)}, ledger.Object{{Key: "risk", Value: got}}) {
+			continue
+		}
 		if got != tc.Get("risk").(float64) {
 			t.Fatalf("%s: risk %v, Node %v", js(t, tc), got, tc.Get("risk"))
 		}
@@ -198,4 +208,11 @@ func TestB1166BinaryAndBudget(t *testing.T) {
 	if err != nil || result.Get("status") != "split_required" {
 		t.Fatalf("size budget must still apply: result=%v err=%v", result, err)
 	}
+}
+
+func TestB1359RegenFixloop(t *testing.T) {
+	b1359CheckRegen(t, []string{"fixloop_golden.json"}, func(t *testing.T) {
+		t.Run("TestRunRoundFullMatchesNode", TestRunRoundFullMatchesNode)
+		t.Run("TestBudgetRowsAndRulesRiskMatchNode", TestBudgetRowsAndRulesRiskMatchNode)
+	})
 }

@@ -32,6 +32,8 @@ func TestB527StringifyPlainMatchesNode(t *testing.T) {
 			t.Fatalf("%s: %v", c.Name, err)
 		}
 		out, err := StringifyPlain(value)
+		// B1359 owner exception: unsupported inputs have no Go output to record.
+		// Their Node-only YAML bytes remain input; supported outputs regenerate.
 		if err != nil {
 			if !IsUnsupported(err) {
 				t.Fatalf("%s: %v", c.Name, err)
@@ -42,6 +44,9 @@ func TestB527StringifyPlainMatchesNode(t *testing.T) {
 			continue
 		}
 		served++
+		if b1359Record(t, "plain_golden.json", []string{c.Name}, ledger.Object{{Key: "out", Value: out}}) {
+			continue
+		}
 		if out != c.Out {
 			t.Fatalf("%s:\n go: %q\nnode: %q", c.Name, out, c.Out)
 		}
@@ -50,4 +55,10 @@ func TestB527StringifyPlainMatchesNode(t *testing.T) {
 		t.Fatalf("served %d of %d cases", served, len(cases))
 	}
 	t.Logf("served %d of %d cases", served, len(cases))
+}
+
+func TestB1359RegenPlain(t *testing.T) {
+	b1359CheckRegen(t, []string{"plain_golden.json"}, func(t *testing.T) {
+		t.Run("TestB527StringifyPlainMatchesNode", TestB527StringifyPlainMatchesNode)
+	})
 }

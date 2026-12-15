@@ -77,6 +77,23 @@ func b545MatchNode(t *testing.T, fixtureName, goldenName string) {
 			if run.err != nil {
 				t.Fatalf("File: %v", run.err)
 			}
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				recordedSpawns := []any{}
+				for _, spawn := range run.spawns {
+					item := ledger.Object{{Key: "text", Value: spawn.Get("text")}, {Key: "rowExtra", Value: spawn.Get("rowExtra")}}
+					if goldenName != "b683_md_engine_golden.json" {
+						item = append(ledger.Object{{Key: "level", Value: spawn.Get("level")}, {Key: "role", Value: spawn.Get("role")}}, item...)
+					}
+					recordedSpawns = append(recordedSpawns, item)
+				}
+				fields := ledger.Object{{Key: "result", Value: mustJSON(t, run.result)}, {Key: "rows", Value: toAny(run.rows)}, {Key: "spawns", Value: recordedSpawns}, {Key: "left", Value: b1359Left(t, work)}}
+
+				if b1359Record(t, goldenName, []string{"cases", name}, fields) {
+					return
+				}
+			}
+
 			if got := mustJSON(t, run.result); got != want.Get("result").(string) {
 				t.Errorf("result\ngot  %s\nNode %s", got, want.Get("result"))
 			}
@@ -115,4 +132,11 @@ func b545MatchNode(t *testing.T, fixtureName, goldenName string) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenB545Sections(t *testing.T) {
+	b1359CheckRegen(t, []string{"b545_md_golden.json", "b545_dual_golden.json"}, func(t *testing.T) {
+		t.Run("TestB545MarkdownSectionsMatchNode", TestB545MarkdownSectionsMatchNode)
+		t.Run("TestB545DualConsensusMatchNode", TestB545DualConsensusMatchNode)
+	})
 }

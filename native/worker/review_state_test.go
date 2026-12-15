@@ -47,6 +47,27 @@ func TestSaveStateMatchesNode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				dir := filepath.Join(home, ".code-forge", "runs", "r1", "review-state", "B1")
+				entries, err := os.ReadDir(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files := []any{}
+				for _, e := range entries {
+					files = append(files, e.Name())
+				}
+				if len(files) != 1 {
+					t.Fatalf("save produced %d files", len(files))
+				}
+				text, err := os.ReadFile(filepath.Join(dir, entries[0].Name()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if b1359Record(t, "review_state_golden.json", []string{"saves", sc.Get("name").(string)}, ledger.Object{{Key: "rows", Value: rows}, {Key: "files", Value: files}, {Key: "text", Value: string(text)}}) {
+					return
+				}
+			}
 			if a, b := mustJSON(t, rows), mustJSON(t, sc.Get("rows")); a != b {
 				t.Fatalf("rows differ\n go: %s\nnode: %s", a, b)
 			}
@@ -96,4 +117,10 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestB1359RegenReviewState(t *testing.T) {
+	b1359CheckRegen(t, []string{"review_state_golden.json"}, func(t *testing.T) {
+		t.Run("TestSaveStateMatchesNode", TestSaveStateMatchesNode)
+	})
 }

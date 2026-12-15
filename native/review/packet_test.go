@@ -135,6 +135,9 @@ func TestPacketMatchesNodeGolden(t *testing.T) {
 				}
 				got = map[string]any{"error": pe.Code, "message": pe.Message}
 			}
+			if b1359RecordMap(t, "packet_golden.json", []string{c.Name}, got) {
+				return
+			}
 			for k, w := range want {
 				g, _ := json.Marshal(got[k])
 				wb, _ := json.Marshal(w)
@@ -147,4 +150,10 @@ func TestPacketMatchesNodeGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenPacket(t *testing.T) {
+	b1359CheckRegen(t, []string{"packet_golden.json"}, func(t *testing.T) {
+		t.Run("TestPacketMatchesNodeGolden", TestPacketMatchesNodeGolden)
+	})
 }

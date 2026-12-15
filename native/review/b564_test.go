@@ -88,6 +88,22 @@ func TestB564RecheckEvidenceAndMovesMatchNode(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RunRound refused a recheck Node runs: %v", err)
 			}
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				rs := []any{}
+				for _, row := range rows {
+					rs = append(rs, unbase(row))
+				}
+				ss := []any{}
+				for _, spawn := range spawns {
+					copy := spawn.Clone()
+					copy.Set("text", unbase(spawn.Get("text").(string)))
+					ss = append(ss, copy)
+				}
+				if b1359Record(t, "b564_golden.json", []string{"cases", name}, ledger.Object{{Key: "result", Value: unbase(js(t, got))}, {Key: "rows", Value: rs}, {Key: "spawns", Value: ss}, {Key: "left", Value: b537Left(t, work)}}) {
+					return
+				}
+			}
 			if g := unbase(js(t, got)); g != want.Get("result").(string) {
 				t.Errorf("result\ngot  %s\nNode %s", g, want.Get("result"))
 			}
@@ -119,4 +135,10 @@ func TestB564RecheckEvidenceAndMovesMatchNode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenB564(t *testing.T) {
+	b1359CheckRegen(t, []string{"b564_golden.json"}, func(t *testing.T) {
+		t.Run("TestB564RecheckEvidenceAndMovesMatchNode", TestB564RecheckEvidenceAndMovesMatchNode)
+	})
 }

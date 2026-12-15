@@ -147,6 +147,22 @@ func b683RunCase(t *testing.T, c, want ledger.Object) {
 	if err != nil {
 		t.Fatalf("RunRound: %v", err)
 	}
+
+	if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+		rs := []any{}
+		for _, row := range rows {
+			rs = append(rs, mustJSON(t, row))
+		}
+		ss := []any{}
+		for _, spawn := range spawns {
+			item := ledger.Object{{Key: "level", Value: spawn.opts.Level}, {Key: "role", Value: spawn.opts.Role}, {Key: "text", Value: spawn.text}}
+
+			ss = append(ss, item)
+		}
+		if b1359Record(t, "b683_md_recheck_golden.json", []string{"cases", name}, ledger.Object{{Key: "state", Value: mustJSON(t, got)}, {Key: "rows", Value: rs}, {Key: "used", Value: used}, {Key: "spawns", Value: ss}, {Key: "left", Value: b1359Left(t, work)}}) {
+			return
+		}
+	}
 	if g, w := mustJSON(t, got), want.Get("state").(string); g != w {
 		t.Errorf("state\ngot  %s\nNode %s", g, w)
 	}
@@ -220,4 +236,11 @@ func TestB704SplitHeadingStopMatchesNode(t *testing.T) {
 func TestB683MarkdownEngineSplitHeadingOutsideChangesMatchesNode(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	b545MatchNode(t, "b683_md_engine_fixture.json", "b683_md_engine_golden.json")
+}
+
+func TestB1359RegenB683(t *testing.T) {
+	b1359CheckRegen(t, []string{"b683_md_recheck_golden.json", "b683_md_engine_golden.json"}, func(t *testing.T) {
+		t.Run("TestB683MarkdownRecheckBySectionMatchesNode", TestB683MarkdownRecheckBySectionMatchesNode)
+		t.Run("TestB683MarkdownEngineSplitHeadingOutsideChangesMatchesNode", TestB683MarkdownEngineSplitHeadingOutsideChangesMatchesNode)
+	})
 }

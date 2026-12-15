@@ -118,6 +118,24 @@ jobs:
           base=$(git rev-parse FETCH_HEAD)
           go run ./cmd/cf-testtimes verify --changed-since "$base"
 
+      - name: goldens match their Go regeneration
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base=$PR_BASE
+          elif [ "$EVENT_NAME" = push ] && [ "$EVENT_REF" = refs/heads/main ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            base=$PUSH_BEFORE
+          else
+            base=main
+          fi
+          git fetch --no-tags --depth=1 origin "$base"
+          base=$(git rev-parse FETCH_HEAD)
+          GOMAXPROCS=2 go run ./cmd/cf-goldens verify --changed-since "$base"
+
   # All four release targets must build, and the host binary must run (B690b: plain go build,
   # the same flags the release tool uses; no Node).
   build-native:

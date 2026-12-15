@@ -12,6 +12,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Verify review and worker golden JSON against Go regeneration in CI, add a recording command, and exclude these generated files from model review (B1359).
+
 - Refresh committed native CI shard times from green main run 49376393946 and update the planned macOS job loads (B1338).
 - Verify generated shard times against their recorded green source run in CI instead of model-reviewing the table (B1339).
 

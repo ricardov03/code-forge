@@ -109,6 +109,26 @@ func TestB545RecheckRecoveryMatchesNode(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RunRound: %v", err)
 			}
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				rs := []any{}
+				for _, row := range rows {
+					rs = append(rs, mustJSON(t, row))
+				}
+				ss := []any{}
+				for _, spawn := range spawns {
+					item := ledger.Object{{Key: "level", Value: spawn.opts.Level}, {Key: "role", Value: spawn.opts.Role}, {Key: "text", Value: spawn.text}, {Key: "rowExtra", Value: spawn.opts.RowExtra}}
+					var cfg any
+					if spawn.opts.Cfg != nil {
+						cfg = spawn.opts.Cfg
+					}
+					item.Set("cfg", cfg)
+					ss = append(ss, item)
+				}
+				if b1359Record(t, "b545_recheck_golden.json", []string{"cases", name}, ledger.Object{{Key: "state", Value: mustJSON(t, got)}, {Key: "rows", Value: rs}, {Key: "used", Value: used}, {Key: "spawns", Value: ss}, {Key: "left", Value: b1359Left(t, work)}}) {
+					return
+				}
+			}
 			if g, w := mustJSON(t, got), want.Get("state").(string); g != w {
 				t.Errorf("state\ngot  %s\nNode %s", g, w)
 			}
@@ -160,4 +180,10 @@ func TestB545RecheckRecoveryMatchesNode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenB545Recheck(t *testing.T) {
+	b1359CheckRegen(t, []string{"b545_recheck_golden.json"}, func(t *testing.T) {
+		t.Run("TestB545RecheckRecoveryMatchesNode", TestB545RecheckRecoveryMatchesNode)
+	})
 }

@@ -61,6 +61,9 @@ func TestValidateReviewMatchesNode(t *testing.T) {
 				hunks = append(hunks, h.(string))
 			}
 			got := verdictJSON(t, ValidateReview(session, hunks, int(c.Get("min").(float64))))
+			if b1359Record(t, "validate_golden.json", []string{"validate"}, ledger.Object{{Key: name, Value: got}}) {
+				return
+			}
 			if want := golden.Get(name).(string); got != want {
 				t.Errorf("got  %s\nNode %s", got, want)
 			}
@@ -73,7 +76,11 @@ func TestValidateReviewMatchesNode(t *testing.T) {
 func TestTruncateReviewFieldsMatchesNode(t *testing.T) {
 	fx := readOrdered(t, "validate_fixture.json")
 	golden := readOrdered(t, "validate_golden.json").Get("truncate").(ledger.Object)
-	for _, raw := range fx.Get("truncate").([]any) {
+	cases := fx.Get("truncate").([]any)
+	if len(cases) != len(golden) {
+		t.Fatalf("truncate cases %d, golden %d", len(cases), len(golden))
+	}
+	for _, raw := range cases {
 		c := raw.(ledger.Object)
 		name := c.Get("name").(string)
 		t.Run(name, func(t *testing.T) {
@@ -81,6 +88,9 @@ func TestTruncateReviewFieldsMatchesNode(t *testing.T) {
 			b, err := ledger.Stringify(res, false)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if b1359Record(t, "validate_golden.json", []string{"truncate"}, ledger.Object{{Key: name, Value: string(b)}}) {
+				return
 			}
 			if want := golden.Get(name).(string); string(b) != want {
 				t.Errorf("got  %s\nNode %s", b, want)
@@ -103,4 +113,11 @@ func TestMinTokensOut(t *testing.T) {
 			t.Errorf("%s: got %d, want %d", c.cfg, got, c.want)
 		}
 	}
+}
+
+func TestB1359RegenValidate(t *testing.T) {
+	b1359CheckRegen(t, []string{"validate_golden.json"}, func(t *testing.T) {
+		t.Run("TestValidateReviewMatchesNode", TestValidateReviewMatchesNode)
+		t.Run("TestTruncateReviewFieldsMatchesNode", TestTruncateReviewFieldsMatchesNode)
+	})
 }

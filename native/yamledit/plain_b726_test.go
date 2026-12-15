@@ -1,7 +1,9 @@
 package yamledit
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -138,6 +140,7 @@ func TestB726StringifyPlainWideMatchesNode(t *testing.T) {
 		t.Fatalf("%d values, %d outputs", len(rec.Values), len(rec.Out))
 	}
 	servedWide := 0
+	nodeOnly := ledger.Object{}
 	for i, raw := range rec.Values {
 		value, err := ledger.DecodeValue(raw)
 		if err != nil {
@@ -167,11 +170,17 @@ func TestB726StringifyPlainWideMatchesNode(t *testing.T) {
 			wide = wide || !safeText(s)
 		}
 		out, err := StringifyPlain(value)
+		// B1359 owner exception: unsupported inputs produce no Go YAML bytes;
+		// retain their original Node-only out entries, without editing the golden.
 		if err != nil {
 			if !IsUnsupported(err) || !mayRefuse {
 				t.Fatalf("%s: refused: %v", raw, err)
 			}
+			nodeOnly.Set(fmt.Sprint(i), rec.Out[i])
 			continue
+		}
+		if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+			rec.Out[i] = out
 		}
 		if out != rec.Out[i] {
 			t.Fatalf("%s:\n go: %q\nnode: %q", raw, out, rec.Out[i])
@@ -180,8 +189,26 @@ func TestB726StringifyPlainWideMatchesNode(t *testing.T) {
 			servedWide++
 		}
 	}
+	if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+		// Go cannot regenerate these 619 historic Node outputs. Pin their
+		// ordered bytes so hand edits are refused while the golden stays intact.
+		data, err := ledger.Stringify(nodeOnly, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sum := fmt.Sprintf("%x", sha256.Sum256(data)); sum != "7873b8912be0a4f68474c4bed3579840d6ff4d6717a587d66063c3c9f11eeb22" {
+			t.Fatalf("plain_wide_golden.json: Node-only output bytes changed: %s", sum)
+		}
+	}
+	b1359Record(t, "plain_wide_golden.json", nil, ledger.Object{{Key: "out", Value: rec.Out}})
 	if servedWide < 500 {
 		t.Fatalf("served %d values with wide text", servedWide)
 	}
 	t.Logf("served %d values with wide text (Node %s)", servedWide, rec.Node)
+}
+
+func TestB1359RegenPlainWide(t *testing.T) {
+	b1359CheckRegen(t, []string{"plain_wide_golden.json"}, func(t *testing.T) {
+		t.Run("TestB726StringifyPlainWideMatchesNode", TestB726StringifyPlainWideMatchesNode)
+	})
 }

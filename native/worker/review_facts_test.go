@@ -9,6 +9,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gates"
+	"github.com/ricardov03/code-forge/native/ledger"
 )
 
 type factsGolden struct {
@@ -47,6 +48,9 @@ func readFactsGolden(t *testing.T) factsGolden {
 func TestAcceptanceExcerptMatchesNode(t *testing.T) {
 	for _, c := range readFactsGolden(t).Acceptance {
 		t.Run(c.Name, func(t *testing.T) {
+			if b1359Record(t, "facts_golden.json", []string{"acceptance", c.Name}, ledger.Object{{Key: "want", Value: AcceptanceExcerpt(c.Acceptance, c.Cfg, c.Secrets)}}) {
+				return
+			}
 			if got := AcceptanceExcerpt(c.Acceptance, c.Cfg, c.Secrets); got != c.Want {
 				t.Errorf("got  %q\nNode %q", got, c.Want)
 			}
@@ -82,6 +86,8 @@ func TestReviewDigestMatchesNode(t *testing.T) {
 	for _, c := range g.Digest {
 		t.Run(c.Name, func(t *testing.T) {
 			got, err := contextpack.ReviewDigest(root, c.Cfg, func(s string) string { return gates.Mask(s, c.Secrets) })
+			// B1359 owner exception: these are Node error.code labels. Go exposes
+			// contextpack.Error.Message, not those codes; keep this Node-only metadata.
 			if c.Error != nil {
 				var ce *contextpack.Error
 				if !errors.As(err, &ce) {
@@ -92,9 +98,19 @@ func TestReviewDigestMatchesNode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if b1359Record(t, "facts_golden.json", []string{"digest", c.Name}, ledger.Object{{Key: "want", Value: got}}) {
+				return
+			}
 			if got != *c.Want {
 				t.Errorf("got  %q\nNode %q", got, *c.Want)
 			}
 		})
 	}
+}
+
+func TestB1359RegenReviewFacts(t *testing.T) {
+	b1359CheckRegen(t, []string{"facts_golden.json"}, func(t *testing.T) {
+		t.Run("TestAcceptanceExcerptMatchesNode", TestAcceptanceExcerptMatchesNode)
+		t.Run("TestReviewDigestMatchesNode", TestReviewDigestMatchesNode)
+	})
 }

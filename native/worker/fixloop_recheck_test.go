@@ -41,6 +41,7 @@ func b517Scenarios(t *testing.T) []ledger.Object {
 	if len(out) != 16 {
 		t.Fatalf("golden has %d scenarios", len(out))
 	}
+	b1359Register(t, "b517_recheck_golden.json", out)
 	return out
 }
 
@@ -194,6 +195,9 @@ func TestFixLoopRecheckMatchesNode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("step %d: %v", i, err)
 					}
+					if b1359Comparison(t, "spawns", sp.seen) {
+						st.Set("spawns", sp.seen)
+					}
 					sameJSON(t, "outcome", got, st.Get("outcome"))
 					if len(sp.answers) != 0 {
 						t.Fatalf("step %d: %d answers unused", i, len(sp.answers))
@@ -281,4 +285,10 @@ func TestB517WorkerRecheckRunsInGo(t *testing.T) {
 	if stderr.String() != line+line {
 		t.Fatalf("stderr = %q, want one line per session", stderr.String())
 	}
+}
+
+func TestB1359RegenFixloopRecheck(t *testing.T) {
+	b1359CheckRegen(t, []string{"b517_recheck_golden.json"}, func(t *testing.T) {
+		t.Run("TestFixLoopRecheckMatchesNode", TestFixLoopRecheckMatchesNode)
+	})
 }

@@ -107,6 +107,12 @@ func matchEngineGolden(t *testing.T, fixture, goldenFile string) {
 						return nil, nil // Node's call with no ledger rows: no candidate
 					}
 					fbCalled = true
+					// routingError is Node callback metadata absent from TimeoutFallbackInput.
+					// Preserve it under the B1359 Node-only exception.
+					actualInput := ledger.Object{{Key: "from", Value: ledger.Object{{Key: "provider", Value: ti.FromProvider}, {Key: "model", Value: ti.FromModel}}}, {Key: "rows", Value: ti.Rows}, {Key: "ticketId", Value: ti.TicketID}, {Key: "routingError", Value: fbWant.Get("input").(ledger.Object).Get("routingError")}}
+					if b1359Record(t, goldenFile, []string{"cases", name, "fallback"}, ledger.Object{{Key: "input", Value: actualInput}}) {
+						fbWant.Set("input", actualInput)
+					}
 					wi := fbWant.Get("input").(ledger.Object)
 					from := wi.Get("from").(ledger.Object)
 					if ti.FromProvider != from.Get("provider") || ti.FromModel != from.Get("model") || ti.TicketID != wi.Get("ticketId") || ti.Level != "L2" || ti.Role != "reviewer" {
@@ -126,6 +132,23 @@ func matchEngineGolden(t *testing.T, fixture, goldenFile string) {
 			if run.err != nil {
 				t.Fatalf("File: %v", run.err)
 			}
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				recordedSpawns := []any{}
+				for k, spawn := range run.spawns {
+					copy := spawn.Clone()
+					copy.Set("cfgL2", run.cfgL2[k])
+					recordedSpawns = append(recordedSpawns, copy)
+				}
+				fields := ledger.Object{{Key: "result", Value: mustJSON(t, run.result)}, {Key: "rows", Value: toAny(run.rows)}, {Key: "spawns", Value: recordedSpawns}, {Key: "left", Value: b1359Left(t, work)}}
+				fields.Set("warnings", toAny(run.warnings))
+				fields.Set("histCalls", histCalls)
+				fields.Set("readRowsCalls", readCalls)
+				if b1359Record(t, goldenFile, []string{"cases", name}, fields) {
+					return
+				}
+			}
+
 			if got := mustJSON(t, run.result); got != want.Get("result").(string) {
 				t.Errorf("result\ngot  %s\nNode %s", got, want.Get("result"))
 			}
@@ -205,16 +228,21 @@ func toAny(list []string) []any {
 // TestB514DecodeUTF8MatchesNode: attached file text decodes invalid UTF-8 as
 // Buffer.toString('utf8') does (one U+FFFD per maximal invalid subpart).
 func TestB514DecodeUTF8MatchesNode(t *testing.T) {
-	for _, raw := range readOrdered(t, "b514_engine_golden.json").Get("utf8").([]any) {
+	pairs := readOrdered(t, "b514_engine_golden.json").Get("utf8").([]any)
+	for _, raw := range pairs {
 		pair := raw.([]any)
 		b, err := hex.DecodeString(pair[0].(string))
 		if err != nil {
 			t.Fatal(err)
 		}
+		if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+			pair[1] = decodeUTF8(b)
+		}
 		if got := decodeUTF8(b); got != pair[1].(string) {
 			t.Errorf("%s: got %q, Node %q", pair[0], got, pair[1])
 		}
 	}
+	b1359Record(t, "b514_engine_golden.json", nil, ledger.Object{{Key: "utf8", Value: pairs}})
 }
 
 // b514WithoutB876 drops what B876 added after the Node recordings: a failed
@@ -242,4 +270,11 @@ func b514WithoutB876(result ledger.Object) ledger.Object {
 	}
 	out.Set("sessions", kept)
 	return out
+}
+
+func TestB1359RegenB514Engine(t *testing.T) {
+	b1359CheckRegen(t, []string{"b514_engine_golden.json"}, func(t *testing.T) {
+		t.Run("TestB514ReviewFileMatchesNode", TestB514ReviewFileMatchesNode)
+		t.Run("TestB514DecodeUTF8MatchesNode", TestB514DecodeUTF8MatchesNode)
+	})
 }

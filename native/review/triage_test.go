@@ -141,9 +141,15 @@ func TestB533TriageWithJevMatchesNode(t *testing.T) {
 					}
 				}},
 			}
+			path := []string{"scenarios", sc.Get("name").(string), "golden"}
 			if sc.Get("resolved") == true {
 				closed := resolvedClosed(sc.Get("finding"), sc.Get("fixHunk").(string), deps)
-				if want := gold.Get("band") == "closed"; closed != want {
+				band := "recheck"
+				if closed {
+					band = "closed"
+				}
+				recording := b1359Record(t, "triage_golden.json", path, ledger.Object{{Key: "band", Value: band}})
+				if want := gold.Get("band") == "closed"; !recording && closed != want {
 					t.Fatalf("closed=%v, node band %v", closed, gold.Get("band"))
 				}
 			} else {
@@ -154,6 +160,10 @@ func TestB533TriageWithJevMatchesNode(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				if b1359Record(t, "triage_golden.json", path, ledger.Object{{Key: "state", Value: got}, {Key: "rows", Value: rows}}) {
+					gold.Set("state", got)
+					gold.Set("rows", rows)
+				}
 				if a, b := js(t, got), js(t, gold.Get("state")); a != b {
 					t.Fatalf("state differs\n go: %s\nnode: %s", a, b)
 				}
@@ -161,7 +171,13 @@ func TestB533TriageWithJevMatchesNode(t *testing.T) {
 					t.Fatalf("rows differ\n go: %s\nnode: %s", a, b)
 				}
 			}
-			if a, b := js(t, fake.seen()), js(t, gold.Get("requests")); a != b && sc.Get("down") != true {
+			requests := fake.seen()
+			fields := ledger.Object{{Key: "slept", Value: slept}, {Key: "warnings", Value: warnings}}
+			fields.Set("requests", requests)
+			if b1359Record(t, "triage_golden.json", path, fields) {
+				return
+			}
+			if a, b := js(t, requests), js(t, gold.Get("requests")); a != b && sc.Get("down") != true {
 				t.Fatalf("requests differ\n go: %s\nnode: %s", a, b)
 			}
 			if a, b := js(t, slept), js(t, gold.Get("slept")); a != b {
@@ -195,4 +211,10 @@ func TestB533CheckJev(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenTriage(t *testing.T) {
+	b1359CheckRegen(t, []string{"triage_golden.json"}, func(t *testing.T) {
+		t.Run("TestB533TriageWithJevMatchesNode", TestB533TriageWithJevMatchesNode)
+	})
 }

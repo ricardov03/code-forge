@@ -46,6 +46,7 @@ func fixLoopGoldenScenarios(t *testing.T, path string) []ledger.Object {
 	for _, s := range wrapped.Get("s").([]any) {
 		out = append(out, s.(ledger.Object))
 	}
+	b1359Register(t, filepath.Base(path), out)
 	return out
 }
 
@@ -120,7 +121,16 @@ func b496Files(t *testing.T, home string) ledger.Object {
 
 func sameJSON(t *testing.T, what string, got, want any) {
 	t.Helper()
+	if b1359Comparison(t, what, got) {
+		return
+	}
 	if a, b := mustJSON(t, got), mustJSON(t, want); a != b {
 		t.Fatalf("%s differs\n  go: %s\nnode: %s", what, a, b)
 	}
+}
+
+func TestB1359RegenFixloopGolden(t *testing.T) {
+	b1359CheckRegen(t, []string{"b496_fixloop_golden.json"}, func(t *testing.T) {
+		t.Run("TestFixLoopRoundMatchesNode", TestFixLoopRoundMatchesNode)
+	})
 }

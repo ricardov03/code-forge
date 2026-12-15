@@ -46,6 +46,7 @@ func TestB533FixLoopJevMatchesNode(t *testing.T) {
 	if len(updates) != 2 {
 		t.Fatalf("B1333 fixture has %d scenarios, want 2", len(updates))
 	}
+	b1359Register(t, "b533_jev_golden.json", objects(scenarios))
 	for _, s := range scenarios {
 		sc := s.(ledger.Object)
 		if changed, ok := updates.Get(sc.Get("name").(string)).(ledger.Object); ok {
@@ -99,9 +100,15 @@ func TestB533FixLoopJevMatchesNode(t *testing.T) {
 					if err != nil {
 						t.Fatalf("step %d: %v", i, err)
 					}
+					if b1359Comparison(t, "spawns", sp.seen) {
+						st.Set("spawns", sp.seen)
+					}
 					sameJSON(t, "outcome", got, st.Get("outcome"))
 					if len(sp.answers) != 0 {
 						t.Fatalf("step %d: %d answers unused", i, len(sp.answers))
+					}
+					if b1359Comparison(t, "jev asks", asked) {
+						step.Set("asked", asked)
 					}
 					want, _ := step.Get("asked").([]any)
 					sameJSON(t, "jev asks", asked, want)
@@ -126,4 +133,10 @@ func TestB533FixLoopJevMatchesNode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenFixloopJev(t *testing.T) {
+	b1359CheckRegen(t, []string{"b533_jev_golden.json"}, func(t *testing.T) {
+		t.Run("TestB533FixLoopJevMatchesNode", TestB533FixLoopJevMatchesNode)
+	})
 }

@@ -1,5 +1,42 @@
 # Testing
 
+## Review and worker golden JSON
+
+From `native/`, verify every `native/*/testdata/*_golden.json` with:
+
+```sh
+GOMAXPROCS=2 go run ./cmd/cf-goldens verify --all
+```
+
+To regenerate a golden:
+
+```sh
+go run ./cmd/cf-goldens record native/review/testdata/packet_golden.json
+```
+
+`record` accepts one or more repository-relative paths. Inspect its diff before
+committing. It runs the named Go tests that read those files, keeping their
+inputs, field order and indentation while recording Go-produced outputs.
+Historical Node-only outputs outside Go's supported subset remain unchanged.
+These include YAML for unsupported inputs, routing results when Go returns
+`errRouteUnsure`, Node error-code labels and schema/callback metadata without
+a Go API counterpart, and historical steps superseded by newer fixtures.
+These preserved values are inputs to the check; Go-produced outputs are regenerated.
+Changes to the preserved Node-only inputs are not validated by Go regeneration.
+Inspect those input changes manually; these files are also excluded from model review.
+Unsupported wide-YAML outputs additionally retain their historical digest, so the
+recorder refuses edits to those bytes without rewriting the golden.
+Normal tests keep their existing assertions when `CODE_FORGE_GOLDEN_OUT` is unset.
+
+These golden JSON files are excluded from model review. CI's go-lint job runs
+`go run ./cmd/cf-goldens verify --changed-since "$base"` using the same event
+base as the shard-times check. An unchanged range skips; changed goldens must
+match their Go regeneration byte-for-byte. A difference names the file, first
+differing line and repair command. Missing readers, missing regenerated files
+and failed tests refuse verification and recording.
+
+## Test fixtures
+
 Fixtures that replace `HOME` and run Go opt in to `b1322HostGoCache(t)`.
 It preserves an explicit `GOCACHE`, otherwise uses the host cache resolved
 before tests change `HOME`. Keep this opt-in: disk guard tests trim their

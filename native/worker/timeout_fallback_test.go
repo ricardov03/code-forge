@@ -2,6 +2,7 @@ package worker
 
 import (
 	"encoding/json"
+	"github.com/ricardov03/code-forge/native/ledger"
 	"os"
 	"path/filepath"
 	"testing"
@@ -53,6 +54,13 @@ func TestB514TimeoutFallbackForMatchesNode(t *testing.T) {
 			if err != nil {
 				t.Fatalf("timeoutFallbackFor: %v (Node chose %v)", err, fb["output"])
 			}
+			var output any
+			if got != nil {
+				output = ledger.Object{{Key: "provider", Value: got.Provider}, {Key: "model", Value: got.Model}, {Key: "reason", Value: got.Reason}, {Key: "cfg", Value: got.Cfg}}
+			}
+			if b1359Record(t, "b514_engine_golden.json", []string{"cases", name, "fallback"}, ledger.Object{{Key: "output", Value: output}}) {
+				return
+			}
 			want, _ := fb["output"].(map[string]any)
 			if want == nil {
 				if got != nil {
@@ -76,4 +84,10 @@ func TestB514TimeoutFallbackForMatchesNode(t *testing.T) {
 	if seen < 10 {
 		t.Fatalf("only %d golden cases reached timeoutFallbackFor", seen)
 	}
+}
+
+func TestB1359RegenTimeoutFallback(t *testing.T) {
+	b1359CheckRegen(t, []string{"../review/testdata/b514_engine_golden.json"}, func(t *testing.T) {
+		t.Run("TestB514TimeoutFallbackForMatchesNode", TestB514TimeoutFallbackForMatchesNode)
+	})
 }

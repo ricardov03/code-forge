@@ -180,6 +180,22 @@ func TestB537PacketPartsMatchNode(t *testing.T) {
 				}
 				result = js(t, got)
 			}
+
+			if os.Getenv("CODE_FORGE_GOLDEN_OUT") != "" {
+				rs := []any{}
+				for _, row := range rows {
+					rs = append(rs, unbase(row))
+				}
+				ss := []any{}
+				for _, spawn := range spawns {
+					copy := spawn.Clone()
+					copy.Set("text", unbase(spawn.Get("text").(string)))
+					ss = append(ss, copy)
+				}
+				if b1359Record(t, "b537_golden.json", []string{"cases", name}, ledger.Object{{Key: "result", Value: unbase(result)}, {Key: "rows", Value: rs}, {Key: "spawns", Value: ss}, {Key: "left", Value: b537Left(t, work)}}) {
+					return
+				}
+			}
 			if got := unbase(result); got != want.Get("result").(string) {
 				t.Errorf("result\ngot  %s\nNode %s", got, want.Get("result"))
 			}
@@ -211,4 +227,10 @@ func TestB537PacketPartsMatchNode(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestB1359RegenB537(t *testing.T) {
+	b1359CheckRegen(t, []string{"b537_golden.json"}, func(t *testing.T) {
+		t.Run("TestB537PacketPartsMatchNode", TestB537PacketPartsMatchNode)
+	})
 }
