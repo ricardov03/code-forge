@@ -605,6 +605,11 @@ func reviewEnqueueCached(root, id string) bool {
 		return false
 	}
 	result, _ := r.(ledger.Object)
+	// A recheck stop already counted (review.cap): plain review keeps it
+	// cached and --fresh requires reopening (docs/how-it-works.md).
+	if result.Get("status") == "stopped" && result.Get("stopped") == "split_required" {
+		return true
+	}
 	// B884: an unsupported result is not a cached review; it runs again (B918: a recovered one too).
 	return result.Get("status") != "unavailable" && result.Get("status") != "split_required" && result.Get("stopped") != "split_required" && result.Get("status") != worker.UnsupportedStatus && result.Get("status") != worker.RecoveredStatus
 }

@@ -226,19 +226,15 @@ func reviewAnswersMissing(rows []ledger.Row, run, block, file, hash, byFile, byH
 	return missing, true
 }
 
-// Budget-sensitive split results need the reloaded config and remain on Node
-// until that dialect can be classified before any queue publication.
-func reviewEnqueueCacheSupported(root, id string, record ledger.Object) bool {
+// Split results use the native fresh/cache paths; the worker plans retries
+// with the live config. Only unreadable or superseded results need fallback.
+func reviewEnqueueCacheSupported(root, id string, _ ledger.Object) bool {
 	marker, ok := reviewWaitJSON(filepath.Join(root, ".code-forge", "queue", id+".done"))
 	if !ok || marker.Get("status") == "refused" && marker.Get("reason") == "superseded" {
 		return false
 	}
-	r, ok := reviewWaitResult(root, filepath.Join(root, ".code-forge", "queue", id+".done"))
-	if !ok {
-		return false
-	}
-	result, _ := r.(ledger.Object)
-	return result.Get("stopped") != "split_required" && !(result.Get("status") == "split_required" && result.Get("lens") != nil)
+	_, ok = reviewWaitResult(root, filepath.Join(root, ".code-forge", "queue", id+".done"))
+	return ok
 }
 
 func reviewEnqueueResult(root string, marker map[string]any) ledger.Object {
