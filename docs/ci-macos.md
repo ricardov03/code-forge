@@ -21,8 +21,8 @@ package build on each race shard, and 360 seconds for other packages on shard 5.
 These estimates come from the B949 CI study: another build took about 40 seconds;
 other packages had a 352-second median across 12 main runs, rounded to 360.
 
-With the committed times, planned job loads are 810.55, 810.78, 810.78, 810.78
-and 810.78 seconds. Race halves are 419.32 and 419.31 seconds. Planning clamps
+With the committed times, planned job loads are 827.23, 827.23, 827.23, 827.23
+and 827.23 seconds. Race halves are 529.91 and 529.91 seconds. Planning clamps
 zero durations to 0.01 seconds. These are planned loads; GitHub queue and wall
 time will be measured after this layout is on main, across three main runs.
 The goal is a median below 1000 seconds and no queue over 60 seconds when no

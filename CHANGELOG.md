@@ -11,6 +11,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Refresh committed native CI shard times from green main run 49376393946 and update the planned macOS job loads (B1338).
 - Verify generated shard times against their recorded green source run in CI instead of model-reviewing the table (B1339).
 
 - Run native CI parts in 3 processes on Linux race and 2 on macOS, with live timing events and exact test coverage checks; print an expired approval restore only once across command calls (B1321).
