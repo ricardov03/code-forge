@@ -22,7 +22,11 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Keep piped Python/Node output and Node regex suffixes scanned in close transcripts while preserving unpiped write-payload masking (B1357).
+- Keep sensitive file operands of generic transcript writes and later Node arguments scanned; mask nonsensitive multiline write data while retaining project read-deny checks and data-only write payload masking (B1356).
+- Stop Node write-payload masking at templates and comments so later sensitive reads remain checked (B1354).
 - Keep independent CI failures red when several jobs lost their runner, and preserve same-named failed jobs and tests across runs (B1352).
+- Keep literals inside bracketed or braced Node write-path arguments scanned while preserving plain payload masking (B1353).
 - Record signed rows for S1 resolution answers and require a recheck reviewer to close critical or warning findings (B1333).
 - Retry transient permission errors during MVP benchmark process-group cleanup for up to five seconds while preserving persistent cleanup failures (B1346).
 - Requeue cached round-1 split reviews after a budget reload for plain review-file and --fresh, keeping the ticket id and preserving cached recheck stops (B1341).
@@ -31,6 +35,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Fail the real-binary command audit test on handovers, including recovered Go engine crashes (B1331).
 - Report CI jobs GitHub never starts as no runner, retry them at most twice, and group missing-shard test counts by lane (B1336).
 
+- Treat completed file-write heredocs and Python/Node write data as content in close transcripts while retaining read and shell-expansion checks (B1348).
 - Distinguish selector calls such as `f.key(...)` from sensitive filenames in close transcripts while retaining real path and project deny checks (B1344).
 - Speed up excluded project-name checks with plain searches while preserving case-insensitive match counts (B1328).
 - Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).

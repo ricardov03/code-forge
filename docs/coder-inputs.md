@@ -20,7 +20,7 @@ Claude coder sessions deny Read access to `~/.ssh/**`, `*.pem`, `*.key`, `.env*`
 
 Add project paths with `coder.read_deny` (see [example](../examples/coder-inputs.yml)). This additive list accepts `*`, `**` and `?` globs and never replaces defaults. Negation rules are refused. Absolute filesystem paths in project additions are rendered with Claude’s `//` absolute-path syntax. Close flags explicit sensitive-path access attempts in tool calls and shell transcripts as `sensitive-path-read`; tool results and prose inside structured messages do not count.
 
-The transcript check distinguishes selector calls such as `f.key(...)` from sensitive filenames. Calls do not trigger the filename-suffix rule; path operands such as `cat f.key` still do. Project read-deny globs still apply, and executable heredoc bodies remain checked.
+The transcript check distinguishes selector calls such as `f.key(...)` from sensitive filenames. Calls do not trigger the filename-suffix rule; path operands such as `cat f.key` still do. Closed file-write heredocs and literal Python or Node write payloads are data. Python source and report prose stay data even if later renderer quoting is ambiguous. Read operands (`open`, `Path(...).read_text`, Node file reads), process-spawn bodies, shell-fed heredocs and shell expansions remain checked; project read-deny globs still apply to read paths.
 
 Claude Read permissions do not prevent arbitrary shell programs from reading files. The transcript check detects explicit paths; it is not OS filesystem isolation.
 

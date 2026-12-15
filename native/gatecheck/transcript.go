@@ -1341,7 +1341,7 @@ var (
 // transcriptPathText is Node's transcriptPathText (B415): the command text path rules scan, with
 // text the command only writes to a file left out (a cat/tee heredoc body that cannot substitute,
 // quoted echo/printf arguments into plans/), and the words where the home-relative spelling
-// counts. Unknown syntax returns the whole command (fail closed).
+// counts. Unknown syntax stays scanned, retaining already proven data spans.
 func transcriptPathText(command string) (string, []string) {
 	if prefix, script, ok := transcriptShellScript(command); ok {
 		text, words := transcriptPathScript(script)
@@ -1434,13 +1434,32 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 		tabs, expands bool
 		cmd           *cmdT
 	}
+	inert := []span{}
+	bodyWords := []string{}
+	render := func() string {
+		sort.SliceStable(inert, func(a, b int) bool { return inert[a].start < inert[b].start })
+		var out strings.Builder
+		end := 0
+		for _, s := range inert {
+			if s.start > end {
+				out.WriteString(command[end:s.start])
+			}
+			out.WriteByte(' ')
+			out.WriteString(s.text)
+			end = s.end
+		}
+		out.WriteString(command[end:])
+		return out.String()
+	}
 	whole := func() (string, []string) {
-		words := []string{command}
-		if expansions, ok := transcriptShellExpansions(command); ok && expansions != "" {
+		// Later ambiguous syntax cannot turn an already closed data body into code.
+		text := render()
+		words := append([]string{text}, bodyWords...)
+		if expansions, ok := transcriptShellExpansions(text); ok && expansions != "" {
 			_, nested := transcriptPathScriptDepth(strings.ReplaceAll(expansions, "`", " "), depth+1)
 			words = append(words, nested...)
 		}
-		return command, words
+		return text, words
 	}
 	cmds := []*cmdT{{}}
 	cmd := cmds[0]
@@ -1488,8 +1507,6 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 		}
 		return false
 	}
-	inert := []span{}
-	bodyWords := []string{}
 	heredocs := []heredoc{}
 	redirect := ""
 	n := len(command)
@@ -1518,12 +1535,12 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 						if writesHeredoc(doc.cmd) && !(doc.expands && substitutes(body)) {
 							inert = append(inert, span{start: start, end: i})
 						} else {
-							// Python source edits can contain quoted paths as replacement
-							// data. Keep real Python reads and all shell expansions visible.
-							if m := interpreterRe.FindStringSubmatch(name(doc.cmd)); m != nil &&
-								(m[1] == "python" || m[1] == "python3") &&
-								!(doc.expands && substitutes(body)) && !hasSpawn(body, m[1], false) && !dynamicLookupRe.MatchString(body) {
-								if masked, literals := pythonPathData(body); masked != body {
+							// Interpreter writes can contain quoted paths as data. Keep
+							// read operands, spawn bodies and shell expansions visible.
+							if m := interpreterRe.FindStringSubmatch(name(doc.cmd)); m != nil && !doc.cmd.piped &&
+								(m[1] == "python" || m[1] == "python3" || m[1] == "node") &&
+								!(doc.expands && substitutes(body)) && !hasSpawn(body, m[1], false) {
+								if masked, literals := interpreterPathData(body, m[1]); masked != body || len(literals) > 0 {
 									inert = append(inert, span{start: start, end: i, text: masked})
 									bodyWords = append(bodyWords, literals...)
 									body = masked
@@ -1724,6 +1741,24 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 	}
 	words := []string{}
 	for _, c := range cmds {
+		// Inline interpreter scripts use the same data rule as heredoc bodies.
+		if m := interpreterRe.FindStringSubmatch(name(c)); m != nil && !c.piped && (m[1] == "python" || m[1] == "python3" || m[1] == "node") {
+			for k := firstWord(c) + 1; k+1 < len(c.words); k++ {
+				if !slices.Contains([]string{"-c", "-e", "--eval", "-p", "--print"}, c.words[k].text) {
+					continue
+				}
+				w := &c.words[k+1]
+				if w.quoted && !w.subst && !hasSpawn(w.text, m[1], false) {
+					masked, literals := interpreterPathData(w.text, m[1])
+					if masked != w.text || len(literals) > 0 {
+						inert = append(inert, span{start: w.start, end: w.end, text: masked})
+						bodyWords = append(bodyWords, transcriptReadWords(masked, transcriptReadTokens)...)
+						bodyWords = append(bodyWords, literals...)
+					}
+				}
+				break
+			}
+		}
 		for _, w := range c.words {
 			if !masked(w) {
 				words = append(words, w.text)
@@ -1747,26 +1782,20 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 	if len(inert) == 0 {
 		return command, words
 	}
-	sort.SliceStable(inert, func(a, b int) bool { return inert[a].start < inert[b].start })
-	var out strings.Builder
-	end := 0
-	for _, s := range inert {
-		if s.start > end {
-			out.WriteString(command[end:s.start])
-		}
-		out.WriteByte(' ')
-		out.WriteString(s.text)
-		end = s.end
-	}
-	out.WriteString(command[end:])
-	return out.String(), words
+	return render(), words
 }
 
-// pythonPathData keeps Python data strings from becoming shell path fragments:
+var transcriptWriteData = regexp.MustCompile(`(?:\.(?:write_text|write_bytes)\s*\(\s*|\b(?:writeFile|writeFileSync|appendFile|appendFileSync)\s*\([^()\[\]{}\n]*,\s*)$`)
+var transcriptWriteOperand = regexp.MustCompile(`\.write\s*\(\s*$`)
+
+// interpreterPathData keeps Python data strings from becoming shell path fragments:
 // prose/source strings are single values, not the paths quoted inside them.
 // Complete path literals remain visible, as do expressions and incomplete calls.
 // Literal replacement arguments and membership-test needles are data too.
-func pythonPathData(body string) (string, []string) {
+// Node shares only the explicit write-payload rule. Ambiguous suffixes stay scanned,
+// without undoing masking of earlier independently complete data literals.
+func interpreterPathData(body, language string) (string, []string) {
+	python := language == "python" || language == "python3"
 	literalEnd := func(at int) (int, bool) {
 		if at >= len(body) || body[at] != '\'' && body[at] != '"' {
 			return at, false
@@ -1797,8 +1826,19 @@ func pythonPathData(body string) (string, []string) {
 	var out strings.Builder
 	literals := []string{}
 	end := 0
+	finish := func() (string, []string) {
+		masked := out.String() + body[end:]
+		if dynamicLookupRe.MatchString(masked) {
+			return body, nil
+		}
+		return masked, literals
+	}
 	for i := 0; i < len(body); {
-		if body[i] == '#' {
+		if language == "node" && (body[i] == '`' || body[i] == '/') {
+			// Quotes in templates, regexes or comments are not string delimiters.
+			return finish()
+		}
+		if python && body[i] == '#' {
 			if nl := strings.IndexByte(body[i:], '\n'); nl >= 0 {
 				i += nl + 1
 				continue
@@ -1808,11 +1848,11 @@ func pythonPathData(body string) (string, []string) {
 		if body[i] == '\'' || body[i] == '"' {
 			// Interpolated and other prefixed strings may execute expressions.
 			if i > 0 && wordByte(body[i-1]) {
-				return body, nil
+				return finish()
 			}
 			next, ok := literalEnd(i)
 			if !ok {
-				return body, nil
+				return finish()
 			}
 			width := 1
 			if strings.HasPrefix(body[i:], strings.Repeat(body[i:i+1], 3)) {
@@ -1826,12 +1866,45 @@ func pythonPathData(body string) (string, []string) {
 			// and home/absolute spellings of the signing-key and run directories.
 			pathLike := strings.HasPrefix(value, "/") || strings.HasPrefix(value, "~") ||
 				strings.HasPrefix(value, "$") || strings.HasPrefix(value, ".")
-			prose := !pathLike && !sensitivepaths.Match(value, nil) && strings.ContainsAny(value, " \t\n\r")
-			if membership || prose {
+			trimmedValue := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(value), `\n`))
+			sensitiveValue := sensitivepaths.Match(value, nil) || sensitivepaths.Match(trimmedValue, nil)
+			pathOperand := pathLike || sensitiveValue
+			prose := !pathOperand && strings.ContainsAny(value, " \t\n\r")
+			writeStart := transcriptWriteData.FindStringIndex(body[:i])
+			writeData := writeStart != nil
+			if writeData && body[writeStart[0]] != '.' {
+				// Only Node's second argument is data. Ignore commas within a
+				// quoted output path, but keep later arguments scanned.
+				commas := 0
+				for j := writeStart[0]; j < i; j++ {
+					if body[j] == '\'' || body[j] == '"' {
+						end, ok := literalEnd(j)
+						if !ok || end > i {
+							commas = -1
+							break
+						}
+						j = end - 1
+					} else if body[j] == ',' {
+						commas++
+					}
+				}
+				writeData = commas == 1
+			}
+			genericWrite := transcriptWriteOperand.MatchString(body[:i])
+			if genericWrite && sensitiveValue && trimmedValue != value {
+				// Keep the normalized operand visible even when shell tokenization
+				// would retain an escaped newline as part of its filename suffix.
+				literals = append(literals, trimmedValue)
+			}
+			// Multiline generic write data may start like a path, but sensitive
+			// values (including a trailing newline stripped by the caller) stay scanned.
+			multilineData := genericWrite && !sensitiveValue && (strings.ContainsAny(value, "\n\r") || strings.Contains(value, `\n`))
+			genericWriteData := !pathOperand && genericWrite
+			if writeData || multilineData || genericWriteData || python && (membership || prose) {
 				out.WriteString(body[end:i])
 				out.WriteString("' '")
 				end = next
-				if prose && !membership {
+				if multilineData || (prose || genericWriteData) && !membership && !writeData {
 					// Project read-deny additions still check the complete value,
 					// without splitting its embedded source/prose into path tokens.
 					literals = append(literals, value)
@@ -1840,7 +1913,7 @@ func pythonPathData(body string) (string, []string) {
 			i = next
 			continue
 		}
-		if strings.HasPrefix(body[i:], ".replace(") {
+		if python && strings.HasPrefix(body[i:], ".replace(") {
 			first := skipSpace(i + len(".replace("))
 			firstEnd, ok := literalEnd(first)
 			comma := skipSpace(firstEnd)
@@ -1858,8 +1931,7 @@ func pythonPathData(body string) (string, []string) {
 		}
 		i++
 	}
-	out.WriteString(body[end:])
-	return out.String(), literals
+	return finish()
 }
 
 // Rule is one forbidden rule the block close's transcript scan enforces for a coder (B364).
