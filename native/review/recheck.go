@@ -206,7 +206,8 @@ type recheckPlan struct {
 	extra              extraEvidence
 	noFixHunks         bool
 	pending            []any
-	jevClosed          int     // open findings S1's resolved band closed (B533)
+	jevClosed          int // nits S1's resolved band closed (B1333)
+	s1Rows             []ledger.Object
 	whole              *Packet // nil: no session (no hunks or nothing open)
 	parts              []recheckPart
 	built              []*Packet    // one per part, every one ok
@@ -288,12 +289,27 @@ func planRecheck(state ledger.Object, kind string, deps LoopDeps, dry bool, curr
 	p.pending = open
 	if !dry && deps.Jev != nil {
 		p.pending = []any{}
+		round := float64(num(state, "round"))
+		if kind != "patch_check" {
+			round++
+		}
 		for _, f := range open {
-			if resolvedClosed(f, p.diff.DiffText, deps) {
-				p.jevClosed++
-			} else {
-				p.pending = append(p.pending, f)
+			probability, threshold, accepted := resolvedDecision(f, p.diff.DiffText, deps)
+			if accepted {
+				finding := asObject(f)
+				outcome := "to_reviewer"
+				if finding.Get("severity") == "nit" {
+					outcome = "closed"
+					p.jevClosed++
+				}
+				p.s1Rows = append(p.s1Rows, ledger.Object{{Key: "event", Value: "review.s1_resolved"}, {Key: "file", Value: file},
+					{Key: "finding", Value: finding.Get("id")}, {Key: "severity", Value: finding.Get("severity")},
+					{Key: "p", Value: probability}, {Key: "threshold", Value: threshold}, {Key: "round", Value: round}, {Key: "outcome", Value: outcome}})
+				if outcome == "closed" {
+					continue
+				}
 			}
+			p.pending = append(p.pending, f)
 		}
 	}
 	if len(p.pending) == 0 {
@@ -507,7 +523,13 @@ func stopBeforeRound(state ledger.Object, deps LoopDeps, kind, file, contentHash
 func addAny(a, b any) any { return addTokens(a, b) }
 
 // runRecheck is runRound's recheck / patch_check branch.
-func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopContent) (ledger.Object, error) {
+func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopContent) (result ledger.Object, roundErr error) {
+	defer func() {
+		// A thrown session must still retry after S1 writes changed the state.
+		if roundErr != nil && state.Get("s1_resolved_written") != nil {
+			retry(state, kind, "unavailable")
+		}
+	}()
 	s := loopSettingsFor(deps)
 	late := "sweep"
 	if section(deps.Cfg, "review")["late_findings"] == "block" {
@@ -517,10 +539,30 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 	if err != nil {
 		return state, err
 	}
+	// Keep successful writes across a saved retry, including a partial batch
+	// or a later round-row failure. A completed round drops these markers.
+	written, _ := state.Get("s1_resolved_written").([]any)
+	seenS1 := map[string]bool{}
+	for _, key := range written {
+		seenS1[idKey(key)] = true
+	}
+	for _, row := range plan.s1Rows {
+		key := idKey([]any{plan.hash, kind, row.Get("round"), row.Get("finding")})
+		if seenS1[idKey(key)] {
+			continue
+		}
+		if !mustNote(deps.WriteRow, row) {
+			return retry(state, kind, "ledger_write_failed"), nil
+		}
+		written = append(written, key)
+		seenS1[idKey(key)] = true
+		state.Set("s1_resolved_written", written)
+	}
 	stateOpen, _ := state.Get("open").([]any)
 	stateLate, _ := state.Get("late").([]any)
 	openBefore := len(stateOpen)
 	draft := state.Clone()
+	draft.Delete("s1_resolved_written")
 	draft.Set("next", nil)
 	draft.Set("pending_kind", nil)
 	draft.Set("open", append([]any{}, stateOpen...))
@@ -845,6 +887,7 @@ func runRecheck(state ledger.Object, deps LoopDeps, kind string, content loopCon
 			return retry(state, kind, "ledger_write_failed"), nil
 		}
 	}
+	state.Delete("s1_resolved_written")
 	for _, f := range draft {
 		state.Set(f.Key, f.Value)
 	}

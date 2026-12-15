@@ -22,6 +22,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Record signed rows for S1 resolution answers and require a recheck reviewer to close critical or warning findings (B1333).
 - Speed up excluded project-name checks with plain searches while preserving case-insensitive match counts (B1328).
 - Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).
 - Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).

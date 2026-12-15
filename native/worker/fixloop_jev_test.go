@@ -31,8 +31,26 @@ func TestB533FixLoopJevMatchesNode(t *testing.T) {
 	if len(scenarios) != 6 {
 		t.Fatalf("golden has %d scenarios", len(scenarios))
 	}
+	// B1333 changes two rechecks: warnings now need reviewer answers,
+	// and S1's accepted resolutions leave signed rows. Keep the Node
+	// goldens intact and pin the changed steps in this block's fixture.
+	// Its keys match the original scenario names to replace those steps.
+	data, err = os.ReadFile("testdata/b1333_jev_recheck.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updates, err := ledger.DecodeObject(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(updates) != 2 {
+		t.Fatalf("B1333 fixture has %d scenarios, want 2", len(updates))
+	}
 	for _, s := range scenarios {
 		sc := s.(ledger.Object)
+		if changed, ok := updates.Get(sc.Get("name").(string)).(ledger.Object); ok {
+			sc.Get("steps").([]any)[3] = changed
+		}
 		cfg0, _ := plainMap(sc.Get("cfg").(ledger.Object))
 		t.Run(sc.Get("name").(string), func(t *testing.T) {
 			root := t.TempDir()
@@ -99,6 +117,12 @@ func TestB533FixLoopJevMatchesNode(t *testing.T) {
 				}
 				sameJSON(t, "rows", append([]ledger.Object{}, l.rows[mark:]...), objects(st.Get("rows")))
 				sameJSON(t, "files", b496Files(t, home), st.Get("files"))
+				loaded, err := LoadState(StateWhere{Home: home, RunRootDir: filepath.Join(home, "rr"), RunID: "r1", Block: "B1", File: "a.go",
+					Key: b496Key, Rows: l.rows, ContentRoot: repo}, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				sameJSON(t, "load", loaded.Object(), st.Get("load"))
 			}
 		})
 	}

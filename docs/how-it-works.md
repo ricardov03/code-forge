@@ -1621,7 +1621,11 @@ flowchart TD
   the sentinel. The per-file cap still counts per file: one block
   round is one round for each file it touched. The chart above shows the rounds of one file.
 - Round 1 reviews the whole file packet. Round 2 and later review **only the fix hunks** and the
-  open findings.
+  open findings. S1 `resolved` at or above `thresholds.findings.resolved` closes only nits.
+  Critical, warning, missing and unknown severities stay for the recheck reviewer. Each S1 answer
+  at or above the threshold writes a signed `review.s1_resolved` row with the finding id, severity,
+  probability, threshold, round and outcome `closed` or `to_reviewer`, before the round rows.
+  A failed row write retries with `ledger_write_failed` and cannot approve the file.
 - Only real rechecks count toward the cap, per-level ladder and stall rules (B111). An unchanged
   recheck runs no session and writes no `review.round`; it returns `reviewed`, `approved: false`,
   `reason: 'no-fix-hunks'` with the open findings and unchanged round counters. An answer that

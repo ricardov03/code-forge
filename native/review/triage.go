@@ -201,12 +201,19 @@ func bandFinding(p float64, cfg map[string]any) string {
 
 // resolvedClosed is resolvedBand's band == closed.
 func resolvedClosed(finding any, fixHunk string, deps LoopDeps) bool {
-	p := askNoul("resolved", ledger.Object{{Key: "finding", Value: finding}, {Key: "fix_hunk", Value: fixHunk}}, deps)
-	if p == nil {
-		return false
-	}
+	_, _, closed := resolvedDecision(finding, fixHunk, deps)
+	return closed
+}
+
+// resolvedDecision retains the probability and threshold for the recheck row.
+func resolvedDecision(finding any, fixHunk string, deps LoopDeps) (p, threshold float64, closed bool) {
 	_, _, resolved, _ := findingThresholds(deps.Cfg)
-	return p.(float64) >= resolved
+	answer := askNoul("resolved", ledger.Object{{Key: "finding", Value: finding}, {Key: "fix_hunk", Value: fixHunk}}, deps)
+	if answer == nil {
+		return 0, resolved, false
+	}
+	p = answer.(float64)
+	return p, resolved, p >= resolved
 }
 
 // triage is triageFindings with deps.Jev (nil: the §3.5 fallback) and no
