@@ -83,6 +83,15 @@ func auditCommon(r auditResult) (string, string) {
 	return "", ""
 }
 
+// auditCrashRow identifies a crash, hand-over, hang or failure to start from
+// the details emitted by auditCommon and the timeout checks below.
+func auditCrashRow(row releaseaudit.Row) bool {
+	return strings.HasPrefix(row.Detail, "did not start") ||
+		strings.HasPrefix(row.Detail, "panic") ||
+		strings.HasPrefix(row.Detail, "handed over") ||
+		strings.Contains(row.Detail, "did not end")
+}
+
 var auditChecks = []auditCheck{
 	{
 		name: "help",

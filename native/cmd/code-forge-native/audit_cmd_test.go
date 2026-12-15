@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -148,11 +149,32 @@ func TestB802AuditCommandsRealBinary(t *testing.T) {
 		t.Fatalf("%d rows", len(rows))
 	}
 	for _, row := range rows {
-		if strings.HasPrefix(row.Detail, "panic") || strings.HasPrefix(row.Detail, "did not start") || strings.Contains(row.Detail, "did not end") {
+		if auditCrashRow(row) {
 			t.Errorf("%+v", row)
 		}
 	}
 	if !strings.Contains(stdout, "wrote "+out) {
 		t.Fatalf("stdout %q", stdout)
+	}
+}
+
+func TestB1331AuditRowFilterFailsOnHandover(t *testing.T) {
+	rows := []releaseaudit.Row{
+		{Detail: "panic: boom"},
+		{Detail: "did not start: executable not found"},
+		{Detail: "--help did not end in 20s"},
+		{Detail: "handed over: code-forge: internal error in the Go engine (ci watch, at ci.go:1)"},
+		{Result: releaseaudit.OK},
+		{Result: releaseaudit.Problem, Severity: releaseaudit.Medium, Detail: "--help printed usage but exited 2"},
+	}
+	var got []string
+	for _, row := range rows {
+		if auditCrashRow(row) {
+			got = append(got, row.Detail)
+		}
+	}
+	want := []string{rows[0].Detail, rows[1].Detail, rows[2].Detail, rows[3].Detail}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("bad audit details (%d): %q, want exactly %d: %q", len(got), got, len(want), want)
 	}
 }
