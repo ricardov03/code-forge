@@ -96,6 +96,13 @@ func driverEnv() []string {
 	return env
 }
 
+var (
+	mvpGroupCleanupKill    = syscall.Kill
+	mvpGroupCleanupTimeout = 5 * time.Second
+	mvpGroupCleanupNow     = time.Now
+	mvpGroupCleanupSleep   = time.Sleep
+)
+
 func command(ctx context.Context, dir string, argv []string, stdin []byte, env []string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
@@ -122,7 +129,18 @@ func command(ctx context.Context, dir string, argv []string, stdin []byte, env [
 	// Dispose of descendants even after an otherwise successful parent exit.
 	// This group was created by this call; never signal a discovered/reused PID.
 	err := cmd.Wait()
-	cleanupErr := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	cleanupErr := mvpGroupCleanupKill(-cmd.Process.Pid, syscall.SIGKILL)
+	// EPERM can be transient while group members finish exiting. Never
+	// treat a persistent permission failure as successful cleanup.
+	deadline := mvpGroupCleanupNow().Add(mvpGroupCleanupTimeout)
+	for cleanupErr == syscall.EPERM {
+		remaining := deadline.Sub(mvpGroupCleanupNow())
+		if remaining <= 0 {
+			break
+		}
+		mvpGroupCleanupSleep(min(10*time.Millisecond, remaining))
+		cleanupErr = mvpGroupCleanupKill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 	if cleanupErr != nil && cleanupErr != syscall.ESRCH {
 		return nil, fmt.Errorf("process group cleanup failed: %w", cleanupErr)
 	}
