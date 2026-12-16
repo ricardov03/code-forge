@@ -1,5 +1,7 @@
 # Go engine
 
+The Go `proof red-green --flake N [--load K]` path measures repeated assertion RED and N/N GREEN for a selected Go test file, signs its counts and current hash, and stops its owned load on exit or interruption. See [flake proof](proof.md#flake-fixes).
+
 For a test-only block whose product fix is already in the block base, use
 `code-forge proof red-green <block> --run <r> --test <file[::case]> --red-base <git-ref>`.
 The ref must resolve to a commit and be an ancestor of the block base. RED keeps

@@ -54,6 +54,7 @@ const proofMaxBuffer = 10 * 1024 * 1024
 
 // proofRG is one red-green call, checked up to its first side effect.
 type proofRG struct {
+	flake                                                   *proofFlake
 	home, runID, blockID, file, label, mechanism, isolation string
 	record, block                                           ledger.Object
 	dir, base, tree                                         string
@@ -421,12 +422,21 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 			return fail(fmt.Errorf("selected test file %s is missing", rg.file))
 		}
 	}
-	result, err := rg.redGreen(workDir, stderr)
+	result, err := func() (*proofRGResult, error) {
+		if rg.flake != nil {
+			stop, err := rg.flake.startLoad()
+			if err != nil {
+				return nil, err
+			}
+			defer stop()
+		}
+		return rg.redGreen(workDir, stderr)
+	}()
 	if err != nil {
 		return fail(err)
 	}
 	packCoverage := map[string]bool{}
-	if result.proven && result.mechanism == "revert" && result.red.kind != "repair" && result.red.kind != "fixture" {
+	if rg.flake == nil && result.proven && result.mechanism == "revert" && result.red.kind != "repair" && result.red.kind != "fixture" {
 		packCoverage, err = rg.provenPackAssets(workDir)
 		if err != nil {
 			return fail(err)
@@ -460,6 +470,12 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		coverList = append(coverList, rg.file)
 		gitx.SortStrings(coverList)
 	}
+	if rg.flake != nil {
+		coverList = []string{}
+		if result.proven {
+			coverList = append(coverList, rg.file)
+		}
+	}
 	var redVerdict, redKind, failed any
 	if result.red != nil {
 		redVerdict, redKind, failed = result.red.verdict, result.red.kind, result.red.failed
@@ -469,6 +485,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "step", Value: "red-green"}, {Key: "test", Value: rg.label}, {Key: "mechanism", Value: result.mechanism},
 		{Key: "red_kind", Value: redKind}, {Key: "red", Value: redVerdict}, {Key: "green", Value: result.green},
 		{Key: "proven", Value: proven}, {Key: "failed", Value: failed}, {Key: "covers", Value: proofList(coverList)},
+	}
+	if rg.flake != nil {
+		fields = append(fields, rg.flake.fields()...)
 	}
 	if rg.redBase != "" {
 		fields.Set("red_base", rg.redBase)
@@ -535,6 +554,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 		{Key: "isolation", Value: rg.isolation}, {Key: "red", Value: redVerdict}, {Key: "red_kind", Value: redKind},
 		{Key: "green", Value: result.green}, {Key: "proven", Value: proven},
 	}
+	if rg.flake != nil {
+		out = append(out, rg.flake.fields()...)
+	}
 	if rg.redBase != "" {
 		out.Set("red_base", rg.redBase)
 	}
@@ -570,6 +592,9 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 	}
 	if rg.base == "" || strings.HasPrefix(rg.base, "-") {
 		return nil, &proofError{"bad-ref", "red-green: base must be a commit"}
+	}
+	if rg.flake != nil && len(rg.sources) == 0 {
+		return nil, &proofError{"usage", "--flake requires sources to revert (source or fixture changes, or --red-base with differing product code); RED and GREEN must use different trees"}
 	}
 	label := rg.label
 	mechanism := "revert"
@@ -675,6 +700,14 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			}
 		}
 		if rg.hook != nil {
+			if rg.flake != nil {
+				r, err := rg.flake.red(rg.hook, workDir, env, rg.timeout)
+				if err != nil {
+					return nil, err
+				}
+				runnerRed = r
+				return &proofRedParse{verdict: r.verdict, kind: r.kind, failed: r.failed}, nil
+			}
 			r, err := rg.hook.red(workDir, env, rg.timeout)
 			if err != nil {
 				return nil, err
@@ -709,7 +742,7 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		return nil, err
 	}
 	var repair ledger.Object
-	if mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && !rg.fixture {
+	if rg.flake == nil && mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && !rg.fixture {
 		baseline, evidence, err := rg.repairRed(workDir, env)
 		if err != nil {
 			return nil, err
@@ -720,15 +753,18 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 			repair = evidence
 		}
 	}
-	if !rg.fixture && mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && slices.ContainsFunc(rg.fixtureSources, func(file string) bool { return file != rg.file }) {
+	if rg.flake == nil && !rg.fixture && mechanism == "revert" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED" && slices.ContainsFunc(rg.fixtureSources, func(file string) bool { return file != rg.file }) {
 		fixture := *rg
 		fixture.fixture, fixture.sources, fixture.setup = true, rg.fixtureSources, nil
 		return fixture.redGreen(workDir, stderr)
 	}
+	if rg.flake != nil && red.verdict == "RED" && (red.kind != "assertion" || rg.flake.redFailures < 1) {
+		red.verdict = "RED_INVALID"
+	}
 	if rg.fixture && red.verdict == "RED" && red.kind == "assertion" {
 		red.kind, runnerRed.kind = "fixture", "fixture"
 	}
-	guard := mechanism != "red-base" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
+	guard := rg.flake == nil && mechanism != "red-base" && rg.hook != nil && rg.hook.runner.adapter == "go" && red.verdict == "NOT_RED"
 	if guard {
 		red.verdict = "GUARD"
 	}
@@ -740,9 +776,11 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		fmt.Fprint(stderr, red.verdict+" "+label+"\n")
 	}
 	var green any
-	if red.verdict == "RED" || guard {
+	if red.verdict == "RED" || guard || rg.flake != nil && red.verdict == "NOT_RED" {
 		green = "NOT_GREEN"
-		if guard {
+		if rg.flake != nil {
+			green = rg.flake.green(rg.hook, workDir, env, rg.timeout)
+		} else if guard {
 			tip, err := rg.hook.red(workDir, env, rg.timeout)
 			if err == nil && tip.verdict == "NOT_RED" {
 				green = "GREEN"
@@ -758,7 +796,11 @@ func (rg *proofRG) redGreen(workDir string, stderr io.Writer) (*proofRGResult, e
 		}
 		fmt.Fprint(stderr, green.(string)+" "+label+"\n")
 	}
-	return &proofRGResult{guard: guard, mechanism: mechanism, red: red, green: green, proven: red.verdict == "RED" && green == "GREEN", runnerRed: runnerRed, repair: repair}, nil
+	proven := red.verdict == "RED" && green == "GREEN"
+	if rg.flake != nil {
+		proven = proven && red.kind == "assertion" && rg.flake.redFailures >= 1
+	}
+	return &proofRGResult{guard: guard, mechanism: mechanism, red: red, green: green, proven: proven, runnerRed: runnerRed, repair: repair}, nil
 }
 
 // proofReadBaseFiles is readBaseFiles: each file's bytes at base, or nil

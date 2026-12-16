@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -22,7 +23,7 @@ const proofUsage = "usage: code-forge proof tier --file <path> --risk <0-3> [--s
 	"       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n" +
 	"       code-forge proof export prune [--apply] [--json]\n" +
 	"       code-forge proof restore <block> --run <r>\n" +
-	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n"
+	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]\n"
 
 var proofSubUsage = map[string]string{
 	"tier":      "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n",
@@ -30,7 +31,7 @@ var proofSubUsage = map[string]string{
 	"lock":      "usage: code-forge proof lock <block> --run <r>\n",
 	"unlock":    "usage: code-forge proof unlock <block> --run <r>\n",
 	"restore":   "usage: code-forge proof restore <block> --run <r>\n",
-	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n",
+	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]\n",
 }
 
 // proofOutcome is one Go-served answer: stdout, stderr and the exit code.
@@ -127,7 +128,7 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		}
 		return proofRunSub(sub, runID, positionals[0], flags["remove"] == true)
 	case "red-green":
-		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism", "red-base"}})
+		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism", "red-base", "flake", "load"}})
 		if message != "" {
 			return usage(message)
 		}
@@ -142,6 +143,24 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		redBase, hasRedBase := flags["red-base"].(string)
 		if hasRedBase && (redBase == "" || flags["mechanism"] == "assertion-deletion") {
 			return usage("--red-base needs a nonempty git ref and cannot be combined with --mechanism assertion-deletion")
+		}
+		flakeN, load := 0, 0
+		if value, ok := flags["flake"].(string); ok {
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 3 {
+				return usage("--flake must be an integer >= 3")
+			}
+			flakeN = n
+			if flags["mechanism"] == "assertion-deletion" {
+				return usage("--flake cannot be combined with --mechanism assertion-deletion")
+			}
+		}
+		if value, ok := flags["load"].(string); ok {
+			k, err := strconv.Atoi(value)
+			if flakeN == 0 || err != nil || k < 0 || k > 6 {
+				return usage("--load needs --flake and an integer from 0 to 6")
+			}
+			load = k
 		}
 		file := test
 		if sep := strings.Index(test, "::"); sep >= 0 {
@@ -169,6 +188,16 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		rg, outcome, reason := proofRedGreenPlan(runID, positionals[0], normalized, testCase, hasCase, mechanism, redBase)
 		if rg == nil {
 			return outcome, reason
+		}
+		if flakeN > 0 {
+			if rg.hook == nil || rg.hook.runner.adapter != "go" {
+				return usage("--flake requires a Go test file")
+			}
+			rg.flake = &proofFlake{n: flakeN, load: load}
+			// Fixture fixes need the old selected file and companion helpers.
+			if rg.redBase == "" {
+				rg.sources = append(rg.sources, rg.fixtureSources...)
+			}
 		}
 		if rg.isolation == "export" {
 			if outcome, reason := rg.export(); outcome != nil || reason != 0 {

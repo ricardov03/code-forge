@@ -1,5 +1,33 @@
 # Red-green proof
 
+## Flake fixes
+
+For a Go test or fixture that fails intermittently on old code, use
+`code-forge proof red-green <block> --run <r> --test <file[::TestName]> --flake 3 --load 1`.
+`--flake N` requires an integer N >= 3. Optional `--load K` runs 0–6
+low-priority CPU busy loops (default 0) throughout both sides. The proof owns
+and reaps its load processes on success, errors and interruption.
+
+RED samples the old code N times and requires at least one assertion failure;
+GREEN requires all selected tests to pass N/N times. Build failures, panics,
+skips and missing tests are invalid RED: no GREEN loop runs and no proven row
+is recorded. Only assertion RED with at least one counted failure can be proven.
+Passing old code stays `NOT_RED` and provides no coverage. Flake proof bypasses
+repair, stub and GUARD fallbacks.
+For fixture fixes, revert restores modified selected tests and companion test
+helpers from the block base. `--red-base <ancestor>` instead retains current
+tests and fixtures while restoring historical product code. Assertion deletion
+cannot be combined with flake proof. Without source or fixture changes to
+revert, flake proof is refused before RED; `--red-base` must also supply differing
+product code. RED and GREEN must use different trees.
+
+Signed rows and JSON add `kind: flake`, `n`, `load`, `green_passes` and
+`red_failures`. A proven row covers only the selected test file at its recorded
+`test_hash`; close checks the signed counts and current hash. Ordinary proofs
+retain their existing behavior. Sampling cannot prove a fix when the old code
+never fails in the measured runs; choose N for the case being investigated.
+
+
 For a test-only block whose product fix is already in the block base, use
 `code-forge proof red-green <block> --run <r> --test <file[::case]> --red-base <git-ref>`.
 The ref must resolve to a commit and be an ancestor of the block base. RED keeps
