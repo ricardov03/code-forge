@@ -508,18 +508,32 @@ func TestB1345ReleaseCheckIgnoresLocalProof(t *testing.T) {
 	f.git("commit", "-qm", "fixture local runner")
 	f.git("push", "-q", "origin", "main")
 	sha := f.head()
-	b1345Proof(t, f.repo, sha)
+	path := b1345Proof(t, f.repo, sha)
 	t.Setenv("B1345_RELEASE_SHA", sha)
 	f.write(filepath.Join(f.dir, "b1345-view"), b1336View(3, "[]", "2026-12-14T13:38:58Z"))
+	f.write(filepath.Join(f.dir, "b1345-log"), "test-times\tcheck\ttest-times: macos: missing shard 5 in test-time-records\n"+
+		"test-times\tcheck\tmacos: missing shard 5 race part\n")
 	f.write(filepath.Join(f.dir, "bin", "gh"), `#!/bin/sh
 echo "gh $*" >> "$B799_LOG"
 case "$1 $2" in
 "run list") printf '[{"headSha":"%s","databaseId":77,"status":"completed","conclusion":"failure","name":"CI"}]\n' "$B1345_RELEASE_SHA" ;;
-"run view") cat "$(dirname "$B799_LOG")/b1345-view" ;;
+"run view")
+  case " $* " in
+  *" --json "*) cat "$(dirname "$B799_LOG")/b1345-view" ;;
+  *" --log-failed "*) cat "$(dirname "$B799_LOG")/b1345-log" ;;
+  *) exit 9 ;;
+  esac ;;
 "api repos/{owner}/{repo}/check-runs/151675449905/annotations") echo '`+b1336Annotation+`' ;;
 *) exit 9 ;;
 esac
 `)
+	// The same proof and GitHub failure must pass land before proving that
+	// release still requires green GitHub CI.
+	notes, refusal, _ := b1345Land(&ciFixture{repo: f.repo, sha: sha})
+	want := fmt.Sprintf("ci: 1 macOS job(s) got no runner; accepted local macOS proof %s for %s (B1345)", path, landCIShort(sha))
+	if refusal != "" || strings.Count(strings.Join(notes, "\n"), want) != 1 {
+		t.Fatalf("release fixture must pass land: refusal=%s notes=%v; want accepted-proof line exactly once", refusal, notes)
+	}
 	code, out, errText := f.call("release", "check", "--json")
 	var report struct {
 		Ready  bool
