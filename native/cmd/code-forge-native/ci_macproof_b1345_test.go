@@ -477,6 +477,9 @@ func TestB1345MacProofRecordsOnlyGreenExactSha(t *testing.T) {
 				if s["shard"] != float64(i+1) || s["exit_code"] != float64(0) || s["seconds"].(float64) < 0 {
 					t.Fatalf("shard[%d]=%v", i, s)
 				}
+				if count := strings.Count(out, fmt.Sprintf("shard %d exit=0 seconds=", i+1)); count != 1 {
+					t.Fatalf("shard %d completion summary count=%d; want one; output=%s", i+1, count, out)
+				}
 			}
 			check := row["check"].(map[string]any)
 			if check["exit_code"] != float64(0) || check["summary"] != b1345Summary {
@@ -491,18 +494,29 @@ func TestB1345MacProofRecordsOnlyGreenExactSha(t *testing.T) {
 				t.Fatalf("steps=%s; want six", steps)
 			}
 			records := ""
+			laneSteps := [2][]string{}
 			for i, line := range lines {
 				step, dir, _ := strings.Cut(line, "|")
 				if i == 0 {
 					records = dir
 				}
-				want := fmt.Sprintf("shard %d", i+1)
+				if dir != records || records == "" {
+					t.Fatalf("step[%d]=%s; want shared fresh records %s", i, line, records)
+				}
 				if i == 5 {
-					want = "check " + records
+					if step != "check "+records {
+						t.Fatalf("last step=%s; want check after all shards", step)
+					}
+					continue
 				}
-				if step != want || dir != records {
-					t.Fatalf("step[%d]=%s; want %s and shared fresh records", i, line, want)
+				n, err := strconv.Atoi(strings.TrimPrefix(step, "shard "))
+				if err != nil || n < 1 || n > 5 || step != fmt.Sprintf("shard %d", n) {
+					t.Fatalf("step[%d]=%s; want a shard from 1..5", i, line)
 				}
+				laneSteps[(n-1)%2] = append(laneSteps[(n-1)%2], step)
+			}
+			if strings.Join(laneSteps[0], ",") != "shard 1,shard 3,shard 5" || strings.Join(laneSteps[1], ",") != "shard 2,shard 4" {
+				t.Fatalf("lane steps=%v; want ordered lanes 1,3,5 and 2,4", laneSteps)
 			}
 			notes, refusal, _ := b1345Land(f)
 			if refusal != "" || !strings.Contains(strings.Join(notes, "\n"), "accepted local macOS proof "+path) {

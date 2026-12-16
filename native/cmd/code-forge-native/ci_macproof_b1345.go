@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -15,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -82,16 +81,35 @@ func ciMacProofCommand(args []string) int {
 		return fail(err)
 	}
 	defer os.RemoveAll(records)
-	shards := []any{}
-	var check bytes.Buffer
-	for n := 1; n <= 6; n++ {
-		step := fmt.Sprintf("shard %d", n)
+	logsRoot := filepath.Join(review.MainCheckout(root), ".code-forge", "tmp", "mac-proof")
+	if err = os.MkdirAll(logsRoot, 0700); err != nil {
+		return fail(err)
+	}
+	logs, err := os.MkdirTemp(logsRoot, (*sha)[:12]+"-")
+	if err != nil {
+		return fail(err)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type stepResult struct {
+		n       int
+		log     string
+		seconds float64
+		exit    int
+		err     error
+	}
+	runStep := func(n int) stepResult {
+		name := fmt.Sprintf("shard%d", n)
 		argv := []string{"scripts/ci-local.sh", "shard", strconv.Itoa(n)}
-		var stdout io.Writer = safeStdout
 		if n == 6 {
-			step = "check"
+			name = "check"
 			argv = []string{"scripts/ci-local.sh", "check", records}
-			stdout = io.MultiWriter(safeStdout, &check)
+		}
+		r := stepResult{n: n, log: filepath.Join(logs, name+".log"), exit: -1}
+		log, err := os.Create(r.log)
+		if err != nil {
+			r.err = err
+			return r
 		}
 		cmd := exec.CommandContext(ctx, "sh", argv...)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -110,17 +128,63 @@ func ciMacProofCommand(args []string) int {
 		cmd.WaitDelay = time.Second
 		cmd.Dir = root
 		cmd.Env = append(gitx.ChildEnv(), "CI_LOCAL_RECORDS="+records)
-		cmd.Stdout, cmd.Stderr = stdout, safeStderr
+		if os.Getenv("GOMAXPROCS") == "" {
+			cmd.Env = append(cmd.Env, "GOMAXPROCS=2")
+		}
+		cmd.Stdout, cmd.Stderr = log, log
 		start := time.Now()
-		err = cmd.Run()
+		r.err = cmd.Run()
 		// Also stop descendants left behind by a step that exited on its own.
 		_ = killGroup()
-		if err != nil {
-			return fail(fmt.Errorf("%s failed: %w", step, err))
+		r.seconds = time.Since(start).Seconds()
+		if cmd.ProcessState != nil {
+			r.exit = cmd.ProcessState.ExitCode()
 		}
-		if n <= 5 {
-			shards = append(shards, map[string]any{"shard": n, "exit_code": 0, "seconds": time.Since(start).Seconds()})
+		if closeErr := log.Close(); r.err == nil {
+			r.err = closeErr
 		}
+		return r
+	}
+	results := make(chan stepResult, 5)
+	var lanes sync.WaitGroup
+	for _, first := range []int{1, 2} {
+		lanes.Add(1)
+		go func(first int) {
+			defer lanes.Done()
+			for n := first; n <= 5 && ctx.Err() == nil; n += 2 {
+				r := runStep(n)
+				results <- r
+				if r.err != nil {
+					cancel()
+					return
+				}
+			}
+		}(first)
+	}
+	go func() { lanes.Wait(); close(results) }()
+	shards := make([]any, 5)
+	var shardErr error
+	for r := range results {
+		fmt.Fprintf(safeStdout, "shard %d exit=%d seconds=%.3f log=%s\n", r.n, r.exit, r.seconds, r.log)
+		if r.err != nil && shardErr == nil {
+			shardErr = fmt.Errorf("shard %d failed: %w; log=%s", r.n, r.err, r.log)
+		}
+		shards[r.n-1] = map[string]any{"shard": r.n, "exit_code": r.exit, "seconds": r.seconds}
+	}
+	if shardErr != nil {
+		return fail(shardErr)
+	}
+	if err = ctx.Err(); err != nil {
+		return fail(err)
+	}
+	r := runStep(6)
+	fmt.Fprintf(safeStdout, "check exit=%d seconds=%.3f log=%s\n", r.exit, r.seconds, r.log)
+	if r.err != nil {
+		return fail(fmt.Errorf("check failed: %w; log=%s", r.err, r.log))
+	}
+	check, err := os.ReadFile(r.log)
+	if err != nil {
+		return fail(err)
 	}
 	if err = ctx.Err(); err != nil {
 		return fail(err)
@@ -130,7 +194,7 @@ func ciMacProofCommand(args []string) int {
 		return fail(err)
 	}
 	summary := ""
-	for _, line := range strings.Split(check.String(), "\n") {
+	for _, line := range strings.Split(string(check), "\n") {
 		if strings.HasPrefix(line, "macos: listed=") {
 			summary = line
 		}
@@ -138,6 +202,7 @@ func ciMacProofCommand(args []string) int {
 	if summary == "" {
 		return fail(fmt.Errorf("check returned no macos summary"))
 	}
+	fmt.Fprintln(safeStdout, summary)
 	host, err := os.Hostname()
 	if err != nil {
 		return fail(err)

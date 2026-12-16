@@ -82,12 +82,19 @@ local proof for the exact commit before spending any rerun. Linux jobs must
 be green; a macOS job that ran tests and failed still blocks. Create the proof
 on this Mac with `code-forge ci mac-proof --sha <full-sha> --cwd <worktree>`.
 The worktree must be clean with HEAD equal to that SHA. The command runs all
-five local shards, then `sh scripts/ci-local.sh check <records>`, and signs a
+five local shards in two parallel lanes (1,3,5 and 2,4, in that order per
+lane), then `sh scripts/ci-local.sh check <records>`, and signs a
 record with the existing per-user hook signer under the main checkout's
 `.code-forge/ci-proofs/<sha>.json`. It records shard exits and seconds, check
 exit and summary, host and time; a failure produces no proof. Keep that
-ignored directory local. Interrupting or terminating the command stops the
-running step and its child processes. Missing, changed or wrong-SHA proofs retain
+ignored directory local. Each step defaults to `GOMAXPROCS=2` unless already
+set. Combined shard output goes to `shard<N>.log` and check output to
+`check.log` in a fresh directory under the main checkout’s
+`.code-forge/tmp/mac-proof/<short-sha>-<run>/`. Each completed shard prints
+`shard N exit=<rc> seconds=<s> log=<path>`; the check prints its log location
+and macOS summary. A failed shard stops the other lane’s running process group
+and reports the failed shard and log path without signing a proof. Interrupting
+or terminating the command stops both running steps and their child processes. Missing, changed or wrong-SHA proofs retain
 the existing rerun/refusal behavior and eligible refusals name the proof command.
 Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
 <path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
