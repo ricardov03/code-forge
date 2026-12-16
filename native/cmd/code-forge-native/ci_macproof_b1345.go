@@ -282,17 +282,30 @@ var ciMacProofJob = regexp.MustCompile(`(?i)^(?:macOS shard ([1-5])|go native \(
 var ciMacProofMissing = regexp.MustCompile(`^macos: missing shard ([1-5]) (?:in test-time-records|(?:race|plain) part)$`)
 var ciMacProofNotRun = regexp.MustCompile(`^macos: [0-9]+ tests not run \(missing shard ([1-5](?:,[1-5])*)\)$`)
 
+// ciMacProofCoverage is the shared per-red-run proof decision after
+// ciNoRunnerInspect. Callers keep their pending/rerun handling before this
+// decision. A positive count reports runnerless macOS jobs covered by the
+// exact SHA's proof; approved IDs also include verified test-times fallout.
+// No IDs are approved without a valid proof.
+func ciMacProofCoverage(cwd, sha string, check ciNoRunnerCheck, gh func(...string) (string, error), run ciRun) (eligible bool, jobs int, approved map[int64]bool) {
+	eligible, ids := ciMacProofEligible(check, gh, run)
+	if eligible && ciMacProofValid(cwd, sha) {
+		return eligible, len(check.Jobs), ids
+	}
+	return eligible, 0, nil
+}
+
 // Eligibility is independent of retry count and proof validity. Every red job
 // must be identified; timestamps alone never establish test-times causality.
-func ciMacProofEligible(check ciNoRunnerCheck, gh func(...string) (string, error), run ciRun) bool {
+func ciMacProofEligible(check ciNoRunnerCheck, gh func(...string) (string, error), run ciRun) (bool, map[int64]bool) {
 	if len(check.Jobs) == 0 || check.Status != "completed" {
-		return false
+		return false, nil
 	}
 	missing, ids := map[string]bool{}, map[int64]bool{}
 	for _, job := range check.Jobs {
 		m := ciMacProofJob.FindStringSubmatch(job.Name)
 		if m == nil {
-			return false
+			return false, nil
 		}
 		shard := m[1] + m[2]
 		missing[shard] = true
@@ -304,19 +317,24 @@ func ciMacProofEligible(check ciNoRunnerCheck, gh func(...string) (string, error
 			allMissing = false
 		}
 	}
+	approved := map[int64]bool{}
+	for id := range ids {
+		approved[id] = true
+	}
 	for _, job := range check.AllJobs {
 		if ciGreen(job.Conclusion) || ids[job.DatabaseID] {
 			continue
 		}
 		if job.Name != "test-times" || job.Status != "completed" || job.Conclusion != "failure" {
-			return false
+			return false, nil
 		}
 		log, err := gh("run", "view", fmt.Sprint(run.DatabaseID), "--job", fmt.Sprint(job.DatabaseID), "--log-failed")
 		if err != nil || !ciMacProofFallout(log, missing, allMissing) {
-			return false
+			return false, nil
 		}
+		approved[job.DatabaseID] = true
 	}
-	return true
+	return true, approved
 }
 
 func ciMacProofFallout(log string, missing map[string]bool, allMissing bool) bool {

@@ -290,6 +290,11 @@ locks and signed ledger rows as Node.
 | `autopilot found` acceptance | B822: a queued finding's acceptance file lists the red test its evidence names (each distinct `--- FAIL: TestX` line or findings.jsonl `"test": "TestX"`, in order) as the clause's `tests`, and the brief names it; with none it starts with a `# needs-test` comment and holds `tests: [needs-test]`, which the coder replaces before `block open`. |
 | `setup` | Every form when the binary runs (B463): the OK line, a version mismatch, `--help` and usage errors. | Nothing. When the binary is missing, not executable, unsupported, or exits other than 0, 1 or 2, the shell entry itself prints the install fix and exits 69; no Node runs (B569). |
 
+With `land.require_ci: github`, native `block close` can satisfy a missing local
+test gate by reading completed all-success GitHub CI for the clean worktree's
+exact HEAD, requiring macOS jobs with steps or signed local proof for that SHA
+and recording a signed CI receipt; see [close checks](close-ownership.md).
+
 The Go engine skips the test gate for proven text-only `gates run --changed` changes.
 `gates run --run R --block B --changed` always stays in Go: it selects the block's tests,
 the tests that import a changed file, and for a native change `test/compat/go.test.mjs` and

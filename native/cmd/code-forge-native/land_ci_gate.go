@@ -281,12 +281,15 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 					rerunPending = true
 					continue
 				}
-				eligible := err == nil && ciMacProofEligible(check, func(args ...string) (string, error) { return landCIGh(main, args...) }, r)
+				eligible, coveredJobs := false, 0
+				if err == nil {
+					eligible, coveredJobs, _ = ciMacProofCoverage(main, sha, check, func(args ...string) (string, error) { return landCIGh(main, args...) }, r)
+				}
 				if eligible {
 					eligibleReds++
 				}
-				if eligible && ciMacProofValid(main, sha) {
-					proofJobs += len(check.Jobs)
+				if coveredJobs > 0 {
+					proofJobs += coveredJobs
 					continue
 				}
 				checks[r.DatabaseID] = check

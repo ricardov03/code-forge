@@ -1,5 +1,7 @@
 # macOS Go CI (B1320)
 
+With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370).
+
 macOS Go CI is required on every workflow run, with no skip list or optional
 job. Main and release tags use exactly five `macos-latest` jobs, matching the
 account's five runners. This avoids the second wave of the old seven-job layout.

@@ -1,5 +1,23 @@
 # Close ownership across runs
 
+With `land.require_ci: github`, when no current green local test gate exists,
+`block close` can use completed GitHub CI for the clean worktree's exact HEAD.
+The newest run for each workflow and event must be completed, with a nonempty
+job list and macOS shard jobs matching land's B1345 names. Green macOS jobs are
+accepted as in land, without step inspection. A red run must satisfy land's
+shared B1345 decision: explicitly annotated runnerless macOS jobs with zero
+steps and any `test-times` failure verified as solely missing-shard fallout,
+covered by a valid signed local proof for that exact SHA. Close additionally
+requires every job outside that shared proof coverage to be completed with
+literal `success`. Close only reads GitHub; it never pushes,
+opens PRs or reruns jobs. It signs a `gate.done` receipt with `source: ci`, the
+SHA and GitHub run IDs. Missing or running jobs, uncovered non-success jobs,
+unreadable CI, another SHA, or missing macOS proof for runnerless red jobs retain
+`no_green_gates` with a reason. Known-red allowances do not apply. CI receipts
+are rechecked against GitHub on subsequent attempts, including after a rebase
+or HEAD change.
+Without `land.require_ci: github`, the local test-gate behavior is unchanged.
+
 `block close`, `block ready`, `block close --dry-run` and `block settle`
 share the same ownership decision. A committed change owned by a closed block
 of another run in the same Git repository is accounted for without claiming

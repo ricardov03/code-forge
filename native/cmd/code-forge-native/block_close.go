@@ -540,10 +540,23 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 	// Node keeps a waived close's diagnostics ahead of its test gate: the test
 	// gate then runs after the reviews and the report.
 	var testCheck *closeCheck
+	var ciReceipt ledger.Object
 	if blockMap(cfg["gates"])["test"] != nil || closeOwnsGoTests(entry, files) {
 		check, supported := closeTestGate(top, base, run, id, entry, rows, files)
 		if !supported {
 			return fallback(hCloseTestGate)
+		}
+		if check.Reason != "" {
+			var why string
+			ciReceipt, why = closeCITestGate(home, top, run, id, cfg)
+			if ciReceipt != nil {
+				check = closeCheck{}
+				closeRows = append(closeRows, ciReceipt)
+				rows = append(rows, ciReceipt.Map())
+			} else if why != "" {
+				check.Reason += "; CI: " + why
+				check.Blockers = []gatecheck.Blocker{{Code: "no_green_gates", Detail: check.Reason}}
+			}
 		}
 		if waived {
 			testCheck = &check
@@ -886,7 +899,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		// Our checks are already measured, so retain that row after the grant row.
 		audit := []ledger.Object{{{Key: "event", Value: "autopilot.close"}, {Key: "block", Value: id}, {Key: "grant", Value: routineGrant.Get("grant_id")}}}
 		for _, row := range closeRows {
-			if row.Get("event") == "coder.tests" {
+			if row.Get("event") == "coder.tests" || row.Get("event") == "gate.done" && row.Get("source") == "ci" {
 				audit = append(audit, row)
 			}
 		}
@@ -946,6 +959,11 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 			result.Reason = "orphans: " + strings.Join(names, ", ")
 		}
 		if result.Reason == "" {
+			if ciReceipt != nil {
+				if why := closeCIIdentity(top, blockString(ciReceipt.Get("sha"))); why != "" {
+					return fail(fmt.Errorf("no_green_gates: %s", why))
+				}
+			}
 			var deferral blockclose.Deferral
 			if plainChecks {
 				deferral = closeDeferral(home, run, id, &deferredRow)
@@ -1911,7 +1929,9 @@ func closeTestGate(top, base, run, id string, entry ledger.Object, rows []gatech
 	}
 	green := []gatecheck.Row{}
 	for i, r := range rows {
-		if i > lastRebase && r["block"] == id && r["event"] == "gate.done" && r["all_ok"] == true && (!needsTests || closeRanTestGate(r)) {
+		// A CI receipt proves only its exact SHA and must be checked through
+		// the CI read path again, never reused as a timestamp-based local gate.
+		if i > lastRebase && r["block"] == id && r["event"] == "gate.done" && r["source"] != "ci" && r["all_ok"] == true && (!needsTests || closeRanTestGate(r)) {
 			green = append(green, r)
 		}
 	}

@@ -360,7 +360,10 @@ func ciWatch(o ciOptions) int {
 						}
 					}
 					report.noRunnerJobs[r.DatabaseID] = check.Jobs
-					eligible := err == nil && ciMacProofEligible(check, limiter.gh, r)
+					eligible, coveredJobs := false, 0
+					if err == nil {
+						eligible, coveredJobs, _ = ciMacProofCoverage(cwd, o.sha, check, limiter.gh, r)
+					}
 					if limiter.gaveUp {
 						if len(terminal) > 0 {
 							return ciFailure(o, cwd, limiter, terminal, &report, finish)
@@ -369,8 +372,8 @@ func ciWatch(o ciOptions) int {
 					}
 					if eligible {
 						report.macProofEligible[r.DatabaseID] = true
-						if ciMacProofValid(cwd, o.sha) {
-							proofJobs += len(check.Jobs)
+						if coveredJobs > 0 {
+							proofJobs += coveredJobs
 							freshGreen++
 							continue
 						}
