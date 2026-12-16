@@ -179,6 +179,7 @@ With `--changed --packages`, a Go project tests only its changed packages (B667)
 non-Go file beside them selects that package only if its `//go:embed` patterns match
 or it is a Go build input (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`).
 Embed matching includes directives in internal and external `_test.go` packages.
+Changed `.go` files embedded as data also select their embedding packages, in addition to their own package when eligible.
 Files under a package's `testdata/` select it at any depth. An unembedded sibling
 `README.md` selects nothing. These data and build input changes also select existing
 tests of the selected packages and their importers in named mode (B1350).

@@ -89,7 +89,7 @@ func gpkGo(p gates.Plan) string {
 
 // gpkPackages maps changed paths (relative to cwd) to the Go packages to test:
 // the directory of a changed Go or native build input, the package that holds
-// a changed testdata file, or packages embedding a changed non-Go file. A directory
+// a changed testdata file, or packages embedding a changed file. A directory
 // that no longer holds a .go file (deleted) is dropped, and so are directories
 // `go test ./...` skips (., _ and vendor segments, nested modules).
 // goMod is true for a change to the root go.mod,
@@ -139,9 +139,6 @@ func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 			case ".go", ".s", ".S", ".sx", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".m", ".syso", ".f", ".F", ".for", ".f90", ".swig", ".swigcxx":
 				add(dir)
 			}
-		}
-		if strings.HasSuffix(f, ".go") {
-			continue
 		}
 		for dir = path.Dir(f); ; dir = path.Dir(dir) {
 			if !seen[dir] && gpkTested(cwd, dir) && gpkEmbeds(cwd, dir, f) {
