@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -56,9 +57,28 @@ func b1113FixtureWorkers(t *testing.T, home, binary string) {
 
 func b1113FixtureProcesses(t *testing.T, home, binary string) []int {
 	t.Helper()
-	out, ok := runPsOutput("-A", "-ww", "-o", "uid=,pid=,ppid=,stat=,rss=,lstart=,command=")
-	if !ok {
-		t.Error("fixture cleanup could not inspect processes")
+	read, pause := b1268FixturePS, b1268FixturePause
+	if read == nil {
+		read = b1268FixturePsOutput
+	}
+	if pause == nil {
+		pause = time.Sleep
+	}
+	var out string
+	var failures []string
+	for attempt := 1; attempt <= 3; attempt++ {
+		var err error
+		out, err = read("-A", "-ww", "-o", "uid=,pid=,ppid=,stat=,rss=,lstart=,command=")
+		if err == nil {
+			break
+		}
+		failures = append(failures, fmt.Sprintf("attempt %d: %v", attempt, err))
+		if attempt < 3 {
+			pause(50 * time.Millisecond)
+		}
+	}
+	if len(failures) == 3 {
+		t.Errorf("fixture cleanup could not inspect processes after 3 attempts: %s", strings.Join(failures, "; "))
 		return nil
 	}
 	var pids []int

@@ -31,6 +31,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Keep signed per-file staged-review approvals after findings or timeouts so retries and pre-push review only unapproved or changed files, while withholding receipts until the review passes (B1369).
 - Assert attached file bodies and secret-path refusals after the needs_file candidate-reply limit in regression tests (B1371).
 - Offer tracked same-basename paths for missing needs_file requests in at most two not-found replies per file review, requiring an exact request before attaching a candidate (B1367).
+- Retry fixture process listings up to three times and report every failed attempt's cause when cleanup cannot inspect processes (B1268).
 - Isolate the hard-timer seam test from shared review slots and host admission pressure, and synchronize child outcomes without wall-clock sleeps (B1358).
 - Select Go packages and their importers for changed embed assets (including internal and external test embeds), testdata at any depth, or sibling Go build inputs (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`); skip unembedded sibling README files and select existing tests through named Go wrappers (B1350).
 - Build the lanerunner test CLI once per process without a short compilation deadline, and reuse it across callers (B1368).
