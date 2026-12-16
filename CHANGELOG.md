@@ -39,6 +39,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Refresh a closed candidate’s run base after its checkout is rebased onto verified main, with signed origin evidence and fresh reviews only for owned files main touched (B1360).
 
 - Retry a live worker's failed start-time probe when starting a run or staged review, preserving dead-pid refusals and verified worker identities (B1364).
+- Recognize literal Python/Node heredoc data inside quoted shell wrappers in close transcripts while preserving home-path reads and ambiguous-quote checks (B1351).
 - Keep piped Python/Node output and Node regex suffixes scanned in close transcripts while preserving unpiped write-payload masking (B1357).
 - Keep sensitive file operands of generic transcript writes and later Node arguments scanned; mask nonsensitive multiline write data while retaining project read-deny checks and data-only write payload masking (B1356).
 - Stop Node write-payload masking at templates and comments so later sensitive reads remain checked (B1354).
@@ -55,6 +56,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Treat completed file-write heredocs and Python/Node write data as content in close transcripts while retaining read and shell-expansion checks (B1348).
 - Distinguish selector calls such as `f.key(...)` from sensitive filenames in close transcripts while retaining real path and project deny checks (B1344).
 - Reject approvals tied to legacy stale findings without an outcome when storing or reusing the approval cache and skipping proven staged files (B1335).
+- Keep block close transcript checks from flagging fixture paths inside the block worktree’s `.code-forge/`, while preserving home-path protection (B1342).
+
 - Speed up excluded project-name checks with plain searches while preserving case-insensitive match counts (B1328).
 - Cut the last CI watch poll wait to the remaining timeout and check CI once more at the deadline (B1327).
 - Keep misquoted recheck findings open until one bounded quote check explicitly resolves them, and reject contradictory resolution answers (B1325).

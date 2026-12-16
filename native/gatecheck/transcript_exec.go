@@ -22,6 +22,7 @@ func codexExecLines(lines []string) []*codexLine {
 	if i >= len(lines) || !strings.HasPrefix(lines[i], "workdir: ") {
 		return nil
 	}
+	workdir := strings.TrimPrefix(lines[i], "workdir: ")
 	for i < len(lines) && lines[i] != "--------" {
 		i++
 	}
@@ -80,7 +81,11 @@ func codexExecLines(lines []string) []*codexLine {
 		}
 		command := strings.Join(parts, "\n")
 		path, words := transcriptPathText(command)
-		out[start] = &codexLine{command: transcriptCommandText(command, true), path: path, words: words}
+		cwd := workdir
+		if suffix >= 0 {
+			cwd = lines[end][suffix+len(" in "):]
+		}
+		out[start] = &codexLine{command: transcriptCommandText(command, true), path: path, source: command, shell: true, cwd: &cwd, words: words}
 		i = end
 	}
 	return out
