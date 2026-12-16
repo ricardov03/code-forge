@@ -31,6 +31,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Offer tracked same-basename paths for missing needs_file requests in at most two not-found replies per file review, requiring an exact request before attaching a candidate (B1367).
 - Isolate the hard-timer seam test from shared review slots and host admission pressure, and synchronize child outcomes without wall-clock sleeps (B1358).
 - Select Go packages and their importers for changed embed assets (including internal and external test embeds), testdata at any depth, or sibling Go build inputs (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`); skip unembedded sibling README files and select existing tests through named Go wrappers (B1350).
+- Build the lanerunner test CLI once per process without a short compilation deadline, and reuse it across callers (B1368).
 - Refresh a closed candidate’s run base after its checkout is rebased onto verified main, with signed origin evidence and fresh reviews only for owned files main touched (B1360).
 
 - Retry a live worker's failed start-time probe when starting a run or staged review, preserving dead-pid refusals and verified worker identities (B1364).

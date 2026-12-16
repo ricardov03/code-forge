@@ -2,15 +2,15 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -18,7 +18,43 @@ import (
 	"github.com/ricardov03/code-forge/native/testexec"
 )
 
+var laneCLI struct {
+	sync.Once
+	dir    string
+	output []byte
+	err    error
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if laneCLI.dir != "" {
+		if err := os.RemoveAll(laneCLI.dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			code = 1
+		}
+	}
+	os.Exit(code)
+}
+
+func laneBuildCLI(t *testing.T) string {
+	t.Helper()
+	laneCLI.Do(func() {
+		laneCLI.dir, laneCLI.err = os.MkdirTemp("", "b1368-lane-cli-")
+		if laneCLI.err != nil {
+			return
+		}
+		// The go test timeout bounds compilation; caller deadlines must not.
+		build := exec.Command("go", "build", "-trimpath", "-o", filepath.Join(laneCLI.dir, "code-forge"), "../../code-forge-native")
+		laneCLI.output, laneCLI.err = build.CombinedOutput()
+	})
+	if laneCLI.err != nil {
+		t.Fatalf("build close CLI: %v: %s", laneCLI.err, laneCLI.output)
+	}
+	return filepath.Join(laneCLI.dir, "code-forge")
+}
+
 func TestB1160ContinueRunTranscriptClose(t *testing.T) {
+	binary := laneBuildCLI(t)
 	// All child CLI state is in this fixture; no worker or model is started.
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CODE_FORGE_RUN_ID", "parent-must-not-leak")
@@ -54,13 +90,6 @@ func TestB1160ContinueRunTranscriptClose(t *testing.T) {
 	git(root, "commit", "-qm", "base")
 	base := git(root, "rev-parse", "HEAD")
 	bin := t.TempDir()
-	binary := filepath.Join(bin, "code-forge")
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	build := exec.CommandContext(ctx, "go", "build", "-trimpath", "-o", binary, "../../code-forge-native")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build close CLI: %v: %s", err, out)
-	}
 	write(filepath.Join(bin, "codex"), `#!/bin/sh
 set -eu
 [ "${CODE_FORGE_RUN_ID+x}" != x ] || exit 71
