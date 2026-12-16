@@ -1350,7 +1350,21 @@ func evaluate(in Input, top, base string) Result {
 		for _, r := range g.mine {
 			stub := r["red_kind"] == "stub" && r["runner"] == "go" && r["red"] == "RED" && r["green"] == "GREEN" && (r["classification"] == "new_package" || r["classification"] == "new_api") && len(array(r["stubbed_symbols"])) > 0
 			selected := !goTest || r["runner"] == "go" && strings.SplitN(Text(r["test"]), "::", 2)[0] == f.File
-			if selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub || repairProof(r, f, top, base)) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
+			// Flake proofs cover only their current selected Go test file.
+			// Ordinary rows retain their existing acceptance rules.
+			flakeOK := true
+			if r["kind"] == "flake" {
+				n, nOK := r["n"].(float64)
+				load, loadOK := r["load"].(float64)
+				passes, passesOK := r["green_passes"].(float64)
+				failures, failuresOK := r["red_failures"].(float64)
+				covers := array(r["covers"])
+				flakeOK = goTest && r["runner"] == "go" && r["test_hash"] == f.Hash &&
+					nOK && n >= 3 && math.Trunc(n) == n && loadOK && load >= 0 && load <= 6 && math.Trunc(load) == load &&
+					passesOK && passes == n && failuresOK && failures >= 1 && failures <= n && math.Trunc(failures) == failures &&
+					len(covers) == 1 && covers[0] == f.File
+			}
+			if flakeOK && selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub || repairProof(r, f, top, base)) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}
 		}

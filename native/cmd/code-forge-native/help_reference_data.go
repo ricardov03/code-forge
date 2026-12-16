@@ -89,6 +89,8 @@ var helpRefFlagMeanings = map[string]string{
 	"--max":                     "Longest wait (90s, 30m or 1500ms).",
 	"--max-tries":               "Most retries per item.",
 	"--mechanism":               "How the test is made red: revert the code or delete the assertion.",
+	"--flake":                   "Repeat a Go proof N times per side (N >= 3); require N/N GREEN and at least one assertion RED.",
+	"--load":                    "With --flake, run 0 to 6 owned CPU busy loops during measurement (default 0).",
 	"--red-base":                "Run current tests against this ancestor commit of the block base; compile failures never prove RED.",
 	"--merge":                   "Merge the block into main after the merge gate passes.",
 	"--mode":                    "plan runs the whole pipeline; brief runs one brief.",
