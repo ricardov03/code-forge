@@ -748,11 +748,21 @@ func reviewWaitWorkerLive(ctx context.Context, w ledger.Object, deadline time.Ti
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	out, ok := reviewWaitCommand(probeCtx, "", ps, []string{"-o", "lstart=", "-p", strconv.Itoa(int(pid))}, env, limit)
-	if !ok && probeCtx.Err() == context.DeadlineExceeded {
-		return true, true
+	for attempt := 0; ; attempt++ {
+		out, ok := reviewWaitCommand(probeCtx, "", ps, []string{"-o", "lstart=", "-p", strconv.Itoa(int(pid))}, env, limit)
+		if ok {
+			return strings.Join(strings.Fields(out), " ") == start, true
+		}
+		// A failed ps (including fork/pipe failure under load) is not
+		// evidence that this live worker died. Retry within the same probe
+		// deadline; keep it occupied if identity is still unavailable.
+		if err := syscall.Kill(int(pid), 0); err != nil && err != syscall.EPERM {
+			return false, true
+		}
+		if attempt == 1 || probeCtx.Err() != nil {
+			return true, true
+		}
 	}
-	return ok && strings.Join(strings.Fields(out), " ") == start, true
 }
 
 func reviewWaitLogging() bool {

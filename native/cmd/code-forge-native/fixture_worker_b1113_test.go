@@ -156,46 +156,70 @@ func b1113ReapFixture(t *testing.T, home, binary string) {
 
 // Start-time tokens prevent a stale pid from becoming a signal to its reuse.
 // procguard adds the test-root check for direct and detached test children.
+func b1113FixtureOwns(pid int, sig syscall.Signal) bool {
+	owned, known := b1365FixtureOwnership(pid, sig)
+	return owned && known
+}
+
 func b1113StopWorkers(t *testing.T, pids ...int) {
 	t.Helper()
-	owns := func(pid int, sig syscall.Signal) bool {
-		if !procguard.Allowed(pid, sig) {
-			return false
-		}
-		// As in the leak reaper, a matching pid/start is insufficient if
-		// its user changed since the fixture's discovery snapshot.
-		out, ok := runPsOutput("-p", strconv.Itoa(pid), "-o", "uid=")
-		uid, err := strconv.Atoi(strings.TrimSpace(out))
-		return ok && err == nil && uid == os.Getuid()
-	}
 	owned := map[int]string{}
 	for _, pid := range pids {
 		if pid <= 1 || pid == os.Getpid() {
 			continue
 		}
-		start, gone := testslot.ProcessStart(pid)
-		if gone || start == "" {
-			continue
+		captured, gone, unknown := false, false, false
+		for attempt := 0; attempt < 2; attempt++ {
+			start, exited := b1365FixtureExitProbe(pid)
+			gone = exited
+			if gone {
+				break
+			}
+			if start == "" {
+				unknown = true
+				continue
+			}
+			allowed, known := b1365FixtureOwnership(pid, syscall.SIGTERM)
+			if allowed && known {
+				owned[pid] = start
+				captured = true
+				break
+			}
+			unknown = !known
 		}
-		if !owns(pid, syscall.SIGTERM) {
-			continue
+		if !captured && !gone && unknown {
+			t.Errorf("could not capture fixture worker pid %d identity/ownership after 2 probes", pid)
 		}
-		owned[pid] = start
 	}
+	b1113StopKnownWorkers(t, owned)
+}
+
+// The caller has already verified these exact native identities. Do not
+// recapture them through a potentially incomplete process snapshot.
+func b1113StopKnownWorkers(t *testing.T, owned map[int]string) {
+	t.Helper()
+	signalRoot := os.Getenv(procguard.Env)
+	owns := b1113FixtureOwns
 	signal := func(sig syscall.Signal) {
 		for pid, start := range owned {
 			now, gone := testslot.ProcessStart(pid)
-			if gone || now != start || !owns(pid, sig) {
+			if gone || now != "" && now != start {
 				delete(owned, pid)
 				continue
 			}
+			if now == "" || !owns(pid, sig) && !owns(pid, sig) {
+				continue // no permission to signal is not proof of exit
+			}
 			if err := b1265FixtureStopSignal(pid, sig); err != nil && err != syscall.ESRCH {
-				// Ownership can disappear between the check and the guarded
-				// signal (exit, reparenting or pid reuse). Never retry that pid.
 				now, gone = testslot.ProcessStart(pid)
-				if err == syscall.EPERM && (gone || now != start || !owns(pid, sig)) {
+				if gone || now != "" && now != start {
 					delete(owned, pid)
-				} else {
+				} else if err == syscall.EPERM && sig == syscall.SIGTERM && os.Getenv(procguard.Env) != signalRoot && !owns(pid, sig) {
+					// The guard test explicitly revokes its test root before
+					// TERM is delivered. That child belongs to the new scope,
+					// unlike a failed ownership probe in this unchanged scope.
+					delete(owned, pid)
+				} else if err != syscall.EPERM {
 					t.Errorf("stop fixture pid %d: %v", pid, err)
 				}
 			}
@@ -205,8 +229,11 @@ func b1113StopWorkers(t *testing.T, pids ...int) {
 		for deadline := time.Now().Add(limit); ; {
 			live := false
 			for pid, start := range owned {
-				now, gone := testslot.ProcessStart(pid)
-				if !gone && now == start && owns(pid, syscall.SIGTERM) {
+				now, gone := b1365FixtureExitProbe(pid)
+				// Permission to send another signal can disappear during
+				// shutdown (or a ps failure). Observe the captured native
+				// identity until it exits; an unknown probe is still occupied.
+				if !gone && (now == "" || now == start) {
 					live = true
 				} else {
 					delete(owned, pid)
@@ -225,7 +252,7 @@ func b1113StopWorkers(t *testing.T, pids ...int) {
 	if !wait(30 * time.Second) {
 		signal(syscall.SIGKILL)
 		if !wait(5 * time.Second) {
-			t.Errorf("fixture workers survived TERM and KILL: %v", pids)
+			t.Errorf("fixture workers survived TERM and KILL: %v", owned)
 		}
 	}
 }

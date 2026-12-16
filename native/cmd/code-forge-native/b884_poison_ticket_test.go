@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/testexec"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B884, the customer's case end to end (Laravel + Pest, 0.25.1): a worker
@@ -122,16 +124,94 @@ func (f b884Fix) must(t *testing.T, script string) string {
 	return out
 }
 
-// b884Workers is the pids of the run's live Go workers (ps).
+// b884Workers returns the live worker roots for a run. Wait for the probes
+// to finish: a slow process launch under load says nothing about its result.
 func b884Workers(run string) []int {
-	out, _ := exec.Command("pgrep", "-f", "worker --run "+run).Output()
-	pids := []int{}
-	for _, field := range strings.Fields(string(out)) {
-		if pid, err := strconv.Atoi(field); err == nil {
-			pids = append(pids, pid)
+	var probeErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		out, err := exec.Command("pgrep", "-f", "worker --run "+run).Output()
+		if err == nil {
+			pids := []int{}
+			for _, field := range strings.Fields(string(out)) {
+				if pid, err := strconv.Atoi(field); err == nil {
+					if _, gone := testslot.ProcessStart(pid); !gone {
+						pids = append(pids, pid)
+					}
+				}
+			}
+			return b884WorkerRoots(pids)
+		}
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 1 {
+			return nil // pgrep's explicit no-match result
+		}
+		probeErr = err
+	}
+	// A failed snapshot is not an empty list: callers must not delete a
+	// worker's announcement before confirming that they actually killed it.
+	panic(fmt.Errorf("pgrep probe failed for run %s: %w", run, probeErr))
+}
+
+// A worker's fork child briefly inherits its argv before exec. Under load,
+// pgrep can return both; only independent roots are actual worker instances.
+func b884WorkerRoots(pids []int) []int {
+	if len(pids) < 2 {
+		return pids
+	}
+	ids := make([]string, len(pids))
+	candidates := map[int]bool{}
+	for i, pid := range pids {
+		ids[i] = strconv.Itoa(pid)
+		candidates[pid] = true
+	}
+	var out []byte
+	var err error
+	for attempt := 0; attempt < 2; attempt++ {
+		out, err = exec.Command(runPsBinary(), "-p", strings.Join(ids, ","), "-o", "pid=,ppid=").Output()
+		if err == nil {
+			break
 		}
 	}
-	return pids
+	parents := map[int]int{}
+	if err == nil {
+		for _, line := range strings.Split(string(out), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) != 2 {
+				continue
+			}
+			pid, e1 := strconv.Atoi(fields[0])
+			parent, e2 := strconv.Atoi(fields[1])
+			if e1 == nil && e2 == nil {
+				parents[pid] = parent
+			}
+		}
+	}
+	roots := []int{}
+	for _, pid := range pids {
+		if _, gone := testslot.ProcessStart(pid); gone {
+			continue
+		}
+		if err != nil {
+			panic(fmt.Errorf("worker parent probe failed: %w", err))
+		}
+		if _, ok := parents[pid]; !ok {
+			panic(fmt.Errorf("worker parent probe omitted live pid %d", pid))
+		}
+		descendant := false
+		seen := map[int]bool{pid: true}
+		for parent := parents[pid]; parent > 1 && !seen[parent]; parent = parents[parent] {
+			if candidates[parent] {
+				descendant = true
+				break
+			}
+			seen[parent] = true
+		}
+		if !descendant {
+			roots = append(roots, pid)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "b1365 worker snapshot: candidates=%v parents=%v roots=%v\n", pids, parents, roots)
+	return roots
 }
 
 func b884Ledger(t *testing.T, home string) []map[string]any {
@@ -173,6 +253,7 @@ func TestB884CustomerPoisonTicketKeepsTheWorker(t *testing.T) {
 		"GIT_CONFIG_GLOBAL=/dev/null", procguard.Env + "=" + os.Getenv(procguard.Env)}
 	run := ""
 	t.Cleanup(func() {
+		defer b1113ReapFixture(t, f.home, binary)
 		if run == "" {
 			return
 		}

@@ -754,6 +754,11 @@ with files they must select one package. A package with no tests fails.
 Without `--shards` or files the runner runs the full suite. Coders should follow
 their named-test budget instead (see [the workflow](how-it-works.md)).
 
+When a review wait sees a stale worker heartbeat, a failed start-time probe
+retries once within the same probe deadline. If both probes fail while the PID
+is live, the worker remains occupied; a confirmed identity mismatch or dead PID
+still permits recovery (B1365).
+
 The prompt test helper waits for each expected prompt before typing its key.
 The strict worker-launch test waits for launch and reap, with a three-minute
 stop bound. These are test helpers, not new CLI timeouts (B891).

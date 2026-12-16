@@ -54,6 +54,19 @@ serve remains; use a bounded SIGKILL fallback only for an owned child that
 ignores SIGTERM. Never stop by run id alone: other fixtures can reuse it.
 The fixture's announcement may already be gone, so registry files alone
 are insufficient. CLI fixtures clear `CODE_FORGE_RUN_ID` before launching.
+After signalling, wait on the captured native PID/start identity until exit or
+the existing cleanup bound. Worker enumeration lets each `pgrep` and parent-PID
+`ps` finish under the enclosing Go test timeout. It retries a failed probe once,
+honors the explicit no-match result from `pgrep`, and reports persistent errors.
+Successful snapshots exclude natively exited PIDs and fork descendants that
+temporarily inherit a worker's argv before exec. Kill fixtures also
+verify recorded worker start times before using PIDs missing from a snapshot,
+and wait on their native start tokens before clearing
+announcements, so an incomplete command-line snapshot cannot leave a worker alive.
+A missing ownership probe during shutdown is not
+proof of exit; ownership still must be checked before sending another signal.
+Deferred-slot tests coordinate actual flock holders with barriers, so contention
+does not depend on sleeping reviewers or five complete review pipelines (B1365).
 
 Regressions for fixture helpers run their fixture inside a subtest and assert
 shutdown after its cleanup finishes. Keep fallback child cleanup in the parent

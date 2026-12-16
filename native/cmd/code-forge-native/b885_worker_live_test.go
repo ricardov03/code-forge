@@ -87,6 +87,7 @@ func TestB885CustomerRunStatusAgreesWithBlockReady(t *testing.T) {
 		"GIT_CONFIG_GLOBAL=/dev/null", procguard.Env + "=" + os.Getenv(procguard.Env)}
 	run := ""
 	t.Cleanup(func() {
+		defer b1113ReapFixture(t, f.home, binary)
 		if run == "" {
 			return
 		}

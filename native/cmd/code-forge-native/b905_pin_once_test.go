@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B905, the customer's case: after the run's worker died, `run start
@@ -45,21 +47,13 @@ func b826Fixture(t *testing.T, cfg string) (b884Fix, string) {
 	run := ""
 	t.Cleanup(func() {
 		_ = os.Chmod(filepath.Join(f.repo, ".code-forge", "queue"), 0o700)
+		defer b1113ReapFixture(t, f.home, binary)
 		if run == "" {
 			return
 		}
-		for _, pid := range b884Workers(run) {
-			_ = syscall.Kill(pid, syscall.SIGCONT)
-			_ = syscall.Kill(pid, syscall.SIGTERM)
-		}
-		deadline := time.Now().Add(30 * time.Second)
-		for len(b884Workers(run)) > 0 && time.Now().Before(deadline) {
-			time.Sleep(50 * time.Millisecond)
-		}
-		for _, pid := range b884Workers(run) {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
-			t.Errorf("worker %d left", pid)
-		}
+		owned := b826KnownWorkers(t, f, run)
+		b826SignalWorkers(t, owned, syscall.SIGCONT)
+		b1113StopKnownWorkers(t, owned)
 	})
 	gitc := "git -c user.name=t -c user.email=t@t -c commit.gpgsign=false"
 	f.must(t, "git init -q -b main && for x in a b c d; do echo one > $x.txt; done && "+gitc+" add -A && "+gitc+" commit -q -m base")
@@ -85,16 +79,115 @@ func b826Fixture(t *testing.T, cfg string) (b884Fix, string) {
 	return f, run
 }
 
+// b826KnownWorkers combines discovery with verified original pin identities.
+func b826KnownWorkers(t *testing.T, f b884Fix, run string) map[int]string {
+	t.Helper()
+	pids := b884Workers(run)
+	addedPin := false
+	seen := map[int]bool{}
+	for _, pid := range pids {
+		seen[pid] = true
+	}
+	// A missing command-line snapshot is not proof that a pinned worker exited.
+	// A pin missing from that snapshot must still match its SAVED identity.
+	for _, pin := range b826PinRecords(t, f, run) {
+		if pin.Pid <= 1 || pin.Pid > 1<<31-1 || pin.Pid != float64(int(pin.Pid)) {
+			continue
+		}
+		pid := int(pin.Pid)
+		if seen[pid] {
+			continue
+		}
+		if _, gone := testslot.ProcessStart(pid); gone {
+			continue
+		}
+		actual := filelock.ProcessStartTime(pid)
+		if actual == nil {
+			if _, gone := testslot.ProcessStart(pid); gone {
+				continue
+			}
+			actual = filelock.ProcessStartTime(pid)
+		}
+		if actual == nil {
+			if _, gone := testslot.ProcessStart(pid); gone {
+				continue
+			}
+			t.Fatalf("could not verify recorded worker pid %d", pid)
+		}
+		if pin.StartedAt == "" {
+			t.Fatalf("recorded worker pid %d has no start identity", pid)
+		}
+		if *actual != pin.StartedAt {
+			continue
+		} // PID reused by another process
+		pids = append(pids, pid)
+		addedPin = true
+	}
+	if addedPin && len(pids) > 1 {
+		pids = b884WorkerRoots(pids)
+	}
+	owned := map[int]string{}
+	for _, pid := range pids {
+		if pid <= 1 || pid > 1<<31-1 || pid == os.Getpid() {
+			continue
+		}
+		start, gone := testslot.ProcessStart(pid)
+		if gone {
+			continue
+		}
+		if start == "" {
+			t.Fatalf("could not identify fixture worker pid %d", pid)
+		}
+		owned[pid] = start
+	}
+	return owned
+}
+
+func b826SignalWorkers(t *testing.T, owned map[int]string, sig syscall.Signal) {
+	t.Helper()
+	for pid, start := range owned {
+		now, gone := testslot.ProcessStart(pid)
+		if gone || now != "" && now != start {
+			delete(owned, pid)
+			continue
+		}
+		if now == "" {
+			t.Fatalf("could not recheck fixture worker pid %d", pid)
+		}
+		err := procguard.Kill(pid, sig)
+		if err == syscall.EPERM {
+			if now, gone := testslot.ProcessStart(pid); !gone && now == start {
+				err = procguard.Kill(pid, sig)
+			}
+		}
+		if err != nil && err != syscall.ESRCH {
+			if now, gone := testslot.ProcessStart(pid); gone || now != "" && now != start {
+				delete(owned, pid)
+				continue
+			}
+			t.Fatalf("signal fixture worker pid %d (%v): %v", pid, sig, err)
+		}
+	}
+}
+
 // b826KillWorker is the customer's state: kill -9 the run's worker, then
 // delete queue/worker.json and the workers/ registry entry.
 func b826KillWorker(t *testing.T, f b884Fix, run string) {
 	t.Helper()
-	for _, pid := range b884Workers(run) {
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-	}
-	for deadline := time.Now().Add(30 * time.Second); len(b884Workers(run)) > 0; {
+	owned := b826KnownWorkers(t, f, run)
+	b826SignalWorkers(t, owned, syscall.SIGKILL)
+	for deadline := time.Now().Add(30 * time.Second); len(owned) > 0; {
+		for pid, start := range owned {
+			now, gone := testslot.ProcessStart(pid)
+			if gone || now != "" && now != start {
+				delete(owned, pid)
+			}
+		}
+		if len(owned) == 0 {
+			break
+		}
 		if time.Now().After(deadline) {
-			t.Fatal("the worker did not die")
+			t.Fatalf("fixture workers did not exit: %v", owned)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -107,23 +200,32 @@ func b826KillWorker(t *testing.T, f b884Fix, run string) {
 	}
 }
 
-// b826Pins is the pids of the run record's workers list.
-func b826Pins(t *testing.T, f b884Fix, run string) []float64 {
+type b826WorkerPin struct {
+	Pid       float64 `json:"pid"`
+	StartedAt string  `json:"started_at"`
+}
+
+// b826PinRecords retains the original start identity for reuse checks.
+func b826PinRecords(t *testing.T, f b884Fix, run string) []b826WorkerPin {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(f.home, ".code-forge", "runs", run+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var rec struct {
-		Workers []struct {
-			Pid float64 `json:"pid"`
-		} `json:"workers"`
+		Workers []b826WorkerPin `json:"workers"`
 	}
 	if err := json.Unmarshal(data, &rec); err != nil {
 		t.Fatal(err)
 	}
+	return rec.Workers
+}
+
+// b826Pins is the pids of the run record's workers list.
+func b826Pins(t *testing.T, f b884Fix, run string) []float64 {
+	t.Helper()
 	pids := []float64{}
-	for _, w := range rec.Workers {
+	for _, w := range b826PinRecords(t, f, run) {
 		pids = append(pids, w.Pid)
 	}
 	return pids
@@ -133,7 +235,10 @@ func b826Pins(t *testing.T, f b884Fix, run string) []float64 {
 // worker.json, pinned exactly once (B905), and returns its pid.
 func b826OneLiveWorker(t *testing.T, f b884Fix, run, stage string) int {
 	t.Helper()
-	live := b884Workers(run)
+	live := []int{}
+	for pid := range b826KnownWorkers(t, f, run) {
+		live = append(live, pid)
+	}
 	if len(live) != 1 {
 		t.Fatalf("%s: live workers %v", stage, live)
 	}

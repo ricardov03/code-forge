@@ -11,7 +11,9 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B826, the customer's case (Laravel 13 + Vue + Pest, macOS, 4 coders,
@@ -61,12 +63,24 @@ func TestB826CustomerDeadWorkerReviewFileStartsIt(t *testing.T) {
 	if joined := b826JSON(t, out); code != 0 || joined["status"] == "worker_down" || !startedLine.MatchString(errText) {
 		t.Fatalf("--wait-block = %d %q %q", code, out, errText)
 	}
-	b826OneLiveWorker(t, f, run, "after --wait-block")
+	workerPID := b826OneLiveWorker(t, f, run, "after --wait-block")
 
 	// --wait on a queued ticket whose worker died: the worker is stopped
 	// (alive, serving nothing) while c.txt is queued, then killed.
-	for _, pid := range b884Workers(run) {
-		_ = syscall.Kill(pid, syscall.SIGSTOP)
+	// Stop the worker just confirmed above, rather than trusting another
+	// command-line snapshot to find it before c.txt can be served.
+	start, gone := testslot.ProcessStart(workerPID)
+	if gone || start == "" {
+		t.Fatalf("could not identify worker pid %d before STOP", workerPID)
+	}
+	stopErr := procguard.Kill(workerPID, syscall.SIGSTOP)
+	if stopErr == syscall.EPERM {
+		if now, gone := testslot.ProcessStart(workerPID); !gone && now == start {
+			stopErr = procguard.Kill(workerPID, syscall.SIGSTOP)
+		}
+	}
+	if stopErr != nil {
+		t.Fatalf("stop fixture worker pid %d: %v", workerPID, stopErr)
 	}
 	f.must(t, "echo three >> c.txt")
 	queued := b826JSON(t, f.must(t, "code-forge review-file c.txt --block B1 --run "+run))

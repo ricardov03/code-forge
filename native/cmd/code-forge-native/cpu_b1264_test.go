@@ -469,79 +469,119 @@ func TestB1264BackgroundQoS(t *testing.T) {
 
 }
 
-func TestB1264DeferredReviewSlots(t *testing.T) {
-	f := b1235Setup(t)
-	b1264NativeFixture(t, &f.b1077Fixture)
-	events := filepath.Join(f.dir, "b1264-events")
-	approve := filepath.Join(f.bin, "approved-reviewer")
-	f.reviewer(t, "#!/bin/sh\nin=$(cat)\necho start $$ >> '"+events+"'\nsleep 1\necho end $$ >> '"+events+"'\nprintf '%s' \"$in\" | '"+approve+"'\n")
-	parent := f.mustGit(t, f.repo, "rev-parse", "HEAD")
-	dir := filepath.Join(f.repo, ".git", "code-forge-hook", "deferred")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	type job struct {
-		cmd       *exec.Cmd
-		log, tree string
-	}
-	jobs := []job{}
-	for i := 0; i < 5; i++ {
-		f.stage(t, "src/a.txt", fmt.Sprintf("hello\nB1264-%d\n", i))
-		tree := f.mustGit(t, f.repo, "write-tree")
-		log := filepath.Join(f.dir, fmt.Sprintf("b1264-deferred-%d.txt", i))
-		file, err := os.Create(log)
-		if err != nil {
-			t.Fatal(err)
-		}
-		cmd := b1264Command(t, f.binary, f.repo, f.env, "hook", "deferred-review", "--parent", parent, "--tree", tree, "--max", "60")
-		cmd.Stdout, cmd.Stderr = file, file
-		t.Cleanup(func() { b1264Kill(cmd); _ = file.Close() })
-		defer b1264Kill(cmd)
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		jobs = append(jobs, job{cmd, log, tree})
-	}
+// A notice is the barrier proving each contender observed both real flocks.
+// Review/priority/receipt integration is covered by B1277/B1240; this test
+// must not spend its slot budget running five complete review pipelines.
+type b1365SlotLog struct{ notices chan<- string }
 
-	waits := 0
-	for _, j := range jobs {
-		if err := j.cmd.Wait(); err != nil {
-			data, _ := os.ReadFile(j.log)
-			t.Fatalf("deferred: %v\n%s", err, data)
-		}
-		data, _ := os.ReadFile(j.log)
-		if (runtime.GOOS == "darwin" || runtime.GOOS == "linux") && !b1264LoggedLower(string(data)) {
-			t.Errorf("deferred priority: want nice >=10 without background I/O throttling: %s", data)
-		}
-		waits += strings.Count(string(data), "waiting for a deferred-review slot (2 busy)")
-		state, ok := hookDeferredRead(filepath.Join(dir, config.Hash([]string{parent, j.tree})+".json"))
-		if !ok || state.State != "passed" {
-			t.Fatalf("deferred state: %+v", state)
-		}
-	}
-	data, _ := os.ReadFile(events)
+func (l b1365SlotLog) Write(p []byte) (int, error) {
+	l.notices <- string(p)
+	return len(p), nil
+}
+
+func TestB1264DeferredReviewSlots(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	var mu sync.Mutex
 	live, peak, starts := 0, 0, 0
-	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
-		if strings.HasPrefix(line, "start ") {
-			live++
-			starts++
-			peak = max(peak, live)
-		} else if strings.HasPrefix(line, "end ") {
-			live--
+	acquire := func(log io.Writer) (func(), error) {
+		release, err := hookDeferredSlot(time.Now().Add(60*time.Second), log)
+		if err != nil {
+			return nil, err
 		}
+		mu.Lock()
+		live++
+		starts++
+		peak = max(peak, live)
+		mu.Unlock()
+		var once sync.Once
+		return func() { once.Do(func() { mu.Lock(); live--; release(); mu.Unlock() }) }, nil
 	}
-	t.Logf("5 deferred processes: peak_reviewers=%d notices=%d completed=%d", peak, waits, starts)
-	if peak != 2 || live != 0 || starts != 5 || waits < 3 || waits > 5 {
-		t.Fatalf("peak=%d live=%d starts=%d notices=%d\n%s", peak, live, starts, waits, data)
-	}
-	// Both slots held: one bounded waiter refuses and does not enter review.
-	t.Setenv("HOME", f.home)
-	release1, err := hookDeferredSlot(time.Now().Add(time.Second), &bytes.Buffer{})
+	release1, err := acquire(io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release1()
-	release2, err := hookDeferredSlot(time.Now().Add(time.Second), &bytes.Buffer{})
+	release2, err := acquire(io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release2()
+	type result struct {
+		release func()
+		err     error
+	}
+	results := make(chan result, 3)
+	notices := make(chan string, 3)
+	releases := []func(){release1, release2}
+	launched, received := 0, 0
+	var wg sync.WaitGroup
+	// Release every acquired lock and join every waiter even on an assertion
+	// failure. Draining while joining lets the last waiter acquire and exit.
+	defer func() {
+		for _, release := range releases {
+			release()
+		}
+		for received < launched {
+			r := <-results
+			received++
+			if r.release != nil {
+				r.release()
+			}
+		}
+		wg.Wait()
+	}()
+	for i := 0; i < 3; i++ {
+		launched++
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			release, err := acquire(b1365SlotLog{notices})
+			results <- result{release, err}
+		}()
+	}
+	deadline := time.NewTimer(60 * time.Second)
+	defer deadline.Stop()
+	for i := 0; i < 3; i++ {
+		select {
+		case notice := <-notices:
+			if strings.TrimSpace(notice) != "waiting for a deferred-review slot (2 busy)" {
+				t.Fatalf("notice %d = %q", i, notice)
+			}
+		case <-deadline.C:
+			t.Fatal("three contenders did not observe both held slots")
+		}
+	}
+	// Keep exactly two holders until each queued contender has acquired a
+	// released slot. No scheduler timing or sleeping reviewer creates overlap.
+	for i := 0; i < 3; i++ {
+		releases[i]()
+		select {
+		case r := <-results:
+			received++
+			if r.err != nil {
+				t.Fatal(r.err)
+			}
+			releases = append(releases, r.release)
+		case <-deadline.C:
+			t.Fatal("waiter did not acquire a released slot")
+		}
+	}
+	for _, release := range releases {
+		release()
+	}
+	wg.Wait()
+	t.Logf("5 deferred holders: peak_reviewers=%d notices=3 completed=%d", peak, starts)
+	if peak != 2 || live != 0 || starts != 5 {
+		t.Fatalf("peak=%d live=%d starts=%d want 2/0/5", peak, live, starts)
+	}
+
+	// Both slots held: one bounded waiter refuses and does not enter review.
+	release1, err = hookDeferredSlot(time.Now().Add(time.Second), &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release1()
+	release2, err = hookDeferredSlot(time.Now().Add(time.Second), &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -552,7 +592,9 @@ func TestB1264DeferredReviewSlots(t *testing.T) {
 		release()
 		t.Fatal("full slots admitted third review")
 	}
-	if elapsed := time.Since(began); elapsed > time.Second || strings.Count(log.String(), "waiting for a deferred-review slot (2 busy)") != 1 {
+	elapsed := time.Since(began)
+	t.Logf("full-slot refusal=%s", elapsed)
+	if elapsed > time.Second || strings.Count(log.String(), "waiting for a deferred-review slot (2 busy)") != 1 {
 		t.Fatalf("wait=%s log=%q", elapsed, log.String())
 	}
 }
