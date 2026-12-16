@@ -24,6 +24,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Fixed
 
 - Isolate the hard-timer seam test from shared review slots and host admission pressure, and synchronize child outcomes without wall-clock sleeps (B1358).
+- Select Go packages and their importers for changed embed assets (including internal and external test embeds), testdata at any depth, or sibling Go build inputs (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`); skip unembedded sibling README files and select existing tests through named Go wrappers (B1350).
 - Keep piped Python/Node output and Node regex suffixes scanned in close transcripts while preserving unpiped write-payload masking (B1357).
 - Keep sensitive file operands of generic transcript writes and later Node arguments scanned; mask nonsensitive multiline write data while retaining project read-deny checks and data-only write payload masking (B1356).
 - Stop Node write-payload masking at templates and comments so later sensitive reads remain checked (B1354).

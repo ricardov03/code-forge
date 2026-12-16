@@ -96,6 +96,27 @@ func gatesNamesSelect(cwd, module, id string, block ledger.Object, listed, chang
 		}
 	}
 	pkgs, mod := gpkPackages(module, localChanged)
+	// Data changes can invalidate existing tests without changing their names.
+	// Select all names in the owning packages and their importers, including
+	// when the declared gate is a go -C wrapper rather than go test ./....
+	dataChanged := []string{}
+	for _, file := range localChanged {
+		if !strings.HasSuffix(file, ".go") || strings.Contains("/"+file, "/testdata/") {
+			dataChanged = append(dataChanged, file)
+		}
+	}
+	dataPackages, _ := gpkPackages(module, dataChanged)
+	dataWanted := map[string]bool{}
+	if len(dataPackages) > 0 {
+		importers, err := gpkImporters(module, "go", dataPackages)
+		if err != nil {
+			return nil, err
+		}
+		for _, pkg := range append(dataPackages, importers...) {
+			dataWanted[pkg] = true
+			pkgs = append(pkgs, pkg)
+		}
+	}
 	wanted := map[string]bool{}
 	for _, p := range pkgs {
 		wanted[p] = true
@@ -154,7 +175,7 @@ func gatesNamesSelect(cwd, module, id string, block ledger.Object, listed, chang
 				rest := strings.TrimPrefix(name, "Test"+id)
 				blockTest = rest == "" || rest[0] < '0' || rest[0] > '9'
 			}
-			if changedSet[f.file] || blockTest || requested[name] || requested[f.file] || requested[local(f.file)] {
+			if dataWanted[f.pkg] || changedSet[f.file] || blockTest || requested[name] || requested[f.file] || requested[local(f.file)] {
 				wanted[f.pkg] = true
 				if selected[f.pkg] == nil {
 					selected[f.pkg] = map[string]bool{}

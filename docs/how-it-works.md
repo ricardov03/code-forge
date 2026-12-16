@@ -175,8 +175,14 @@ never substitutes for a land merge gate. CI and the final batch gate still run t
 With `--changed --packages`, a Go project tests only its changed packages (B667). This applies when the test command is
 `go test` with the item `./...`, `go.mod` is in the workspace root and
 `gates.go_changed_packages` is not `false` (the default is `true`). Then `--changed` replaces
-`./...` with the changed packages. A changed package is the directory of a changed `.go` file,
-or the package that holds a changed `testdata/` file. A deleted directory is dropped.
+`./...` with the changed packages. Changed `.go` files select their package. A changed
+non-Go file beside them selects that package only if its `//go:embed` patterns match
+or it is a Go build input (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`).
+Embed matching includes directives in internal and external `_test.go` packages.
+Files under a package's `testdata/` select it at any depth. An unembedded sibling
+`README.md` selects nothing. These data and build input changes also select existing
+tests of the selected packages and their importers in named mode (B1350).
+A deleted package directory is dropped.
 `go vet ./...` and `gofmt` keep their whole-module argv. With no changed package, the test gate
 is skipped with `reason: no_changes`. A change to `go.mod`, `go.sum` or `go.work` runs the full
 suite with `reason: go_mod`. The importer packages run too (B723b): every package `go test ./...`

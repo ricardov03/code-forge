@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"go/build"
 	"io"
 	"os"
 	"os/exec"
@@ -87,14 +88,29 @@ func gpkGo(p gates.Plan) string {
 }
 
 // gpkPackages maps changed paths (relative to cwd) to the Go packages to test:
-// the directory of a changed .go file, or the package that holds a changed
-// testdata file. A directory that no longer holds a .go file (deleted) is
-// dropped, and so are directories `go test ./...` skips (., _ and vendor
-// segments, nested modules). goMod is true for a change to the root go.mod,
+// the directory of a changed Go or native build input, the package that holds
+// a changed testdata file, or packages embedding a changed non-Go file. A directory
+// that no longer holds a .go file (deleted) is dropped, and so are directories
+// `go test ./...` skips (., _ and vendor segments, nested modules).
+// goMod is true for a change to the root go.mod,
 // go.sum or go.work: every package can break, so the full suite runs.
 func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 	seen := map[string]bool{}
 	pkgs = []string{}
+	add := func(dir string) {
+		if dir == "" {
+			dir = "."
+		}
+		if seen[dir] || !gpkTested(cwd, dir) {
+			return
+		}
+		seen[dir] = true
+		if dir == "." {
+			pkgs = append(pkgs, ".")
+		} else {
+			pkgs = append(pkgs, "./"+dir)
+		}
+	}
 	for _, f := range changed {
 		f = path.Clean(filepath.ToSlash(f))
 		if f == "go.mod" || f == "go.sum" || f == "go.work" || f == "go.work.sum" {
@@ -105,7 +121,7 @@ func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 			continue
 		}
 		parts := strings.Split(f, "/")
-		dir := ""
+		dir := path.Dir(f)
 		testdata := -1
 		for i, part := range parts[:len(parts)-1] {
 			if part == "testdata" {
@@ -113,29 +129,61 @@ func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 				break
 			}
 		}
-		switch {
-		case testdata >= 0:
+		if testdata >= 0 {
 			dir = strings.Join(parts[:testdata], "/")
-		case strings.HasSuffix(f, ".go"):
-			dir = path.Dir(f)
-		default:
-			continue
 		}
-		if dir == "" {
-			dir = "."
-		}
-		if seen[dir] || !gpkTested(cwd, dir) {
-			continue
-		}
-		seen[dir] = true
-		if dir == "." {
-			pkgs = append(pkgs, ".")
+		if testdata >= 0 {
+			add(dir)
 		} else {
-			pkgs = append(pkgs, "./"+dir)
+			switch path.Ext(f) {
+			case ".go", ".s", ".S", ".sx", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".m", ".syso", ".f", ".F", ".for", ".f90", ".swig", ".swigcxx":
+				add(dir)
+			}
+		}
+		if strings.HasSuffix(f, ".go") {
+			continue
+		}
+		for dir = path.Dir(f); ; dir = path.Dir(dir) {
+			if !seen[dir] && gpkTested(cwd, dir) && gpkEmbeds(cwd, dir, f) {
+				add(dir)
+			}
+			if dir == "." {
+				break
+			}
 		}
 	}
 	sort.Strings(pkgs)
 	return pkgs, goMod
+}
+
+// Match production, internal-test and external-test embed directives, including
+// quoted patterns and directory subtrees.
+// Patterns rather than expanded file lists also cover deleted embedded files.
+func gpkEmbeds(cwd, dir, file string) bool {
+	ctx := build.Default
+	ctx.UseAllFiles = true
+	pkg, _ := ctx.ImportDir(filepath.Join(cwd, filepath.FromSlash(dir)), 0)
+	if pkg == nil {
+		return false
+	}
+	rel := file
+	if dir != "." {
+		rel = strings.TrimPrefix(file, dir+"/")
+	}
+	for _, patterns := range [][]string{pkg.EmbedPatterns, pkg.TestEmbedPatterns, pkg.XTestEmbedPatterns} {
+		for _, pattern := range patterns {
+			pattern, all := strings.CutPrefix(pattern, "all:")
+			for name := rel; name != "."; name = path.Dir(name) {
+				if match, _ := path.Match(pattern, name); match {
+					return true
+				}
+				if !all && (strings.HasPrefix(path.Base(name), ".") || strings.HasPrefix(path.Base(name), "_")) {
+					break
+				}
+			}
+		}
+	}
+	return false
 }
 
 // gpkTested reports a directory `go test ./...` reaches that holds a .go file.

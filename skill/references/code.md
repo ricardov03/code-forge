@@ -223,6 +223,7 @@ its own anchored `-run` filter, `-count=1 -trimpath`. If any affected package ha
 names, use the declared gate with its ordinary changed-package or wrapper scope and no
 inherited name filter; a compile-only pass is not test evidence. A wrapper with no selectable
 test files fails and asks for explicit tests.
+Changed non-Go files select a package when its `//go:embed` patterns match, including internal and external `_test.go` directives, or when they are Go build inputs directly in its directory (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`). Files under its `testdata/` select it at any depth; an unembedded sibling `README.md` selects nothing. Named gates select existing tests of those packages and their importers, including through Go wrappers (B1350).
 Direct Go vet/build gates also use the selected packages. Wrappers receive the filter as
 `CODE_FORGE_TEST_RUN` (`cf-gotest` honors it). In this repository, a direct
 `go -C native run ./cmd/cf-gotest <test files...>` also infers names per package

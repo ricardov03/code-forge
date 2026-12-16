@@ -1085,6 +1085,7 @@ package gets its own anchored `-run` filter, `-count=1 -trimpath`. If any affect
 has no selected names, the declared gate runs with the ordinary changed-package or wrapper
 scope and no inherited name filter; it never substitutes a compile-only pass for tests.
 A wrapper with no selectable test files fails with a request to declare tests.
+Changed non-Go files select a package when its `//go:embed` patterns match, including internal and external `_test.go` directives, or when they are Go build inputs directly in its directory (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`). Files under its `testdata/` select it at any depth; an unembedded sibling `README.md` selects nothing. Named gates select existing tests of those packages and their importers, including through Go wrappers (B1350).
 Direct Go vet/build commands use the selected packages in named mode.
 Go wrappers receive `CODE_FORGE_TEST_RUN`; `cf-gotest` consumes it and uses a plain named run
 even when configured with `--shards`. The result and `gate.done` carry `tests_only`
