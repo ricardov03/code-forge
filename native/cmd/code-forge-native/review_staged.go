@@ -507,6 +507,14 @@ func runReviewStaged(p cliParsed) int {
 	if stderr.Len() > 0 {
 		fmt.Fprint(safeStderr, stderr.String())
 	}
+	// B1369: review prints its final file outcomes before cleanup. Preserve
+	// explicit approvals before any failure/timeout return, including SIGTERM
+	// during cleanup. These keys cover the captured snapshot, never a newer
+	// index; a malformed or missing summary proves nothing.
+	resultErr := json.Unmarshal(out.Bytes(), &result)
+	if resultErr == nil {
+		fileCache.storeApproved(result.Files, files)
+	}
 	if ctx.Err() != nil {
 		rvfReapWorkers(os.Getenv("HOME"), snapshot, reviewRun)
 		return fail(1, "timeout; commit refused")
@@ -515,7 +523,7 @@ func runReviewStaged(p cliParsed) int {
 		fmt.Fprint(safeStdout, out.String())
 		return fail(1, "review did not pass; commit refused")
 	}
-	if json.Unmarshal(out.Bytes(), &result) != nil || !result.OK {
+	if resultErr != nil || !result.OK {
 		return fail(1, "review returned no approval; commit refused")
 	}
 	// Recheck before issuing a receipt: a user/IDE can stage more bytes while
@@ -537,7 +545,6 @@ func runReviewStaged(p cliParsed) int {
 			return fail(1, "cannot store approved review: "+err.Error())
 		}
 	}
-	fileCache.store(files) // B1234: one signed pass per reviewed file
 	if err = stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {
 		return fail(1, err.Error())
 	}

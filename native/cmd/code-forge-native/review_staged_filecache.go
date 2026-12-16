@@ -14,6 +14,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -88,8 +89,42 @@ func stagedFileCacheSkip(root, head, tree string, cfg map[string]any, p cliParse
 	return c, left
 }
 
-// store records one signed pass per reviewed file after the staged review
-// passed. A failure is a note: the commit's review already passed.
+// storeApproved records only explicit, clean approvals from the completed
+// review summary, even if other files failed or cleanup timed out. Missing,
+// malformed or duplicate outcomes prove nothing; neither do skipped files.
+func (c *stagedFileCache) storeApproved(data json.RawMessage, files []string) {
+	var outcomes []struct {
+		File     string          `json:"file"`
+		Result   string          `json:"result"`
+		Reason   json.RawMessage `json:"reason"`
+		Findings json.RawMessage `json:"findings"`
+	}
+	if json.Unmarshal(data, &outcomes) != nil {
+		return
+	}
+	requested, counts := map[string]bool{}, map[string]int{}
+	for _, file := range files {
+		requested[file] = true
+	}
+	for _, outcome := range outcomes {
+		counts[outcome.File]++
+	}
+	approved := []string{}
+	for _, outcome := range outcomes {
+		if !requested[outcome.File] || counts[outcome.File] != 1 || outcome.Result != "approved" || string(outcome.Reason) != "null" {
+			continue
+		}
+		var findings []json.RawMessage
+		if json.Unmarshal(outcome.Findings, &findings) != nil || findings == nil || len(findings) != 0 {
+			continue
+		}
+		approved = append(approved, outcome.File)
+	}
+	c.store(approved)
+}
+
+// store records one signed pass per approved file. A cache write failure is
+// a note: it cannot grant approval, and the next review simply misses.
 func (c *stagedFileCache) store(files []string) {
 	for _, file := range files {
 		f, ok := c.fields[file]

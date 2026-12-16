@@ -346,7 +346,13 @@ staged review and keep their own review gate. The next `run start` lists commits
 missing review receipts in the binnacle (including `--no-verify` bypasses).
 A staged file skips the reviewer when it matches a signed pass in the per-file cache shared by every
 linked worktree (B1234, `review.cache: false` turns it off), a signed approved ledger row for its exact
-bytes and context (B1235, B1248), or its generator output (B1236). The ledger
+bytes and context (B1235, B1248), or its generator output (B1236). The per-file
+cache keeps explicit per-file approvals even when the staged review fails or
+times out, including a timeout during cleanup (B1369). Findings, unresolved
+answered findings, stops, errors and skipped or unreviewed files never seed a
+per-file pass. The next staged review or pre-push review sends only unapproved
+or changed files in the same context; no receipt is written until the review
+passes. The ledger
 skip rejects approvals tied to a legacy stale row without `outcome`, including
 a cache approval’s `from` row (B1335). Each commit gets a signed receipt
 (B1240); `run start` audits 1 in 10 skipped commits and a finding turns the skips off until the owner

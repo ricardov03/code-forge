@@ -103,8 +103,9 @@ An exact approved index/base/config/lens/intent match uses the authenticated
 B1048 pass cache before starting a worker or model. The cached path has no
 model spend. Changed staged bytes, base, configuration, lenses or acceptance
 invalidate that pass. `review.cache: false` disables reuse. The normal review
-cache also remains active inside the review flow. Failed reviews are never
-cached. This cache is a same-user boundary, like the normal review cache.
+cache also remains active inside the review flow. A failed review never seeds
+the whole-index cache; individual approved files are kept as described below.
+This cache is a same-user boundary, like the normal review cache.
 
 Block worktrees already require reviews at their block gate. After the changelog
 check, the hook skips review when the checkout has the block guard marker or
@@ -244,8 +245,13 @@ files that judge the commit, and the `--intent` or `--acceptance` text. A
 change to any of them misses and the file is reviewed. Another parent commit
 that leaves the file's parent bytes as they were still hits.
 
-Only passes are stored: a review with a finding, a refusal or a timeout
-stores nothing, and a deleted file or a submodule is always reviewed. An
+Only explicit per-file approvals are stored, even when another file has a
+finding or times out, or the review hits its deadline during cleanup (B1369).
+Files with findings (including unresolved answered findings), stops, timeouts,
+errors, or skipped or unreviewed outcomes never seed this cache. A retry sends
+only unapproved or changed files with the same context to the reviewer; no
+receipt is written until the staged review passes. A deleted file or a submodule
+is always reviewed. An
 entry that does not read or whose signature does not verify is a miss, never
 a pass. `review.cache: false` in HEAD's config turns this cache off along with
 the whole-commit cache. The same bytes can still be wrong next to different
@@ -305,6 +311,12 @@ clone does not have; a delete sends nothing) and checks each one, oldest first, 
    throwaway linked worktree whose HEAD is the parent and whose index is the
    commit's tree. A pass writes the commit's signed receipt, so the next push
    of that commit makes no call.
+
+Approvals from a failed or timed-out staged review are kept per file (B1369),
+including approvals from a refused push. The next push reviews only the
+unapproved files or files whose bytes or review context changed. The failed
+review writes no receipt; every required file must pass before a receipt is
+written and the push is accepted.
 
 A commit that passes none of these refuses the whole push:
 
