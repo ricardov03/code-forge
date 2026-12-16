@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/humancheck"
 	"github.com/ricardov03/code-forge/native/ledger"
@@ -110,6 +111,237 @@ func rebaseTicket(idx *queue.Index, p ticket.Parts, after string) string {
 		p.ReopenedAt = &at
 	}
 	return ticket.ReviewID(p)
+}
+
+// A closed candidate whose checkout already contains the newer base only needs
+// its recorded base moved. Unlike ownerLandedCheck, this verifies ancestry on
+// the recorded base branch, not just whether the checkout holds matching lines.
+func rebaseClosedBaseBlock(home, run, id, head string) (oldBase, newBase string, err error) {
+	replay := false
+	var idx *queue.Index
+	pending := []ticket.Parts{}
+	err = state.UpdateBlock(home, run, "", func(record, _ *ledger.Object) ([]ledger.Object, error) {
+		blocks := blockObject(record.Get("blocks"))
+		b := blockObject(blocks.Get(id))
+		if b.Get("status") != "closed" || jsTruthy(b.Get("landed"), true) {
+			return nil, &state.Error{Code: "no-block", Message: fmt.Sprintf("block %s is not a closed, not-yet-landed block in run %s", id, run)}
+		}
+		branch := blockString(b.Get("base_branch"))
+		if branch == "" {
+			return nil, &state.Error{Code: "rebase-no-base", Message: "block " + id + " has no recorded base branch"}
+		}
+		workspace := blockString(record.Get("workspace"))
+		tree := workspace
+		wt := blockObject(b.Get("worktree"))
+		if wt != nil {
+			tree = blockString(wt.Get("path"))
+			branch, err := rebaseNodeGit(tree, []int{1}, "symbolic-ref", "--quiet", "HEAD")
+			if err != nil && !errors.Is(err, errRebaseExitOne) {
+				return nil, err
+			}
+			if strings.TrimSpace(branch) != "refs/heads/"+blockString(wt.Get("branch")) {
+				return nil, &state.Error{Code: "worktree-rebase", Message: fmt.Sprintf("block %s: its worktree is not on branch %s", id, blockString(wt.Get("branch")))}
+			}
+		}
+		main, err := rebaseNodeGit(tree, nil, "rev-parse", "--verify", "refs/heads/"+branch+"^{commit}")
+		if err != nil {
+			main, err = rebaseNodeGit(tree, nil, "rev-parse", "--verify", "refs/remotes/"+branch+"^{commit}")
+		}
+		if err != nil {
+			return nil, err
+		}
+		main = strings.TrimSpace(main)
+		resolved := main
+		if head != "" {
+			if strings.HasPrefix(head, "-") {
+				return nil, &state.Error{Code: "bad-ref", Message: "a git ref must not start with a dash"}
+			}
+			resolved, err = rebaseNodeGit(tree, nil, "rev-parse", "--verify", head+"^{commit}")
+			if err != nil {
+				return nil, err
+			}
+			resolved = strings.TrimSpace(resolved)
+		}
+		base := blockString(b.Get("base_sha"))
+		if _, err := rebaseNodeGit(tree, []int{1}, "merge-base", "--is-ancestor", resolved, main); err != nil {
+			if errors.Is(err, errRebaseExitOne) {
+				return nil, &state.Error{Code: "owned-conflict", Message: fmt.Sprintf("block %s: commits since its base changed owned files: refused because new base %s is not on base branch %s", id, short12(resolved), branch)}
+			}
+			return nil, err
+		}
+		// Every commit in base..resolved is an ancestor of resolved. Proving
+		// resolved is on main therefore also proves every touching commit is on main,
+		// including merged side branches; content equality alone cannot prove this.
+		if _, err := rebaseNodeGit(tree, []int{1}, "merge-base", "--is-ancestor", base, resolved); err != nil {
+			if errors.Is(err, errRebaseExitOne) {
+				return nil, &state.Error{Code: "base-not-ancestor", Message: fmt.Sprintf("block %s: base %s is not an ancestor of %s", id, short12(base), short12(resolved))}
+			}
+			return nil, err
+		}
+		if _, err := rebaseNodeGit(tree, []int{1}, "merge-base", "--is-ancestor", resolved, "HEAD"); err != nil {
+			// Keep the existing replay/rebase-check path for a worktree that has
+			// not yet been rebased by git. Explicit --head never gets ignored.
+			if errors.Is(err, errRebaseExitOne) && wt != nil && head == "" {
+				replay = true
+				return nil, nil
+			}
+			if errors.Is(err, errRebaseExitOne) {
+				return nil, &state.Error{Code: "rebase-conflict", Message: "block " + id + ": checkout does not contain the new base; rebase the checkout first"}
+			}
+			return nil, err
+		}
+		dirty, err := rebaseNodeGit(tree, nil, "status", "--porcelain")
+		if err != nil {
+			return nil, err
+		}
+		if dirty != "" {
+			return nil, &state.Error{Code: "rebase-dirty", Message: "rebase-dirty: block " + id + ": commit or clean first"}
+		}
+		top, err := gitx.RepoTop(tree)
+		if err != nil {
+			return nil, err
+		}
+		workspaceTop, err := gitx.RepoTop(workspace)
+		if err != nil {
+			return nil, err
+		}
+		prefix := gatecheck.Prefix(workspaceTop, workspace)
+		// Combined merge diffs avoid counting pre-base main changes again
+		// against an older second parent. Non-merge commits retain transient
+		// changes; the net diff also catches changes a merge dropped.
+		touched, err := rebaseNodeGit(tree, nil, "log", "--format=", "--no-renames", "--name-only", "-z", "-c", base+".."+resolved, "--")
+		if err != nil {
+			return nil, err
+		}
+		net, err := rebaseNodeGit(tree, nil, "diff", "--no-renames", "--name-only", "-z", base, resolved, "--")
+		if err != nil {
+			return nil, err
+		}
+		touched += "\x00" + net
+		overlap := []string{}
+		for _, file := range strings.Split(touched, "\x00") {
+			if file != "" && gatecheck.Owns(prefix, b, file) && !slices.Contains(overlap, file) {
+				overlap = append(overlap, file)
+			}
+		}
+		sort.Strings(overlap)
+		realTree, err := filepath.EvalSymlinks(top)
+		if err != nil {
+			return nil, err
+		}
+		idx = &queue.Index{Dir: filepath.Join(workspaceTop, ".code-forge", "queue")}
+		if err := idx.Refresh(); err != nil {
+			return nil, err
+		}
+		rows := []ledger.Object{}
+		at := rebaseNow().UTC().Format(time.RFC3339Nano)
+		for _, file := range overlap {
+			hash, err := gitx.ContentHash(realTree, file)
+			if err != nil {
+				return nil, err
+			}
+			p := ticket.Parts{Run: run, Block: id, File: file, ContentHash: hash, Tree: &realTree, ReopenedAt: &at}
+			if revision, ok := b.Get("acceptance_revision").(string); ok {
+				p.AcceptanceRevision = &revision
+			}
+			pending = append(pending, p)
+			// A signed denial invalidates even an approval of identical bytes (main
+			// may have changed and then reverted the file). A later fresh approval
+			// clears it through the ordinary close/land review gate.
+			rows = append(rows, ledger.Object{{Key: "event", Value: "review.result"}, {Key: "block", Value: id}, {Key: "file", Value: file}, {Key: "content_hash", Value: hash}, {Key: "ticket", Value: ticket.ReviewID(p)}, {Key: "reopened_at", Value: at}, {Key: "status", Value: "rebase_required"}, {Key: "approved", Value: false}, {Key: "reason", Value: "landed-on-main"}, {Key: "by", Value: "agent"}, {Key: "open", Value: []any{}}})
+		}
+		// A saved denial also journals the attempt, so a failed publication
+		// can be retried even after the base has already moved.
+		pending, err = rebaseClosedPending(home, run, id, realTree, *record, b, pending)
+		if err != nil {
+			return nil, err
+		}
+		oldBase, newBase = base, resolved
+		b.Set("base_sha", resolved)
+		if wt != nil {
+			wt.Set("base_sha", resolved)
+			b.Set("worktree", wt)
+		}
+		blocks.Set(id, b)
+		record.Set("blocks", blocks)
+		files := []any{}
+		for _, file := range overlap {
+			files = append(files, file)
+		}
+		rows = append(rows, ledger.Object{{Key: "event", Value: "block.rebase"}, {Key: "block", Value: id}, {Key: "closed", Value: true}, {Key: "old_base", Value: base}, {Key: "new_base", Value: resolved}, {Key: "upstream_owned", Value: files}, {Key: "changed_reviewed", Value: []any{}}, {Key: "cleared", Value: []any{}}, {Key: "by", Value: "agent"}, {Key: "reason", Value: "landed-on-main"}})
+		return rows, nil
+	})
+	if err == nil && replay {
+		return rebaseWorktreeBlock(home, run, id, nil, "")
+	}
+	// Publish requests only after the new base and invalidations are saved:
+	// a fast worker must read the new base and must not have its approval
+	// overwritten by an invalidation published after the queue request.
+	if err == nil {
+		failures := []error{}
+		for _, p := range pending {
+			if failure := idx.Ensure(p); failure != nil {
+				failures = append(failures, failure)
+			}
+		}
+		err = errors.Join(failures...)
+	}
+	return oldBase, newBase, err
+}
+
+// Recover only signed rebase invalidations that no subsequent review completed.
+// Reuse the journaled identity: retries must not create another review attempt.
+func rebaseClosedPending(home, run, id, tree string, record, block ledger.Object, pending []ticket.Parts) ([]ticket.Parts, error) {
+	key, err := rebaseKey(home, run)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), blockString(record.Get("project")))
+	if err != nil {
+		return nil, err
+	}
+	waiting := map[string]map[string]any{}
+	for _, value := range rows {
+		row, ok := value.(map[string]any)
+		if !ok || row["run"] != run || row["block"] != id {
+			continue
+		}
+		verified, err := sign.VerifyRow(row, key)
+		if err != nil || !verified.OK {
+			continue
+		}
+		file := blockString(row["file"])
+		if row["event"] == "review.result" && row["status"] == "rebase_required" && row["reason"] == "landed-on-main" && row["by"] == "agent" {
+			waiting[file] = row
+		} else if (row["event"] == "review.result" || row["event"] == "review.approved") && waiting[file] != nil && row["content_hash"] == waiting[file]["content_hash"] {
+			delete(waiting, file)
+		}
+	}
+	for file, row := range waiting {
+		if slices.ContainsFunc(pending, func(p ticket.Parts) bool { return p.File == file }) {
+			continue
+		}
+		at, ok := row["reopened_at"].(string)
+		if _, valid := rebaseTime(at); !ok || !valid {
+			continue
+		}
+		hash, err := gitx.ContentHash(tree, file)
+		if err != nil {
+			return nil, err
+		}
+		if hash != row["content_hash"] {
+			continue
+		}
+		p := ticket.Parts{Run: run, Block: id, File: file, ContentHash: hash, Tree: &tree, ReopenedAt: &at}
+		if revision, ok := block.Get("acceptance_revision").(string); ok {
+			p.AcceptanceRevision = &revision
+		}
+		if ticket.ReviewID(p) == row["ticket"] {
+			pending = append(pending, p)
+		}
+	}
+	sort.Slice(pending, func(i, j int) bool { return pending[i].File < pending[j].File })
+	return pending, nil
 }
 
 func rebaseWorktreeBlock(home, run, id string, accept []string, reason string, identical ...*rebaseIdenticalRequest) (oldBase, newBase string, err error) {

@@ -258,6 +258,16 @@ as `upstream_owned` and queues them for review again. Only a real conflict refus
 then run `block rebase` again. For `CHANGELOG.md`, add-only edits on both sides keep both, main's
 lines first. Run the gates again after any rebase.
 
+**Closed candidate base refresh (B1360).** After git rebases a closed, not-yet-landed block's
+checkout onto main, run `forge block rebase <id> --run <r>` (optional `--head <new-base>`).
+The default target is the recorded base branch's tip. The target must be on that branch and
+already in the checkout. Reachability proves every commit touching an owned file in the range
+has landed. The signed `block.rebase` row names the old/new bases, overlapping `upstream_owned`,
+`by: agent` and `reason: landed-on-main`. Those files need a fresh review, including unchanged
+bytes; untouched owned files keep their approvals. Main's unowned files no longer enter the
+block diff. This needs no owner verb or grant; landed/stopped blocks refuse, and open blocks
+keep their existing paths. Re-run the gates before land.
+
 **Batch land (B340, B397).** `forge block land <id> <id>... --run <r>` lands closed blocks in the given
 order. A block that would conflict is parked (`block <id> parked: block_rebase_conflict (<files>)`)
 and the others go on. Each block is rebased onto the trial merge before it and runs its own changed

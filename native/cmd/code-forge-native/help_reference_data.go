@@ -361,7 +361,7 @@ var helpRefs = map[string]helpRef{
 		examples: []helpRefExample{helpRefEx("block", "block attempt B1 --run {run} --json")},
 	},
 	"block rebase": {
-		when:    "Move an open block onto the current main.",
+		when:    "Move an open block onto the current main, or refresh a closed candidate’s recorded base after its checkout was rebased onto main. Closed candidates verify the new base is on their recorded base branch and require fresh reviews only for owned files main touched.",
 		related: []string{"review-file", "block land"},
 		flags: map[string]string{
 			"--accept-identical": "Clear this changed owned binary when its bytes equal --source; needs the rebase:accept-identical grant and rebase.approved_binary_sources (B1014).",

@@ -805,11 +805,19 @@ command `TMPDIR=/Volumes/cf-tmp/<run>-<block>-*`, a fresh directory per
 `block rebase <id> --run <run>` (with only `--json`) of an open block with a
 worktree and a recorded base branch runs in Go. Since B449 every form runs in
 Go: `--help`, a closed or awaiting block, `--head` for a block without a
-worktree, `--accept-changed <file>… --reason <text>` (the owner confirms at
+worktree or a closed candidate whose checkout already contains the target, `--accept-changed <file>… --reason <text>` (the owner confirms at
 a terminal; refused while an autopilot grant is active) and
 `--accept-landed`. Since B578 there is no Node child: active and due
 autopilot approvals, odd run records and every `rebase_check` shape run in
-Go. Only a narrow state Go cannot read (an approval or grant date Go does not
+Go. Since B1360, a closed candidate whose checkout was already rebased onto main can refresh
+its recorded base with plain `block rebase` (optional `--head`), without an owner verb.
+The target must be reachable from its recorded base branch and contained in the checkout.
+This also proves every commit touching an owned file in the range is on main. An unlanded
+target refuses with the old base unchanged and no row written.
+A signed `block.rebase` row records `by: agent`, `reason: landed-on-main` and the overlapping
+owned files; only those files need fresh reviews, and main's other changes stay outside the
+block diff. Landed and stopped blocks refuse this path. Open blocks keep their existing paths.
+Only a narrow state Go cannot read (an approval or grant date Go does not
 parse, a block `worktree` that is not an object, unusual storage, an
 unreadable review queue, run key, ledger or path) hands over with a named
 `rebase-*` reason, decided before any write. The Go rebase, `block rebase --accept-landed`,

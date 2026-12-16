@@ -339,6 +339,8 @@ func rebaseStepBody(args []string, stdout io.Writer, stderr *rebaseHeldStderr, h
 	status := blockString(block.Get("status"))
 	var oldBase, newBase string
 	switch {
+	case status == "closed" && len(accept) == 0 && block.Get("rebase_check") == nil:
+		oldBase, newBase, err = rebaseClosedBaseBlock(home, run, id, blockString(flags["head"]))
 	case block.Get("worktree") != nil && status == "open" && len(accept) == 0 && blockString(block.Get("base_branch")) != "":
 		// B431: owned files main changed are replayed and queued for re-review.
 		result, err := rebase.RunPlain(home, run, id)

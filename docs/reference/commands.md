@@ -1971,7 +1971,7 @@ usage: code-forge block rebase <id> --run <r> [--head <ref>] [--accept-changed <
 
 #### When to use
 
-Move an open block onto the current main.
+Move an open block onto the current main, or refresh a closed candidate’s recorded base after its checkout was rebased onto main. Closed candidates verify the new base is on their recorded base branch and require fresh reviews only for owned files main touched.
 
 #### Flags
 

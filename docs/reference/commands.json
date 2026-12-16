@@ -2649,7 +2649,7 @@
     {
       "name": "block rebase",
       "purpose": "Move a block onto the new base of its branch.",
-      "when": "Move an open block onto the current main.",
+      "when": "Move an open block onto the current main, or refresh a closed candidate’s recorded base after its checkout was rebased onto main. Closed candidates verify the new base is on their recorded base branch and require fresh reviews only for owned files main touched.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,

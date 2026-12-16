@@ -614,6 +614,17 @@ A block without a recorded base branch cannot rebase. A tree that is gone (remov
 or its directory deleted by hand) is added back at the same path on the same branch; a tree left on
 another branch or a detached HEAD refuses the re-open.
 
+For a closed candidate that has not landed, after rebasing its checkout onto the newer main,
+run `block rebase <id> --run <run>` (or `--head <new-base>`). This moves the recorded base to
+the recorded base branch's tip by default, without an owner verb. The new base must be an
+ancestor of that branch and already contained in the checkout; every commit in the old-to-new
+range is therefore reachable from main, including commits touching owned files. The signed
+`block.rebase` row records both bases, `upstream_owned`, `by: agent` and `reason: landed-on-main`.
+Only owned files main touched become stale and are queued for fresh review, even when their
+bytes are unchanged; other approvals stay valid. Main's other changes fall outside the new
+block diff, so close and land no longer call them `unowned_change`. Landed and stopped blocks
+cannot use this path. Open blocks keep the replay paths above. Run the gates again before land.
+
 In a worktree of code-forge itself (a tree with `native/go.mod` and `scripts/cf-release.sh`; B760), a
 `block rebase` that moves the tree's HEAD across a change to `native/**` (or, in an older tree,
 `scripts/build-native.mjs`) then rebuilds the tree's native binary in Go, as
