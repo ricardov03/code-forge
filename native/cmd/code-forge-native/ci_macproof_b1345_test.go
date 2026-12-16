@@ -20,6 +20,17 @@ import (
 
 const b1345Summary = "macos: listed=10 run=10 skipped=0 seconds=1.000"
 
+func TestB1345MacProofFlagParsePrintsUsage(t *testing.T) {
+	for _, args := range [][]string{{"--bogus-flag"}, {"--sha"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			res, _ := b690aInRepo(t, append([]string{"ci", "mac-proof"}, args...)...)
+			if res.code != 2 || res.err != nil || res.stdout != "" || !strings.HasSuffix(res.stderr, ciMacProofUsage+"\n") {
+				t.Fatalf("code=%d err=%v stdout=%q stderr=%q; want exit 2, no stdout, and the command usage on stderr", res.code, res.err, res.stdout, res.stderr)
+			}
+		})
+	}
+}
+
 func TestB1345LocalBuildServesVersionAndCleans(t *testing.T) {
 	// Export the actual native sources into a clean fixture so this exercises
 	// the real build and executable-relative package lookup, without shards.

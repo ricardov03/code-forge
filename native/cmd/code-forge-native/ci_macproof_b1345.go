@@ -49,6 +49,7 @@ func ciMacProofCommand(args []string) int {
 	f.SetOutput(safeStderr)
 	sha, cwd := f.String("sha", "", "Exact HEAD commit"), f.String("cwd", "", "Clean worktree")
 	if err := f.Parse(args); err != nil {
+		fmt.Fprintln(safeStderr, ciMacProofUsage)
 		return 2
 	}
 	if f.NArg() != 0 || !regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`).MatchString(*sha) || *cwd == "" {
