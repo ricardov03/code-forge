@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -320,6 +321,8 @@ type prepared struct {
 	extras packetParts
 	// carry: B627's retry of an earlier needs_file round that timed out
 	carry *NeedsFileCarry
+	// Shared by all reviewers and sections of this file.
+	notFoundRounds int
 }
 
 // packetsFor is engine.mjs packetsFor: one packet per reviewer lens, each
@@ -580,7 +583,7 @@ func reviewPart(p *prepared, part *FileDiff, packets []*Packet, in Input, deps D
 		if err != nil {
 			return partOutcome{}, err
 		}
-		if res, err = needsFileRound(res, spec, text, packets[i], in, deps); err != nil {
+		if res, err = needsFileRound(res, spec, text, packets[i], in, deps, &p.notFoundRounds); err != nil {
 			return partOutcome{}, err
 		}
 		if carried {
@@ -738,58 +741,84 @@ type brokenTry struct {
 
 var errFellBack = errors.New("fell back")
 
-// needsFileRound is engine.mjs run's needs_file step: a valid reviewer
-// answer that asks for files gets ONE more session with them attached
-// (attachFiles), or needs_file-refused when none could be attached and none
-// was refused by policy.
-func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet *Packet, in Input, deps Deps) (ledger.Object, error) {
-	review, _ := summary.Get("review").(ledger.Object)
-	needs, _ := get(review, "needs_file").([]any)
-	if spec.role != "reviewer" || summary.Get("status") != "ok" || len(needs) == 0 {
-		return summary, nil
-	}
-	paths := make([]string, 0, len(needs))
-	for _, n := range needs {
-		s, _ := n.(string) // the finding schema's items are strings
-		paths = append(paths, s)
-	}
-	requested := []any{}
-	for _, p := range paths[:min(10, len(paths))] {
-		requested = append(requested, sliceUTF16(gates.Mask(p, in.Secrets), 200)) // B696: a cut pair keeps its high half, as Node
-	}
-	changed := in.ChangedFiles
-	if changed == nil {
-		changed = in.Peers
-	}
-	var d AttachDiagnostics
-	extra := AttachFiles(in.RepoRoot, paths, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &d)
-	fields := ledger.Object{{Key: "needs_file_requested", Value: requested}}
-	if len(d.Errors) > 0 {
-		errs := make([]any, len(d.Errors))
-		for i, e := range d.Errors {
-			errs[i] = e
+// needsFileRound preserves the normal single attachment round, with up to
+// two extra not-found replies per file so reviewers can correct guessed paths.
+func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet *Packet, in Input, deps Deps, notFoundRounds *int) (ledger.Object, error) {
+	var retained []string
+	for {
+		review, _ := summary.Get("review").(ledger.Object)
+		needs, _ := get(review, "needs_file").([]any)
+		if spec.role != "reviewer" || summary.Get("status") != "ok" || len(needs) == 0 {
+			return summary, nil
 		}
-		fields.Set("needs_file_errors", errs)
-	}
-	if d.Attached+d.PolicyRefused == 0 {
-		out := summary.Clone()
+		paths := make([]string, 0, len(needs))
+		for _, n := range needs {
+			s, _ := n.(string) // the finding schema's items are strings
+			paths = append(paths, s)
+		}
+		requested := []any{}
+		for _, p := range paths[:min(10, len(paths))] {
+			requested = append(requested, sliceUTF16(gates.Mask(p, in.Secrets), 200)) // B696: preserve a cut high half
+		}
+		changed := in.ChangedFiles
+		if changed == nil {
+			changed = in.Peers
+		}
+		var d AttachDiagnostics
+		extra := AttachFiles(in.RepoRoot, paths, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &d)
+		candidates := needsFileCandidates(in.RepoRoot, d.Missing, in.Secrets)
+		if *notFoundRounds >= 2 {
+			candidates = ""
+		}
+		fields := ledger.Object{{Key: "needs_file_requested", Value: requested}}
+		errs, _ := summary.Get("needs_file_errors").([]any)
+		for _, e := range d.Errors {
+			errs = append(errs, e)
+		}
+		if len(errs) > 0 {
+			fields.Set("needs_file_errors", errs)
+		}
+		if candidates == "" && d.Attached+d.PolicyRefused == 0 {
+			out := summary.Clone()
+			for _, f := range fields {
+				out.Set(f.Key, f.Value)
+			}
+			out.Set("status", "unavailable")
+			out.Set("reason", "needs_file-refused")
+			out.Set("review", nil)
+			return out, nil
+		}
+		if candidates != "" {
+			*notFoundRounds++
+		}
+		if len(retained) > 0 {
+			// Rebuild from exact requests, sharing one budget and ten-path cap.
+			// Refusal above depends only on the new request, never retained files.
+			combined := slices.Clone(paths[:min(10, len(paths))])
+			for _, rel := range retained {
+				if !slices.Contains(combined, rel) && len(combined) < 10 {
+					combined = append(combined, rel)
+				}
+			}
+			var all AttachDiagnostics
+			extra = AttachFiles(in.RepoRoot, combined, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &all)
+			retained = all.AttachedPaths
+		} else {
+			retained = d.AttachedPaths
+		}
+		out, err := runOneWith(spec, base+extra+candidates, packet, in, deps, true)
+		if err != nil {
+			return nil, err
+		}
 		for _, f := range fields {
 			out.Set(f.Key, f.Value)
 		}
-		out.Set("status", "unavailable")
-		out.Set("reason", "needs_file-refused")
-		out.Set("review", nil)
-		return out, nil
+		out.Set("needs_file_round", true)
+		if candidates == "" {
+			return out, nil
+		}
+		summary = out
 	}
-	out, err := runOneWith(spec, base+extra, packet, in, deps, true)
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range fields {
-		out.Set(f.Key, f.Value)
-	}
-	out.Set("needs_file_round", true)
-	return out, nil
 }
 
 // publicSummary drops the answer and adds its verdict and findings.

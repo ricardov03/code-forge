@@ -27,6 +27,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - Select embedding Go packages when a changed `.go` file is embedded as data through direct paths, patterns or test directives (B1361).
 - Keep signed per-file staged-review approvals after findings or timeouts so retries and pre-push review only unapproved or changed files, while withholding receipts until the review passes (B1369).
+- Offer tracked same-basename paths for missing needs_file requests in at most two not-found replies per file review, requiring an exact request before attaching a candidate (B1367).
 - Isolate the hard-timer seam test from shared review slots and host admission pressure, and synchronize child outcomes without wall-clock sleeps (B1358).
 - Select Go packages and their importers for changed embed assets (including internal and external test embeds), testdata at any depth, or sibling Go build inputs (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hh`, `.hpp`, `.hxx`, `.m`, `.syso`, `.f`, `.F`, `.for`, `.f90`, `.swig`, `.swigcxx`); skip unembedded sibling README files and select existing tests through named Go wrappers (B1350).
 - Keep piped Python/Node output and Node regex suffixes scanned in close transcripts while preserving unpiped write-payload masking (B1357).

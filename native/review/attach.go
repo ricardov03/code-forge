@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/gitx"
 )
 
@@ -20,6 +21,8 @@ import (
 type AttachDiagnostics struct {
 	Attached, PolicyRefused int
 	Errors                  []string
+	Missing                 []string
+	AttachedPaths           []string
 }
 
 // AttachFiles is Node's attachFiles: the section to append.
@@ -44,6 +47,9 @@ func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, 
 			if policy {
 				d.PolicyRefused++
 			}
+			if reason == "missing" {
+				d.Missing = append(d.Missing, rel)
+			}
 			out = append(out, "### "+rel+" ("+reason+")")
 			continue
 		}
@@ -60,12 +66,14 @@ func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, 
 			continue
 		}
 		if data == nil {
+			d.Missing = append(d.Missing, rel)
 			out = append(out, "### "+rel+" (missing)")
 			continue
 		}
 		text := decodeUTF8(data)
 		lines := SplitLines(&text)
 		d.Attached++
+		d.AttachedPaths = append(d.AttachedPaths, rel)
 		out = append(out, "### "+rel)
 		for i, l := range lines {
 			line := strconv.Itoa(i+1) + "| " + l
@@ -78,6 +86,44 @@ func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, 
 		}
 	}
 	return strings.Join(out, "\n") + "\n"
+}
+
+// needsFileCandidates offers paths only. A reviewer must request one exactly
+// before AttachFiles can read it through the usual policy and path checks.
+func needsFileCandidates(repoRoot string, missing, secrets []string) string {
+	basenames := map[string]bool{}
+	for _, rel := range missing {
+		if _, err := os.Lstat(filepath.Join(repoRoot, rel)); os.IsNotExist(err) {
+			basenames[filepath.Base(rel)] = true
+		}
+	}
+	if len(basenames) == 0 {
+		return ""
+	}
+	listed, _, ok := gitOK(repoRoot, reviewGitEnv(), nil, "ls-files", "-z")
+	if !ok {
+		return ""
+	}
+	var candidates []string
+	seen := map[string]bool{}
+	for _, rel := range strings.Split(listed, "\x00") {
+		if !basenames[filepath.Base(rel)] || seen[rel] || IsSecretLike(rel) || AssertPacketPath(repoRoot, rel) != nil {
+			continue
+		}
+		st, err := os.Lstat(filepath.Join(repoRoot, rel))
+		if err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		seen[rel] = true
+		candidates = append(candidates, "- "+strconv.Quote(cutUTF16(gates.Mask(rel, secrets), 200)))
+		if len(candidates) == 10 {
+			break
+		}
+	}
+	if len(candidates) == 0 {
+		return ""
+	}
+	return "\n## needs_file path not found\nTracked paths with the same basename (paths only; request an exact path to read it):\n" + strings.Join(candidates, "\n") + "\n"
 }
 
 // attachRefusal is why rel may not be attached (refused false: it may).

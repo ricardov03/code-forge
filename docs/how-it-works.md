@@ -1259,11 +1259,18 @@ name and summary are insufficient; all existing path and read-only checks still 
 Only repo-relative paths inside this repo can be attached; absolute paths and files in other
 repos are refused. Up to ten requested entries are handled independently. Invalid paths get
 an anonymous refusal line without their path text, read errors get `(error: <ErrorClass>)`,
-and usable files still attach for one second round (two model calls total, no repeat request).
+and usable files still attach for one additional round.
 A policy refusal also starts that second round, even when no file body can be attached.
 The reviewer sees the refusal line and can finish from the evidence it has.
-When every entry is invalid, missing or unreadable, with no policy refusal, the review is
-`unavailable` with `reason: needs_file-refused` and `approved: false`, after one call.
+For a missing path, a not-found reply lists up to ten existing tracked repo paths with the
+same basename, with registered secrets redacted and secret-like paths excluded. These are
+paths only: the reviewer must request an exact path before its body can be attached through
+the normal checks. A candidate list permits another session, up to two not-found replies
+across all reviewers and split sections of one file review. An exact request after the second
+reply can still attach. At the limit, usable attachments or policy refusals still permit their
+normal final round, without candidates. A request with no eligible candidates, attachments
+or policy refusals leaves the review `unavailable` with
+`reason: needs_file-refused` and `approved: false`.
 The session summary and the worker's signed review result store `needs_file_requested` as at
 most ten redacted paths of at most 200 characters each. `needs_file_errors` holds read error
 classes. These diagnostics store no file content. The worker's `review.result` ledger row
