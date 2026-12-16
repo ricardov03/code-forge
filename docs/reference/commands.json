@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":168,\"checks\":336,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":169,\"checks\":338,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -9402,13 +9402,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n       code-forge proof export prune [--apply] [--json]\n       code-forge proof restore <block> --run <r>\n       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]",
+      "usage": "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n       code-forge proof export prune [--apply] [--json]\n       code-forge proof restore <block> --run <r>\n       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]",
       "flags": [],
       "examples": [
         {
           "command": "code-forge proof --help",
           "exit": 0,
-          "output": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
+          "output": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
         }
       ],
       "exit_codes": [
@@ -9774,7 +9774,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>]",
+      "usage": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]",
       "flags": [
         {
           "name": "--run",
@@ -9803,6 +9803,20 @@
           "type": "string",
           "default": "not set",
           "meaning": "Run current tests against this ancestor commit of the block base; compile failures never prove RED."
+        },
+        {
+          "name": "--flake",
+          "value": "N",
+          "type": "number",
+          "default": "not set",
+          "meaning": "Repeat a Go proof N times per side (N >= 3); require N/N GREEN and at least one assertion RED."
+        },
+        {
+          "name": "--load",
+          "value": "K",
+          "type": "string",
+          "default": "not set",
+          "meaning": "With --flake, run 0 to 6 owned CPU busy loops during measurement (default 0)."
         }
       ],
       "examples": [
