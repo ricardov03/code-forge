@@ -1605,7 +1605,11 @@ free slot goes to the block with the fewest running tickets, with oldest first f
 
 More workers can serve the queue. Set `review.workers` (1 to 4, default 1). The orchestrator adds a
 worker to a live run with `code-forge run start --add-worker --run <id>`. Each worker is pinned by pid and
-start time; close checks that each result came from a pinned worker. If a new worker fails its probe, it is stopped.
+start time; close checks that each result came from a pinned worker. Plain `run start`
+(including `review --staged`) retries a failed start-time probe once when the pid is
+alive and no known start time was announced. If both probes fail for a live pid,
+it reports that the start time could not be read instead of calling the worker dead.
+A new worker that cannot be pinned is stopped only when its process identity can be verified.
 
 Ticket claims and locks for files, blocks and the budget row now hold across processes.
 Lock files live in `~/.code-forge/locks`. A dead owner's lock is broken using its pid and

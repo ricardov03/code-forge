@@ -427,6 +427,26 @@ func runPinLocked(home, runID string, pid float64, add bool) (ledger.Object, err
 	return runPinAnnounced(home, runID, pid, add, "")
 }
 
+// runProbeWorkerPin retains a known announcement or retries once when ps
+// fails for a live pid. A failed start-time probe is not proof of death.
+func runProbeWorkerPin(pid float64, announced string) (*string, error) {
+	if started := runProbe(pid); started != nil {
+		return started, nil
+	}
+	if runAlive(pid) {
+		if announced != "" && announced != "unknown" {
+			return &announced, nil
+		}
+		if started := runProbe(pid); started != nil {
+			return started, nil
+		}
+		if runAlive(pid) {
+			return nil, &runFail{fmt.Sprintf("could not read start time for live worker pid %s; retry run start", runNumber(pid)), false}
+		}
+	}
+	return nil, &runFail{fmt.Sprintf("worker pid %s is not running", runNumber(pid)), false}
+}
+
 // runPinAnnounced is runPinLocked for a worker whose announcement names its
 // start time (announced, "" when none). B1194: under load one `ps` probe can
 // fail for a live process (fork failure or the probe timeout); the pin of a
@@ -446,12 +466,9 @@ func runPinAnnounced(home, runID string, pid float64, add bool, announced string
 		if current.Get("status") != "active" {
 			return &runFail{fmt.Sprintf("run %s has ended", runID), false}
 		}
-		started := runProbe(pid)
-		if started == nil && announced != "" && announced != "unknown" && runAlive(pid) {
-			started = &announced
-		}
-		if started == nil {
-			return &runFail{fmt.Sprintf("worker pid %s is not running", runNumber(pid)), false}
+		started, err := runProbeWorkerPin(pid, announced)
+		if err != nil {
+			return err
 		}
 		pin := ledger.Object{{Key: "pid", Value: pid}, {Key: "started_at", Value: *started}}
 		pins := []any{}
@@ -687,9 +704,9 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			if _, ok := runSignalable(workerPid); !ok {
 				return fail("worker pid must be an integer > 1")
 			}
-			started := runProbe(workerPid)
-			if started == nil {
-				return fail(fmt.Sprintf("worker pid %s is not running", runNumber(workerPid)))
+			started, err := runProbeWorkerPin(workerPid, "")
+			if err != nil {
+				return runReport(o, "start", err)
 			}
 			worker = ledger.Object{{Key: "pid", Value: workerPid}, {Key: "started_at", Value: *started}}
 		}
