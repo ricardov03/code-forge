@@ -18,6 +18,17 @@ import (
 )
 
 var transcriptReadTokens = regexp.MustCompile(`[^ \t\n\r"'():,{}\[\]]+`)
+var transcriptPathParts = regexp.MustCompile(`[^:=]+`)
+
+// Preserve expansion and glob syntax until the enclosing path has been checked.
+var transcriptMaskWords = regexp.MustCompile("[^" + jsSpaceClass + "'\";|&(),<>]+")
+
+// Match source classes broadly, including prefixed APIs such as fchdir/_getcwd.
+var relativeDirectorySignals = regexp.MustCompile(`(?i:cd|chdir|pushd|home|expanduser|userprofile|pwd|cwd|~)`)
+var relativeJoinSignals = regexp.MustCompile(`(?i:join|resolve|pathlib|\bpath\s*\()`)
+var relativeDrivePath = regexp.MustCompile(`\b[A-Za-z]:[/\\]`)
+var relativeDirectoryFlag = regexp.MustCompile(`^-[A-Za-z]*C`)
+var relativeExemptWords = regexp.MustCompile("[^" + jsSpaceClass + "'\"`():,{}\\[\\]=<>;|&]+")
 
 // Match the trailing selector, so surrounding code operators do not become filenames.
 var transcriptSelector = regexp.MustCompile(`[A-Za-z_$][A-Za-z_0-9$]*(?:\??\.[A-Za-z_$][A-Za-z_0-9$]*)+$|^\??(?:\.[A-Za-z_$][A-Za-z_0-9$]*)+$`)
@@ -55,6 +66,12 @@ func Transcript(text string) ([]Blocker, bool) {
 
 // TranscriptWithReadDeny includes project additions to the permanent read policy.
 func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
+	return TranscriptIn(text, extra, "")
+}
+
+// TranscriptIn resolves project paths against workspace while retaining the
+// no-workspace policy for home paths and commands that change directory.
+func TranscriptIn(text string, extra []string, workspace string) ([]Blocker, bool) {
 	// The signing-key directory is sensitive even when the filename has no .key suffix.
 	keyPaths := []string{"~/.code-forge/keys", "$HOME/.code-forge/keys", "${HOME}/.code-forge/keys"}
 	if home := os.Getenv("HOME"); home != "" {
@@ -69,12 +86,20 @@ func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
 		runs = newRunsMatcher(home)
 	}
 	hits := []Blocker{}
-	ok := transcriptLines(text, func(lineNo int, scans []transcriptScan) {
+	directoryUnsafe := false
+	ok := transcriptLinesIn(text, workspace != "", func(lineNo int, scans []transcriptScan) {
 		ids := map[string]bool{}
 		for _, s := range scans {
+			var relative bool
+			relative, directoryUnsafe = relativeExemptAllowed(s, workspace, directoryUnsafe)
+			projectPath := transcriptProjectPath(workspace, relative)
 			candidates := append(transcriptReadWords(s.path, transcriptReadTokens), s.words...)
 			candidates = append(candidates, s.readWords...)
+			candidates = append(candidates, s.data...)
 			for _, file := range candidates {
+				if projectPath(file) {
+					continue
+				}
 				call := strings.HasSuffix(file, "(") && transcriptCallSelector(strings.TrimSuffix(file, "("))
 				sensitive := false
 				if call {
@@ -98,7 +123,37 @@ func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
 			for id := range transcriptCommandIDs(s.command) {
 				ids[id] = true
 			}
-			if runs.enabled && (runs.anyToken(s.path) || runs.anyRelative(s.words)) {
+			// Mask only individual project path tokens; preserve all other text
+			// and delimiters for the existing home-path matching rules.
+			filter := func(text string) string {
+				return transcriptMaskWords.ReplaceAllStringFunc(text, func(word string) string {
+					if strings.ContainsAny(word, "$`*?[") {
+						return word
+					}
+					return transcriptTokens.ReplaceAllStringFunc(word, func(token string) string {
+						return transcriptPathParts.ReplaceAllStringFunc(token, func(part string) string {
+							if projectPath(part) {
+								return ""
+							}
+							return part
+						})
+					})
+				})
+			}
+			words := []string{}
+			for _, word := range s.words {
+				if strings.ContainsAny(word, "$`*?[") {
+					words = append(words, word)
+				} else {
+					words = append(words, filter(word))
+				}
+			}
+			if workspace != "" && !s.shell {
+				// Unknown/file tools have no shell operand list. Their input paths
+				// still count, including relative paths in MCP command strings.
+				words = append(words, transcriptReadWords(filter(s.path), transcriptReadTokens)...)
+			}
+			if runs.enabled && (runs.anyToken(filter(s.path)) || runs.anyRelative(words)) {
 				ids["code-forge-runs-access"] = true
 			}
 			if reviewsWrite(s.path) {
@@ -117,18 +172,87 @@ func TranscriptWithReadDeny(text string, extra []string) ([]Blocker, bool) {
 	return hits, true
 }
 
+// relativeExemptAllowed is the only eligibility check for relative project paths.
+// Check unfiltered input and decoded shell operands, never tool output. Decoding
+// keeps shell escapes from hiding a directory change or an absolute path.
+// The second result preserves directory/home/cwd uncertainty across commands;
+// outside operands and joins disqualify only the command that contains them.
+func relativeExemptAllowed(tool transcriptScan, workspace string, directoryUnsafe bool) (bool, bool) {
+	if !tool.shell || !path.IsAbs(workspace) {
+		return false, directoryUnsafe
+	}
+	workspace = path.Clean(workspace)
+	if tool.cwd != nil && (!path.IsAbs(*tool.cwd) || path.Clean(*tool.cwd) != workspace) {
+		return false, true
+	}
+	source := tool.source + "\n" + strings.Join(tool.words, "\n") + "\n" + strings.Join(tool.readWords, "\n")
+	outside := relativeDrivePath.MatchString(source)
+	signals := relativeExemptWords.ReplaceAllStringFunc(source, func(word string) string {
+		if slices.Contains(strings.FieldsFunc(word, func(r rune) bool { return r == '/' || r == '\\' }), "..") {
+			outside = true
+		}
+		if relativeDirectoryFlag.MatchString(word) || word == "--directory" || word == "--chdir" {
+			directoryUnsafe = true
+		}
+		if path.IsAbs(word) {
+			file := path.Clean(word)
+			if file != workspace && !strings.HasPrefix(file, workspace+"/") {
+				// Rule 4 has no exceptions for /dev/null or shell executables.
+				outside = true
+			} else if !strings.ContainsAny(word, "$~") && (word == workspace || strings.HasPrefix(word, workspace+"/")) {
+				// A known project prefix is a path, not a home/cwd source.
+				return strings.TrimPrefix(word, workspace)
+			}
+		}
+		return word
+	})
+	directoryUnsafe = directoryUnsafe || relativeDirectorySignals.MatchString(signals)
+	return !directoryUnsafe && !outside && !relativeJoinSignals.MatchString(signals), directoryUnsafe
+}
+
+func transcriptProjectPath(workspace string, relative bool) func(string) bool {
+	// B1342's design exempts the project's entire .code-forge directory from
+	// these transcript path checks, including Match's extra project globs.
+	// Relative eligibility is decided once by relativeExemptAllowed; absolute
+	// workspace paths remain exempt even for tools with an uncertain directory.
+	home := os.Getenv("HOME")
+	enabled := path.IsAbs(workspace) && home != "" && path.Clean(workspace) != path.Clean(home)
+	root := path.Join(workspace, ".code-forge")
+	return func(file string) bool {
+		if !enabled || strings.ContainsAny(file, ";|&<>`$*?[") || strings.HasPrefix(file, "~") {
+			return false
+		}
+		if !path.IsAbs(file) {
+			if !relative || slices.Contains(strings.Split(file, "/"), "..") {
+				return false
+			}
+			return strings.HasPrefix(path.Join(workspace, file), root+"/")
+		}
+		file = path.Clean(file)
+		return strings.HasPrefix(file, root+"/")
+	}
+}
+
 // transcriptScan is one text Node's scanTranscript reads on a line: the command text, the text
 // path rules scan and the words where a home-relative spelling counts.
 type transcriptScan struct {
 	command, path string
+	source        string  // unfiltered command and input context for relative eligibility
+	shell         bool    // Claude Bash, Codex command_execution, or a plain-log command
+	cwd           *string // explicit execution directory, when the log supplies one
 	words         []string
 	readWords     []string // shell operands from an original plain-text line only
+	data          []string // complete literal data, checked only against read-deny policy
 }
 
 // transcriptLines walks the transcript in Node's scanTranscript line modes (plain text with its
 // unescaped variant, Claude Code JSONL, Codex exec text/JSON) and hands each scanned line's texts to
 // fn. false: text Go cannot read or split exactly like Node.
 func transcriptLines(text string, fn func(lineNo int, scans []transcriptScan)) bool {
+	return transcriptLinesIn(text, false, fn)
+}
+
+func transcriptLinesIn(text string, perTool bool, fn func(lineNo int, scans []transcriptScan)) bool {
 	if !utf8.ValidString(text) {
 		return false
 	}
@@ -170,20 +294,28 @@ func transcriptLines(text string, fn func(lineNo int, scans []transcriptScan)) b
 			if !l.found {
 				continue
 			}
-			all = append(all, scanned{lineNo, []transcriptScan{{command: l.command, path: l.path, words: l.words}}})
+			scans := []transcriptScan{{command: l.command, path: l.path, words: l.words, data: l.data}}
+			if perTool {
+				scans = l.scans
+			}
+			all = append(all, scanned{lineNo, scans})
 		case codex != nil:
 			l := codex[lineNo]
 			if l == nil {
 				continue
 			}
-			all = append(all, scanned{lineNo, []transcriptScan{{command: l.command, path: l.path, words: l.words}}})
+			all = append(all, scanned{lineNo, []transcriptScan{{command: l.command, path: l.path, source: l.source, shell: l.shell, cwd: l.cwd, words: l.words, data: l.data}}})
 		default:
 			// Parse shell operands only from the original line. Removing quotes in
 			// transcriptUnescaped changes argv boundaries and can invent a bare f.key.
-			_, readWords := transcriptPathText(line)
-			scans := []transcriptScan{{command: line, path: line, readWords: readWords}}
+			_, readWords, data := transcriptPathTextData(line)
+			// Unknown structured records are not proven plain shell commands.
+			// Keep quoted shell words (for example "cd") under the plain rules.
+			trimmed := strings.TrimSpace(line)
+			structured := (strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[")) && json.Valid([]byte(line))
+			scans := []transcriptScan{{command: line, path: line, source: line, shell: !structured, readWords: readWords, data: data}}
 			if variant := transcriptUnescaped(line); variant != line {
-				scans = append(scans, transcriptScan{command: variant, path: variant})
+				scans = append(scans, transcriptScan{command: variant, path: variant, source: variant, shell: !structured})
 			}
 			all = append(all, scanned{lineNo, scans})
 		}
@@ -266,7 +398,11 @@ func hookHit(prefix, tokens []string) bool {
 // path rules scan and the words where a home-relative spelling counts.
 type codexLine struct {
 	command, path string
+	source        string
+	shell         bool
+	cwd           *string
 	words         []string
+	data          []string
 }
 
 // codexLines is Node's Codex exec --json reading (B466): every non-empty line an object with a
@@ -353,8 +489,17 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 					// A conflicting command for the same id stays fail closed.
 					seenCommands[identity] = true
 				}
+				context, good := jsStringifyWithout(ev.item, "command", "aggregated_output")
+				if cwd, isStr := jsonString(item["cwd"]); isStr {
+					l.cwd = &cwd
+					context, good = jsStringifyWithout(ev.item, "command", "aggregated_output", "cwd")
+				}
+				if !good {
+					return nil, false, false
+				}
+				l.shell, l.source = true, command+"\n"+context
 				l.command = transcriptCommandText(command, true)
-				l.path, l.words = transcriptPathText(command)
+				l.path, l.words, l.data = transcriptPathTextData(command)
 			} else {
 				text, good := jsStringifyWithout(ev.item, "aggregated_output")
 				if !good {
@@ -394,6 +539,7 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 			l.command, l.path = text, text
 		}
 		if earlier != "" {
+			l.source += "\n" + earlier
 			l.command += "\n" + earlier
 			l.path += "\n" + earlier
 			l.words = append(l.words, transcriptReadWords(earlier, transcriptTokens)...)
@@ -430,7 +576,7 @@ func jsonTruthy(raw json.RawMessage) bool {
 
 // jsStringifyWithout is JSON.stringify({...object, [key]: undefined}): the object's text with
 // that key left out (non-objects are stringified whole).
-func jsStringifyWithout(raw json.RawMessage, key string) (string, bool) {
+func jsStringifyWithout(raw json.RawMessage, keys ...string) (string, bool) {
 	if !jsonIsObject(raw) {
 		return jsStringify(raw)
 	}
@@ -438,7 +584,9 @@ func jsStringifyWithout(raw json.RawMessage, key string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	obj.Delete(key)
+	for _, key := range keys {
+		obj.Delete(key)
+	}
 	data, err := json.Marshal(rawObject(obj))
 	if err != nil {
 		return "", false
@@ -975,6 +1123,8 @@ type claudeLine struct {
 	found         bool
 	command, path string
 	words         []string
+	data          []string
+	scans         []transcriptScan
 }
 
 var (
@@ -1027,6 +1177,7 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 	out := claudeLine{}
 	commands, paths := []string{}, []string{}
 	for _, p := range parts {
+		tool := transcriptScan{}
 		text, ok := "", true
 		if p.input != nil {
 			text, ok = jsStringify(p.input)
@@ -1041,10 +1192,19 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 		}
 		str := func(key string) (string, bool) { return jsonString(input[key]) }
 		if cmd, isStr := str("command"); p.name == "Bash" && isStr {
+			context, good := jsStringifyWithout(p.input, "command")
+			if cwd, isStr := str("cwd"); isStr {
+				tool.cwd = &cwd
+				context, good = jsStringifyWithout(p.input, "command", "cwd")
+			}
+			if !good {
+				return claudeLine{}, false
+			}
+			tool.shell, tool.source = true, cmd+"\n"+context
 			command = transcriptCommandText(cmd, true)
 			var words []string
-			pathText, words = transcriptPathText(cmd)
-			out.words = append(out.words, words...)
+			pathText, words, tool.data = transcriptPathTextData(cmd)
+			tool.words = append(tool.words, words...)
 		} else if slices.Contains(claudeWriteTools, p.name) {
 			key := "file_path"
 			if raw, has := input[key]; !has || strings.TrimSpace(string(raw)) == "null" {
@@ -1066,7 +1226,7 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 			}
 			for _, key := range keys {
 				if v, isStr := str(key); isStr {
-					out.words = append(out.words, v)
+					tool.words = append(tool.words, v)
 				}
 			}
 		}
@@ -1076,13 +1236,18 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 				return claudeLine{}, false
 			}
 			if earlier != "" {
+				tool.source += "\n" + earlier
 				command += "\n" + earlier
 				pathText += "\n" + earlier
-				out.words = append(out.words, transcriptReadWords(earlier, transcriptTokens)...)
+				tool.words = append(tool.words, transcriptReadWords(earlier, transcriptTokens)...)
 			}
 		}
 		commands = append(commands, command)
 		paths = append(paths, pathText)
+		tool.command, tool.path = command, pathText
+		out.scans = append(out.scans, tool)
+		out.words = append(out.words, tool.words...)
+		out.data = append(out.data, tool.data...)
 	}
 	if len(commands) == 0 {
 		return claudeLine{found: false}, true
@@ -1343,9 +1508,14 @@ var (
 // quoted echo/printf arguments into plans/), and the words where the home-relative spelling
 // counts. Unknown syntax stays scanned, retaining already proven data spans.
 func transcriptPathText(command string) (string, []string) {
+	text, words, data := transcriptPathTextData(command)
+	return text, append(words, data...)
+}
+
+func transcriptPathTextData(command string) (string, []string, []string) {
 	if prefix, script, ok := transcriptShellScript(command); ok {
-		text, words := transcriptPathScript(script)
-		return prefix + text, append(jsFields(prefix), words...)
+		text, words, data := transcriptPathScriptDepth(script, 0)
+		return prefix + text, append(jsFields(prefix), words...), data
 	}
 	// Codex can render a multiline -lc argument with mixed outer quotes. If
 	// decoding fails, keep the raw script text and use the same conservative
@@ -1356,14 +1526,22 @@ func transcriptPathText(command string) (string, []string) {
 		if len(script) > 0 && (script[len(script)-1] == '\'' || script[len(script)-1] == '"') {
 			script = script[:len(script)-1]
 		}
+		// Codex's mixed double-quoted renderer can split a Python literal's
+		// closing quotes with the known single-quote splice. Decode only that
+		// spelling; the existing parser must still prove each data literal.
+		// Single-quoted wrappers that failed decoding remain strictly scanned.
+		if command[m[2]] == '\'' {
+			return command, transcriptReadTokens.FindAllString(command, -1), nil
+		}
+		script = strings.NewReplacer(`'"'"'`, `'`, `'"'`, `'`).Replace(script)
 		// Renderer quoting is ambiguous: retain every possible outer-shell
 		// substitution, even inside a quoted heredoc. Unfinished ones fail closed.
 		if expansions, ok := transcriptShellExpansions(script); ok {
-			text, words := transcriptPathScript(script)
-			return command[:m[1]] + text + expansions, append(append(jsFields(command[:m[1]]), words...), jsFields(expansions)...)
+			text, words, data := transcriptPathScriptDepth(script, 0)
+			return command[:m[1]] + text + expansions, append(append(jsFields(command[:m[1]]), words...), jsFields(expansions)...), data
 		}
 	}
-	return transcriptPathScript(command)
+	return transcriptPathScriptDepth(command, 0)
 }
 
 // transcriptShellExpansions conservatively retains substitution text from a
@@ -1408,12 +1586,13 @@ func transcriptShellExpansions(script string) (string, bool) {
 // transcriptPathScript parses one shell script. Nested wrappers stay whole rather
 // than recursively hiding text whose shell expansion we have not established.
 func transcriptPathScript(command string) (string, []string) {
-	return transcriptPathScriptDepth(command, 0)
+	text, words, data := transcriptPathScriptDepth(command, 0)
+	return text, append(words, data...)
 }
 
-func transcriptPathScriptDepth(command string, depth int) (string, []string) {
+func transcriptPathScriptDepth(command string, depth int) (string, []string, []string) {
 	if depth >= 8 {
-		return command, transcriptReadTokens.FindAllString(command, -1)
+		return command, transcriptReadTokens.FindAllString(command, -1), nil
 	}
 	type word struct {
 		text          string
@@ -1436,6 +1615,7 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 	}
 	inert := []span{}
 	bodyWords := []string{}
+	data := []string{}
 	render := func() string {
 		sort.SliceStable(inert, func(a, b int) bool { return inert[a].start < inert[b].start })
 		var out strings.Builder
@@ -1451,15 +1631,16 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 		out.WriteString(command[end:])
 		return out.String()
 	}
-	whole := func() (string, []string) {
+	whole := func() (string, []string, []string) {
 		// Later ambiguous syntax cannot turn an already closed data body into code.
 		text := render()
 		words := append([]string{text}, bodyWords...)
 		if expansions, ok := transcriptShellExpansions(text); ok && expansions != "" {
-			_, nested := transcriptPathScriptDepth(strings.ReplaceAll(expansions, "`", " "), depth+1)
+			_, nested, literals := transcriptPathScriptDepth(strings.ReplaceAll(expansions, "`", " "), depth+1)
 			words = append(words, nested...)
+			data = append(data, literals...)
 		}
-		return text, words
+		return text, words, data
 	}
 	cmds := []*cmdT{{}}
 	cmd := cmds[0]
@@ -1542,13 +1723,14 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 								!(doc.expands && substitutes(body)) && !hasSpawn(body, m[1], false) {
 								if masked, literals := interpreterPathData(body, m[1]); masked != body || len(literals) > 0 {
 									inert = append(inert, span{start: start, end: i, text: masked})
-									bodyWords = append(bodyWords, literals...)
+									data = append(data, literals...)
 									body = masked
 								}
 							}
 							if doc.expands && substitutes(body) {
-								_, nested := transcriptPathScriptDepth(strings.ReplaceAll(body, "`", " "), depth+1)
+								_, nested, literals := transcriptPathScriptDepth(strings.ReplaceAll(body, "`", " "), depth+1)
 								bodyWords = append(bodyWords, nested...)
+								data = append(data, literals...)
 							}
 							bodyWords = append(bodyWords, jsFields(body)...)
 						}
@@ -1753,7 +1935,7 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 					if masked != w.text || len(literals) > 0 {
 						inert = append(inert, span{start: w.start, end: w.end, text: masked})
 						bodyWords = append(bodyWords, transcriptReadWords(masked, transcriptReadTokens)...)
-						bodyWords = append(bodyWords, literals...)
+						data = append(data, literals...)
 					}
 				}
 				break
@@ -1763,8 +1945,9 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 			if !masked(w) {
 				words = append(words, w.text)
 				if w.subst {
-					_, nested := transcriptPathScriptDepth(strings.ReplaceAll(w.text, "`", " "), depth+1)
+					_, nested, literals := transcriptPathScriptDepth(strings.ReplaceAll(w.text, "`", " "), depth+1)
 					words = append(words, nested...)
+					data = append(data, literals...)
 				}
 			}
 		}
@@ -1772,17 +1955,18 @@ func transcriptPathScriptDepth(command string, depth int) (string, []string) {
 			// Retain operands inside nested shell wrappers without masking their text.
 			segment := command[c.words[0].start:c.words[len(c.words)-1].end]
 			if _, script, ok := transcriptShellScript(segment); ok {
-				_, nested := transcriptPathScriptDepth(script, depth+1)
+				_, nested, literals := transcriptPathScriptDepth(script, depth+1)
 				words = append(words, nested...)
+				data = append(data, literals...)
 			}
 		}
 		words = append(words, c.inputs...)
 	}
 	words = append(words, bodyWords...)
 	if len(inert) == 0 {
-		return command, words
+		return command, words, data
 	}
-	return render(), words
+	return render(), words, data
 }
 
 var transcriptWriteData = regexp.MustCompile(`(?:\.(?:write_text|write_bytes)\s*\(\s*|\b(?:writeFile|writeFileSync|appendFile|appendFileSync)\s*\([^()\[\]{}\n]*,\s*)$`)
@@ -1974,7 +2158,7 @@ var CoderRules = []Rule{
 
 var (
 	shellWrapperRe   = regexp.MustCompile(`^[\s\x0b\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]*(?:[^\s\x0b\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}'"\;|&()<>` + "`" + `$]+/)?(?:sh|bash|zsh|dash|ksh)(?:[ \t]+-[li]+)*[ \t]+-[li]*c[ \t]+(['"])`)
-	spawnWordRe      = regexp.MustCompile(`\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|fork|system|popen|subprocess|child_process|Popen)\b`)
+	spawnWordRe      = regexp.MustCompile(`\b(?:exec|execSync|execFile|execFileSync|spawn|spawnSync|(?:exec|spawn)[lv]p?e?|fork|system|popen|subprocess|child_process|Popen|create_subprocess_shell|create_subprocess_exec|posix_spawn|posix_spawnp)\b`)
 	interpreterRe    = regexp.MustCompile(`^(node|python|python3|ruby|perl)(?:\d+(?:\.\d+)*)?$`)
 	rubyPerlSpawnRe  = regexp.MustCompile("`|\\$\\(|%x")
 	perlQxRe         = regexp.MustCompile(`\bqx\b`)

@@ -432,7 +432,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		// B466: Node's readFile error ends the close (exit 1, no state written).
 		return fail(errors.New(closeTranscriptReadMessage(err)))
 	}
-	hits, supported := gatecheck.TranscriptWithReadDeny(transcript, sensitivepaths.Extra(cfg))
+	hits, supported := gatecheck.TranscriptIn(transcript, sensitivepaths.Extra(cfg), filepath.Join(top, gatecheck.Prefix(mainTop, workspace)))
 	if !supported {
 		return fallback(hCloseTranscriptFormat)
 	}
