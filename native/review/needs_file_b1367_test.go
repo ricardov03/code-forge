@@ -119,6 +119,9 @@ func TestB1367NotFoundRoundsAreBounded(t *testing.T) {
 				if len(run.spawns) != 4 || run.result.Get("approved") != true {
 					t.Fatalf("exact request after two candidate replies must attach: %d calls, %s", len(run.spawns), mustJSON(t, run.result))
 				}
+				if prompt := run.spawns[3].Get("text").(string); !strings.Contains(prompt, "### real/schema.json\n1| B1367_BODY") {
+					t.Fatalf("exact request at the limit did not attach the schema body: %s", prompt)
+				}
 			} else {
 				b1367Refused(t, run, 3)
 			}
@@ -127,7 +130,8 @@ func TestB1367NotFoundRoundsAreBounded(t *testing.T) {
 	}
 	t.Run("mixed-at-limit", func(t *testing.T) {
 		for _, usable := range []string{"real/schema.json", ".env"} {
-			run := b1367Run(t, map[string]string{"real/schema.json": "B1367_BODY"}, []any{
+			const secretBody = "B1371_ENV_SECRET"
+			run := b1367Run(t, map[string]string{"real/schema.json": "B1367_BODY", ".env": secretBody}, []any{
 				b1367Needs("wrong/schema.json"), b1367Needs("again/schema.json"),
 				b1367Needs(usable, "still-wrong/schema.json"), okSession(),
 			})
@@ -137,6 +141,20 @@ func TestB1367NotFoundRoundsAreBounded(t *testing.T) {
 			prompt := run.spawns[3].Get("text").(string)
 			if strings.Contains(prompt, "## needs_file path not found") || !strings.Contains(prompt, "### "+usable) {
 				t.Fatalf("final session must serve %s without a third candidate reply: %s", usable, prompt)
+			}
+			if usable == "real/schema.json" {
+				if !strings.Contains(prompt, "### real/schema.json\n1| B1367_BODY") {
+					t.Fatalf("mixed request at the limit did not attach the schema body: %s", prompt)
+				}
+			} else {
+				if !strings.Contains(prompt, "### .env (refused: secret-like path)") {
+					t.Fatalf("mixed request at the limit did not refuse the secret-like path: %s", prompt)
+				}
+				for _, forbidden := range []string{"B1367_BODY", secretBody, "### .env\n"} {
+					if strings.Contains(prompt, forbidden) {
+						t.Errorf("secret refusal at the limit leaked attachment %q: %s", forbidden, prompt)
+					}
+				}
 			}
 		}
 	})
