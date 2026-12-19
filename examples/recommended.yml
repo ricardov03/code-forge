@@ -85,6 +85,7 @@ human_check:
     require_separate_prover: true
 context:
   skills: [] # SKILL.md paths or globs listed in coder context packs
+  readable_ignored: [] # globs of git-ignored files a reviewer may read as context only
 coder:
   read_deny: [] # extra sensitive path globs coders may not read
 rebase:

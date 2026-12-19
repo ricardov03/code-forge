@@ -247,6 +247,7 @@ func runHookPrePush(args []string) int {
 				fmt.Fprint(safeStderr, out)
 				return fail(1, "commit "+c.sha+" file(s) "+strings.Join(files, ", ")+": "+err.Error()+"; push refused")
 			}
+			hookIgnoredNotes(out)
 			reviewed++
 			continue
 		}
@@ -256,8 +257,20 @@ func runHookPrePush(args []string) int {
 			fmt.Fprint(safeStderr, out)
 			return fail(1, "commit "+c.sha+" file(s) "+strings.Join(files, ", ")+": "+err.Error()+"; push refused")
 		}
+		hookIgnoredNotes(out)
 		reviewed++
 	}
 	fmt.Fprintf(safeStderr, "hook pre-push: %d commit(s) checked, %d reviewed, %s\n", len(commits), reviewed, time.Since(start).Round(time.Millisecond))
 	return 0
+}
+
+// hookIgnoredNotes repeats a passed review's B1380 notes, one line per
+// git-ignored file it read as context, so a push names them like
+// `review --staged` does; the rest of a passed review's output stays quiet.
+func hookIgnoredNotes(out string) {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, rvfIgnoredNote) {
+			fmt.Fprintln(safeStderr, "hook pre-push: "+strings.TrimSpace(line))
+		}
+	}
 }

@@ -603,6 +603,9 @@ type rvfOutcome struct {
 	section      *string
 	// B876: why a provider gave no answer (stderr lines or the exit detail)
 	why []string
+	// B1380: git-ignored files the reviewer read as context only
+	// ("path sha256:<12 hex>")
+	ignored []string
 }
 
 func (o rvfOutcome) object() ledger.Object {
@@ -621,11 +624,50 @@ func (o rvfOutcome) object() ledger.Object {
 			obj = append(obj, ledger.Field{Key: "section", Value: *o.section})
 		}
 	}
+	if len(o.ignored) > 0 {
+		list := make([]any, 0, len(o.ignored))
+		for _, f := range o.ignored {
+			list = append(list, f)
+		}
+		obj = append(obj, ledger.Field{Key: "ignored_context", Value: list})
+	}
 	return obj
 }
 
-// rvfClassify is classify(file, waited).
+// rvfIgnoredNote starts the note for each git-ignored file a review read
+// as context (B1380); the pre-push hook repeats lines that hold it.
+const rvfIgnoredNote = "note: read git-ignored context file "
+
+// rvfIgnoredContext lists the git-ignored files the review's sessions read as
+// context only (B1380: needs_file_ignored), once each, in order.
+func rvfIgnoredContext(waited any) []string {
+	r, _ := rvfGet(waited, "result")
+	sessions, _ := rvfGet(r, "sessions")
+	list, _ := sessions.([]any)
+	var out []string
+	seen := map[string]bool{}
+	for _, s := range list {
+		files, _ := rvfGet(s, "needs_file_ignored")
+		names, _ := files.([]any)
+		for _, n := range names {
+			if text, ok := n.(string); ok && text != "" && !seen[text] {
+				seen[text] = true
+				out = append(out, text)
+			}
+		}
+	}
+	return out
+}
+
+// rvfClassify is classify(file, waited), with the git-ignored context files
+// the review read (B1380).
 func rvfClassify(file string, waited any) rvfOutcome {
+	o := rvfClassifyResult(file, waited)
+	o.ignored = rvfIgnoredContext(waited)
+	return o
+}
+
+func rvfClassifyResult(file string, waited any) rvfOutcome {
 	findings := []any{}
 	if list, ok := rvfCoalesce(waited, []string{"fix_list"}, nil).([]any); ok {
 		findings = list
@@ -1056,6 +1098,9 @@ func (f *rvfFlow) flow(code *int) error {
 		f.outMu.Lock()
 		defer f.outMu.Unlock()
 		f.o.err("review: " + o.file + "  " + rvfLabel(o) + "\n")
+		for _, read := range o.ignored {
+			f.o.err("review: " + o.file + "  " + rvfIgnoredNote + read + " (context.readable_ignored; context only, not reviewed)\n")
+		}
 		for _, line := range o.why {
 			f.errQuiet("review: " + o.file + "  " + line + "\n")
 		}

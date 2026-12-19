@@ -744,7 +744,7 @@ var errFellBack = errors.New("fell back")
 // needsFileRound preserves the normal single attachment round, with up to
 // two extra not-found replies per file so reviewers can correct guessed paths.
 func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet *Packet, in Input, deps Deps, notFoundRounds *int) (ledger.Object, error) {
-	var retained []string
+	var retained, ignored []string
 	for {
 		review, _ := summary.Get("review").(ledger.Object)
 		needs, _ := get(review, "needs_file").([]any)
@@ -765,7 +765,7 @@ func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet
 			changed = in.Peers
 		}
 		var d AttachDiagnostics
-		extra := AttachFiles(in.RepoRoot, paths, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &d)
+		extra := attachInput(in, paths, changed, &d)
 		candidates := needsFileCandidates(in.RepoRoot, d.Missing, in.Secrets)
 		if *notFoundRounds >= 2 {
 			candidates = ""
@@ -801,10 +801,20 @@ func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet
 				}
 			}
 			var all AttachDiagnostics
-			extra = AttachFiles(in.RepoRoot, combined, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &all)
+			extra = attachInput(in, combined, changed, &all)
 			retained = all.AttachedPaths
+			ignored = all.Ignored
 		} else {
 			retained = d.AttachedPaths
+			ignored = d.Ignored
+		}
+		if len(ignored) > 0 {
+			// B1380: the git-ignored files read as context only, for the note
+			list := make([]any, 0, len(ignored))
+			for _, f := range ignored {
+				list = append(list, gates.Mask(f, in.Secrets))
+			}
+			fields.Set("needs_file_ignored", list)
 		}
 		out, err := runOneWith(spec, base+extra+candidates, packet, in, deps, true)
 		if err != nil {

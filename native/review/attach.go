@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/gitx"
 )
@@ -23,10 +24,23 @@ type AttachDiagnostics struct {
 	Errors                  []string
 	Missing                 []string
 	AttachedPaths           []string
+	// Ignored names each git-ignored file attached as context only
+	// (context.readable_ignored, B1380): "path sha256:<12 hex>".
+	Ignored []string
 }
 
 // AttachFiles is Node's attachFiles: the section to append.
 func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, changedFiles []string, d *AttachDiagnostics) string {
+	return attachFiles(repoRoot, paths, budgetTokens, ownedFiles, changedFiles, nil, d)
+}
+
+// attachInput is AttachFiles for an engine input: in.Cfg's
+// context.readable_ignored globs may attach git-ignored files (B1380).
+func attachInput(in Input, paths, changed []string, d *AttachDiagnostics) string {
+	return attachFiles(in.RepoRoot, paths, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, contextpack.ReadableIgnoredGlobs(in.Cfg), d)
+}
+
+func attachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, changedFiles, readable []string, d *AttachDiagnostics) string {
 	out := []string{"## attached files (read-only, requested in needs_file)"}
 	left := budgetTokens * 4
 	if len(paths) > 10 {
@@ -43,6 +57,22 @@ func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, 
 			continue
 		}
 		rel := raw
+		if len(readable) > 0 && !IsSecretLike(rel) && contextpack.ReadableIgnoredMatch(readable, rel) {
+			data, sha, why := readableIgnoredFile(repoRoot, rel)
+			switch {
+			case why != "":
+				d.PolicyRefused++
+				out = append(out, "### "+rel+" (refused: "+why+")")
+				continue
+			case data != nil:
+				d.Attached++
+				d.AttachedPaths = append(d.AttachedPaths, rel)
+				d.Ignored = append(d.Ignored, rel+" sha256:"+sha)
+				out = append(out, "### "+rel+" (git-ignored, context only, not reviewed; sha256 "+sha+")")
+				out, left = attachLines(out, data, left)
+				continue
+			}
+		}
 		if reason, policy, refused := attachRefusal(repoRoot, rel, ownedFiles, changedFiles); refused {
 			if policy {
 				d.PolicyRefused++
@@ -70,22 +100,54 @@ func AttachFiles(repoRoot string, paths []string, budgetTokens int, ownedFiles, 
 			out = append(out, "### "+rel+" (missing)")
 			continue
 		}
-		text := decodeUTF8(data)
-		lines := SplitLines(&text)
 		d.Attached++
 		d.AttachedPaths = append(d.AttachedPaths, rel)
 		out = append(out, "### "+rel)
-		for i, l := range lines {
-			line := strconv.Itoa(i+1) + "| " + l
-			left -= len(line) + 1
-			if left < 0 {
-				out = append(out, "(trimmed: over budget)")
-				break
-			}
-			out = append(out, line)
-		}
+		out, left = attachLines(out, data, left)
 	}
 	return strings.Join(out, "\n") + "\n"
+}
+
+// attachLines appends data's numbered lines while the budget lasts.
+func attachLines(out []string, data []byte, left int) ([]string, int) {
+	text := decodeUTF8(data)
+	for i, l := range SplitLines(&text) {
+		line := strconv.Itoa(i+1) + "| " + l
+		left -= len(line) + 1
+		if left < 0 {
+			return append(out, "(trimmed: over budget)"), left
+		}
+		out = append(out, line)
+	}
+	return out, left
+}
+
+// readableIgnoredFile reads rel as readable-ignored context (B1380) from the
+// review root, else from the main checkout of its repository (a block
+// worktree lacks ignored files). data nil and why "" means rel is not an
+// ignored file there, so the ordinary needs_file rules decide. why names a
+// refusal: a final symlink, a path leading outside the repository or not a
+// regular file. sha is the short sha256 of data.
+func readableIgnoredFile(repoRoot, rel string) (data []byte, sha, why string) {
+	roots := []string{repoRoot}
+	if main := MainCheckout(repoRoot); main != repoRoot {
+		roots = append(roots, main)
+	}
+	for _, root := range roots {
+		got, problem := contextpack.ReadableIgnoredUsable(root, rel)
+		switch {
+		case problem == contextpack.ProblemMissing:
+			continue
+		case problem == contextpack.ProblemSymlink || problem == contextpack.ProblemOutside:
+			return nil, "", problem
+		case !contextpack.ReadableIgnoredIsIgnored(root, rel):
+			return nil, "", ""
+		case problem != "":
+			return nil, "", problem
+		}
+		return got, contextpack.ShortSHA(got), ""
+	}
+	return nil, "", ""
 }
 
 // needsFileCandidates offers paths only. A reviewer must request one exactly

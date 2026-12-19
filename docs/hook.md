@@ -82,6 +82,33 @@ refused with the texts above). The pass-cache key is the same as for
 `review --staged` run in your folder, so a pass from one is reused by the
 others.
 
+Git-ignored files the reviewer may read (B1380). Generated code such as route
+helpers is often git-ignored, so a reviewer that asks for it with `needs_file`
+is refused and the review ends `needs_file-refused`. List such files in HEAD's
+committed config:
+
+```yaml
+context:
+  readable_ignored:
+    - resources/js/actions/**
+    - routes/**
+    - wayfinder/**
+```
+
+A requested git-ignored file that matches a glob is then attached from your
+folder (the same folder as above; in a block review the block worktree, then
+the main checkout) as context only: it is never a reviewed file, never in
+`reviewed_hunks` and gets no findings. Secret-like paths (`routes/.env`) are
+refused first, then symlinks, paths leading outside the repository and
+non-regular files; the `needs_file` size budget applies. The review prints one
+line per file it read: `note: read git-ignored context file <path>
+sha256:<short> (context.readable_ignored; context only, not reviewed)`, and
+`--json` lists them in `ignored_context`. The hashes of all matching ignored
+files join the pass-cache key, so editing one reviews again. Globs only in a
+staged or working `.code-forge.yml` do not apply; commit the config first. The
+same holds for the commit hook, the background review, pre-push,
+`review --staged` and block reviews. Empty (the default) changes nothing.
+
 ### Time limit (`--max`)
 
 `--max` is the longest the hook waits for the review, in seconds; a review

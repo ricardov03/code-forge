@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ricardov03/code-forge/native/canon"
+	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gitx"
 )
 
@@ -389,21 +390,9 @@ type FileDiff struct {
 	Definitions []definition // called-symbol bodies (B537)
 }
 
-var secretLike = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)(^|/)\.env[^/]*$`), regexp.MustCompile(`(?i)\.pem$`), regexp.MustCompile(`(?i)\.key$`),
-	regexp.MustCompile(`(?i)\.p12$`), regexp.MustCompile(`(?i)(^|/)id_(rsa|ed25519|ecdsa)[^/]*$`),
-	regexp.MustCompile(`(?i)(^|/)credentials[^/]*$`), regexp.MustCompile(`(?i)(^|/)\.code-forge(/|$)`),
-}
-
-// IsSecretLike is Node's isSecretLike.
-func IsSecretLike(rel string) bool {
-	for _, re := range secretLike {
-		if re.MatchString(rel) {
-			return true
-		}
-	}
-	return false
-}
+// IsSecretLike is Node's isSecretLike; the list lives in contextpack so the
+// readable-ignored context (B1380) refuses the same paths.
+func IsSecretLike(rel string) bool { return contextpack.IsSecretLike(rel) }
 
 func assertRowPath(value string) error {
 	bad := func(m string) error { return &PacketError{"bad-path", m} }

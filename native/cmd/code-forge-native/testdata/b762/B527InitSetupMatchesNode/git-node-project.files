@@ -82,6 +82,7 @@ human_check:
     require_separate_prover: true
 context:
   skills: []
+  readable_ignored: []
 coder:
   read_deny: []
 rebase:

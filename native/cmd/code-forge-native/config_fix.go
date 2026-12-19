@@ -27,6 +27,8 @@ import (
 // no migration rewrites or removes its project paths.
 // B1033: context.skills is a current additive input; preserve its paths and
 // globs unchanged while migrating unrelated legacy keys.
+// B1380: context.readable_ignored is a current additive list (empty by
+// default); preserve its globs unchanged. No old key migrates to it.
 // B1043: trivial.enabled is current and must be preserved, especially false
 // after an audit escape. There is no old key to migrate; schema errors are
 // reported for human repair, never replaced with the enabled default.

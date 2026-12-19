@@ -267,41 +267,82 @@ func stagedCopyContext(root, snapshot, head string, cfg map[string]any) error {
 		if !ok {
 			continue
 		}
-		dest := filepath.Join(snapshot, filepath.FromSlash(rel))
-		if _, err := os.Lstat(dest); err == nil || !os.IsNotExist(err) {
-			continue
-		}
-		parts := strings.Split(filepath.ToSlash(filepath.Dir(filepath.Clean(rel))), "/")
-		cur, safe := snapshot, true
-		for _, part := range parts {
-			if part == "." || part == "" {
-				continue
-			}
-			cur = filepath.Join(cur, part)
-			st, err := os.Lstat(cur)
-			if os.IsNotExist(err) {
-				if err = os.Mkdir(cur, 0755); err != nil {
-					return err
-				}
-				continue
-			}
-			if err != nil || !st.IsDir() {
-				safe = false
-				break
-			}
-		}
-		if !safe {
-			continue
-		}
-		if err := os.WriteFile(dest, data, 0644); err != nil {
+		if _, err := stagedPlace(snapshot, rel, data); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// stagedSnapshot materializes the index in an isolated shared clone. Both
-// whole-tree operations share the caller's budget, not git's short-call cap.
+// stagedPlace writes data at rel inside snapshot when nothing is there yet,
+// creating missing folders but never following a symlink or a non-directory
+// the snapshot holds. placed false: rel was skipped.
+func stagedPlace(snapshot, rel string, data []byte) (bool, error) {
+	dest := filepath.Join(snapshot, filepath.FromSlash(rel))
+	if _, err := os.Lstat(dest); err == nil || !os.IsNotExist(err) {
+		return false, nil
+	}
+	parts := strings.Split(filepath.ToSlash(filepath.Dir(filepath.Clean(rel))), "/")
+	cur := snapshot
+	for _, part := range parts {
+		if part == "." || part == "" {
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		st, err := os.Lstat(cur)
+		if os.IsNotExist(err) {
+			if err = os.Mkdir(cur, 0755); err != nil {
+				return false, err
+			}
+			continue
+		}
+		if err != nil || !st.IsDir() {
+			return false, nil
+		}
+	}
+	if err := os.WriteFile(dest, data, 0644); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// stagedCopyReadableIgnored copies the git-ignored files that match HEAD's
+// context.readable_ignored (B1380) from the user's folder (stagedContextRoot,
+// B1379) into snapshot, so the review child can attach them when the
+// reviewer asks. Secret-like paths, symlinks and paths leading outside the
+// repository are never copied (contextpack.ReadableIgnoredFiles). The
+// returned exclude text keeps each copied file ignored in the snapshot.
+func stagedCopyReadableIgnored(root, snapshot string, cfg map[string]any) (string, error) {
+	globs := contextpack.ReadableIgnoredGlobs(cfg)
+	if len(globs) == 0 {
+		return "", nil
+	}
+	var exclude strings.Builder
+	for _, f := range contextpack.ReadableIgnoredFiles(globs, stagedContextRoot(root)) {
+		placed, err := stagedPlace(snapshot, f.Rel, f.Data)
+		if err != nil {
+			return "", err
+		}
+		if placed {
+			exclude.WriteString(stagedExcludeLine(f.Rel) + "\n")
+		}
+	}
+	return exclude.String(), nil
+}
+
+// stagedExcludeLine is an info/exclude pattern that matches rel only.
+func stagedExcludeLine(rel string) string {
+	var b strings.Builder
+	b.WriteByte('/')
+	for _, r := range rel {
+		if strings.ContainsRune("\\*?[ !#", r) {
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 func stagedSnapshot(ctx context.Context, root, snapshot, tree string) error {
 	if _, err := gitx.RunContext(ctx, root, "clone", "--shared", "--no-checkout", "--quiet", "--", root, snapshot); err != nil {
 		return err
@@ -480,11 +521,15 @@ func runReviewStaged(p cliParsed) int {
 	if err = os.Remove(filepath.Join(snapshot, ".code-forge.yml")); err != nil && !os.IsNotExist(err) {
 		return fail(1, err.Error())
 	}
-	if err = os.WriteFile(filepath.Join(snapshot, ".git/info/exclude"), []byte(".code-forge/\n"), 0600); err != nil {
-		return fail(1, err.Error())
-	}
 	if err = stagedCopyContext(root, snapshot, head, cfg); err != nil {
 		return fail(1, "cannot copy context files: "+err.Error())
+	}
+	readable, err := stagedCopyReadableIgnored(root, snapshot, cfg)
+	if err != nil {
+		return fail(1, "cannot copy context files: "+err.Error())
+	}
+	if err = os.WriteFile(filepath.Join(snapshot, ".git/info/exclude"), []byte(".code-forge/\n"+readable), 0600); err != nil {
+		return fail(1, err.Error())
 	}
 	// Review-only mode uses the reviewer, lens and budget config that judges
 	// the commit: HEAD's committed copy (B1209), never staged or unstaged edits.

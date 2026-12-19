@@ -21,7 +21,7 @@ func attachCarry(paths []string, in Input) (string, bool) {
 		changed = in.Peers
 	}
 	var d AttachDiagnostics
-	extra := AttachFiles(in.RepoRoot, paths, BudgetFor(in.Cfg, "full_in"), in.OwnedFiles, changed, &d)
+	extra := attachInput(in, paths, changed, &d)
 	return extra, d.Attached+d.PolicyRefused > 0
 }
 

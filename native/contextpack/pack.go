@@ -322,6 +322,18 @@ func ReviewDigestIn(root, workspace string, cfg map[string]any, mask func(string
 		}
 		digest = section + "\n" + digest
 	}
+	if globs := ReadableIgnoredGlobs(cfg); len(globs) > 0 {
+		// B1380: name the readable git-ignored globs for the reviewer and key
+		// the review on the files' bytes (root first, then workspace).
+		section := ReadableIgnoredSection(globs, ReadableIgnoredFiles(globs, root, workspace))
+		if mask != nil {
+			section = mask(section)
+		}
+		if digest != "" && !strings.HasSuffix(digest, "\n") {
+			digest += "\n"
+		}
+		digest += section
+	}
 	return digest, nil
 }
 

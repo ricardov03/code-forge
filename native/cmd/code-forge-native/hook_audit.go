@@ -436,6 +436,14 @@ func hookAuditStart(root, queue string, item hookAuditItem) error {
 	if err = stagedCopyContext(root, ctx, item.Parent, cfg); err != nil {
 		return err
 	}
+	// B1380: readable git-ignored files ride in ctx and stay ignored in the snapshot.
+	readable, err := stagedCopyReadableIgnored(root, ctx, cfg)
+	if err != nil {
+		return err
+	}
+	if err = os.WriteFile(filepath.Join(snap, "exclude"), []byte(readable), 0600); err != nil {
+		return err
+	}
 	data, err := json.Marshal(cfg)
 	if err != nil {
 		return err
@@ -463,6 +471,7 @@ if git clone --shared --no-checkout --quiet -- "$CODE_FORGE_HOOK_AUDIT_ROOT" "$r
 	git -C "$repo" read-tree --reset -u "$CODE_FORGE_HOOK_AUDIT_TREE" &&
 	rm -rf -- "$repo/.code-forge" "$repo/` + config.Filename + `" &&
 	printf '.code-forge/\n' > "$repo/.git/info/exclude" &&
+	cat -- "$snap/exclude" >> "$repo/.git/info/exclude" &&
 	(cd "$snap/ctx" && find . -type f) | while IFS= read -r f; do
 		f=${f#./}; p=$repo; ok=1; set -f; oldifs=$IFS; IFS=/
 		for part in $(dirname -- "$f"); do

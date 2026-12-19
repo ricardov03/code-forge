@@ -142,6 +142,11 @@ func ProofRules(root, head string, cfg map[string]any) string {
 			parts = append(parts, rel, "absent")
 		}
 	}
+	if globs := contextpack.ReadableIgnoredGlobs(cfg); len(globs) > 0 {
+		// B1380: a change to a readable git-ignored file is a new context;
+		// without the key the identity stays as before.
+		parts = append(parts, "readable_ignored", contextpack.ReadableIgnoredHash(globs, contextpack.ReadableIgnoredFiles(globs, root)))
+	}
 	return config.Hash(parts)
 }
 

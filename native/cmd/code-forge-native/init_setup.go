@@ -1011,7 +1011,8 @@ func initGenerated(v initValues, ctx initCtx, jevRef string) ledger.Object {
 // land.local_checks (B1278, parallel: 2 and commands: an empty list),
 // land.max_file_mb (5) and land.min_free_gb (15),
 // autopilot.step_budgets.margin and .min_samples (B950) and release.max_blocks
-// (B951), each with its default. A value already in the config stays; a
+// (B951), context.readable_ignored (B1380, an empty list), each with its
+// default. A value already in the config stays; a
 // section the config holds as something other than a map is left alone.
 func initNewKeys(ex ledger.Object) ledger.Object {
 	type key struct {
@@ -1026,7 +1027,7 @@ func initNewKeys(ex ledger.Object) ledger.Object {
 		{"autopilot", []key{{[]string{"step_budgets", "margin"}, stepbudget.DefaultMargin}, {[]string{"step_budgets", "min_samples"}, float64(stepbudget.DefaultMinSamples)}}},
 		{"release", []key{{[]string{"max_blocks"}, float64(releasecheck.DefaultMaxBlocks)}}},
 		{"human_check", []key{{[]string{"autopilot", "enabled"}, false}, {[]string{"autopilot", "require_proof"}, true}, {[]string{"autopilot", "proof_dirs"}, []any{}}, {[]string{"autopilot", "exclude_waits_for"}, []any{}}, {[]string{"autopilot", "require_separate_prover"}, true}}},
-		{"context", []key{{[]string{"skills"}, []any{}}}},
+		{"context", []key{{[]string{"skills"}, []any{}}, {[]string{"readable_ignored"}, []any{}}}},
 		{"coder", []key{{[]string{"read_deny"}, []any{}}}},
 		{"rebase", []key{{[]string{"approved_binary_sources"}, []any{}}}},
 		{"trivial", []key{{[]string{"enabled"}, true}}},

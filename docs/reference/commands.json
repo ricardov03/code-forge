@@ -499,7 +499,7 @@
         {
           "command": "code-forge audit commands --json",
           "exit": 0,
-          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":169,\"checks\":338,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
+          "output": "{\"version\":\"dev\",\"commit\":\"<sha>\",\"date\":\"2026-01-01T00:00:00Z\",\"commands\":170,\"checks\":340,\"problems\":{\"high\":0,\"low\":0,\"medium\":0},\"out\":\"\",\"rows\":[{\"command\":\"architect\",\"check\":\"help\",\"result\":\"ok\",\"severity\":\"\",\"detail\":\"\",\"block\":\"\"},{\"command\":\"architect\",\"check\":\"bad-flag\",\"result\":\"ok\",\"sev…"
         },
         {
           "command": "code-forge audit commands --out",
@@ -6199,7 +6199,7 @@
         {
           "command": "code-forge hook --help",
           "exit": 0,
-          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n         code-forge hook skips on\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n  hook skips on         Turn proof skips back on after an audit escape (owner)\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n         code-forge hook skips on\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n  hook skips on         Turn proof skips back on after an audit escape (owner)\n\nOptions:\n…"
         }
       ],
       "exit_codes": [
