@@ -108,7 +108,6 @@
       "findings": [],
       "needs_file": [
        "../x",
-       "nope.txt",
        "docs",
        "a/../../b"
       ]

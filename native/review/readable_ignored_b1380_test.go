@@ -90,6 +90,23 @@ func TestB1380BlockReviewReadsIgnoredFromMainCheckout(t *testing.T) {
 
 	t.Run("without the key", func(t *testing.T) {
 		run := b1380Engine(t, b1380Block(t), nil, []any{b1367Needs("wayfinder/routes.ts"), okSession()})
-		b1367Refused(t, run, 1)
+		// Without the key the ignored file is unreadable, so it counts as a
+		// missing path: B1384 replies "does not exist" and the review goes on.
+		if len(run.spawns) != 2 || run.result.Get("status") != "reviewed" || run.result.Get("approved") != true {
+			t.Fatalf("want 2 calls and the second call's approval, got %d: %s", len(run.spawns), mustJSON(t, run.result))
+		}
+		prompt := run.spawns[1].Get("text").(string)
+		if strings.Contains(prompt, "(git-ignored, context only") || strings.Contains(prompt, b1380Body) {
+			t.Fatalf("the ignored file was attached without context.readable_ignored: %s", prompt)
+		}
+		if !strings.Contains(prompt, `- "wayfinder/routes.ts": `+needsFileDoesNotExist) {
+			t.Fatalf("second prompt lacks the does-not-exist reply for wayfinder/routes.ts: %s", prompt)
+		}
+		sessions := run.result.Get("sessions").([]any)
+		if got := sessions[0].(ledger.Object).Get("needs_file_ignored"); got != nil {
+			if list, ok := got.([]any); !ok || len(list) != 0 {
+				t.Fatalf("needs_file_ignored = %s, want absent or empty", mustJSON(t, got))
+			}
+		}
 	})
 }

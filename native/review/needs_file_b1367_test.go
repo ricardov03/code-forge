@@ -71,10 +71,17 @@ func TestB1367MissingPathOffersCandidates(t *testing.T) {
 	})
 
 	t.Run("retained-body-cannot-serve-a-new-missing-request", func(t *testing.T) {
+		// B1384: the new missing request gets a does-not-exist reply, never a retained body.
 		run := b1367Run(t, map[string]string{candidate: body, "first.txt": "B1367_FIRST_BODY"}, []any{
-			b1367Needs("first.txt", "wrong/finding.schema.json"), b1367Needs("no-candidate.txt"),
+			b1367Needs("first.txt", "wrong/finding.schema.json"), b1367Needs("no-candidate.txt"), okSession(),
 		})
-		b1367Refused(t, run, 2)
+		if len(run.spawns) != 3 || run.result.Get("approved") != true {
+			t.Fatalf("missing request after a retained body: want 3 calls and approval, got %d: %s", len(run.spawns), mustJSON(t, run.result))
+		}
+		prompt := run.spawns[2].Get("text").(string)
+		if !strings.Contains(prompt, "### no-candidate.txt (missing)") || !strings.Contains(prompt, "- \"no-candidate.txt\": this path does not exist") {
+			t.Fatalf("new missing request must get the does-not-exist reply: %s", prompt)
+		}
 	})
 
 	t.Run("bounded redacted tracked candidates", func(t *testing.T) {
@@ -99,9 +106,18 @@ func TestB1367MissingPathOffersCandidates(t *testing.T) {
 }
 
 func TestB1367MissingPathNoCandidateStaysRefused(t *testing.T) {
+	// B1384: a missing path with no eligible candidate gets two does-not-exist
+	// replies and one last round; asking again there stays refused.
 	for _, files := range []map[string]string{{}, {".code-forge/absent.json": "SECRET_BODY"}} {
-		run := b1367Run(t, files, []any{b1367Needs("wrong/absent.json")})
-		b1367Refused(t, run, 1)
+		ask := b1367Needs("wrong/absent.json")
+		run := b1367Run(t, files, []any{ask, ask, ask, ask})
+		b1367Refused(t, run, 4)
+		for i, s := range run.spawns {
+			prompt := s.Get("text").(string)
+			if strings.Contains(prompt, "SECRET_BODY") || strings.Contains(prompt, ".code-forge/absent.json") || strings.Contains(prompt, "## needs_file path not found") {
+				t.Errorf("call %d leaked a secret-like candidate: %s", i+1, prompt)
+			}
+		}
 	}
 }
 
@@ -112,7 +128,8 @@ func TestB1367NotFoundRoundsAreBounded(t *testing.T) {
 			if exactAtLimit {
 				script = append(script, b1367Needs("real/schema.json"), okSession())
 			} else {
-				script = append(script, b1367Needs("still-wrong/schema.json"))
+				// B1384: past the limit one last round runs; asking again refuses
+				script = append(script, b1367Needs("still-wrong/schema.json"), b1367Needs("still-wrong/schema.json"))
 			}
 			run := b1367Run(t, map[string]string{"real/schema.json": "B1367_BODY"}, script)
 			if exactAtLimit {
@@ -123,7 +140,7 @@ func TestB1367NotFoundRoundsAreBounded(t *testing.T) {
 					t.Fatalf("exact request at the limit did not attach the schema body: %s", prompt)
 				}
 			} else {
-				b1367Refused(t, run, 3)
+				b1367Refused(t, run, 4)
 			}
 			t.Logf("not-found replies=2; total sessions=%d", len(run.spawns))
 		})

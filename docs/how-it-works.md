@@ -1279,9 +1279,15 @@ paths only: the reviewer must request an exact path before its body can be attac
 the normal checks. A candidate list permits another session, up to two not-found replies
 across all reviewers and split sections of one file review. An exact request after the second
 reply can still attach. At the limit, usable attachments or policy refusals still permit their
-normal final round, without candidates. A request with no eligible candidates, attachments
-or policy refusals leaves the review `unavailable` with
-`reason: needs_file-refused` and `approved: false`.
+normal final round, without candidates. A missing path with no eligible same-name tracked
+file gets a "path does not exist" reply instead (B1384): the path, then "this path does not
+exist; no tracked file has this name; review with what you have or ask for another exact path".
+It shares the same two-reply limit. After the limit, a request whose only unusable entries
+include a missing path runs one last session with the packet, any retained attachments and the
+note "the requested file(s) are not available; review with what you have"; that session's
+verdict is the result. A `needs_file` in that last session, or a request with no attachments,
+policy refusals or missing paths (only invalid paths or non-files), leaves the review
+`unavailable` with `reason: needs_file-refused` and `approved: false`.
 The session summary and the worker's signed review result store `needs_file_requested` as at
 most ten redacted paths of at most 200 characters each. `needs_file_errors` holds read error
 classes. These diagnostics store no file content. The worker's `review.result` ledger row

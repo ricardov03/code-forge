@@ -742,9 +742,13 @@ type brokenTry struct {
 var errFellBack = errors.New("fell back")
 
 // needsFileRound preserves the normal single attachment round, with up to
-// two extra not-found replies per file so reviewers can correct guessed paths.
+// two extra not-found replies per file review so reviewers can correct
+// guessed paths. When a missing path is all that is left and no reply may be
+// sent, one last round runs without the file (B1384); a needs_file there
+// ends needs_file-refused, so the loop is bounded.
 func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet *Packet, in Input, deps Deps, notFoundRounds *int) (ledger.Object, error) {
 	var retained, ignored []string
+	lastRound := false
 	for {
 		review, _ := summary.Get("review").(ledger.Object)
 		needs, _ := get(review, "needs_file").([]any)
@@ -778,15 +782,32 @@ func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet
 		if len(errs) > 0 {
 			fields.Set("needs_file_errors", errs)
 		}
+		if lastRound {
+			// the last round asked again: today's refusal bounds the loop
+			return needsFileRefused(summary, fields), nil
+		}
 		if candidates == "" && d.Attached+d.PolicyRefused == 0 {
-			out := summary.Clone()
+			if len(d.Missing) == 0 {
+				return needsFileRefused(summary, fields), nil
+			}
+			// B1384: a missing path alone never refuses; one last round.
+			lastRound = true
+			var kept string
+			if len(retained) > 0 {
+				var all AttachDiagnostics
+				kept = attachInput(in, retained, changed, &all)
+				setNeedsFileIgnored(&fields, all.Ignored, in.Secrets)
+			}
+			out, err := runOneWith(spec, base+kept+needsFileUnavailable, packet, in, deps, true)
+			if err != nil {
+				return nil, err
+			}
 			for _, f := range fields {
 				out.Set(f.Key, f.Value)
 			}
-			out.Set("status", "unavailable")
-			out.Set("reason", "needs_file-refused")
-			out.Set("review", nil)
-			return out, nil
+			out.Set("needs_file_round", true)
+			summary = out
+			continue
 		}
 		if candidates != "" {
 			*notFoundRounds++
@@ -808,14 +829,7 @@ func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet
 			retained = d.AttachedPaths
 			ignored = d.Ignored
 		}
-		if len(ignored) > 0 {
-			// B1380: the git-ignored files read as context only, for the note
-			list := make([]any, 0, len(ignored))
-			for _, f := range ignored {
-				list = append(list, gates.Mask(f, in.Secrets))
-			}
-			fields.Set("needs_file_ignored", list)
-		}
+		setNeedsFileIgnored(&fields, ignored, in.Secrets)
 		out, err := runOneWith(spec, base+extra+candidates, packet, in, deps, true)
 		if err != nil {
 			return nil, err
@@ -829,6 +843,31 @@ func needsFileRound(summary ledger.Object, spec sessionSpec, base string, packet
 		}
 		summary = out
 	}
+}
+
+// setNeedsFileIgnored records the git-ignored files read as context only
+// (B1380), masked, for the note; nothing is set when there are none.
+func setNeedsFileIgnored(fields *ledger.Object, ignored []string, secrets []string) {
+	if len(ignored) == 0 {
+		return
+	}
+	list := make([]any, 0, len(ignored))
+	for _, f := range ignored {
+		list = append(list, gates.Mask(f, secrets))
+	}
+	fields.Set("needs_file_ignored", list)
+}
+
+// needsFileRefused ends the session unavailable with needs_file-refused.
+func needsFileRefused(summary ledger.Object, fields ledger.Object) ledger.Object {
+	out := summary.Clone()
+	for _, f := range fields {
+		out.Set(f.Key, f.Value)
+	}
+	out.Set("status", "unavailable")
+	out.Set("reason", "needs_file-refused")
+	out.Set("review", nil)
+	return out
 }
 
 // publicSummary drops the answer and adds its verdict and findings.

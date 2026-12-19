@@ -152,14 +152,27 @@ func readableIgnoredFile(repoRoot, rel string) (data []byte, sha, why string) {
 
 // needsFileCandidates offers paths only. A reviewer must request one exactly
 // before AttachFiles can read it through the usual policy and path checks.
+// A missing path whose basename has no eligible tracked candidate gets a
+// "does not exist" line instead (B1384), so the reviewer can go on without it.
 func needsFileCandidates(repoRoot string, missing, secrets []string) string {
 	basenames := map[string]bool{}
+	var absent []string
 	for _, rel := range missing {
-		if _, err := os.Lstat(filepath.Join(repoRoot, rel)); os.IsNotExist(err) {
-			basenames[filepath.Base(rel)] = true
+		_, err := os.Lstat(filepath.Join(repoRoot, rel))
+		if err == nil {
+			continue
 		}
+		// any lstat error is "missing" to attachRefusal, so it is absent
+		// here too and its basename is searched: ENOTDIR (a path under a
+		// tracked file) may still have a same-name candidate, and an
+		// over-long name (ENAMETOOLONG on Linux, ENOENT on macOS) simply
+		// matches no tracked file (B1384)
+		if !slices.Contains(absent, rel) {
+			absent = append(absent, rel)
+		}
+		basenames[filepath.Base(rel)] = true
 	}
-	if len(basenames) == 0 {
+	if len(absent) == 0 {
 		return ""
 	}
 	listed, _, ok := gitOK(repoRoot, reviewGitEnv(), nil, "ls-files", "-z")
@@ -168,6 +181,7 @@ func needsFileCandidates(repoRoot string, missing, secrets []string) string {
 	}
 	var candidates []string
 	seen := map[string]bool{}
+	matched := map[string]bool{}
 	for _, rel := range strings.Split(listed, "\x00") {
 		if !basenames[filepath.Base(rel)] || seen[rel] || IsSecretLike(rel) || AssertPacketPath(repoRoot, rel) != nil {
 			continue
@@ -177,16 +191,37 @@ func needsFileCandidates(repoRoot string, missing, secrets []string) string {
 			continue
 		}
 		seen[rel] = true
-		candidates = append(candidates, "- "+strconv.Quote(cutUTF16(gates.Mask(rel, secrets), 200)))
-		if len(candidates) == 10 {
+		matched[filepath.Base(rel)] = true
+		// past the cap keep scanning only to learn which names exist
+		if len(candidates) < 10 {
+			candidates = append(candidates, "- "+strconv.Quote(cutUTF16(gates.Mask(rel, secrets), 200)))
+		} else if len(matched) == len(basenames) {
 			break
 		}
 	}
-	if len(candidates) == 0 {
-		return ""
+	var out string
+	if len(candidates) > 0 {
+		out = "\n## needs_file path not found\nTracked paths with the same basename (paths only; request an exact path to read it):\n" + strings.Join(candidates, "\n") + "\n"
 	}
-	return "\n## needs_file path not found\nTracked paths with the same basename (paths only; request an exact path to read it):\n" + strings.Join(candidates, "\n") + "\n"
+	var gone []string
+	for _, rel := range absent {
+		if !matched[filepath.Base(rel)] {
+			gone = append(gone, "- "+strconv.Quote(cutUTF16(gates.Mask(rel, secrets), 200))+": "+needsFileDoesNotExist)
+		}
+	}
+	if len(gone) > 0 {
+		out += "\n## needs_file path does not exist\n" + strings.Join(gone, "\n") + "\n"
+	}
+	return out
 }
+
+// needsFileDoesNotExist is the reply for a missing path with no tracked
+// file of the same name (B1384).
+const needsFileDoesNotExist = "this path does not exist; no tracked file has this name; review with what you have or ask for another exact path"
+
+// needsFileUnavailable is the note of the one last round after the
+// not-found replies are used up (B1384).
+const needsFileUnavailable = "\n## needs_file not available\nthe requested file(s) are not available; review with what you have\n"
 
 // attachRefusal is why rel may not be attached (refused false: it may).
 func attachRefusal(repoRoot, rel string, ownedFiles, changedFiles []string) (reason string, policy, refused bool) {

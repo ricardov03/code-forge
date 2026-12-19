@@ -194,8 +194,22 @@ func TestB1380ReadableIgnoredRefusals(t *testing.T) {
 				t.Fatalf("a staged-only readable_ignored let the reviewer read the ignored file (review = %d):\n%s", code, p)
 			}
 		}
-		if n := len(f.b1379Packets(t, b1380Need+" W")); n != 1 || code == 0 || !strings.Contains(text, "needs_file-refused") || strings.Contains(text, "note: read git-ignored context file") {
-			t.Fatalf("a staged-only readable_ignored: want one reviewer packet and a needs_file-refused review, got %d packets, review = %d\n%s", n, code, text)
+		// B1384: HEAD's copy has no readable_ignored, so the ignored file is
+		// not attached; the reviewer gets the does-not-exist reply instead
+		// and the review goes on without the file.
+		packets := f.b1379Packets(t, b1380Need+" W")
+		if len(packets) != 2 || strings.Contains(text, "note: read git-ignored context file") {
+			t.Fatalf("a staged-only readable_ignored: want two reviewer packets (the ask and the does-not-exist reply) and no ignored-file note, got %d packets, review = %d\n%s", len(packets), code, text)
+		}
+		if strings.Contains(packets[1], "(git-ignored, context only") || strings.Contains(packets[1], "INVOICE_STAGED_B1380") {
+			t.Fatalf("a staged-only readable_ignored attached the ignored file in the reply packet:\n%s", packets[1])
+		}
+		reply := "## needs_file path does not exist\n- \"" + b1380Invoice + "\": this path does not exist"
+		if !strings.Contains(packets[1], reply) {
+			t.Fatalf("the reply packet lacks the does-not-exist reply for %s:\n%s", b1380Invoice, packets[1])
+		}
+		if code != 0 || !strings.Contains(text, `"ok":true`) || strings.Contains(text, "needs_file-refused") {
+			t.Fatalf("a staged-only readable_ignored: the review must go on without the file and pass (review = %d):\n%s", code, text)
 		}
 	})
 }

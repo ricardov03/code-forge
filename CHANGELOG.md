@@ -7,6 +7,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Added
 
+- Reply "this path does not exist" to a reviewer's needs_file for a missing path with no same-name tracked file (at most two replies per file review), then run one last session without the file so its verdict is the result instead of needs_file-refused (B1384, customer observation).
 - Show a reviewed PHP file's namespace and top-level `use` lines in a read-only packet section outside the reviewed hunks, and list the tracked files composer.json psr-4 maps give for its imported classes as related files, so reviewers stop guessing a class path from the file's folder (B1383, customer observation).
 - Let reviewers read listed git-ignored files (generated code such as route helpers) as context only with `context.readable_ignored` globs from HEAD's config, refusing secret-like paths and symlinks, naming each file read in a note and adding the files' hashes to the review cache key, in the commit hook, background, pre-push, staged and block reviews (B1380, customer request).
 - Accept completed GitHub CI for a clean block's exact tip as its close test gate with `land.require_ci: github`, sharing land's B1345 proof coverage for runnerless macOS jobs and verified missing-shard `test-times` fallout, requiring literal success for every other job and recording a signed CI receipt (B1370).
