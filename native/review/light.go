@@ -116,6 +116,12 @@ func assembleBatchPacket(diffs []*FileDiff, cfg map[string]any, rulesDigest, fac
 		for _, d := range diffs {
 			out = append(out, "### "+d.File+"\n"+BuildContext(d.File, d.Content, d.Hunks, cfg, mode).Text)
 		}
+		// B1383: each PHP file's namespace and use lines, read-only ("" otherwise).
+		for _, d := range diffs {
+			if php := phpImportsSection(d.File, d.Content); php != "" {
+				out = append(out, php)
+			}
+		}
 		return strings.Join(out, "\n\n")
 	}
 	mode := "auto"

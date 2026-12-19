@@ -185,6 +185,9 @@ func relatedFiles(file string, rio relatedIO) []string {
 		}
 		return relFirst12(out)
 	}
+	if lowerExt(file) == ".php" {
+		return relFirst12(unique(append([]string{}, phpPSR4Related(file, rio)...)))
+	}
 	if !relKnownExt(lowerExt(file)) {
 		return []string{}
 	}

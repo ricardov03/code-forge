@@ -841,12 +841,17 @@ func assemblePacketMode(d *FileDiff, lens, rulesDigest, factsExcerpt string, cfg
 	for len(definitions) > 0 && EstimateTokens(definitionsSection(definitions)) > fullIn/8 {
 		definitions = definitions[:len(definitions)-1]
 	}
+	php := phpImportsSection(d.File, d.Content) // B1383: "" for non-PHP files
 	renderPacket := func() string {
-		return render(lensText, digest, factsExcerpt, ctx.Text, diff, moved, pairedSection, relatedSection, definitionsSection(definitions))
+		return render(lensText, digest, factsExcerpt, withPHPImports(ctx.Text, php), diff, moved, pairedSection, relatedSection, definitionsSection(definitions))
 	}
 	text := renderPacket()
 	if EstimateTokens(text) > limit && relatedSection != "" {
 		relatedSection = ""
+		text = renderPacket()
+	}
+	if EstimateTokens(text) > limit && php != "" {
+		php = ""
 		text = renderPacket()
 	}
 	for EstimateTokens(text) > limit && len(definitions) > 0 {
