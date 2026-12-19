@@ -29,6 +29,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Read a git-ignored or untracked `context.rules` / `context.lessons` file from your own folder in the pre-push review and the background commit review of a linked worktree, as `review --staged` does, with the same boundary refusals and the same pass-cache key; it was refused as `context-unreadable (... does not exist)` (B1379, customer report).
 - Select embedding Go packages when a changed `.go` file is embedded as data through direct paths, patterns or test directives (B1361).
 - Keep signed per-file staged-review approvals after findings or timeouts so retries and pre-push review only unapproved or changed files, while withholding receipts until the review passes (B1369).
 - Assert attached file bodies and secret-path refusals after the needs_file candidate-reply limit in regression tests (B1371).

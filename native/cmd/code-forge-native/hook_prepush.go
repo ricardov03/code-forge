@@ -151,11 +151,13 @@ func hookPushReview(root string, c hookPushCommit, max int) (string, error) {
 	cmd.Dir = wt
 	env := []string{}
 	for _, kv := range gitx.ChildEnv() {
-		if !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") {
+		if !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") && !strings.HasPrefix(kv, stagedContextRootEnv+"=") {
 			env = append(env, kv)
 		}
 	}
-	cmd.Env = env
+	// B1379: the snapshot never holds a git-ignored context file; the child
+	// reads such a file from root, the folder of the commit or push.
+	cmd.Env = append(env, stagedContextRootEnv+"="+root)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = 2 * time.Second

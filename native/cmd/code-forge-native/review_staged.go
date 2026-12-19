@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/cpuguard"
 	"github.com/ricardov03/code-forge/native/gitx"
+	"github.com/ricardov03/code-forge/native/refguard"
 	"github.com/ricardov03/code-forge/native/review"
 	"github.com/ricardov03/code-forge/native/reviewcache"
 	"github.com/ricardov03/code-forge/native/sign"
@@ -128,7 +130,7 @@ func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
 			continue
 		}
 		staged, inIndex := stagedTreeBlob(root, tree, rel)
-		working, inTree := stagedContextSource(root, rel)
+		working, inTree := review.WorkingContextFile(root, rel) // a tracked file: this tree's copy, never the B1379 folder
 		if !inIndex || !bytes.Equal(staged, headCopy) || !inTree || !bytes.Equal(working, headCopy) {
 			notes = append(notes, "note: "+rel+" differs from HEAD; this commit is judged by HEAD's copy, the change takes effect after it is committed")
 		}
@@ -141,7 +143,67 @@ func stagedConfig(root, head, tree string) (map[string]any, []string, error) {
 // symlink, never through a folder that leads outside (B1221: the same
 // boundary the block worktree's fallback keeps).
 func stagedContextSource(root, rel string) ([]byte, bool) {
-	return review.WorkingContextFile(root, rel) // B1235: shared with the block review
+	return review.WorkingContextFile(stagedContextRoot(root), rel) // B1235: shared with the block review
+}
+
+// stagedContextRootEnv names the user's folder to a `review --staged` that
+// hookPushReview runs in a throwaway worktree (B1379): the pre-push review
+// and the background commit review of a linked worktree. A context file
+// HEAD does not track (git-ignored or untracked) is read from that folder's
+// working copy, as `review --staged` run there reads it.
+const stagedContextRootEnv = "CODE_FORGE_STAGED_CONTEXT_ROOT"
+
+var stagedContextRoots sync.Map // root + "\x00" + env value -> folder
+
+// stagedContextRoot is the folder whose working copy holds the context files
+// HEAD does not track: the folder stagedContextRootEnv names when it is the
+// top of a worktree of root's repository (the same git common dir), else
+// root. Any other value is ignored, so it never reads outside the
+// repository's own worktrees; WorkingTreeFile keeps the file boundary there.
+func stagedContextRoot(root string) string {
+	want := os.Getenv(stagedContextRootEnv)
+	if want == "" {
+		return root
+	}
+	key := root + "\x00" + want
+	if got, ok := stagedContextRoots.Load(key); ok {
+		return got.(string)
+	}
+	got := root
+	if dir, ok := stagedSameRepoWorktree(root, want); ok {
+		got = dir
+	}
+	stagedContextRoots.Store(key, got)
+	return got
+}
+
+// stagedSameRepoWorktree is want's physical path when want is an absolute
+// path naming the top of a worktree whose git common dir is root's.
+func stagedSameRepoWorktree(root, want string) (string, bool) {
+	if !filepath.IsAbs(want) {
+		return "", false
+	}
+	dir, err := filepath.EvalSymlinks(want)
+	if err != nil {
+		return "", false
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", false
+	}
+	if top, err := gitx.RepoTop(dir); err != nil || top != dir {
+		return "", false
+	}
+	mine, errMine := refguard.CommonDir(root)
+	theirs, errTheirs := refguard.CommonDir(dir)
+	if errMine != nil || errTheirs != nil {
+		return "", false
+	}
+	mine, errMine = filepath.EvalSymlinks(mine)
+	theirs, errTheirs = filepath.EvalSymlinks(theirs)
+	if errMine != nil || errTheirs != nil || mine != theirs {
+		return "", false
+	}
+	return dir, true
 }
 
 // stagedContextProblem is the first context file HEAD does not track whose
@@ -150,6 +212,7 @@ func stagedContextSource(root, rel string) ([]byte, bool) {
 // refusal and its fix line. A missing file is left to the review, which
 // names it.
 func stagedContextProblem(root, head string, cfg map[string]any) (string, string) {
+	source := stagedContextRoot(root) // B1379: the user's folder in a hookPushReview child
 	sources, err := contextpack.ReviewSources(root, cfg)
 	if err != nil {
 		return "", ""
@@ -158,7 +221,7 @@ func stagedContextProblem(root, head string, cfg map[string]any) (string, string
 		if _, tracked := stagedTreeBlob(root, head, s.Rel); tracked {
 			continue
 		}
-		if _, problem := contextpack.WorkingTreeFile(root, s.Rel); problem != "" && problem != contextpack.ProblemMissing {
+		if _, problem := contextpack.WorkingTreeFile(source, s.Rel); problem != "" && problem != contextpack.ProblemMissing {
 			return contextpack.SourceRefusal(s.Key, s.Rel, problem), contextpack.SourceFix(problem)
 		}
 	}
@@ -175,7 +238,7 @@ func stagedContextFiles(root string, cfg map[string]any) []string {
 // the commit (B1196, B1209): a rules or lessons edit, even of a git-ignored
 // file, invalidates a cached staged approval.
 func stagedContextHash(root, head string, cfg map[string]any) string {
-	return review.ProofRules(root, head, cfg) // B1235: shared with the block review
+	return review.ProofRules(stagedContextRoot(root), head, cfg) // B1235: shared with the block review; B1379: same key in a hookPushReview child
 }
 
 // stagedCopyContext puts the context files that judge the commit where the
@@ -495,7 +558,7 @@ func runReviewStaged(p cliParsed) int {
 	cmd.Dir = snapshot
 	env := []string{}
 	for _, kv := range gitx.ChildEnv() {
-		if !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") {
+		if !strings.HasPrefix(kv, "CODE_FORGE_RUN_ID=") && !strings.HasPrefix(kv, stagedContextRootEnv+"=") { // B1379: only this review reads it
 			env = append(env, kv)
 		}
 	}

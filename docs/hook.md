@@ -72,6 +72,16 @@ fix line instead of "does not exist":
 - `context.rules: "<path>" is a symlink`, when the file itself is a symlink.
   Fix: replace the symlink with the file.
 
+The pre-push review and the background review of a commit in a linked
+worktree read a git-ignored or untracked context file from your folder too:
+the worktree where you ran the commit or push (B1379). They review a
+throwaway copy of the commit that never holds such a file; the copy is told
+your folder only when it is a worktree of the same repository, and the same
+checks apply there (a missing file, a symlink or a folder leading outside is
+refused with the texts above). The pass-cache key is the same as for
+`review --staged` run in your folder, so a pass from one is reused by the
+others.
+
 ### Time limit (`--max`)
 
 `--max` is the longest the hook waits for the review, in seconds; a review
