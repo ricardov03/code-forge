@@ -40,6 +40,40 @@ ancestor remains unproven. `--mechanism assertion-deletion` cannot be combined w
 The signed row and JSON record `mechanism: red-base` and `red_base` as the full
 commit SHA, with coverage for the selected test file.
 
+## Test-only strengthening
+
+For a Go block that only tightens an existing test (the product code is
+unchanged), use
+`code-forge proof red-green <block> --run <r> --test <file[::TestName]> --mechanism strengthen [--max-mutants N]`.
+The test file must exist at the block base and at least one `Test` function
+must differ from its base version (comments and formatting do not count); a
+`::TestName` case must be one of the changed functions. Otherwise the proof is
+refused with exit 2 and writes no red-green row. It cannot be combined with
+`--red-base` or `--flake`.
+
+Both baselines must pass first: the changed tests on the current tree and the
+base version of the test on the same tree. The runner then makes one mutant at a
+time of the package's product files (same folder and package, no `_test.go`, no
+generated files): a string literal emptied (or one with format verbs replaced by
+`MUTANT <verbs>`), an integer literal plus one, a flipped comparison (`==`/`!=`,
+`<`/`>=`, `>`/`<=`), `&&`/`||` swapped, or `true`/`false` swapped. String
+literals that share a word (4+ letters) with string literals added in the test
+diff are tried first; each such literal also gets one `word-drop` mutant per shared word, with only that word removed (format verbs kept), right after its emptied form. Each mutant is journaled and restored byte for byte (an
+interruption leaves the journal for `proof restore`). `--max-mutants` (1–500,
+default 40) caps the tries; a search that stops at the cap says so and names `--max-mutants`.
+
+The old side runs the changed tests at their base version, or every base test when the change also adds a test. The proof needs a mutant the old test lets live (passes) and the new test kills
+with an assertion failure; mutants that break the build or panic count as
+invalid. GREEN then re-runs on the restored tree. The signed row records
+`mechanism: strengthen`, `mutant` (`file`, `line`, `op`, `before`, `after`),
+`mutants_tried`, `mutants_invalid`, `changed_tests` and `test_hash`, and covers
+only the selected test file. When no mutant qualifies the result is `NOT_RED`
+(exit 1, "no mutant the old test lets live fails the new test"), with no
+coverage. Close accepts a strengthen row only when its `test_hash` matches the
+current test file and the mutant is present. When a Go proof of an existing test
+file ends in GUARD because the block changed no source, the runner prints the
+`--mechanism strengthen` command to try next.
+
 
 The native Go runner accepts `_test.go` files and `::TestName` filters.
 Both `proof red-green` and the maintainer's `cf-redgreen --base <sha>` first run

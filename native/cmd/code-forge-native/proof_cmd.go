@@ -23,7 +23,7 @@ const proofUsage = "usage: code-forge proof tier --file <path> --risk <0-3> [--s
 	"       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n" +
 	"       code-forge proof export prune [--apply] [--json]\n" +
 	"       code-forge proof restore <block> --run <r>\n" +
-	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]\n"
+	"       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]\n"
 
 var proofSubUsage = map[string]string{
 	"tier":      "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n",
@@ -31,7 +31,7 @@ var proofSubUsage = map[string]string{
 	"lock":      "usage: code-forge proof lock <block> --run <r>\n",
 	"unlock":    "usage: code-forge proof unlock <block> --run <r>\n",
 	"restore":   "usage: code-forge proof restore <block> --run <r>\n",
-	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion] [--red-base <git-ref>] [--flake N [--load K]]\n",
+	"red-green": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]\n",
 }
 
 // proofOutcome is one Go-served answer: stdout, stderr and the exit code.
@@ -128,7 +128,7 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		}
 		return proofRunSub(sub, runID, positionals[0], flags["remove"] == true)
 	case "red-green":
-		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism", "red-base", "flake", "load"}})
+		flags, positionals, message := metaParseFlags(rest, metaFlagSpec{values: []string{"run", "test", "mechanism", "red-base", "flake", "load", "max-mutants"}})
 		if message != "" {
 			return usage(message)
 		}
@@ -137,8 +137,24 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		if len(positionals) != 1 || !okRun || !okTest {
 			return usage("proof red-green needs one block id, --run and --test <file[::case]>")
 		}
-		if mechanism, ok := flags["mechanism"].(string); ok && mechanism != "revert" && mechanism != "assertion-deletion" {
-			return usage("--mechanism must be one of revert, assertion-deletion")
+		if mechanism, ok := flags["mechanism"].(string); ok && mechanism != "revert" && mechanism != "assertion-deletion" && mechanism != "strengthen" {
+			return usage("--mechanism must be one of revert, assertion-deletion, strengthen")
+		}
+		// B1386: strengthen searches mutants; it has its own RED and no flake mode.
+		strengthen := flags["mechanism"] == "strengthen"
+		maxMutants := proofStrengthenDefaultMax
+		if value, ok := flags["max-mutants"].(string); ok {
+			n, err := strconv.Atoi(value)
+			if !strengthen || err != nil || n < 1 || n > proofStrengthenMaxCap {
+				return usage(fmt.Sprintf("--max-mutants needs --mechanism strengthen and an integer from 1 to %d", proofStrengthenMaxCap))
+			}
+			maxMutants = n
+		}
+		if _, ok := flags["red-base"]; ok && strengthen {
+			return usage("--red-base cannot be combined with --mechanism strengthen")
+		}
+		if _, ok := flags["flake"]; ok && strengthen {
+			return usage("--flake cannot be combined with --mechanism strengthen")
 		}
 		redBase, hasRedBase := flags["red-base"].(string)
 		if hasRedBase && (redBase == "" || flags["mechanism"] == "assertion-deletion") {
@@ -188,6 +204,9 @@ func proofPlan(args []string) (*proofOutcome, handoverReason) {
 		rg, outcome, reason := proofRedGreenPlan(runID, positionals[0], normalized, testCase, hasCase, mechanism, redBase)
 		if rg == nil {
 			return outcome, reason
+		}
+		if rg.strengthen != nil {
+			rg.strengthen.max = maxMutants
 		}
 		if flakeN > 0 {
 			if rg.hook == nil || rg.hook.runner.adapter != "go" {

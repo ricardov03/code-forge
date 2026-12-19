@@ -181,8 +181,15 @@ func TestB1318JourneyTwiceOnlyInReducedLane(t *testing.T) {
 					b1318Record(t, dir, "local", 1, 1, false, list, list, "["+e+","+e+"]")
 				}
 				code, log, _ := b1318Check(t, dir, args...)
-				if (code == 0) != (reduced && name == "TestB1071Journey") {
-					t.Fatalf("exit=%d %s", code, log)
+				if reduced && name == "TestB1071Journey" {
+					if code != 0 {
+						t.Fatalf("reduced journey twice refused: exit=%d %s", code, log)
+					}
+					return
+				}
+				// B1381: the refusal names the doubled test, not just any exit.
+				if want := "local: doubled test " + name + " in shards [1 1]"; code == 0 || !strings.Contains(log, want) {
+					t.Fatalf("exit=%d, want a refusal naming %q:\n%s", code, want, log)
 				}
 			})
 		}

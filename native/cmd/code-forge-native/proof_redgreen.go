@@ -70,6 +70,7 @@ type proofRG struct {
 	runners                                                 []prRunner
 	hook                                                    *prHook
 	timeout                                                 time.Duration
+	strengthen                                              *proofStrengthen // B1386
 }
 
 // proofRGFail is the refusal of an error Node words the same way; anything
@@ -125,6 +126,9 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 	rg.base, _ = rg.baseValue.(string)
 	if len(redBaseRef) > 0 && redBaseRef[0] != "" {
 		ref := redBaseRef[0]
+		if mechanism == "strengthen" {
+			return nil, proofRefuse(sub, "--red-base cannot be combined with --mechanism strengthen", 2), 0
+		}
 		if mechanism == "assertion-deletion" {
 			return nil, proofRefuse(sub, "--red-base cannot be combined with --mechanism assertion-deletion", 2), 0
 		}
@@ -201,6 +205,11 @@ func proofRedGreenPlan(runID, blockID, file, testCase string, hasCase bool, mech
 	}
 	if refusal := proofAssertTestFile(rg.dir, file); refusal != nil {
 		return nil, refusal, 0
+	}
+	if mechanism == "strengthen" {
+		if refusal := rg.planStrengthen(testCase, hasCase); refusal != nil {
+			return nil, refusal, 0
+		}
 	}
 	cfg, refusal, handover := proofConfigAt(workspace)
 	if handover != 0 {
@@ -422,6 +431,9 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 			return fail(fmt.Errorf("selected test file %s is missing", rg.file))
 		}
 	}
+	if rg.strengthen != nil {
+		return rg.runStrengthen(workDir, testHash, stdout, stderr, fail)
+	}
 	result, err := func() (*proofRGResult, error) {
 		if rg.flake != nil {
 			stop, err := rg.flake.startLoad()
@@ -434,6 +446,11 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 	}()
 	if err != nil {
 		return fail(err)
+	}
+	// B1386: a Go test that changed alone (no source to revert) and existed at
+	// base can still be proven stricter by the strengthen mechanism.
+	if result.guard && len(rg.sources) == 0 && slices.Contains(rg.fixtureSources, rg.file) {
+		fmt.Fprint(stderr, "next: code-forge proof red-green "+rg.blockID+" --run "+rg.runID+" --test "+rg.file+" --mechanism strengthen\n")
 	}
 	packCoverage := map[string]bool{}
 	if rg.flake == nil && result.proven && result.mechanism == "revert" && result.red.kind != "repair" && result.red.kind != "fixture" {

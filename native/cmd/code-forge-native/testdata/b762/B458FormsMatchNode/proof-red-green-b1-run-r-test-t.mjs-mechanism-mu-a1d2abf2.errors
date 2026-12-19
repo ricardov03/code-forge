@@ -9,9 +9,9 @@
    "--test",
    "--mechanism"
   ],
-  "fp": "8f2f96d8ee09",
+  "fp": "9b5021579379",
   "kind": "usage",
-  "message": "proof red-green: --mechanism must be one of revert, assertion-deletion",
+  "message": "proof red-green: --mechanism must be one of revert, assertion-deletion, strengthen",
   "platform": "darwin",
   "stack": null,
   "sub": "red-green",

@@ -1364,6 +1364,12 @@ func evaluate(in Input, top, base string) Result {
 					passesOK && passes == n && failuresOK && failures >= 1 && failures <= n && math.Trunc(failures) == failures &&
 					len(covers) == 1 && covers[0] == f.File
 			}
+			// B1386: a strengthen proof (a mutant the old test lets live and
+			// the new test kills) holds only for the exact test bytes it ran.
+			if r["mechanism"] == "strengthen" {
+				mutant, isObject := r["mutant"].(map[string]any)
+				flakeOK = flakeOK && goTest && r["runner"] == "go" && r["test_hash"] == f.Hash && isObject && len(mutant) > 0
+			}
 			if flakeOK && selected && r["event"] == "proof" && r["run"] == in.Run && r["step"] == "red-green" && r["proven"] == true && (r["red_kind"] == "assertion" && r["red"] == "RED" && r["green"] == "GREEN" || stub || repairProof(r, f, top, base)) && g.ok(r) && slices.Contains(array(r["covers"]), any(f.File)) {
 				covered = true
 			}

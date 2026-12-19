@@ -40,6 +40,40 @@ ancestor remains unproven. `--mechanism assertion-deletion` cannot be combined w
 The signed row and JSON record `mechanism: red-base` and `red_base` as the full
 commit SHA, with coverage for the selected test file.
 
+## Test-only strengthening
+
+For a Go block that only tightens an existing test (the product code is
+unchanged), use
+`code-forge proof red-green <block> --run <r> --test <file[::TestName]> --mechanism strengthen [--max-mutants N]`.
+The test file must exist at the block base and at least one `Test` function
+must differ from its base version (comments and formatting do not count); a
+`::TestName` case must be one of the changed functions. Otherwise the proof is
+refused with exit 2 and writes no red-green row. It cannot be combined with
+`--red-base` or `--flake`.
+
+Both baselines must pass first: the changed tests on the current tree and the
+base version of the test on the same tree. The runner then makes one mutant at a
+time of the package's product files (same folder and package, no `_test.go`, no
+generated files): a string literal emptied (or one with format verbs replaced by
+`MUTANT <verbs>`), an integer literal plus one, a flipped comparison (`==`/`!=`,
+`<`/`>=`, `>`/`<=`), `&&`/`||` swapped, or `true`/`false` swapped. String
+literals that share a word (4+ letters) with string literals added in the test
+diff are tried first; each such literal also gets one `word-drop` mutant per shared word, with only that word removed (format verbs kept), right after its emptied form. Each mutant is journaled and restored byte for byte (an
+interruption leaves the journal for `proof restore`). `--max-mutants` (1–500,
+default 40) caps the tries; a search that stops at the cap says so and names `--max-mutants`.
+
+The old side runs the changed tests at their base version, or every base test when the change also adds a test. The proof needs a mutant the old test lets live (passes) and the new test kills
+with an assertion failure; mutants that break the build or panic count as
+invalid. GREEN then re-runs on the restored tree. The signed row records
+`mechanism: strengthen`, `mutant` (`file`, `line`, `op`, `before`, `after`),
+`mutants_tried`, `mutants_invalid`, `changed_tests` and `test_hash`, and covers
+only the selected test file. When no mutant qualifies the result is `NOT_RED`
+(exit 1, "no mutant the old test lets live fails the new test"), with no
+coverage. Close accepts a strengthen row only when its `test_hash` matches the
+current test file and the mutant is present. When a Go proof of an existing test
+file ends in GUARD because the block changed no source, the runner prints the
+`--mechanism strengthen` command to try next.
+
 ## §1 Tiers and what the gate enforces (R16)
 
 Tier per file = `high` when `risk ≥ 2`, or a `proof.tiers.high.paths` match, or `security_sensitive`; else `light`. `forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]` prints it; it is decided at `review-file` time, recorded, and the block gate enforces the union.
@@ -104,7 +138,7 @@ Proof scales with risk; do not add more than the acceptance asks for.
 
 Red→green: each new or changed test must FAIL on the old code first (red), then PASS on the new code (green). A red caused by an import, compile or crash error proves nothing; the red must be an assertion failure.
 
-**One call proves one test** — a test file, or one case of it (`<file>::<case>` is the label) — with one of two mechanisms: `revert` (the block's changed source files are put back to their base version, so the test must fail against the code it was written for) or `assertion-deletion` (a characterization test, proven by deleting its assertions). The runner does not distinguish a new test from a changed one: the caller runs it once per test the acceptance names, new or changed alike, and the count of `RED` rows is the count of proven tests — there is no separate "new cases" tally. In this version the runner is invoked per test from the coder's or the orchestrator's side; the block gate reads the resulting signed `proof` rows but does not launch the runner itself.
+**One call proves one test** — a test file, or one case of it (`<file>::<case>` is the label) — with one of three mechanisms: `revert` (the block's changed source files are put back to their base version, so the test must fail against the code it was written for), `assertion-deletion` (a characterization test, proven by deleting its assertions) or, for a Go test-only strengthening, `strengthen` (a machine-made product mutant the old test lets live and the new test kills; see "Test-only strengthening" above). The runner does not distinguish a new test from a changed one: the caller runs it once per test the acceptance names, new or changed alike, and the count of `RED` rows is the count of proven tests — there is no separate "new cases" tally. In this version the runner is invoked per test from the coder's or the orchestrator's side; the block gate reads the resulting signed `proof` rows but does not launch the runner itself.
 
 The runner works in the export (§3) or under the lock with a journal: it refuses when a journal already exists (an earlier run was interrupted) → journals every source file the test covers (bytes, sha256, mode — or `existed: false`) → writes the **base** version of each (`git show <base>:<path>`, never `stash` or `checkout --`); **a file the block added has no base version, so it is removed for the red run** → runs the filtered tests → **parses** the output: an assertion failure ⇒ `RED`; a fatal, compile or import error ⇒ `RED_INVALID`, which proves nothing (a removed module that the test imports is the usual cause — such a test needs an assertion that fails against the base, not an import that crashes) → restores every journaled file byte for byte, **verifies each sha256**, deletes the journal (in a `finally`, so an ordinary error restores too) → when the red step was `RED`, runs again ⇒ `GREEN`. A characterization test (`proof: characterization`) is proven by assertion deletion. The ledger `proof` row records `mechanism` and `red_kind`; one `RED` + `GREEN` pair per proven test. SIGTERM mid-run leaves the journal; `forge proof restore <block> --run <r>` restores the exact hashes and refuses when no journal exists.
 

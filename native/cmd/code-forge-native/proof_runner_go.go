@@ -34,26 +34,7 @@ func prGoRunner(dir, file, testCase string, hasCase bool) (*prRunner, error) {
 	if err != nil {
 		return nil, prUsage("Go test file cannot be parsed: " + file)
 	}
-	names := []string{}
-	for _, decl := range parsed.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") || fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
-			continue
-		}
-		star, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
-		if !ok {
-			continue
-		}
-		if sel, ok := star.X.(*ast.SelectorExpr); !ok || sel.Sel.Name != "T" {
-			continue
-		}
-		suffix := strings.TrimPrefix(fn.Name.Name, "Test")
-		first, _ := utf8.DecodeRuneInString(suffix)
-		if suffix != "" && unicode.IsLower(first) {
-			continue
-		}
-		names = append(names, fn.Name.Name)
-	}
+	names := prGoTestNames(parsed)
 	if hasCase {
 		if !slices.Contains(names, testCase) {
 			return nil, prUsage("Go test case " + testCase + " is not declared in " + file)
@@ -93,6 +74,32 @@ func prGoRunner(dir, file, testCase string, hasCase bool) (*prRunner, error) {
 	return &prRunner{adapter: "go", goModule: relModule, goNames: names,
 		argv: []string{"go", "test", "-count=1", "-trimpath", "-p", "2", "-json", "-run", "^(" + strings.Join(escaped, "|") + ")$", "./" + filepath.ToSlash(pkg)},
 		env:  map[string]string{"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GOTOOLCHAIN": "local", "HOME": ""}, timeout: prDefaultTimeoutS * time.Second}, nil
+}
+
+// prGoTestNames lists the top-level `func TestX(t *testing.T)` declarations
+// go test would run, in file order.
+func prGoTestNames(parsed *ast.File) []string {
+	names := []string{}
+	for _, decl := range parsed.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") || fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
+			continue
+		}
+		star, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+		if !ok {
+			continue
+		}
+		if sel, ok := star.X.(*ast.SelectorExpr); !ok || sel.Sel.Name != "T" {
+			continue
+		}
+		suffix := strings.TrimPrefix(fn.Name.Name, "Test")
+		first, _ := utf8.DecodeRuneInString(suffix)
+		if suffix != "" && unicode.IsLower(first) {
+			continue
+		}
+		names = append(names, fn.Name.Name)
+	}
+	return names
 }
 
 func (h *prHook) goStep(cwd string, env map[string]string, timeout time.Duration) (*prStep, error) {
