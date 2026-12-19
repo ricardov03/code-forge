@@ -130,6 +130,9 @@ func prepareDoctorChecks(args []string) (func(stdout, stderr io.Writer) int, han
 		lrRoot = ""
 		defer toolsReleaseRoot()
 		rows, secrets := quick.run()
+		if line := proofSkipNotice(cwd); line != "" {
+			rows = append(rows, doctorRow{"proof-skips", "WARN", "proof skips", line}) // B1381
+		}
 		redactOne := func(text string) string { return redactSecret(text, secrets...) }
 		var out string
 		if jsonOut {

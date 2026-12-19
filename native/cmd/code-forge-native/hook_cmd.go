@@ -10,7 +10,7 @@ import (
 	"github.com/ricardov03/code-forge/native/refguard"
 )
 
-const hookUsage = "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog\n"
+const hookUsage = "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog\n       code-forge hook skips on\n"
 const hookTag = "# code-forge staged review (B1077)"
 const hookDefaultMaxSeconds = "300"
 
@@ -19,10 +19,12 @@ func init() {
 	helpCommands = append(helpCommands,
 		helpEntry{name: "hook check-changelog", summary: "Check staged changelog block entries"},
 		helpEntry{name: "hook", summary: "Manage local commit review hooks", namespace: true},
+		helpEntry{name: "hook skips on", summary: "Turn proof skips back on after an audit escape", owner: true},
 		helpEntry{name: "hook install", summary: "Install staged review before human commits", options: []helpOption{{"--force", "Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)"}, {"--max <seconds>", "Review wait in seconds (default " + hookDefaultMaxSeconds + ")"}, {"--changelog-only", "Install only the changelog check, no staged review"}, {"--pre-push", "Install the push gate (pre-push) instead of the pre-commit hook"}}},
 	)
 	helpRefs["hook"] = helpRef{when: "Set up optional review for commits made outside block worktrees.", related: []string{"hook install", "review"}, examples: []helpRefExample{helpRefEx("none", "hook --help")}}
 	helpRefs["hook install"] = helpRef{when: "Install from the repository checkout; foreign hooks require explicit replacement.", related: []string{"hook", "review"}, defaults: map[string]string{"--max": hookDefaultMaxSeconds}, flags: map[string]string{"--force": "Replace a foreign pre-commit hook without chaining or backing it up.", "--max": "Review wait in seconds; default " + hookDefaultMaxSeconds + ". Timeout refuses the commit.", "--changelog-only": "Install only the staged CHANGELOG.md block-id check (no model, no cost); cannot be combined with --max.", "--pre-push": "Install the pre-push push gate (B1237) next to the pre-commit hook, which stays unchanged; --force replaces a foreign pre-push hook; cannot be combined with --changelog-only."}, examples: []helpRefExample{helpRefEx("none", "hook install --help")}}
+	helpRefs["hook skips on"] = helpRef{when: "Owner only, at a terminal with no active autopilot grant on a run of this repository: after fixing the files a skip audit escape named, sign the proof-skip state on for every escape. Agents never run it.", related: []string{"hook install", "review", "status", "doctor"}, examples: []helpRefExample{helpRefEx("none", "hook skips on --help")}}
 	helpRefs["hook check-changelog"] = helpRef{when: "Refuse duplicate block entries in the staged Unreleased changelog before commit, including block worktrees.", related: []string{"hook install"}, examples: []helpRefExample{helpRefEx("none", "hook check-changelog --help")}}
 	ref := helpRefs["review"]
 	if ref.flags == nil {
@@ -142,6 +144,9 @@ func runHookVerb(args []string) int {
 	}
 	if args[0] == "pre-commit" {
 		return runHookPreCommit(args[1:]) // B1238
+	}
+	if args[0] == "skips" {
+		return runHookSkips(args[1:]) // B1381
 	}
 	if args[0] == "deferred-review" {
 		return runHookDeferredReview(args[1:]) // B1238

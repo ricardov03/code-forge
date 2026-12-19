@@ -336,12 +336,18 @@ func runReviewStaged(p cliParsed) int {
 	if r, ok := cfg["review"].(map[string]any); ok {
 		cacheEnabled = r["cache"] != false
 	}
-	// B1239: after a skip audit escape every staged file is reviewed: no
-	// whole-index or per-file cache, no generator or proven-file skip.
+	// B1239/B1381: after a skip audit escape the files it turned off (all
+	// for a critical escape) are reviewed: no per-file cache, no generator
+	// or proven-file skip; no whole-index cache while one of them is staged.
 	proofLedger := stagedLoadProofLedger(root, cfg)
-	skipsOff := stagedSkipsOffWithLedger(root, proofLedger)
-	if skipsOff {
+	skipsOff := stagedSkipSwitchWithLedger(root, proofLedger)
+	if skipsOff.All {
 		cacheEnabled = false
+	}
+	wholeIndex := cacheEnabled
+	if wholeIndex && len(skipsOff.Files) > 0 {
+		staged, err := gitx.Run(root, "diff", "--name-only", "-z", head, tree)
+		wholeIndex = err == nil && !skipsOff.touches(reviewSplitNul(staged))
 	}
 	var proven []stagedProofSkip // B1235: files skipped by a signed ledger proof
 	var result struct {
@@ -376,7 +382,7 @@ func runReviewStaged(p cliParsed) int {
 			fmt.Fprintln(safeStdout, note)
 		}
 	}
-	if cacheEnabled {
+	if wholeIndex {
 		if _, ok := cache.Get(fields); ok {
 			if err = stagedReceipt(root, head, tree); err != nil {
 				return fail(1, err.Error())
@@ -447,10 +453,8 @@ func runReviewStaged(p cliParsed) int {
 	if files, err = stagedGenerated(root, tree, cfg, files, max); err != nil { // B1236: generator check
 		return fail(1, err.Error())
 	}
-	if skipsOff {
-		files = listed // B1239: a hand edit is still refused, an equal file is reviewed
-	}
-	via := map[string]string{} // B1240: how each skipped file passed, for the signed receipt
+	files = skipsOff.restore(listed, files) // B1239: a hand edit is still refused, an equal file whose skips are off is reviewed
+	via := map[string]string{}              // B1240: how each skipped file passed, for the signed receipt
 	stagedViaDropped(via, listed, files, "generated")
 	// Like ordinary discovered review, runtime config/state are never reviewed.
 	// Their staged bytes still participate in the cache identity (the index tree).
@@ -463,7 +467,8 @@ func runReviewStaged(p cliParsed) int {
 		via[file] = how
 	}
 	listed = files
-	fileCache, files := stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, files)
+	fileCache, rest := stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, skipsOff.on(files))
+	files = skipsOff.restore(listed, rest) // B1381: no per-file cache for a file whose skips are off
 	stagedViaDropped(via, listed, files, "cache")
 	if len(files) == 0 {
 		if err := stagedReceipt(root, head, tree, stagedProofReceipt(proven)...); err != nil {

@@ -767,7 +767,10 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			return runReport(o, "start", err)
 		}
 		hookRunStartAudit(home, runID, ws, o) // B1077
-		ensureUnionDriver(ws)                 // B990b
+		if line := proofSkipNotice(ws); line != "" {
+			o.err(line + "\n") // B1381
+		}
+		ensureUnionDriver(ws) // B990b
 		pinned := worker
 		if worker == nil {
 			pid, repoRoot, err := runLaunchWorker(runID, workspace, binary)

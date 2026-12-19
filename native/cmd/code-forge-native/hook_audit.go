@@ -340,7 +340,7 @@ func hookAuditRunLocked(home, runID, root, dir string, o *runOut) error {
 			found, _ := rec.Get("found").([]any)
 			for _, x := range escapes {
 				title := "Skip audit escape: commit " + x.Commit + " file " + x.File + ": " + x.Finding + " (proven-file skip is off)"
-				entry := ledger.Object{{Key: "finding", Value: fmt.Sprintf("F%d", len(found)+1)}, {Key: "fingerprint", Value: config.Hash([]string{"hook-audit-escape", x.ID})}, {Key: "source", Value: "gate"}, {Key: "title", Value: title}, {Key: "evidence", Value: x.Commit}, {Key: "severity", Value: x.Severity}, {Key: "state", Value: apfStateOwner}, {Key: "reason", Value: "Fix " + x.File + ", then turn skips back on as docs/hook.md (Skip audit) says; escape " + x.ID}, {Key: "seen", Value: float64(1)}, {Key: "found_at", Value: autopilotStamp(time.Now())}}
+				entry := ledger.Object{{Key: "finding", Value: fmt.Sprintf("F%d", len(found)+1)}, {Key: "fingerprint", Value: config.Hash([]string{"hook-audit-escape", x.ID})}, {Key: "source", Value: "gate"}, {Key: "title", Value: title}, {Key: "evidence", Value: x.Commit}, {Key: "severity", Value: x.Severity}, {Key: "state", Value: apfStateOwner}, {Key: "reason", Value: "Fix " + x.File + ", then the owner runs " + hookSkipsNext + " at a terminal (docs/hook.md, Skip audit); escape " + x.ID}, {Key: "seen", Value: float64(1)}, {Key: "found_at", Value: autopilotStamp(time.Now())}}
 				found = append(found, entry)
 				if _, e = state.WriteSigned(home, runID, ledger.Object{{Key: "event", Value: hookAuditEscapeRow}, {Key: "escape", Value: x.ID}, {Key: "commit", Value: x.Commit}, {Key: "file", Value: x.File}, {Key: "finding", Value: x.Finding}, {Key: "severity", Value: x.Severity}}); e != nil {
 					return e
@@ -516,11 +516,27 @@ func hookProofSkipPath(root string) (string, error) {
 
 // hookProofSkipOff writes the signed state "off" naming every escape: the
 // new ones and those already in the project's ledger, so the owner's "on"
-// state can name them all.
+// state can name them all. B1381: the escapes the owner cleared (named by a
+// valid signed "on" state, or by its signed "cleared" lines) stay cleared
+// as signed "cleared <id>" lines, so a later escape turns skips off only
+// for its own scope. A new escape is never cleared.
 func hookProofSkipOff(root, home string, escapes []hookAuditEscape) error {
 	ids := map[string]bool{}
 	for _, x := range escapes {
 		ids[x.ID] = true
+	}
+	cleared := hookProofSkipCleared(root)
+	for _, x := range escapes {
+		delete(cleared, x.ID)
+	}
+	// An id the old off state names keeps its place even with no ledger
+	// row (that keeps every skip off until the owner clears it).
+	if state, named := hookProofSkipState(root); state == "off" {
+		for id := range named {
+			if !cleared[id] {
+				ids[id] = true
+			}
+		}
 	}
 	if cfg, _, err := review.ProofConfig(root, reviewCommitOf("HEAD", root)); err == nil {
 		for _, id := range hookProofSkipLedgerIDs(home, root, cfg) {
@@ -530,6 +546,9 @@ func hookProofSkipOff(root, home string, escapes []hookAuditEscape) error {
 	lines := []string{hookProofSkipHeader, "state off"}
 	for _, id := range sortedKeys(ids) {
 		lines = append(lines, "escape "+id)
+	}
+	for _, id := range sortedKeys(cleared) {
+		lines = append(lines, "cleared "+id)
 	}
 	for _, x := range escapes {
 		lines = append(lines, "found escape="+x.ID+" commit="+x.Commit+" file="+strconv.Quote(x.File)+" finding="+strconv.Quote(x.Finding))
@@ -598,23 +617,53 @@ func hookProofSkipWrite(root string, lines []string) error {
 	return os.Rename(tmp, path)
 }
 
-// hookProofSkipState reads the signed state: "off", "on" with the escape ids
-// it names, or "" when it is absent or does not verify.
-func hookProofSkipState(root string) (string, map[string]bool) {
+// hookProofSkipLines are the lines of the signed state; nil when it is
+// absent or does not verify.
+func hookProofSkipLines(root string) []string {
 	path, err := hookProofSkipPath(root)
 	if err != nil {
-		return "", nil
+		return nil
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", nil
+		return nil
 	}
 	body, ok := hookSignedBody(string(data))
 	if !ok {
-		return "", nil
+		return nil
 	}
 	lines := strings.Split(strings.TrimSuffix(body, "\n"), "\n")
 	if len(lines) < 2 || lines[0] != hookProofSkipHeader {
+		return nil
+	}
+	return lines
+}
+
+// hookProofSkipCleared are the escape ids the owner cleared: those a valid
+// signed "on" state names and the signed "cleared" lines of either state.
+// An absent or forged state clears nothing.
+func hookProofSkipCleared(root string) map[string]bool {
+	cleared := map[string]bool{}
+	lines := hookProofSkipLines(root)
+	if lines == nil {
+		return cleared
+	}
+	on := lines[1] == "state on"
+	for _, line := range lines[2:] {
+		if id, ok := strings.CutPrefix(line, "cleared "); ok {
+			cleared[strings.TrimSpace(id)] = true
+		} else if id, ok := strings.CutPrefix(line, "escape "); ok && on {
+			cleared[strings.TrimSpace(id)] = true
+		}
+	}
+	return cleared
+}
+
+// hookProofSkipState reads the signed state: "off", "on" with the escape ids
+// it names, or "" when it is absent or does not verify.
+func hookProofSkipState(root string) (string, map[string]bool) {
+	lines := hookProofSkipLines(root)
+	if lines == nil {
 		return "", nil
 	}
 	named := map[string]bool{}

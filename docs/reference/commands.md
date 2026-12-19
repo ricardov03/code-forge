@@ -4850,6 +4850,7 @@ Manage local commit review hooks
 usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
        code-forge hook install --pre-push [--force] [--max <seconds>]
        code-forge hook check-changelog
+       code-forge hook skips on
 ```
 
 #### When to use
@@ -4876,10 +4877,12 @@ Usage:
   usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook install --pre-push [--force] [--max <seconds>]
          code-forge hook check-changelog
+         code-forge hook skips on
 
 Available commands:
   hook check-changelog  Check staged changelog block entries
   hook install          Install staged review before human commits
+  hook skips on         Turn proof skips back on after an audit escape (owner)
 
 Options:
   -h, --help  Show this help
@@ -4945,6 +4948,58 @@ Options:
 
 - [`hook install`](#hook-install)
 
+### hook skips on
+
+Turn proof skips back on after an audit escape
+
+```text
+usage: code-forge hook skips on
+```
+
+#### When to use
+
+Owner only, at a terminal with no active autopilot grant on a run of this repository: after fixing the files a skip audit escape named, sign the proof-skip state on for every escape. Agents never run it.
+
+Only the owner runs it, at a terminal.
+
+#### Flags
+
+None.
+
+#### Examples
+
+```sh
+code-forge hook skips on --help
+```
+
+Exit 0. Output:
+
+```text
+Description:
+  Turn proof skips back on after an audit escape (owner)
+
+Usage:
+  usage: code-forge hook skips on
+
+Options:
+  -h, --help  Show this help
+```
+
+#### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Success. |
+| 1 | Refused or failed; the message says why. |
+| 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+
+#### Related
+
+- [`hook install`](#hook-install)
+- [`review`](#review)
+- [`status`](#status)
+- [`doctor`](#doctor)
+
 ### hook install
 
 Install staged review before human commits
@@ -4953,6 +5008,7 @@ Install staged review before human commits
 usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
        code-forge hook install --pre-push [--force] [--max <seconds>]
        code-forge hook check-changelog
+       code-forge hook skips on
 ```
 
 #### When to use
@@ -4984,6 +5040,7 @@ Usage:
   usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]
          code-forge hook install --pre-push [--force] [--max <seconds>]
          code-forge hook check-changelog
+         code-forge hook skips on
 
 Options:
   --force           Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)

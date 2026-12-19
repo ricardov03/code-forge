@@ -166,7 +166,10 @@ func TestB474DoctorQuickReviewerRows(t *testing.T) {
 	checkSmallCases(t, []smallCase{{[]string{"doctor", "--quick"}, 0, "OK   config: valid\n" + b474NoLinks + b474NoKey, b474Summary(1, 2, 0)}})
 	home, _ = b474Project(t, "provider: anthropic\nproject: {slug: demo}\n"+b474Levels, now)
 	writeHomeFile(t, home, ".code-forge/ledger/demo.jsonl", "{bad\n"+strings.ReplaceAll(b474Ledger, "TS", "2025-11-11T11:00:00.000Z"))
-	checkSmallCases(t, []smallCase{{[]string{"doctor", "--quick"}, 0, "OK   config: valid\n" + b474NoLinks + b474NoKey, b474Summary(1, 2, 0)}})
+	// B1381: a ledger that cannot be read turns every proof skip off in the
+	// staged review, so doctor names it in a true WARN row.
+	brokenLedger := "WARN proof skips: proof skips off for all files (the ledger cannot be read (" + filepath.Join(home, ".code-forge", "ledger", "demo.jsonl") + ": line 1: invalid character 'b' looking for beginning of object key string)); next: repair or restore the ledger file\n"
+	checkSmallCases(t, []smallCase{{[]string{"doctor", "--quick"}, 0, "OK   config: valid\n" + b474NoLinks + b474NoKey + brokenLedger, b474Summary(1, 3, 0)}})
 }
 
 // The cases Go does not serve go to Node with their own reasons.

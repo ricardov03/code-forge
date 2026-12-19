@@ -6193,13 +6193,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog\n       code-forge hook skips on",
       "flags": [],
       "examples": [
         {
           "command": "code-forge hook --help",
           "exit": 0,
-          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n\nOptions:\n  -h, --help  Show this help"
+          "output": "Description:\n  Manage local commit review hooks\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n         code-forge hook skips on\n\nAvailable commands:\n  hook check-changelog  Check staged changelog block entries\n  hook install          Install staged review before human commits\n  hook skips on         Turn proof skips back on after an audit escape (owner)\n\nOptions:\n  -h, --help  Show this help"
         }
       ],
       "exit_codes": [
@@ -6258,13 +6258,51 @@
       ]
     },
     {
+      "name": "hook skips on",
+      "purpose": "Turn proof skips back on after an audit escape.",
+      "when": "Owner only, at a terminal with no active autopilot grant on a run of this repository: after fixing the files a skip audit escape named, sign the proof-skip state on for every escape. Agents never run it.",
+      "owner_only": true,
+      "hidden": false,
+      "namespace": false,
+      "usage": "usage: code-forge hook skips on",
+      "flags": [],
+      "examples": [
+        {
+          "command": "code-forge hook skips on --help",
+          "exit": 0,
+          "output": "Description:\n  Turn proof skips back on after an audit escape (owner)\n\nUsage:\n  usage: code-forge hook skips on\n\nOptions:\n  -h, --help  Show this help"
+        }
+      ],
+      "exit_codes": [
+        {
+          "code": 0,
+          "meaning": "Success."
+        },
+        {
+          "code": 1,
+          "meaning": "Refused or failed; the message says why."
+        },
+        {
+          "code": 2,
+          "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        }
+      ],
+      "json": null,
+      "related": [
+        "hook install",
+        "review",
+        "status",
+        "doctor"
+      ]
+    },
+    {
       "name": "hook install",
       "purpose": "Install staged review before human commits.",
       "when": "Install from the repository checkout; foreign hooks require explicit replacement.",
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog",
+      "usage": "usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n       code-forge hook install --pre-push [--force] [--max <seconds>]\n       code-forge hook check-changelog\n       code-forge hook skips on",
       "flags": [
         {
           "name": "--force",
@@ -6299,7 +6337,7 @@
         {
           "command": "code-forge hook install --help",
           "exit": 0,
-          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n\nOptions:\n  --force           Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)\n  --max <seconds>   Review wait in seconds (default 300)\n  --changelog-only  Install only the changelog check, no staged review\n  --pre-push        Install the push gate (pre-push) instead of the pre-commit hook\n  -h, --help        Show this help"
+          "output": "Description:\n  Install staged review before human commits\n\nUsage:\n  usage: code-forge hook install [--force] [--max <seconds> | --changelog-only]\n         code-forge hook install --pre-push [--force] [--max <seconds>]\n         code-forge hook check-changelog\n         code-forge hook skips on\n\nOptions:\n  --force           Replace a foreign pre-commit hook (with --pre-push: a foreign pre-push hook)\n  --max <seconds>   Review wait in seconds (default 300)\n  --changelog-only  Install only the changelog check, no staged review\n  --pre-push        Install the push gate (pre-push) instead of the pre-commit hook\n  -h, --help        Show this help"
         }
       ],
       "exit_codes": [

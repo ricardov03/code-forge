@@ -86,6 +86,7 @@
   {"name":"hook","summary":"Manage local commit review hooks","owner":false,"group":"hook"},
   {"name":"hook check-changelog","summary":"Check staged changelog block entries","owner":false,"group":"hook"},
   {"name":"hook install","summary":"Install staged review before human commits","owner":false,"group":"hook"},
+  {"name":"hook skips on","summary":"Turn proof skips back on after an audit escape","owner":true,"group":"hook"},
   {"name":"init","summary":"Set up code-forge in this project","owner":false,"group":""},
   {"name":"jev","summary":"Ask Jev a recorded decision question","owner":false,"group":"jev"},
   {"name":"jev ask","summary":"Ask Jev one decision question","owner":false,"group":"jev"},

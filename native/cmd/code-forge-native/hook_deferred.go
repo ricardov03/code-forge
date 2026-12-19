@@ -131,14 +131,9 @@ func hookDeferPending(root, head, tree string, max int) ([]string, bool) {
 	if r, ok := cfg["review"].(map[string]any); ok {
 		cacheEnabled = r["cache"] != false
 	}
-	skipsOff := stagedSkipsOff(root, cfg)
-	if skipsOff {
+	skipsOff := stagedSkipSwitch(root, cfg) // B1381: all off, or the files whose skips are off
+	if skipsOff.All {
 		cacheEnabled = false
-	}
-	if cacheEnabled {
-		if _, hit := (reviewcache.Store{Root: root}).Get(fields); hit {
-			return nil, false
-		}
 	}
 	changed, err := gitx.Run(root, "diff", "--name-only", "-z", head, tree)
 	if err != nil {
@@ -153,16 +148,25 @@ func hookDeferPending(root, head, tree string, max int) ([]string, bool) {
 			files = append(files, file)
 		}
 	}
-	if skipsOff {
+	if cacheEnabled && !skipsOff.touches(reviewSplitNul(changed)) {
+		if _, hit := (reviewcache.Store{Root: root}).Get(fields); hit {
+			return nil, false
+		}
+	}
+	if skipsOff.All {
 		return files, len(files) > 0
 	}
+	listed := files
 	if files, err = stagedGenerated(root, tree, cfg, files, max); err != nil {
 		return nil, false
 	}
+	files = skipsOff.restore(listed, files)
 	if files, _, err = stagedProven(root, head, tree, cfg, fields, files); err != nil {
 		return nil, false
 	}
-	_, files = stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, files)
+	listed = files
+	_, rest := stagedFileCacheSkip(root, head, tree, cfg, p, cacheEnabled, skipsOff.on(files))
+	files = skipsOff.restore(listed, rest)
 	return files, len(files) > 0
 }
 

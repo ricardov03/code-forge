@@ -231,13 +231,21 @@ func b1239Escape(t *testing.T, extra map[string]string) (b1235Fix, string, map[s
 // run after the hook is installed, before the bad commit.
 func b1239EscapeWith(t *testing.T, extra map[string]string, prepare, prime func(f b1235Fix)) (b1235Fix, string, map[string]any) {
 	t.Helper()
+	return b1239EscapeAt(t, "critical", extra, prepare, prime)
+}
+
+// b1239EscapeAt is b1239EscapeWith where the reviewer reports the finding
+// at severity.
+func b1239EscapeAt(t *testing.T, severity string, extra map[string]string, prepare, prime func(f b1235Fix)) (b1235Fix, string, map[string]any) {
+	t.Helper()
 	f := b1235Setup(t)
 	if prepare != nil {
 		prepare(f)
 	}
 	approve := filepath.Join(f.bin, "approved-reviewer")
-	// The bad bytes draw a finding; any other packet is approved.
-	f.reviewer(t, "#!/bin/sh\nin=$(cat)\nprintf '===CALL===\\n%s\\n' \"$in\" >> '"+f.calls+"'\nif printf '%s' \"$in\" | grep -q BAD-B1239; then echo findings > '"+filepath.Join(f.bin, "mode")+"'; else echo approve > '"+filepath.Join(f.bin, "mode")+"'; fi\nprintf '%s' \"$in\" | '"+approve+"'\n")
+	// The bad bytes draw a finding at severity (B1381: a critical escape
+	// turns every skip off); any other packet is approved.
+	f.reviewer(t, "#!/bin/sh\nin=$(cat)\nprintf '===CALL===\\n%s\\n' \"$in\" >> '"+f.calls+"'\nif printf '%s' \"$in\" | grep -q BAD-B1239; then echo findings > '"+filepath.Join(f.bin, "mode")+"'; else echo approve > '"+filepath.Join(f.bin, "mode")+"'; fi\nprintf '%s' \"$in\" | '"+approve+"' | sed 's/\"severity\":\"warning\"/\"severity\":\""+severity+"\"/'\n")
 	key := f.key(t, b1235Run)
 	rows := []map[string]any{f.row(t, key, "review.approved", "src/a.txt", b1239BadContent, nil)}
 	names := []string{}
@@ -316,6 +324,27 @@ func TestB1239EscapeTurnsSkipOff(t *testing.T) {
 	}
 	if calls, skipped := f.stagedCalls(t, "src/c.txt", next); calls != 1 || skipped != 0 {
 		t.Fatalf("review --staged of a proven file after the escape: %d reviewer call(s), %d skipped; want 1 and 0", calls, skipped)
+	}
+}
+
+func TestB1239WarningEscapeOffOnlyForItsFile(t *testing.T) {
+	fixed := "hello\nFIXED-B1239\nthree\n"
+	next := "next proven file\nNEXT-B1239\n"
+	// src/a.txt also holds a proof row for its fixed bytes.
+	f, _, row := b1239EscapeAt(t, "warning", map[string]string{"src/a.txt": fixed, "src/c.txt": next}, nil, nil)
+	if row["file"] != "src/a.txt" || row["severity"] != "warning" {
+		t.Fatalf("escape row = %v, want file src/a.txt at severity warning", row)
+	}
+	// The escaped file is reviewed again, even at proven bytes (its diff
+	// still shows the bad line, so the reviewer now approves everything).
+	b460Write(t, filepath.Join(f.bin, "mode"), "approve\n")
+	f.reviewer(t, "#!/bin/sh\nin=$(cat)\nprintf '===CALL===\\n%s\\n' \"$in\" >> '"+f.calls+"'\nprintf '%s' \"$in\" | '"+filepath.Join(f.bin, "approved-reviewer")+"'\n")
+	if calls, skipped := f.stagedCalls(t, "src/a.txt", fixed); calls != 1 || skipped != 0 {
+		t.Fatalf("review --staged of the escaped file: %d reviewer call(s), %d skipped; want 1 and 0", calls, skipped)
+	}
+	// Another proven file is still skipped.
+	if calls, skipped := f.stagedCalls(t, "src/c.txt", next); calls != 0 || skipped != 1 {
+		t.Fatalf("review --staged of another proven file after a warning escape: %d reviewer call(s), %d skipped; want 0 and 1", calls, skipped)
 	}
 }
 

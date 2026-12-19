@@ -357,15 +357,27 @@ new mix. So `run start` audits skipped commits after the fact.
   reviewed again). The job deletes its own snapshot, so `run start` never
   waits on that.
 - **Escape.** When the audit finds a problem, code-forge writes a signed
-  `hook.audit.escape` ledger row and a binnacle found entry naming the
-  commit, the file and the finding, plus a signed state
-  `<git common dir>/code-forge-hook/proof-skip` that says `state off`. From
-  then on `review --staged` sends every staged file to the reviewer: all
-  skips are off (the whole-index and per-file caches of B1234, the
-  generated-file skip of B1236 and the proven-file skip of B1235; a hand
-  edit of a generated file is still refused). The escape row keeps skips
-  off even when the state file is deleted, a state file whose MAC does not
-  verify is ignored, and a ledger that cannot be read counts as off.
+  `hook.audit.escape` ledger row (escape id, commit, file, finding,
+  severity) and a binnacle found entry naming the commit, the file and the
+  finding, plus a signed state `<git common dir>/code-forge-hook/proof-skip`
+  that says `state off`. What turns off depends on the finding (B1381):
+  - **Warning or nit:** skips are off for that file only. `review --staged`
+    and the deferred hook send it to the reviewer (no per-file cache hit, no
+    generated-file skip, no proven-file skip); every other file keeps its
+    skips. The whole-index cache is skipped while the escaped file is
+    staged.
+  - **Critical, empty or unknown severity:** all skips are off (the
+    whole-index and per-file caches of B1234, the generated-file skip of
+    B1236 and the proven-file skip of B1235), as before.
+  - **Fail closed:** an escape id the signed `off` state names but no ledger
+    row holds, a ledger that cannot be read, and an `off` state that names
+    no escape turn all skips off. A state file whose MAC does not verify, or
+    one written by hand, counts as no state: the escape rows keep their
+    effect even when the state file is deleted.
+
+  A hand edit of a generated file is still refused. A signed `state off`
+  written before B1381 is read the same way, so its warning escapes now
+  turn off only their files.
   Criticals found by the audit are never waived by it.
 - **Snapshot safety.** Context files copied into the audit snapshot never
   replace a file of the commit and never go through a symlink or a
@@ -374,20 +386,39 @@ new mix. So `run start` audits skipped commits after the fact.
   the audit's review refuse (`leads outside the repository`): that audit
   stays pending, never passed.
 
-**Turning skips back on.** After you checked and fixed the escaped file,
-write an `on` state that names every escape, signed with your hook signer
-(`~/.code-forge/store/hook-receipt.key`, never in the repository):
+**The notice line.** While any skip is off, `run start`, `code-forge status`
+and `code-forge doctor` each print one line (status on stderr, doctor as a
+`WARN` row named `proof skips`; `status --json` adds a `proof_skips` object
+with `all`, `files`, `escapes` and `notice`). With no active escape there is
+no line. When the repository has no proof-skip state file and the
+project's ledger reads cleanly with no `hook.audit.escape` row, the three
+commands make no git call for the switch and print nothing. An escape row
+with a deleted state file still prints the line, and so does a ledger that
+cannot be read, escape row or not: it turns every skip off (`the ledger
+cannot be read (...)`):
 
-```sh
-dir="$(git rev-parse --git-common-dir)/code-forge-hook"
-key=$(xxd -p -c 64 ~/.code-forge/store/hook-receipt.key)
-body=$(printf 'code-forge proof skip v1\nstate on\n%s' "$(grep '^escape ' "$dir/proof-skip")")
-mac=$(printf '%s\n' "$body" | openssl dgst -sha256 -mac HMAC -macopt hexkey:$key -r | cut -d' ' -f1)
-printf '%s\nmac %s\n' "$body" "$mac" > "$dir/proof-skip"
+```text
+proof skips off for native/cmd/x_test.go (escape d6414c6ec588ccaf, warning); next: code-forge hook skips on (after you fixed the file)
+proof skips off for all files: src/a.txt (escape 5b0c9e1d2f3a4b6c, critical); next: code-forge hook skips on (after you fixed the file)
 ```
 
-An `on` state that misses an escape, or a later escape, turns all skips off
-again.
+**Turning skips back on.** After you checked and fixed the escaped files,
+run at a terminal:
+
+```sh
+code-forge hook skips on
+```
+
+It lists the active escapes (id, severity, file, finding) and asks you to
+confirm. On yes it writes a signed `state on` (with your hook signer,
+`~/.code-forge/store/hook-receipt.key`, never in the repository) that names
+every escape id in the ledger plus every id the current state names. It is
+owner-only: it refuses without a terminal, has no `--yes`, and refuses while
+any run of this repository has an active autopilot grant. **Agents never run
+it**; an agent that meets the notice reports it to the owner. The escapes
+you cleared stay cleared: a later audit escape writes its signed `state off`
+with `cleared <id>` lines for them, so it turns skips off only for its own
+scope (its file for a warning or nit, every file for a critical one).
 
 ### Deferred review in linked worktrees (B1238)
 

@@ -98,8 +98,9 @@ func stagedProvenWithLedger(root, head, tree string, cfg map[string]any, fields 
 		}
 		rows = append(rows, row)
 	}
-	if stagedProofSkipOff(root, rows) {
-		return files, nil, nil // B1239: an audit escape turned the skip off
+	skipsOff := proofSkipRead(root, rows)
+	if skipsOff.All {
+		return files, nil, nil // B1239/B1381: an audit escape turned every skip off
 	}
 	keys := map[string][]byte{}
 	keyOf := func(run string) []byte {
@@ -131,6 +132,10 @@ func stagedProvenWithLedger(root, head, tree string, cfg map[string]any, fields 
 	pending := []string{}
 	skips := []stagedProofSkip{}
 	for _, file := range files {
+		if skipsOff.off(file) {
+			pending = append(pending, file) // B1381: a warning or nit escape of this file
+			continue
+		}
 		data, ok := stagedTreeBlob(root, tree, file)
 		if !ok {
 			pending = append(pending, file)
@@ -267,45 +272,29 @@ func stagedProofNote(skips []stagedProofSkip) string {
 	return fmt.Sprintf("proven files skipped (%d, signed ledger rows): %s", len(skips), strings.Join(names, ", "))
 }
 
-// stagedProofSkipOff is the B1239 switch. Skips are on until an audit
-// escape: then a hook.audit.escape row in the project's ledger keeps them off
-// until a state signed with the user's hook signer says "on" and names every
-// escape. A signed "off" state is off. A missing, hand-written or bad-MAC
-// state counts only as "no state": it never turns skips back on.
+// stagedProofSkipOff is true when an audit escape turned any staged skip
+// off (all, or for some files; B1239, B1381). Skips are on until an audit
+// escape: a hook.audit.escape row in the project's ledger keeps its effect
+// until a state signed with the user's hook signer says "on" and names it.
+// A missing, hand-written or bad-MAC state counts only as "no state": it
+// never turns skips back on. proofSkipRead gives which files are off.
 func stagedProofSkipOff(root string, rows []map[string]any) bool {
-	escapes := hookProofSkipEscapes(rows)
-	state, named := hookProofSkipState(root)
-	switch state {
-	case "off":
-		return true
-	case "on":
-		for _, id := range escapes {
-			if !named[id] {
-				return true
-			}
-		}
-		return false
-	}
-	return len(escapes) > 0
+	return proofSkipRead(root, rows).any()
 }
 
-// stagedSkipsOff is the B1239 switch for every staged skip (whole-index and
-// per-file cache, generator, proven file), read before the first one. A
-// ledger that cannot be read counts as off: no skip without the check
+// stagedSkipsOff is true when some staged skip (whole-index and per-file
+// cache, generator, proven file) is off, read before the first one. A ledger
+// that cannot be read counts as all off: no skip without the check
 // (stagedProven then refuses the commit).
 func stagedSkipsOff(root string, cfg map[string]any) bool {
 	return stagedSkipsOffWithLedger(root, stagedLoadProofLedger(root, cfg))
 }
 
 func stagedSkipsOffWithLedger(root string, view stagedProofLedger) bool {
-	if view.err != nil {
-		return true
-	}
-	rows := []map[string]any{}
-	for _, r := range view.raw {
-		if row, ok := r.(map[string]any); ok {
-			rows = append(rows, row)
-		}
-	}
-	return stagedProofSkipOff(root, rows)
+	return stagedSkipSwitchWithLedger(root, view).any()
+}
+
+// stagedSkipSwitch is the B1381 switch with the project's ledger.
+func stagedSkipSwitch(root string, cfg map[string]any) proofSkipSwitch {
+	return stagedSkipSwitchWithLedger(root, stagedLoadProofLedger(root, cfg))
 }

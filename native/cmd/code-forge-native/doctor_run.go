@@ -400,6 +400,9 @@ func prepareDoctorRun(args []string, cwd, home string, rows []doctorRow, cfg map
 		if status, detail := refguard.State(cwd); status != "" {
 			tail = append(tail, doctorRow{"ref-guard", status, "ref guard", detail})
 		}
+		if line := proofSkipNotice(cwd); line != "" {
+			tail = append(tail, doctorRow{"proof-skips", "WARN", "proof skips", line}) // B1381
+		}
 		tail = append(tail, doctorRow{"native_daemon", "INFO", "native daemon", daemon})
 		if root != "" {
 			_ = os.RemoveAll(root)

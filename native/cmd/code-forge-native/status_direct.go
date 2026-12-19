@@ -240,6 +240,21 @@ func directStatus(args []string) (int, bool) {
 			warnings = append(warnings, line)
 		}
 	}
+	// B1381: one line (a JSON key) while proof skips are off.
+	skipDir := ""
+	if run == "" {
+		skipDir, _ = os.Getwd()
+	} else if len(records) > 0 {
+		skipDir, _ = records[0]["workspace"].(string)
+	}
+	var skips any
+	if skipDir != "" {
+		if jsonFlag {
+			skips = proofSkipJSON(skipDir)
+		} else if line := proofSkipNotice(skipDir); line != "" {
+			warnings = append(warnings, line)
+		}
+	}
 	var output string
 	if jsonFlag {
 		for _, v := range summaries {
@@ -249,7 +264,11 @@ func directStatus(args []string) (int, bool) {
 				s.Set("spent_usd", nil)
 			}
 		}
-		b, err := ledger.Stringify(ledger.Object{{Key: "runs", Value: summaries}}, false)
+		doc := ledger.Object{{Key: "runs", Value: summaries}}
+		if skips != nil {
+			doc = append(doc, ledger.Field{Key: "proof_skips", Value: skips})
+		}
+		b, err := ledger.Stringify(doc, false)
 		if err != nil {
 			return fail("the status cannot be written as JSON (" + err.Error() + ")")
 		}
