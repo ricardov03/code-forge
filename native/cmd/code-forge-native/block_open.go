@@ -367,7 +367,8 @@ func runBlockOpen(args []string) int {
 	}
 	// A lane starts at the integrator's trusted combine tip and has no
 	// per-lane CI. In particular its second block's HEAD has no CI run.
-	if record.Get("lane") == nil {
+	// A review-only block has no coder and builds nothing (B1392).
+	if record.Get("lane") == nil && os.Getenv(reviewOnlyBlockEnv) != id {
 		opts.BaseCheck = openBaseCICheck(cfg, blockString(record.Get("workspace")), safeStderr)
 	}
 	result, err := blockopen.Open(opts)

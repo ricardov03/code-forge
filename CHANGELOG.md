@@ -36,6 +36,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Skip the B920 base-CI check for review-only block opens whose `CODE_FORGE_REVIEW_ONLY_BLOCK` matches the block id, so staged reviews and commit/push hooks work in snapshots without a GitHub remote under `land.require_ci: github`; coder blocks retain the check (B1392).
 - Give `{changed_files}` the block delta (owned files changed since the block base) on a plain full-scope `gates run --run <r> --block <id>`, so a block owning a directory above `gates.full_suite_threshold_files` files no longer fails the `cf-gotest --vet {changed_files}` types gate with `--vet requires selected files`; an empty delta still runs the gate at full scope (B1387).
 - Read a git-ignored or untracked `context.rules` / `context.lessons` file from your own folder in the pre-push review and the background commit review of a linked worktree, as `review --staged` does, with the same boundary refusals and the same pass-cache key; it was refused as `context-unreadable (... does not exist)` (B1379, customer report).
 - Select embedding Go packages when a changed `.go` file is embedded as data through direct paths, patterns or test directives (B1361).
