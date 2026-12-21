@@ -7,6 +7,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Added
 
+- Run the full macOS lane on `ci-*` pushes and let a push to main reuse a completed green full `ci-*` run of the exact same sha (every job green, five macOS shards) through a new `reuse` job, skipping the suite; `release check` counts such a main run only when the reuse notice names a run for HEAD whose every job succeeded, and `cf-ci-check` requires the gate on every job (B1382).
 - Prove a Go test-only strengthening with `proof red-green --mechanism strengthen [--max-mutants N]`: find a machine-made product mutant (emptied or word-dropped strings, literals, comparisons, booleans) the old test lets live and the new test kills by assertion, journaled and restored per mutant, signed with the mutant and test hash, which close checks; GUARD with no source changes now prints the strengthen command (B1386).
 - Reply "this path does not exist" to a reviewer's needs_file for a missing path with no same-name tracked file (at most two replies per file review), then run one last session without the file so its verdict is the result instead of needs_file-refused (B1384, customer observation).
 - Show a reviewed PHP file's namespace and top-level `use` lines in a read-only packet section outside the reviewed hunks, and list the tracked files composer.json psr-4 maps give for its imported classes as related files, so reviewers stop guessing a class path from the file's folder (B1383, customer observation).

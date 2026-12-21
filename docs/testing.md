@@ -203,3 +203,6 @@ listed test exactly once; both modes reject failed or incomplete results.
 The other-package command clears the native shard lane settings before listing
 or testing packages (`TEST_LANE`, `RACE`, `MACOS_FULL`, `MACOS_SHARDS` and
 `CI_LOCAL_RECORDS`). This also applies to `scripts/ci-local.sh other` alone.
+In GitHub CI, `MACOS_FULL` is true for pushes to main, `ci-*` branches and tags
+(B1382), and a main push reuses a green full `ci-*` run of the same sha
+([macOS CI](ci-macos.md)).

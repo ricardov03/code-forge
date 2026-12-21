@@ -2,6 +2,8 @@
 //
 // B1321: Linux race uses 3 processes; macOS uses 2; Go 1.22 is unchanged.
 // B1320: main/tags use five macOS jobs; reduced runs use two race halves.
+// B1382: ci-* pushes run the five full jobs too; a push to main reuses a green full ci-* run of
+// the same sha through the reuse job, and every other job runs only when reuse found none.
 package main
 
 import (
@@ -13,13 +15,22 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// fullRuns is the one condition under which the full macOS set runs: a push to main or a tag.
-const fullRuns = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))"
+// fullRuns is the one condition under which the full macOS set runs: a push to main, a ci-*
+// branch or a tag.
+const fullRuns = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))"
+
+// reuseOnly is the reuse job's condition (B1382): only a push to main may reuse a run.
+const reuseOnly = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+
+// unlessReused is every other job's condition: it runs, also when reuse is skipped or failed,
+// unless reuse found a green full run of the same sha.
+const unlessReused = "!cancelled() && needs.reuse.outputs.skip != 'true'"
 
 type step struct {
 	Uses     string            `yaml:"uses"`
 	With     map[string]string `yaml:"with"`
 	Run      string            `yaml:"run"`
+	ID       string            `yaml:"id"`
 	If       any               `yaml:"if"`
 	Continue bool              `yaml:"continue-on-error"`
 	Env      map[string]string `yaml:"env"`
@@ -34,9 +45,10 @@ type job struct {
 		Matrix   map[string]any `yaml:"matrix"`
 		FailFast *bool          `yaml:"fail-fast"`
 	} `yaml:"strategy"`
-	Needs []string          `yaml:"needs"`
-	Env   map[string]string `yaml:"env"`
-	Steps []step            `yaml:"steps"`
+	Needs   []string          `yaml:"needs"`
+	Env     map[string]string `yaml:"env"`
+	Steps   []step            `yaml:"steps"`
+	Outputs map[string]string `yaml:"outputs"`
 }
 
 func main() {
@@ -74,7 +86,7 @@ func main() {
 	}
 	ubuntu, uok := workflow.Jobs["go-native"]
 	mac, mok := workflow.Jobs["go-native-macos"]
-	if !uok || !mok || mac.RunsOn != "macos-latest" || mac.If != "" || mac.Continue {
+	if !uok || !mok || mac.RunsOn != "macos-latest" || mac.If != expr(unlessReused) || mac.Continue {
 		fail("go-native-macos: required macos-latest job missing or optional (it must run on every workflow run)")
 	}
 	if mac.Env["TEST_LANE"] != "macos" {
@@ -117,7 +129,7 @@ func main() {
 		}
 	}
 	if len(mac.Strategy.Matrix) != 1 || mac.Strategy.Matrix["shard"] != expr("fromJSON(("+fullRuns+") && '[1, 2, 3, 4, 5]' || '[1, 2]')") {
-		fail("go-native-macos: must run five shards on main and tags and two race shards on every reduced run")
+		fail("go-native-macos: must run five shards on main, ci-* and tags and two race shards on every reduced run")
 	}
 	if mac.Strategy.FailFast == nil || *mac.Strategy.FailFast {
 		fail("go-native-macos: fail-fast must be false")
@@ -173,7 +185,7 @@ func main() {
 	}{
 		{"go-native", ubuntu, "${{ env.TEST_LANE }}", linuxRecord},
 	} {
-		if item.job.If != "" || item.job.Continue {
+		if item.job.If != expr(unlessReused) || item.job.Continue {
 			fail(item.name + " test times cannot be optional")
 		}
 		recorded, uploaded := false, false
@@ -214,11 +226,11 @@ func main() {
 		fail("Ubuntu test times need distinct linux-race and linux-go1.22 lanes")
 	}
 	times, tok := workflow.Jobs["test-times"]
-	if !tok || times.RunsOn != "ubuntu-latest" || times.If != expr("!cancelled()") || times.Continue {
+	if !tok || times.RunsOn != "ubuntu-latest" || times.If != expr(unlessReused) || times.Continue {
 		fail("test-times job must run after failed shards and cannot be missing or optional")
 	}
-	if len(times.Needs) != 2 || !contains(times.Needs, "go-native") || !contains(times.Needs, "go-native-macos") {
-		fail("test-times must need both native jobs")
+	if len(times.Needs) != 3 || !contains(times.Needs, "reuse") || !contains(times.Needs, "go-native") || !contains(times.Needs, "go-native-macos") {
+		fail("test-times must need reuse and both native jobs")
 	}
 	if times.Env["MACOS_FULL"] != expr(fullRuns) {
 		fail("test-times needs the same MACOS_FULL expression")
@@ -258,6 +270,22 @@ func main() {
 	}
 	if !merged || !summary {
 		fail("test-times must upload its merged TSV and summarize ten slowest per lane")
+	}
+	reuse, rok := workflow.Jobs["reuse"]
+	decides, skipFrom := 0, ""
+	for _, st := range reuse.Steps {
+		if strings.TrimSpace(st.Run) == "sh scripts/ci-reuse.sh github" {
+			decides++
+			skipFrom = expr("steps." + st.ID + ".outputs.skip")
+		}
+	}
+	if !rok || reuse.If != expr(reuseOnly) || len(reuse.Needs) != 0 || decides != 1 || reuse.Outputs["skip"] != skipFrom || skipFrom == expr("steps..outputs.skip") {
+		fail("reuse job must run only on push to main, need nothing, run sh scripts/ci-reuse.sh github once and output skip from that step")
+	}
+	for name, j := range workflow.Jobs {
+		if name != "reuse" && (!contains(j.Needs, "reuse") || j.If != expr(unlessReused)) {
+			fail(name + ": must need reuse and run with if: " + expr(unlessReused))
+		}
 	}
 	fmt.Println("ci-check: go-native-macos five full jobs / two reduced race halves; build and journey on shard 1; other packages on full shard 5; no skips")
 }

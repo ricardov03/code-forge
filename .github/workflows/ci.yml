@@ -15,11 +15,41 @@ permissions:
   contents: read
 
 jobs:
+  # B1382: a push to main reuses a green full run of the exact same commit. Light-mode lands push the
+  # tip to ci-<block>, wait for green and fast-forward main to that sha, so main would repeat the
+  # whole suite. This job runs only on push to main; scripts/ci-reuse.sh finds an earlier completed
+  # push run of this workflow on a ci-* branch for github.sha where every job succeeded and macOS ran
+  # 5 shards. Found: skip=true, every other job is skipped, the run URL goes to the step summary and
+  # a ci-reuse notice names the run for `code-forge release check`. Tags, PRs, ci-* pushes and
+  # workflow_dispatch skip this job, and every job runs (a skipped need with !cancelled() still runs);
+  # a failed reuse job also runs everything.
+  reuse:
+    name: reuse
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions: {contents: read, actions: read}
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ci-reuse.sh
+          sparse-checkout-cone-mode: false
+
+      - name: reuse a green full run of this commit
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci-reuse.sh github
+
   # B690b: the product is the Go binary; Node is gone from it. This job checks what npm ships and the
   # generated docs. npm itself needs Node, so setup-node stays here only to run npm and the pack
   # check (B760: the config doc generator is Go, `sh scripts/cf-release.sh config-doc`).
   package:
     name: package
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +101,8 @@ jobs:
   go-lint:
     permissions: {contents: read, actions: read}
     name: go lint (stable)
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     env:
       NATIVE_SHARDS: 6
@@ -140,6 +172,8 @@ jobs:
   # the same flags the release tool uses; no Node).
   build-native:
     name: build-native (stable)
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -167,6 +201,8 @@ jobs:
   # safe there and is what local gates use (cf-gotest), so CI proves every test passes under it.
   go-native:
     name: go native (${{ matrix.go }}, shard ${{ matrix.shard }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -215,6 +251,8 @@ jobs:
   # Every native package but cmd/code-forge-native.
   go-other:
     name: go other packages (${{ matrix.go }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -243,20 +281,23 @@ jobs:
           go test $RACE -count=1 -timeout 30m $pkgs
 
   # B1320: one wave of five macOS jobs on main/tags; two race halves on other runs.
+  # B1382: ci-* pushes run the full five-job wave too, so main can reuse that run; PRs stay reduced.
   # Plain native tests fill all five jobs by time. Shard 5 also runs other packages.
   # The splitter accounts for the extra builds and other packages in its planned loads.
   go-native-macos:
     name: go native (macOS stable, shard ${{ matrix.shard }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
       TEST_PROCESSES: 2
       MACOS_SHARDS: 5
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
       run:
         working-directory: native
@@ -316,10 +357,10 @@ jobs:
   # B1318: verify the existing runs; no extra test execution or listing. Missing artifacts fail.
   test-times:
     runs-on: ubuntu-latest
-    needs: [go-native, go-native-macos]
-    if: ${{ !cancelled() }}
+    needs: [reuse, go-native, go-native-macos]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     env:
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
       run:
         working-directory: native

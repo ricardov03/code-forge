@@ -3,17 +3,32 @@
 With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370).
 
 macOS Go CI is required on every workflow run, with no skip list or optional
-job. Main and release tags use exactly five `macos-latest` jobs, matching the
+job. Main, `ci-*` pushes and release tags use exactly five `macos-latest` jobs, matching the
 account's five runners. This avoids the second wave of the old seven-job layout.
 
-- **Pushes to main and tags (`v*`)**: `go-native-macos` shards 1 to 5.
+- **Pushes to main, `ci-*` branches and tags (`v*`)**: `go-native-macos` shards 1 to 5
+  (`MACOS_FULL=true`; `ci-*` pushes run full since B1382).
   Shards 1 and 2 run half the race set each with `-race`, then their plain
   native tests. Shards 3 to 5 run plain native tests. Shard 5 also tests every
   other Go package, even after native test failure, unless cancelled.
-- **Other runs** (`ci-*` pushes, pull requests, manual runs): shards 1 and 2
+- **Other runs** (pull requests, manual runs): shards 1 and 2
   run the two race halves only. Shard 1 also builds every native package and
   the host binary, and includes `TestB1071Journey` with race checking.
   The build runs once on shard 1 in full runs too.
+
+**Reuse on main (B1382).** A push to main first runs the `reuse` job
+(`scripts/ci-reuse.sh github`). It looks for an earlier completed push run of
+`ci.yml` on a `ci-*` branch for the exact same sha, with conclusion success,
+every job success (its own `reuse` job skipped), all five macOS shards, six
+shards in each Linux lane and `test-times`. When one exists it prints
+`skip=true` and the run id, writes the step summary and a `ci-reuse` notice
+(`reused run <id> <url>`), and every other job is skipped. Any other result,
+or any API error, gives `skip=false` and the full suite runs. Every other job
+has `needs: [reuse]` and `if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}`,
+so a skipped `reuse` job (pull requests, `ci-*`, tags, manual runs) still runs
+everything. Tags and `workflow_dispatch` never reuse. `cf-ci-check` refuses a
+workflow without this gate. `code-forge release check` counts such a main run
+only through a verified reuse (see [releasing](releasing.md)).
 
 `scripts/ci-shards.sh` uses `TEST_LANE=macos` and committed lane times.
 It places race tests longest first on the less loaded race shard, then places

@@ -315,6 +315,13 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
 4. Commit the stamp last: `npm run docs-block -- stamp`, then commit `docs/release-docs.json`.
 5. Push `main` and wait for green main CI on that stamp commit (`release check` refuses
    otherwise). A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
+   Push the same commit to a `ci-*` branch first and main CI reuses that full run instead of
+   running the suite again (B1382, [macOS CI](ci-macos.md)). `release check` counts a main run
+   whose suite jobs were skipped only through a verified reuse: its `reuse` job succeeded, its
+   `ci-reuse` notice names the reused run, and that run is for the exact HEAD sha, completed with
+   success, with every job green except its own skipped `reuse` job. Otherwise the `ci` check
+   fails (`FAIL  ci  main run <id> did not run <n> suite job(s) ...`) with the fix
+   `gh workflow run ci.yml --ref main`; any gh error also fails it.
 6. `npm run release -- <bump> --dry-run` passes, and read the README and CHANGELOG diffs.
 7. `npm run release -- <bump>`.
 8. `npm publish dist/npm/<target>` for each of the four targets, then `npm publish`, then

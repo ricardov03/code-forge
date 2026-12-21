@@ -1,11 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ricardov03/code-forge/native/releasecheck"
 )
@@ -60,7 +64,7 @@ func releaseMain(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "release check: "+err.Error())
 		return 2
 	}
-	report := releasecheck.Run(root, releaseRunner)
+	report := releaseCheck(root)
 	if asJSON {
 		fmt.Fprint(stdout, report.JSON())
 	} else {
@@ -102,7 +106,7 @@ func autopilotReleaseReport(workspace string) string {
 	if err != nil {
 		return "release check: skipped (" + err.Error() + ")\n"
 	}
-	return releasecheck.Run(root, releaseRunner).Text()
+	return releaseCheck(root).Text()
 }
 
 // autopilotStopReleaseCheck is the release check `autopilot stop` prints (B799) when the run's
@@ -144,4 +148,162 @@ func releaseSameDir(a, b string) bool {
 	x, err1 := os.Stat(a)
 	y, err2 := os.Stat(b)
 	return err1 == nil && err2 == nil && os.SameFile(x, y)
+}
+
+// releaseCheck is releasecheck.Run plus the B1382 reuse guard.
+func releaseCheck(root string) releasecheck.Report {
+	return releaseReuseGuard(releasecheck.Run(root, releaseRunner), root, releaseRunner)
+}
+
+// B1382: a push to main may skip every suite job because its reuse job found a green full ci-*
+// run of the same sha. GitHub then calls the main run green, so the ci check passes on run
+// conclusions alone. The guard counts such a main run only through a verified reuse: the reuse
+// job succeeded, its ci-reuse notice names the reused run, and that run is for the exact HEAD sha,
+// completed with success, and every job but its own skipped reuse job succeeded. Otherwise the ci
+// check fails and the report is not ready.
+
+type releaseGhJob struct {
+	ID         int64  `json:"databaseId"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Conclusion string `json:"conclusion"`
+}
+
+type releaseGhRun struct {
+	ID         int64          `json:"databaseId"`
+	HeadSha    string         `json:"headSha"`
+	Event      string         `json:"event"`
+	HeadBranch string         `json:"headBranch"`
+	Status     string         `json:"status"`
+	Conclusion string         `json:"conclusion"`
+	Jobs       []releaseGhJob `json:"jobs"`
+}
+
+var releaseReusedRun = regexp.MustCompile(`\breused run ([0-9]+)\b`)
+
+func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runner) releasecheck.Report {
+	idx := -1
+	for i, c := range r.Checks {
+		if c.Name == "ci" && c.Status == releasecheck.OK {
+			idx = i
+		}
+	}
+	if idx < 0 || r.Head == "" {
+		return r
+	}
+	gh := func(v any, args ...string) error {
+		x := run(root, 60*time.Second, append([]string{"gh"}, args...)...)
+		if x.Code != 0 {
+			text := strings.TrimSpace(x.Stderr + " " + x.Err)
+			if i := strings.IndexByte(text, '\n'); i >= 0 {
+				text = text[:i]
+			}
+			return fmt.Errorf("gh %s %s failed (exit %d): %s", args[0], args[1], x.Code, text)
+		}
+		if err := json.Unmarshal([]byte(x.Stdout), v); err != nil {
+			return fmt.Errorf("gh %s %s printed no JSON", args[0], args[1])
+		}
+		return nil
+	}
+	notes, problem := releaseReuseVerify(gh, r.Head)
+	if problem == "" {
+		if len(notes) > 0 {
+			r.Checks[idx].Detail += "; " + strings.Join(notes, "; ")
+		}
+		return r
+	}
+	r.Checks[idx] = releasecheck.Check{Name: "ci", Status: releasecheck.Fail, Detail: problem,
+		Fix: "run the full suite on main (gh workflow run ci.yml --ref main), then check again (code-forge ci watch --sha " + r.Head + ")"}
+	r.Failed = append(r.Failed, "ci")
+	r.Ready = false
+	return r
+}
+
+// releaseReuseVerify checks every completed main push run of head that skipped suite jobs. It
+// returns one note per verified reuse, or the first problem.
+func releaseReuseVerify(gh func(any, ...string) error, head string) ([]string, string) {
+	short := func(sha string) string { return sha[:min(12, len(sha))] }
+	var runs []releaseGhRun
+	if err := gh(&runs, "run", "list", "--commit", head, "--limit", "50", "--json", "databaseId,headSha,event,headBranch,status,conclusion"); err != nil {
+		return nil, "could not check HEAD " + short(head) + " for a reused CI run: " + err.Error()
+	}
+	var notes []string
+	for _, m := range runs {
+		if m.HeadSha != head || m.Event != "push" || m.HeadBranch != "main" || m.Status != "completed" {
+			continue
+		}
+		id := strconv.FormatInt(m.ID, 10)
+		var view releaseGhRun
+		if err := gh(&view, "run", "view", id, "--json", "jobs"); err != nil {
+			return nil, "could not read the jobs of main run " + id + ": " + err.Error()
+		}
+		var skipped []string
+		var reuse *releaseGhJob
+		for i, j := range view.Jobs {
+			if j.Name == "reuse" {
+				reuse = &view.Jobs[i]
+			} else if j.Conclusion != "success" {
+				skipped = append(skipped, j.Name)
+			}
+		}
+		if len(skipped) == 0 {
+			continue
+		}
+		what := fmt.Sprintf("main run %s did not run %d suite job(s) (%s)", id, len(skipped), strings.Join(skipped, ", "))
+		if reuse == nil || reuse.Conclusion != "success" {
+			return nil, what + " and has no successful reuse job"
+		}
+		var annotations []struct {
+			Title   string `json:"title"`
+			Message string `json:"message"`
+		}
+		if err := gh(&annotations, "api", "repos/{owner}/{repo}/check-runs/"+strconv.FormatInt(reuse.ID, 10)+"/annotations"); err != nil {
+			return nil, what + "; its reuse notice could not be read: " + err.Error()
+		}
+		rid := ""
+		for _, a := range annotations {
+			if m := releaseReusedRun.FindStringSubmatch(a.Message); a.Title == "ci-reuse" && m != nil {
+				rid = m[1]
+			}
+		}
+		if rid == "" {
+			return nil, what + " and its reuse job names no reused run"
+		}
+		var reused releaseGhRun
+		if err := gh(&reused, "run", "view", rid, "--json", "databaseId,headSha,event,headBranch,status,conclusion,jobs"); err != nil {
+			return nil, what + "; reused run " + rid + " could not be read: " + err.Error()
+		}
+		switch {
+		case reused.Event != "push" || !strings.HasPrefix(reused.HeadBranch, "ci-"):
+			return nil, what + "; reused run " + rid + " is a " + releaseOr(reused.Event, "unknown") + " run on " + releaseOr(reused.HeadBranch, "no branch") + ", not a push to a ci-* branch"
+		case reused.HeadSha != head:
+			return nil, what + "; reused run " + rid + " is for " + short(reused.HeadSha) + ", not HEAD " + short(head)
+		case reused.Status != "completed" || reused.Conclusion != "success":
+			return nil, what + "; reused run " + rid + " is " + reused.Status + "/" + reused.Conclusion + ", not completed/success"
+		case len(reused.Jobs) == 0:
+			return nil, what + "; reused run " + rid + " has no jobs"
+		}
+		for _, j := range reused.Jobs {
+			if j.Name == "reuse" {
+				if j.Conclusion != "skipped" {
+					return nil, what + "; reused run " + rid + " ran its reuse job (" + releaseOr(j.Conclusion, j.Status, "no conclusion") + "), so it reused another run"
+				}
+				continue
+			}
+			if j.Conclusion != "success" {
+				return nil, what + "; reused run " + rid + " job " + j.Name + " " + releaseOr(j.Conclusion, j.Status, "has no conclusion")
+			}
+		}
+		notes = append(notes, "main run "+id+" reused run "+rid+" (same sha, every job green)")
+	}
+	return notes, ""
+}
+
+func releaseOr(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

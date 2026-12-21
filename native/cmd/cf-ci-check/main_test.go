@@ -45,8 +45,26 @@ const b1320Workflow = `on:
     branches: [main, 'ci-*']
     tags: ['v*']
 jobs:
+  reuse:
+    name: reuse
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions: {contents: read, actions: read}
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.decide.outputs.skip }}
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: reuse a green full run of this commit
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/ci-reuse.sh github
+
   go-native:
     name: go native (${{ matrix.go }}, shard ${{ matrix.shard }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -94,16 +112,18 @@ jobs:
 
   go-native-macos:
     name: go native (macOS stable, shard ${{ matrix.shard }})
+    needs: [reuse]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
       TEST_PROCESSES: 2
       MACOS_SHARDS: 5
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
       run:
         working-directory: native
@@ -163,10 +183,10 @@ jobs:
   # B1318: verify the existing runs; no extra test execution or listing. Missing artifacts fail.
   test-times:
     runs-on: ubuntu-latest
-    needs: [go-native, go-native-macos]
-    if: ${{ !cancelled() }}
+    needs: [reuse, go-native, go-native-macos]
+    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     env:
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
     defaults:
       run:
         working-directory: native
@@ -248,7 +268,7 @@ func TestB1320GuardRefusesWrongLayout(t *testing.T) {
 	if code, out := runCheck(t, b1320Workflow); code != 0 {
 		t.Fatalf("five-job/two-race layout rejected: %d %s", code, out)
 	}
-	const matrix = "go-native-macos: must run five shards on main and tags and two race shards on every reduced run"
+	const matrix = "go-native-macos: must run five shards on main, ci-* and tags and two race shards on every reduced run"
 	const parts = "go-native-macos: test parts must check job count, run both race halves with -race, full plain parts, reduced shard 1 journey and record every part after failure"
 	const other = "go-native-macos: other packages must run once on full shard 5 after failure, every package but the native package, no skip list"
 	const runner = "extra: runs-on must be exactly ubuntu-latest outside go-native-macos"
@@ -283,7 +303,8 @@ func TestB1098GuardRefusesWrongMacOSScope(t *testing.T) {
 	b1320Refusals(t, []struct{ old, new, want, job string }{
 		{"    tags: ['v*']\n", "", "the workflow must run on pushes to main, ci-* and tags", ""},
 		{"branches: [main, 'ci-*']", "branches: [main]", "the workflow must run on pushes to main, ci-* and tags", ""},
-		{"    runs-on: macos-latest", "    runs-on: macos-latest\n    if: false", required, "go-native-macos"},
+		{"    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    runs-on: macos-latest", "    if: false\n    runs-on: macos-latest", required, "go-native-macos"},
+		{"    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    runs-on: macos-latest", "    runs-on: macos-latest", required, "go-native-macos"},
 		{"    runs-on: macos-latest", "    runs-on: macos-latest\n    continue-on-error: true", required, "go-native-macos"},
 		{"matrix.shard == 1\n        env:", "false\n        env:", "go-native-macos: build step must build every package and host binary on shard 1", "go-native-macos"},
 		{"go build ./...", "echo lost-build", "go-native-macos: build step must build every package and host binary on shard 1", "go-native-macos"},
@@ -300,13 +321,15 @@ func TestB1318GuardRequiresTestTimes(t *testing.T) {
 		{"path: native/test-times-*.json", "path: native/test-times-race.json", "go-native-macos: must upload race and plain records after failure, missing files an error, overwrite true", "go-native-macos"},
 		{"name: test-times-macos-shard-${{ matrix.shard }}", "name: lost-upload", "go-native-macos: must upload both test times records once", "go-native-macos"},
 		{"  test-times:", "  renamed-times:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
-		{"needs: [go-native, go-native-macos]", "needs: [go-native]", "test-times must need both native jobs", "test-times"},
+		{"needs: [reuse, go-native, go-native-macos]", "needs: [reuse, go-native]", "test-times must need reuse and both native jobs", "test-times"},
+		{"needs: [reuse, go-native, go-native-macos]", "needs: [go-native, go-native-macos]", "test-times must need reuse and both native jobs", "test-times"},
 		{"--lane linux-go1.22=6", "", check, "test-times"},
 		{"then macos=5;", "then macos=6;", check, "test-times"},
 		{"else macos=2;", "else macos=1;", check, "test-times"},
 		{"          overwrite: true", "          overwrite: false", "go-native must upload test times even after failure, with missing files an error and overwrite enabled", "go-native"},
 		{"pattern: test-times-*-shard-*", "pattern: test-times*", "test-times must download shard artifacts without matching its merged artifact", "test-times"},
-		{"    if: ${{ !cancelled() }}\n    env:", "    if: success()\n    env:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
+		{"    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    env:", "    if: success()\n    env:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
+		{"    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    env:", "    if: ${{ !cancelled() }}\n    env:", "test-times job must run after failed shards and cannot be missing or optional", "test-times"},
 	})
 }
 func TestB1319GuardRequiresMacLane(t *testing.T) {
@@ -416,5 +439,34 @@ func TestB1321GuardRefusesWrongProcesses(t *testing.T) {
 				t.Fatalf("%s guard (%q): %d want %q: %s", job, tc.old, code, want, out)
 			}
 		}
+	}
+}
+
+// B1382: ci-* pushes run the full macOS set, the reuse job runs only on push to main, and every
+// other job needs reuse and runs unless reuse found a green full run of the same sha.
+func TestB1382GuardRequiresReuseGate(t *testing.T) {
+	const matrix = "go-native-macos: must run five shards on main, ci-* and tags and two race shards on every reduced run"
+	const reuse = "reuse job must run only on push to main, need nothing, run sh scripts/ci-reuse.sh github once and output skip from that step"
+	const gate = "    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    runs-on: ubuntu-latest\n    strategy:"
+	b1320Refusals(t, []struct{ old, new, want, job string }{
+		{"(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]'",
+			"(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]'", matrix, "go-native-macos"},
+		{"    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}\n", "", reuse, "reuse"},
+		{"github.ref == 'refs/heads/main' }}\n    permissions", "startsWith(github.ref, 'refs/heads/') }}\n    permissions", reuse, "reuse"},
+		{"        run: sh scripts/ci-reuse.sh github\n", "        run: echo skip=false\n", reuse, "reuse"},
+		{"      skip: ${{ steps.decide.outputs.skip }}\n", "", reuse, "reuse"},
+		{"      skip: ${{ steps.decide.outputs.skip }}\n", "      skip: 'true'\n", reuse, "reuse"},
+		{"        id: decide\n", "        id: other\n", reuse, "reuse"},
+		{"  reuse:\n    name: reuse\n", "  renamed:\n    name: reuse\n", reuse, "reuse"},
+		{gate, "    if: ${{ needs.reuse.outputs.skip != 'true' }}\n    runs-on: ubuntu-latest\n    strategy:", "go-native test times cannot be optional", "go-native"},
+	})
+	// A job outside the guarded set that ignores reuse is refused too.
+	extra := strings.Replace(b1320Workflow, "  go-native-macos:", "  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  go-native-macos:", 1)
+	if code, out := runCheck(t, extra); code != 1 || out != "ci-check: extra: must need reuse and run with if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n" {
+		t.Fatalf("ungated job: exit=%d %q", code, out)
+	}
+	gated := strings.Replace(b1320Workflow, "  go-native-macos:", "  extra:\n    needs: [reuse]\n    if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n  go-native-macos:", 1)
+	if code, out := runCheck(t, gated); code != 0 {
+		t.Fatalf("gated job refused: exit=%d %s", code, out)
 	}
 }
