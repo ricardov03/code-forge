@@ -52,22 +52,25 @@ func TestB1350ChangedEmbeddedFileSelectsPackage(t *testing.T) {
 			}
 		}
 	})
+	// B1388: testdata and test-only embeds stay in ./review (local); files
+	// embedded by non-test code and build inputs also reach the importer.
 	for _, tc := range []struct {
 		file     string
 		selected bool
+		local    bool
 	}{
-		{"review/lenses/full.md", true},
-		{"review/testdata/a.json", true},
-		{"review/testdata/deep/a.json", true},
-		{"review/testdata/fixture.go", true},
-		{"review/assets/testdata/a.json", true},
-		{"review/settings.json", true},
-		{"review/README.md", false},
-		{"review/input.s", true},
-		{"docs/x.md", false},
-		{"review/lenses/notes.txt", false},
-		{"review/fixtures/x.json", true},
-		{"review/external/x.json", true},
+		{"review/lenses/full.md", true, false},
+		{"review/testdata/a.json", true, true},
+		{"review/testdata/deep/a.json", true, true},
+		{"review/testdata/fixture.go", true, true},
+		{"review/assets/testdata/a.json", true, false},
+		{"review/settings.json", true, false},
+		{"review/README.md", false, false},
+		{"review/input.s", true, false},
+		{"docs/x.md", false, false},
+		{"review/lenses/notes.txt", false, false},
+		{"review/fixtures/x.json", true, true},
+		{"review/external/x.json", true, true},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			scope, err := gpkScope(module, "go", []string{tc.file}, false)
@@ -75,7 +78,10 @@ func TestB1350ChangedEmbeddedFileSelectsPackage(t *testing.T) {
 				t.Fatal(err)
 			}
 			changed, dependents, packages, names := []string{}, []string{}, []string{}, []string{}
-			if tc.selected {
+			if tc.selected && tc.local {
+				changed = []string{"./review"}
+				packages, names = []string{"./review"}, []string{"TestReviewGolden", "TestReviewOther"}
+			} else if tc.selected {
 				changed, dependents = []string{"./review"}, []string{"./worker"}
 				packages, names = []string{"./review", "./worker"}, []string{"TestReviewGolden", "TestReviewOther", "TestWorkerGolden", "TestWorkerOther"}
 			}

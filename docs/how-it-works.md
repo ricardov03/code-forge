@@ -181,8 +181,16 @@ or it is a Go build input (`.s`, `.S`, `.sx`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`,
 Embed matching includes directives in internal and external `_test.go` packages.
 Changed `.go` files embedded as data also select their embedding packages, in addition to their own package when eligible.
 Files under a package's `testdata/` select it at any depth. An unembedded sibling
-`README.md` selects nothing. These data and build input changes also select existing
-tests of the selected packages and their importers in named mode (B1350).
+`README.md` selects nothing. In named mode these changes select all existing tests
+of the selected packages (B1350), and of their importers for build inputs and files
+embedded by non-test code.
+A file under `testdata/` that no non-test code embeds, or a file embedded only by
+`_test.go` directives, selects only its own package, never its importers, because
+importers cannot see another package's testdata or test embeds; a package whose
+`_test.go` files name the file's path (relative to that package, such as
+`../review/testdata/x_golden.json`, or to the module) or its `testdata` folder's
+package-relative path (`../review/testdata`) is also selected with all its tests. Files embedded by non-test code, build
+inputs and `.go` changes keep selecting the importers (B1388).
 A deleted package directory is dropped.
 `go vet ./...` and `gofmt` keep their whole-module argv. With no changed package, the test gate
 is skipped with `reason: no_changes`. A change to `go.mod`, `go.sum` or `go.work` runs the full

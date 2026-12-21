@@ -97,25 +97,29 @@ func gatesNamesSelect(cwd, module, id string, block ledger.Object, listed, chang
 	}
 	pkgs, mod := gpkPackages(module, localChanged)
 	// Data changes can invalidate existing tests without changing their names.
-	// Select all names in the owning packages and their importers, including
-	// when the declared gate is a go -C wrapper rather than go test ./....
+	// Select all names in the owning packages, the importers of packages that
+	// embed the data from non-test code, and packages whose tests name a
+	// testdata or test-embedded file's path (B1388: importers cannot see
+	// another package's testdata), including when the declared gate is a
+	// go -C wrapper rather than go test ./....
 	dataChanged := []string{}
 	for _, file := range localChanged {
+		// go.mod, go.sum and go.work already select every package (mod).
+		if file == "go.mod" || file == "go.sum" || file == "go.work" || file == "go.work.sum" {
+			continue
+		}
 		if !strings.HasSuffix(file, ".go") || strings.Contains("/"+file, "/testdata/") {
 			dataChanged = append(dataChanged, file)
 		}
 	}
-	dataPackages, _ := gpkPackages(module, dataChanged)
+	dataPackages, dataDependents, _, err := gpkAffected(module, "go", dataChanged)
+	if err != nil {
+		return nil, err
+	}
 	dataWanted := map[string]bool{}
-	if len(dataPackages) > 0 {
-		importers, err := gpkImporters(module, "go", dataPackages)
-		if err != nil {
-			return nil, err
-		}
-		for _, pkg := range append(dataPackages, importers...) {
-			dataWanted[pkg] = true
-			pkgs = append(pkgs, pkg)
-		}
+	for _, pkg := range append(dataPackages, dataDependents...) {
+		dataWanted[pkg] = true
+		pkgs = append(pkgs, pkg)
 	}
 	wanted := map[string]bool{}
 	for _, p := range pkgs {

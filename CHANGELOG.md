@@ -18,6 +18,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Changed
 
+- Keep a changed `testdata/` or test-only embedded file to its own package's tests in `gates run --changed` and named Go gates, adding only packages whose tests name the file's path instead of every importer; files embedded by non-test code still select importers (B1388: B1384's selection drops from 2148 tests in 4 packages to 322 in 3).
 - Turn proof skips off only for the escaped file after a warning or nit skip-audit escape (critical, unknown, unexplained and unreadable cases still turn all off), print one notice line in run start, status and doctor, and add the owner-only `code-forge hook skips on` to turn them back on (B1381).
 - Verify review and worker golden JSON against Go regeneration in CI, add a recording command, and exclude these generated files from model review (B1359).
 - Run local macOS proof shards in two parallel lanes with separate logs and cancel both lanes on failure (B1366).

@@ -95,21 +95,26 @@ func gpkGo(p gates.Plan) string {
 // goMod is true for a change to the root go.mod,
 // go.sum or go.work: every package can break, so the full suite runs.
 func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
-	seen := map[string]bool{}
-	pkgs = []string{}
-	add := func(dir string) {
-		if dir == "" {
-			dir = "."
+	wide, local, _, goMod := gpkSplit(cwd, changed)
+	pkgs = append(append([]string{}, wide...), local...)
+	sort.Strings(pkgs)
+	return pkgs, goMod
+}
+
+// gpkSplit is gpkPackages split by reach (B1388). wide packages hold a changed
+// Go or native build input or embed a changed file from non-test code, so
+// their importers can break. local packages (not wide) only hold a changed
+// testdata file or embed it from a _test.go file: importers cannot see
+// another package's testdata or test embeds, so only the owning package's
+// tests are affected. localFiles are the changed testdata and test-embedded
+// files, also those under a testdata folder whose owner holds no Go file.
+func gpkSplit(cwd string, changed []string) (wide, local, localFiles []string, goMod bool) {
+	wideSet, localSet := map[string]bool{}, map[string]bool{}
+	pkg := func(dir string) string {
+		if dir == "" || dir == "." {
+			return "."
 		}
-		if seen[dir] || !gpkTested(cwd, dir) {
-			return
-		}
-		seen[dir] = true
-		if dir == "." {
-			pkgs = append(pkgs, ".")
-		} else {
-			pkgs = append(pkgs, "./"+dir)
-		}
+		return "./" + dir
 	}
 	for _, f := range changed {
 		f = path.Clean(filepath.ToSlash(f))
@@ -121,7 +126,6 @@ func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 			continue
 		}
 		parts := strings.Split(f, "/")
-		dir := path.Dir(f)
 		testdata := -1
 		for i, part := range parts[:len(parts)-1] {
 			if part == "testdata" {
@@ -129,49 +133,75 @@ func gpkPackages(cwd string, changed []string) (pkgs []string, goMod bool) {
 				break
 			}
 		}
-		if testdata >= 0 {
-			dir = strings.Join(parts[:testdata], "/")
-		}
-		if testdata >= 0 {
-			add(dir)
+		fileLocal := false
+		if dir := path.Dir(f); testdata >= 0 {
+			if dir = strings.Join(parts[:testdata], "/"); dir == "" {
+				dir = "."
+			}
+			// Tests elsewhere may read it even when its folder holds no Go.
+			fileLocal = true
+			if gpkTested(cwd, dir) {
+				localSet[pkg(dir)] = true
+			}
 		} else {
 			switch path.Ext(f) {
 			case ".go", ".s", ".S", ".sx", ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx", ".m", ".syso", ".f", ".F", ".for", ".f90", ".swig", ".swigcxx":
-				add(dir)
+				if gpkTested(cwd, dir) {
+					wideSet[pkg(dir)] = true
+				}
 			}
 		}
-		for dir = path.Dir(f); ; dir = path.Dir(dir) {
-			if !seen[dir] && gpkTested(cwd, dir) && gpkEmbeds(cwd, dir, f) {
-				add(dir)
+		for dir := path.Dir(f); ; dir = path.Dir(dir) {
+			if gpkTested(cwd, dir) {
+				prod, test := gpkEmbeds(cwd, dir, f)
+				if prod {
+					wideSet[pkg(dir)] = true
+				} else if test {
+					localSet[pkg(dir)], fileLocal = true, true
+				}
 			}
 			if dir == "." {
 				break
 			}
 		}
+		if fileLocal {
+			localFiles = append(localFiles, f)
+		}
 	}
-	sort.Strings(pkgs)
-	return pkgs, goMod
+	wide, local = []string{}, []string{}
+	for p := range wideSet {
+		wide = append(wide, p)
+	}
+	for p := range localSet {
+		if !wideSet[p] {
+			local = append(local, p)
+		}
+	}
+	sort.Strings(wide)
+	sort.Strings(local)
+	return wide, local, localFiles, goMod
 }
 
-// Match production, internal-test and external-test embed directives, including
-// quoted patterns and directory subtrees.
-// Patterns rather than expanded file lists also cover deleted embedded files.
-func gpkEmbeds(cwd, dir, file string) bool {
+// gpkEmbeds reports whether a package embeds file from non-test code (prod)
+// or from internal or external test files (test). It matches quoted patterns
+// and directory subtrees; patterns rather than expanded file lists also cover
+// deleted embedded files.
+func gpkEmbeds(cwd, dir, file string) (prod, test bool) {
 	ctx := build.Default
 	ctx.UseAllFiles = true
-	pkg, _ := ctx.ImportDir(filepath.Join(cwd, filepath.FromSlash(dir)), 0)
-	if pkg == nil {
-		return false
+	p, _ := ctx.ImportDir(filepath.Join(cwd, filepath.FromSlash(dir)), 0)
+	if p == nil {
+		return false, false
 	}
 	rel := file
 	if dir != "." {
 		rel = strings.TrimPrefix(file, dir+"/")
 	}
-	for _, patterns := range [][]string{pkg.EmbedPatterns, pkg.TestEmbedPatterns, pkg.XTestEmbedPatterns} {
+	match := func(patterns []string) bool {
 		for _, pattern := range patterns {
 			pattern, all := strings.CutPrefix(pattern, "all:")
 			for name := rel; name != "."; name = path.Dir(name) {
-				if match, _ := path.Match(pattern, name); match {
+				if ok, _ := path.Match(pattern, name); ok {
 					return true
 				}
 				if !all && (strings.HasPrefix(path.Base(name), ".") || strings.HasPrefix(path.Base(name), "_")) {
@@ -179,8 +209,128 @@ func gpkEmbeds(cwd, dir, file string) bool {
 				}
 			}
 		}
+		return false
 	}
-	return false
+	return match(p.EmbedPatterns), match(p.TestEmbedPatterns) || match(p.XTestEmbedPatterns)
+}
+
+// gpkAffected is the Go packages changed paths reach (B1388): the wide and
+// local packages of gpkSplit, the importers of the wide packages, and every
+// tested package whose _test.go files name a local file by its path relative
+// to that package or to the module (gpkReferencing). goMod reports a root
+// go.mod change (the caller runs the full suite). dependents never repeat a
+// package of pkgs; both are sorted.
+func gpkAffected(cwd, goBin string, changed []string) (pkgs, dependents []string, goMod bool, err error) {
+	wide, local, localFiles, goMod := gpkSplit(cwd, changed)
+	pkgs = append(append([]string{}, wide...), local...)
+	sort.Strings(pkgs)
+	dependents = []string{}
+	if goMod {
+		return pkgs, dependents, goMod, nil
+	}
+	seen := map[string]bool{}
+	for _, p := range pkgs {
+		seen[p] = true
+	}
+	more := []string{}
+	if len(wide) > 0 {
+		importers, err := gpkImporters(cwd, goBin, wide)
+		if err != nil {
+			return nil, nil, false, err
+		}
+		more = append(more, importers...)
+	}
+	more = append(more, gpkReferencing(cwd, localFiles)...)
+	for _, p := range more {
+		if !seen[p] {
+			seen[p] = true
+			dependents = append(dependents, p)
+		}
+	}
+	sort.Strings(dependents)
+	return pkgs, dependents, false, nil
+}
+
+// gpkReferencing is every tested package (./dir) of the module at cwd whose
+// _test.go files hold a file's module-relative path or its path relative to
+// that package directory (../review/testdata/x.json), or the same for the
+// file's testdata directory (../review/testdata, for tests that join a name to
+// it): those tests read the file at run time (B1388 quality guard). A plain
+// substring search.
+func gpkReferencing(cwd string, files []string) []string {
+	out := []string{}
+	if len(files) == 0 {
+		return out
+	}
+	// module: the module-relative form also counts. A module-root testdata
+	// path reads like any package's own testdata/x.json, and a bare folder
+	// path (review/testdata) is common in fixtures, so only their
+	// package-relative form (../review/testdata) counts.
+	type target struct {
+		path   string
+		module bool
+	}
+	targets := []target{}
+	for _, f := range files {
+		// A module-root file (x.json) is a bare name: package-relative only.
+		targets = append(targets, target{f, strings.Contains(f, "/") && !strings.HasPrefix(f, "testdata/")})
+		if i := strings.Index(f, "/testdata/"); i > 0 {
+			targets = append(targets, target{f[:i] + "/testdata", false})
+		}
+	}
+	found := map[string]bool{}
+	_ = filepath.WalkDir(cwd, func(full string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(cwd, full)
+		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			name := d.Name()
+			if rel == "." {
+				return nil
+			}
+			if name == "vendor" || name == "testdata" || strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") {
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(full, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		dir := path.Dir(rel)
+		p := "."
+		if dir != "." {
+			p = "./" + dir
+		}
+		if found[p] || !strings.HasSuffix(rel, "_test.go") {
+			return nil
+		}
+		body, err := os.ReadFile(full)
+		if err != nil {
+			return nil
+		}
+		for _, t := range targets {
+			name, err := filepath.Rel(filepath.FromSlash(dir), filepath.FromSlash(t.path))
+			if err != nil {
+				name = t.path
+			}
+			name = filepath.ToSlash(name)
+			if !t.module && name == t.path {
+				// The module root's package-relative form is the module form.
+				continue
+			}
+			module := t.module && bytes.Contains(body, []byte(t.path))
+			if module || bytes.Contains(body, []byte(name)) {
+				found[p] = true
+				out = append(out, p)
+				break
+			}
+		}
+		return nil
+	})
+	sort.Strings(out)
+	return out
 }
 
 // gpkTested reports a directory `go test ./...` reaches that holds a .go file.
@@ -211,7 +361,9 @@ func gpkTested(cwd, dir string) bool {
 
 // gpkScope is the --changed scope of a Go project: the changed packages and
 // their importers (B723b), the full suite for a go.mod change, or no_changes
-// (test gate skipped). Scope.Changed holds the changed packages,
+// (test gate skipped). A testdata or test-only embedded file adds only its
+// own package and packages whose tests name its path (B1388, gpkAffected).
+// Scope.Changed holds the changed packages,
 // Scope.Dependents the importer packages and Scope.Files both (the go test
 // argv). rootRelative is true for paths from a plain git diff
 // (repository-root relative); the workspace prefix is then taken off. goBin
@@ -233,16 +385,15 @@ func gpkScope(cwd, goBin string, changed []string, rootRelative bool) (gates.Sco
 		}
 		changed = local
 	}
-	pkgs, goMod := gpkPackages(cwd, changed)
+	pkgs, importers, goMod, err := gpkAffected(cwd, goBin, changed)
+	if err != nil {
+		return gates.Scope{}, err
+	}
 	if goMod {
 		return gates.Scope{Kind: "full", Report: "full", Reason: gpkReasonGoMod, Files: []string{}, Changed: []string{}, Dependents: []string{}}, nil
 	}
-	if len(pkgs) == 0 {
+	if len(pkgs) == 0 && len(importers) == 0 {
 		return gates.Scope{Kind: "changed", Reason: gpkReasonNoChanges, Files: []string{}, Changed: []string{}, Dependents: []string{}}, nil
-	}
-	importers, err := gpkImporters(cwd, goBin, pkgs)
-	if err != nil {
-		return gates.Scope{}, err
 	}
 	files := append(append([]string{}, pkgs...), importers...)
 	sort.Strings(files)
