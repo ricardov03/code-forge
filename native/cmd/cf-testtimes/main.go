@@ -302,6 +302,22 @@ func recordCommand(args []string) error {
 	for _, a := range active {
 		fmt.Print(a.output.String())
 	}
+	// A cancelled record may kill the command before its run events reach the reader:
+	// every selected test without a row is then incomplete, not silently absent.
+	if ctx.Err() != nil {
+		for _, n := range r.Selected {
+			seen := false
+			for _, t := range r.Tests {
+				if t.Test == n {
+					seen = true
+					break
+				}
+			}
+			if !seen {
+				r.Tests = append(r.Tests, testTime{Test: n, Result: "incomplete"})
+			}
+		}
+	}
 	failed, skipped := 0, 0
 	for _, t := range r.Tests {
 		if t.Result == "fail" || t.Result == "incomplete" {
