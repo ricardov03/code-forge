@@ -90,7 +90,10 @@ preflight checks the rest.
 `{changed_files}` expands to changed lint/format paths. Deleted files count for pairing and
 the threshold. Both tokens receive only files that exist now. Each token must be a whole
 argv item. It cannot be the command or the only item. Config validation checks these rules.
-Without `--changed`, `{changed_files}` is dropped. Outside the text-only rule below, gates
+Without `--changed`, `{changed_files}` is dropped, except on a full-scope
+`gates run --run <r> --block <id>` (for example above `gates.full_suite_threshold_files`
+owned files), where it gets the block delta: owned files changed since the block base
+that exist now; an empty delta drops it (B1387). Outside the text-only rule below, gates
 without tokens run as before.
 
 Rows carry `scope: changed`. Fallback rows also carry a reason. The fallback reasons

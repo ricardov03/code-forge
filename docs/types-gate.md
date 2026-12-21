@@ -2,8 +2,12 @@
 
 `{changed_files}` carries the block's changed sources independently of its test
 selection. Related tests and pairing fallbacks affect `{test_files}`; they never
-replace or truncate the source list. An explicitly full scope still drops the
-changed-file placeholder.
+replace or truncate the source list. An explicit `--full` still drops the
+changed-file placeholder. A plain `gates run --run <r> --block <id>` (no
+`--changed`) whose scope is full, for example a block that owns a directory of
+more than `gates.full_suite_threshold_files` files, gives `{changed_files}` the
+block delta: the owned files changed since the block base that exist now. With an
+empty delta the placeholder is dropped and the gate runs at full scope (B1387).
 
 For this repository, `go -C native run ./cmd/cf-gotest --vet {changed_files}`
 vets only packages named by selected Go paths. A block with a changed Go source

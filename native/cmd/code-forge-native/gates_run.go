@@ -735,6 +735,27 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 				changedScope = &scope
 			}
 		}
+		// B1387: a plain full-scope run gives {changed_files} the block delta
+		// (owned files changed since the block base that still exist); an
+		// empty delta leaves the gate at full scope.
+		if o.run != "" && !o.changed && !o.full && scope.Kind == "full" && gatesHasChangedFiles(p) {
+			deltaBase := gates.MergeBase(cwd, b)
+			if deltaBase == "" {
+				deltaBase = p.OwnBase
+			}
+			if deltaBase != "" {
+				found, err := gates.BaseDelta(cwd, deltaBase, b)
+				if err != nil {
+					gatesErrf("gates run: no block delta (%s); {changed_files} runs at full scope\n", strings.TrimSpace(err.Error()))
+				}
+				scope.Changed = []string{}
+				for _, file := range found {
+					if _, e := os.Stat(filepath.Join(cwd, file)); e == nil {
+						scope.Changed = append(scope.Changed, file)
+					}
+				}
+			}
+		}
 		// A text-only skip or a reused full run on the same tree costs less.
 		if selected && (namedMode || (scope.Reason != "text_only" && !p.ReuseTest)) {
 			changed := delta
@@ -1302,4 +1323,14 @@ func gatesSharedOpen(record ledger.Object, block string) int {
 		n++
 	}
 	return n
+}
+
+// gatesHasChangedFiles reports a fixed gate with a {changed_files} item (B1387).
+func gatesHasChangedFiles(p gates.Plan) bool {
+	for _, c := range p.Commands {
+		if c != nil && gates.Has(c.Argv, "{changed_files}") {
+			return true
+		}
+	}
+	return false
 }

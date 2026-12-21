@@ -194,14 +194,15 @@ func prepare(p Plan, s Scope) ([]planned, error) {
 			case "{test_files}":
 				item.argv = append(item.argv, runner...)
 			case "{changed_files}":
-				if s.Kind != "full" {
-					for _, f := range s.Changed {
-						if !SafeFile(f) {
-							return nil, fmt.Errorf("expandArgv: unsafe changed path")
-						}
+				// B1387: a full scope keeps the changed files it carries (the
+				// block delta of a plain run); with none the item is dropped
+				// and the gate runs at full scope.
+				for _, f := range s.Changed {
+					if !SafeFile(f) {
+						return nil, fmt.Errorf("expandArgv: unsafe changed path")
 					}
-					item.argv = append(item.argv, s.Changed...)
 				}
+				item.argv = append(item.argv, s.Changed...)
 			default:
 				item.argv = append(item.argv, a)
 			}
