@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -100,6 +101,8 @@ func TestB1387PlainGatesRunDirectoryBlock(t *testing.T) {
 	}
 	type gate struct {
 		Gate, Scope, Reason string
+		Stdout, Stderr      string
+		Argv                []string
 		OK, Skipped         bool
 	}
 	parse := func(out string) (bool, map[string]gate) {
@@ -146,7 +149,13 @@ func TestB1387PlainGatesRunDirectoryBlock(t *testing.T) {
 	if types := results["types"]; types.OK || types.Skipped {
 		t.Fatalf("types gate must fail on the vet error: %+v out=%s", types, out)
 	}
-	if !strings.Contains(out, "f00.go") || strings.Contains(out, "--vet requires selected files") {
-		t.Fatalf("red must name the vet error in pkg/f00.go, not the empty-selection refusal: %s", out)
+	types := results["types"]
+	t.Logf("red types gate argv=%q stdout=%q stderr=%q", types.Argv, types.Stdout, types.Stderr)
+	diagnostic := types.Stderr + types.Stdout
+	if !regexp.MustCompile(`pkg/f00\.go:5:[0-9]+: fmt\.Sprintf format %d has arg "one" of wrong type string`).MatchString(diagnostic) {
+		t.Fatalf("types gate must report the Sprintf vet diagnostic at pkg/f00.go line 5: stdout=%q stderr=%q", types.Stdout, types.Stderr)
+	}
+	if want := "VET --vet pkg/f00.go\n"; !strings.Contains(calls, want) || strings.Count(calls, "VET ") != 1 {
+		t.Fatalf("red types gate must vet exactly the changed file %q, calls=%q", want, calls)
 	}
 }

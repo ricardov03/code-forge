@@ -735,10 +735,11 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 				changedScope = &scope
 			}
 		}
-		// B1387: a plain full-scope run gives {changed_files} the block delta
-		// (owned files changed since the block base that still exist); an
-		// empty delta leaves the gate at full scope.
-		if o.run != "" && !o.changed && !o.full && scope.Kind == "full" && gatesHasChangedFiles(p) {
+		// B1387/B1390: a plain full- or related-scope run with no changed
+		// files gives {changed_files} the block delta (owned files changed
+		// since the block base that still exist). An empty delta keeps the
+		// existing scope and empty-selection behavior.
+		if o.run != "" && !o.changed && !o.full && (scope.Kind == "full" || scope.Kind == "related") && len(scope.Changed) == 0 && gatesHasChangedFiles(p) {
 			deltaBase := gates.MergeBase(cwd, b)
 			if deltaBase == "" {
 				deltaBase = p.OwnBase
@@ -746,7 +747,7 @@ func gatesNativeStep(args []string, o gatesOptions, step *landStep) (int, bool) 
 			if deltaBase != "" {
 				found, err := gates.BaseDelta(cwd, deltaBase, b)
 				if err != nil {
-					gatesErrf("gates run: no block delta (%s); {changed_files} runs at full scope\n", strings.TrimSpace(err.Error()))
+					gatesErrf("gates run: no block delta (%s); {changed_files} keeps its existing selection\n", strings.TrimSpace(err.Error()))
 				}
 				scope.Changed = []string{}
 				for _, file := range found {
