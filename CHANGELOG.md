@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-12-23
+
 ### Added
 
 - Run the full macOS lane on `ci-*` pushes and let a push to main reuse a completed green full `ci-*` run of the exact same sha (every job green, five macOS shards) through a new `reuse` job, skipping the suite; `release check` counts such a main run only when the reuse notice names a run for HEAD whose every job succeeded, and `cf-ci-check` requires the gate on every job (B1382).
