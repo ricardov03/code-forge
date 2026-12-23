@@ -587,8 +587,11 @@ Rebuild facts if a source hash changes. No-Spec brief runs keep the old checks.
 machine queue slot before compiling; children keep the held marker so nested
 gates do not deadlock. On macOS, swap above 80% or physical compressor usage
 above 25% of RAM admits only a lone queued compile. New coder sessions wait for
-that same pressure to clear, within their session timeout (`caps.coders` remains
-the ceiling). Explicit queue-off or already-admitted children bypass admission.
+that same pressure to clear (`caps.coders` remains the ceiling). A foreground
+coder waits within its session timeout and repeats the reason every 30 seconds.
+`spawn --background` waits at most 20 seconds (or its shorter `--timeout`); if
+memory is still short it starts nothing and exits 1 with the readings and a
+`next:` line: free memory, then run the same command again. Explicit queue-off or already-admitted children bypass admission.
 For this repository, `types` uses `cf-gotest --vet {changed_files}`: selected Go
 packages only, no full-module vet. `--vet` without files refuses; a selection
 without Go files does nothing. Customer `init` defaults are unchanged: retain

@@ -13,9 +13,12 @@ a lone run can start, while a second waits, even with reclaimable memory.
 The thresholds are strict: exactly 80% and 25% do not trigger pressure.
 Missing pressure counters preserve the existing load/free-memory fallback.
 
-New coder sessions wait for the same pressure to clear before starting. They
-use their session timeout (30 minutes when unspecified), and keep `caps.coders`
-as the dispatch ceiling. Reviews and previews do not take this wait. Queue-off
+New coder sessions wait for the same pressure to clear before starting. A
+foreground coder waits up to its session timeout (30 minutes when unspecified)
+and repeats the reason every 30 seconds. A background coder waits at most 20
+seconds, or its shorter timeout. Then it is refused: nothing starts, and the
+error gives the readings and the next step. `caps.coders` stays the dispatch
+ceiling. Reviews and previews do not take this wait. Queue-off
 and already-admitted children bypass admission, including test fixtures.
 
 This repository's `gates.types` is:

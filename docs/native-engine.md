@@ -1094,7 +1094,11 @@ Foreground and detached coder sessions wait while swap usage exceeds 80% or
 compressed memory exceeds 25% of RAM; this supplements `caps.coders`.
 The wait announces free bytes, swap/compressor usage, the required thresholds,
 elapsed time and its limit on stderr, then reports elapsed time and the reason
-if the wait expires. The limit is the session timeout (30 minutes by default).
+if the wait expires. A foreground coder waits up to its session timeout
+(30 minutes by default) and repeats the wait line every 30 seconds with fresh
+readings and the elapsed time. `spawn --background` waits at most 20 seconds, or
+its shorter `--timeout` (B1394). If memory is still short, it starts nothing and
+exits 1 with the elapsed time, the readings, the thresholds and a `next:` line.
 Reviewers and other roles skip coder admission. Session unit tests use an
 unexported resource probe with fixed healthy counters; admission tests replace
 it with fake pressure, so host load cannot stall fake-coder tests.
