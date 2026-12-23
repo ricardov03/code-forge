@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Fixed
+
+- Read a Claude Code log that holds `data-flow-records` lines by its tool calls again, so `block close --transcript` no longer reports task text, tool descriptions and command output as rule breaks; a line outside the exact metadata shape still sends the whole log to the plain-text scan (B1400).
+
 ## [1.6.0] — 2026-12-23
 
 ### Added

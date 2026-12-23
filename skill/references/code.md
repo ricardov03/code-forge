@@ -88,8 +88,15 @@ Run a Codex coder with `codex exec --json` in its worktree, save stdout to a log
 log to `block close --transcript <file>`. A Codex JSON log (every non-empty line is an object
 with a string `type`, first event `thread.started`) is checked by its commands: command items'
 `command` fields, file-change paths as writes, and other item types whole (fail closed).
-Agent messages, reasoning, command output (`aggregated_output`) and non-item events are skipped. Any other log
-is checked line by line, where a mention of a forbidden command or path is a hit.
+Agent messages, reasoning, command output (`aggregated_output`) and non-item events are skipped.
+
+A Claude Code JSONL log is checked by the `tool_use` calls in its `assistant` records (B1400).
+The other recognized records are not scanned: `user`, `system`, `summary`, `attachment`,
+`api-request`, `api-request-shape`, `api-request-blob`, `file-history-snapshot`, `progress`,
+`queue-operation`, and `data-flow-records` in its exact metadata shape. A final Claude result
+object (`claude -p --output-format json`) has no tool calls and gives no hits. Any other log,
+including a Claude log with one unknown or unexpected record, is checked line by line, where a
+mention of a forbidden command or path is a hit.
 
 `--transcript` also accepts that JSONL stream with a leading `lane worktree: <path>` line and
 optional `Reading additional input from stdin...` banner (B1171). Commands or sensitive paths

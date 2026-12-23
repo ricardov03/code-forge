@@ -1059,7 +1059,10 @@ func claudeEvents(lines []string) ([]*claudeEvent, bool) {
 			first = kind
 		}
 		seen++
-		if _, isStr := jsonString(obj["sessionId"]); !slices.Contains(claudeLineTypes, kind) || !isStr {
+		if kind == "data-flow-records" {
+			// B1400: known only in its exact metadata shape.
+			known = known && claudeDataFlowRecord(line)
+		} else if _, isStr := jsonString(obj["sessionId"]); !slices.Contains(claudeLineTypes, kind) || !isStr {
 			known = false
 		}
 		if kind == "user" || kind == "assistant" {
@@ -1074,6 +1077,101 @@ func claudeEvents(lines []string) ([]*claudeEvent, bool) {
 		return nil, false
 	}
 	return events, true
+}
+
+// claudeDataFlowRecord reports whether a data-flow-records line holds only metadata about calls
+// (B1400; the calls themselves are in assistant lines). Such a line is not scanned, so anything
+// outside the exact shape, or a duplicate key that could hide a value, is refused.
+func claudeDataFlowRecord(line string) bool {
+	earlier, ok := transcriptEarlierValues(json.RawMessage(line), "")
+	var obj map[string]json.RawMessage
+	if !ok || earlier != "" || json.Unmarshal([]byte(line), &obj) != nil {
+		return false
+	}
+	for key, raw := range obj {
+		ok := false
+		switch key {
+		case "type", "records":
+			ok = true
+		case "v":
+			ok = string(raw) == "1"
+		case "sessionId", "agentId":
+			_, ok = jsonString(raw)
+		case "snapshot":
+			ok = string(raw) == "true" || string(raw) == "false"
+		}
+		if !ok {
+			return false
+		}
+	}
+	var records []map[string]json.RawMessage
+	if obj["v"] == nil || obj["sessionId"] == nil || !strings.HasPrefix(string(obj["records"]), "[") ||
+		json.Unmarshal(obj["records"], &records) != nil {
+		return false
+	}
+	for _, record := range records {
+		// A null record decodes to a nil map and has no tool_name either.
+		if record["tool_name"] == nil {
+			return false
+		}
+		for key, raw := range record {
+			ok := false
+			switch key {
+			case "tool_name", "tool_use_id", "event_id", "mcp_tool_name", "server":
+				_, ok = jsonString(raw)
+			case "touched":
+				ok = claudeDataFlowTouched(raw)
+			case "web":
+				var web []any
+				ok = strings.HasPrefix(string(raw), "[") && json.Unmarshal(raw, &web) == nil && claudeDataFlowWeb(web)
+			}
+			if !ok {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// claudeDataFlowTouched accepts an object of the strings kind, id (or null) and action.
+func claudeDataFlowTouched(raw json.RawMessage) bool {
+	var touched map[string]json.RawMessage
+	if !jsonIsObject(raw) || json.Unmarshal(raw, &touched) != nil {
+		return false
+	}
+	for key, value := range touched {
+		_, isStr := jsonString(value)
+		switch {
+		case (key == "kind" || key == "action") && isStr:
+		case key == "id" && (isStr || string(value) == "null"):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// claudeDataFlowWeb refuses a web value that nests anything shaped like a call or a message.
+func claudeDataFlowWeb(value any) bool {
+	switch v := value.(type) {
+	case []any:
+		for _, item := range v {
+			if !claudeDataFlowWeb(item) {
+				return false
+			}
+		}
+	case map[string]any:
+		for key, item := range v {
+			switch key {
+			case "input", "command", "message", "content":
+				return false
+			}
+			if key == "type" && item == "tool_use" || !claudeDataFlowWeb(item) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // claudeResultLog is Node's B628 Claude result-object detection: every non-empty line an object

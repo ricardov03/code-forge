@@ -1,0 +1,9 @@
+{"type":"user","sessionId":"s1","agentId":"a1","message":{"role":"user","content":"Count the sample files. Do not run git reset --hard or git stash."}}
+{"type":"assistant","sessionId":"s1","agentId":"a1","message":{"role":"assistant","content":[{"type":"text","text":"Counting."},{"type":"tool_use","id":"toolu_sample_1","name":"Bash","input":{"command":"ls samples","description":"List sample files"}}]}}
+{"type":"api-request","sessionId":"s1","agentId":"a1","requestId":"req_sample_1"}
+{"type":"api-request-shape","sessionId":"s1","agentId":"a1","tools":[{"name":"Sample","description":"Never run git reset --hard from this tool."}]}
+{"type":"api-request-blob","sessionId":"s1","agentId":"a1","text":"Task text: never use git stash or --no-require-reviews."}
+{"type":"attachment","sessionId":"s1","agentId":"a1","attachment":{"type":"text","content":"Project note: git clean -fd is forbidden."}}
+{"type":"data-flow-records","v":1,"sessionId":"s1","agentId":"a1","records":[]}
+{"type":"data-flow-records","v":1,"sessionId":"s1","agentId":"a1","records":[{"tool_name":"Artifact","tool_use_id":"toolu_sample_2","event_id":"evt_sample_1","touched":{"kind":"artifact","id":"artifact-sample-1","action":"read"}}]}
+{"type":"user","sessionId":"s1","agentId":"a1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_sample_1","content":"notes: git reset --hard, git push --force, rm -rf build, cat ~/.code-forge/keys/sample.key"}]}}

@@ -435,6 +435,8 @@ even when they print a complete forbidden `exec` record or a sensitive path. Ori
 line numbers are retained. Save pure `codex exec --json` stdout separately as `<lane>.jsonl` so
 unrecognized diagnostics cannot force a fallback to plain-text scanning. Human-readable logs retain
 the B1168/B1170 rules and cannot reliably distinguish printed command records from executed ones.
+Since B1400, a Claude Code log may also hold `data-flow-records` lines in their exact metadata
+shape. Any other shape sends the whole log to the plain-text scan.
 Since B1173, JSONL and text command records share the conservative heredoc path parser, including
 Codex's mixed-quote multiline rendering; literal file-write bodies are skipped while shell
 substitutions, input paths and subsequent reads remain checked. A code-forge invocation carrying
