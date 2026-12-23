@@ -21,6 +21,7 @@ import (
 	"github.com/ricardov03/code-forge/native/contextpack"
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/refguard"
 	"github.com/ricardov03/code-forge/native/runstatus"
 	"github.com/ricardov03/code-forge/native/state"
 )
@@ -96,6 +97,73 @@ func statusReal(path string) string {
 	return p
 }
 
+func statusNewestFirst(records []map[string]any) {
+	sort.SliceStable(records, func(i, j int) bool {
+		a, _ := records[i]["started_at"].(string)
+		b, _ := records[j]["started_at"].(string)
+		if a != b {
+			return a > b
+		}
+		return statusRunID(records[i]) > statusRunID(records[j])
+	})
+}
+
+// statusCheckout is the nearest folder at or above dir that holds `.git`, and
+// dir's path below it. No git runs; top is "" outside a checkout.
+func statusCheckout(dir string) (top, rel string) {
+	for at := dir; ; at = filepath.Dir(at) {
+		if _, err := os.Stat(filepath.Join(at, ".git")); err == nil {
+			rel, err = filepath.Rel(at, dir)
+			if err != nil {
+				return "", ""
+			}
+			return at, rel
+		}
+		if filepath.Dir(at) == at {
+			return "", ""
+		}
+	}
+}
+
+// statusSibling tells whether a run's workspace is the same project folder in
+// another checkout of current's repository (B1393). A missing folder or one
+// outside a checkout costs no git run, and current's git dir is read only when
+// a workspace needs it.
+func statusSibling(current string) func(workspace string) bool {
+	top, rel := statusCheckout(current)
+	commonDir := func(tree string) string {
+		dir, err := refguard.CommonDir(tree)
+		if err != nil || dir == "" {
+			return ""
+		}
+		return statusReal(dir)
+	}
+	mine, asked := "", false
+	seen := map[string]bool{}
+	return func(workspace string) bool {
+		if top == "" || !filepath.IsAbs(workspace) {
+			return false
+		}
+		if same, done := seen[workspace]; done {
+			return same
+		}
+		seen[workspace] = false
+		if info, err := os.Stat(workspace); err != nil || !info.IsDir() {
+			return false
+		}
+		otherTop, otherRel := statusCheckout(statusReal(workspace))
+		if otherTop == "" || otherRel != rel {
+			return false
+		}
+		if !asked {
+			mine, asked = commonDir(top), true
+		}
+		same := mine != "" && commonDir(otherTop) == mine
+		seen[workspace] = same
+		return same
+	}
+}
+
 // directStatus stages all streams before emitting anything. It never takes a
 // lock. Every case Node's status fails on prints "status: <cause>" and exits 1.
 func directStatus(args []string) (int, bool) {
@@ -117,6 +185,7 @@ func directStatus(args []string) (int, bool) {
 		return fail("the home folder cannot be found (" + err.Error() + "); set HOME")
 	}
 	records := []map[string]any{}
+	own := 0 // records before this index belong to the current checkout
 	if run != "" {
 		r, err := state.ReadRun(home, run)
 		if err != nil {
@@ -148,6 +217,7 @@ func directStatus(args []string) (int, bool) {
 			}
 			records = append(records, m)
 		}
+		own = len(records)
 	} else {
 		cwd, err := os.Getwd()
 		if err != nil {
@@ -157,6 +227,8 @@ func directStatus(args []string) (int, bool) {
 			return fail(contextpack.NodeError(err))
 		}
 		want := statusReal(config.ProjectRootFor(cwd))
+		sibling := statusSibling(want)
+		others := []map[string]any{}
 		names, err := os.ReadDir(filepath.Join(home, ".code-forge", "runs"))
 		if err == nil {
 			for _, n := range names {
@@ -172,24 +244,31 @@ func directStatus(args []string) (int, bool) {
 					continue
 				}
 				w, ok := m["workspace"].(string)
-				if ok && m["status"] != "ended" && statusReal(w) == want {
+				if !ok || m["status"] == "ended" {
+					continue
+				}
+				if statusReal(w) == want {
 					records = append(records, m)
+				} else if sibling(w) {
+					others = append(others, m)
 				}
 			}
 		}
-		sort.SliceStable(records, func(i, j int) bool {
-			a, _ := records[i]["started_at"].(string)
-			b, _ := records[j]["started_at"].(string)
-			if a != b {
-				return a > b
-			}
-			return statusRunID(records[i]) > statusRunID(records[j])
-		})
+		statusNewestFirst(records)
+		statusNewestFirst(others)
+		own = len(records)
+		records = append(records, others...)
 	}
 	summaries := []any{}
 	texts := []string{}
 	warnings := []string{}
-	for _, record := range records {
+	// One read per project: several shown runs share a ledger (B1393).
+	type projectLedger struct {
+		rows []ledger.Row
+		err  error
+	}
+	ledgers := map[string]projectLedger{}
+	for index, record := range records {
 		if line := state.BigRecordWarning(home, statusRunID(record)); line != "" {
 			warnings = append(warnings, line)
 		}
@@ -197,7 +276,12 @@ func directStatus(args []string) (int, bool) {
 		// ledger that cannot be read, gives no rows (spent $?).
 		var rows []ledger.Row
 		if slug, ok := record["project"].(string); ok {
-			read, err := ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), slug)
+			cached, done := ledgers[slug]
+			if !done {
+				cached.rows, cached.err = ledger.ReadAllRows(filepath.Join(home, ".code-forge", "ledger"), slug)
+				ledgers[slug] = cached
+			}
+			read, err := cached.rows, cached.err
 			var numeric *json.UnmarshalTypeError
 			if errors.As(err, &numeric) {
 				// Node reads such a row; Go cannot: Node serves it.
@@ -220,9 +304,21 @@ func directStatus(args []string) (int, bool) {
 			}
 			summary.Set("owner_actions", actions)
 		}
+		mark := ""
+		if index >= own {
+			mark, _ = record["workspace"].(string)
+			summary.Set("worktree", mark)
+		}
 		summaries = append(summaries, summary)
 		if !jsonFlag {
 			text := renderStatus(summary, statusEndHint(record))
+			if mark != "" {
+				first, rest, more := strings.Cut(text, "\n")
+				text = first + " · worktree " + mark
+				if more {
+					text += "\n" + rest
+				}
+			}
 			if id, _ := record["run_id"].(string); id != "" {
 				for _, line := range statusQueueLines(home, id) {
 					text += "\n" + line

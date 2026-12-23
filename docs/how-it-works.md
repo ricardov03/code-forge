@@ -359,8 +359,16 @@ The run lock is a directory next to the run record (`<run>.lock`), shared by the
 `code-forge status` (B64a) is how the orchestrator checks progress, instead of reading logs or
 polling the coder's transcript. It is read-only: it writes no ledger row and no file beyond the
 breadcrumb every verb writes, and it never takes the run lock, so it never blocks a worker or a
-block verb (nor waits on them). It shows every run that is not ended whose workspace is the
-current repository, newest first, with one blank line between runs, in at most 10 lines per run.
+block verb (nor waits on them). It shows every run that is not ended of the current repository,
+with one blank line between runs, in at most 10 lines per run.
+
+- **Which runs**: runs of the current checkout, then runs of its other checkouts (the main
+  checkout and linked worktrees). Each group is newest first.
+- **Same project folder**: a project in a subfolder sees only that subfolder in other checkouts.
+- **The mark**: line 1 of a run from another checkout ends with ` · worktree <workspace>`.
+- **Hidden**: ended runs, other repositories, and workspaces that are gone or have no readable
+  git folder.
+
 A run with ten open blocks, two closed and one stopped:
 
 ```
@@ -399,7 +407,8 @@ unknown_usd_sessions, budget_usd, blocks: [{id, state, level, model, gate: {resu
 findings}], more, closed, stopped}]}`, with every open block (no cap) and `more` always 0;
 `gate.result` is `pass`, `fail` or `none`, and `gate.name` is the failing gate's name, or null for
 `pass`, for `none` and for a fail with no named gate; `spent_usd` and `unknown_usd_sessions` are
-null when the ledger cannot be read. Transcript and diff text are never printed.
+null when the ledger cannot be read. A run from another checkout also has a last key
+`worktree`, its workspace path. Transcript and diff text are never printed.
 
 Every block verb also takes `--json`. On success stdout is exactly one line,
 `{"block":<id>,"event":<event>,…}`:
