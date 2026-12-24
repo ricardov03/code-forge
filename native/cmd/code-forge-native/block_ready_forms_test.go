@@ -36,6 +36,10 @@ func newReadyFixtureAt(t *testing.T, root string) *preflightFixture {
 	f.write(f.repo, ".gitignore", ".code-forge/\n")
 	f.write(f.repo, "sample.txt", "old\n")
 	f.git(f.repo, "init", "-qb", "main")
+	// A commit's detached maintenance holds .git/objects/maintenance.lock for a
+	// moment, which a before and after tree comparison reads as a change (B1402).
+	f.git(f.repo, "config", "maintenance.auto", "false")
+	f.git(f.repo, "config", "gc.auto", "0")
 	f.git(f.repo, "add", ".")
 	f.commit(f.repo, "base")
 	f.base = f.git(f.repo, "rev-parse", "HEAD")

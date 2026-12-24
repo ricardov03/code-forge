@@ -44,6 +44,10 @@ cache and must use private directories. Builds in `b511BuildNative` use the
 host cache only in the build command's environment. Tests copy that shared
 binary to a private executable; never run or link the shared file directly.
 
+A test that compares a git repository's files before and after turns automatic
+maintenance off in that repository (`maintenance.auto=false`, `gc.auto=0`),
+because a commit can leave a detached process writing under `.git` (B1402).
+
 Tests that set a release `version` use `b1324ReleaseVersion` to reject the source checkout (including linked worktrees), run in a private fixture directory, and restore cwd and version in cleanup.
 
 Worker fixtures register `t.Cleanup` through the shared `b1113FixtureWorkers`
