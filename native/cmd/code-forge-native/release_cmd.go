@@ -179,6 +179,15 @@ type releaseGhRun struct {
 	Jobs       []releaseGhJob `json:"jobs"`
 }
 
+// releaseDesignedReuseSkip says if job is the reuse job that ci.yml skips by design: it runs only
+// on a push to main, so a green push run on a ci-* branch for sha reports it completed/skipped.
+// release check and block close (B1407) share this rule. A missing field means false.
+func releaseDesignedReuseSkip(run releaseGhRun, job releaseGhJob, sha string) bool {
+	return job.Name == "reuse" && job.Status == "completed" && job.Conclusion == "skipped" &&
+		run.Event == "push" && strings.HasPrefix(run.HeadBranch, "ci-") && run.HeadSha == sha &&
+		run.Status == "completed" && run.Conclusion == "success"
+}
+
 var releaseReusedRun = regexp.MustCompile(`\breused run ([0-9]+)\b`)
 
 func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runner) releasecheck.Report {
@@ -285,7 +294,7 @@ func releaseReuseVerify(gh func(any, ...string) error, head string) ([]string, s
 		}
 		for _, j := range reused.Jobs {
 			if j.Name == "reuse" {
-				if j.Conclusion != "skipped" {
+				if !releaseDesignedReuseSkip(reused, j, head) {
 					return nil, what + "; reused run " + rid + " ran its reuse job (" + releaseOr(j.Conclusion, j.Status, "no conclusion") + "), so it reused another run"
 				}
 				continue

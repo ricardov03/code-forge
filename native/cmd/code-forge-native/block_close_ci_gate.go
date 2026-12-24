@@ -67,21 +67,15 @@ func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Obje
 		if r.Status != "completed" {
 			return nil, fmt.Sprintf("CI run %d (%s) is %s/%s; completed success required", r.DatabaseID, r.Name, r.Status, r.Conclusion)
 		}
-		out, err := landCIGh(top, "run", "view", fmt.Sprint(r.DatabaseID), "--json", "headSha,status,conclusion,jobs,attempt")
+		out, err := landCIGh(top, "run", "view", fmt.Sprint(r.DatabaseID), "--json", "headSha,event,headBranch,status,conclusion,jobs,attempt")
 		if err != nil {
 			return nil, fmt.Sprintf("cannot read CI jobs for run %d: %s", r.DatabaseID, err)
 		}
-		var view struct {
-			HeadSHA, Status, Conclusion string
-			Jobs                        []struct {
-				Name, Status, Conclusion string
-				DatabaseID               int64 `json:"databaseId"`
-			}
-		}
+		var view releaseGhRun
 		if json.Unmarshal([]byte(out), &view) != nil {
 			return nil, fmt.Sprintf("CI run %d has unreadable job JSON", r.DatabaseID)
 		}
-		if view.HeadSHA != sha || view.Status != "completed" || view.Conclusion != r.Conclusion || len(view.Jobs) == 0 {
+		if view.HeadSha != sha || view.Status != "completed" || view.Conclusion != r.Conclusion || len(view.Jobs) == 0 {
 			return nil, fmt.Sprintf("CI run %d must match the completed run for exact tip %s with jobs present", r.DatabaseID, sha)
 		}
 		var approved map[int64]bool
@@ -103,8 +97,14 @@ func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Obje
 			}
 			approved = approvedJobs
 		}
+		// B1407: ci.yml skips its reuse job on a ci-* push by design; one such job may pass.
+		reuseSkipped := false
 		for _, job := range view.Jobs {
-			if job.Name == "" || job.Status != "completed" || job.Conclusion != "success" && !approved[job.DatabaseID] {
+			if !reuseSkipped && releaseDesignedReuseSkip(view, job, sha) {
+				reuseSkipped = true
+				continue
+			}
+			if job.Name == "" || job.Status != "completed" || job.Conclusion != "success" && !approved[job.ID] {
 				return nil, fmt.Sprintf("CI run %d job %q is %s/%s; every job outside local macOS proof coverage must complete successfully", r.DatabaseID, job.Name, job.Status, job.Conclusion)
 			}
 			if ciMacProofJob.MatchString(job.Name) {
