@@ -168,6 +168,15 @@ func buildRecheckPacket(diff *FileDiff, open []any, deps LoopDeps, paired, moved
 	if err != nil {
 		return nil, err
 	}
+	if diff.AnswerSchema == "" { // B1395: a fix-hunk diff is not from ReadFileDiff
+		ref := in.Base
+		if ref == "" {
+			ref = "HEAD"
+		}
+		withSchema := *diff
+		withSchema.AnswerSchema = answerSchemaText(in.RepoRoot, ref, diff.File)
+		diff = &withSchema
+	}
 	p, err := assemblePacketMode(diff, "recheck", in.RulesDigest, in.FactsExcerpt, deps.Cfg, paired, moved, mode)
 	if err != nil || p.Status != "ok" {
 		return p, err

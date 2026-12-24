@@ -211,7 +211,7 @@ type sectionGroup struct {
 
 func reparsed(d *FileDiff, text string) *FileDiff {
 	hunks, plus, minus := ParseDiff(text)
-	return &FileDiff{File: d.File, Kind: d.Kind, DiffText: text, Content: d.Content, Hunks: hunks, PlusCount: plus, MinusCount: minus}
+	return &FileDiff{File: d.File, Kind: d.Kind, DiffText: text, Content: d.Content, Hunks: hunks, PlusCount: plus, MinusCount: minus, AnswerSchema: d.AnswerSchema}
 }
 
 // sectionGroups is sections.mjs sectionGroups; ok false is Node's null.

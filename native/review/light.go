@@ -147,13 +147,24 @@ func assembleBatchPacket(diffs []*FileDiff, cfg map[string]any, rulesDigest, fac
 	if len(related) > 0 {
 		relatedSection = "## related files (not shown)\n" + strings.Join(related, "\n")
 	}
-	text := render(lens, digest, facts, ctx, diffText, "", "", relatedSection, "")
+	// B1395: one answer-schema section for the batch.
+	schema := ""
+	for _, d := range diffs {
+		if schema == "" {
+			schema = answerSchemaSection(d.AnswerSchema, BudgetFor(cfg, "full_in"))
+		}
+	}
+	text := render(lens, digest, facts, ctx, diffText, "", "", relatedSection, "", schema)
 	if EstimateTokens(text) > budget && len(related) > 0 {
-		text = render(lens, digest, facts, ctx, diffText, "", "", "", "")
+		text = render(lens, digest, facts, ctx, diffText, "", "", "", "", schema)
 	}
 	if EstimateTokens(text) > budget {
 		mode = "minimal"
 		ctx = context(mode)
+		text = render(lens, digest, facts, ctx, diffText, "", "", "", "", schema)
+	}
+	if EstimateTokens(text) > budget && schema != "" {
+		schema = ""
 		text = render(lens, digest, facts, ctx, diffText, "", "", "", "")
 	}
 	for EstimateTokens(text) > budget && len(digest) > 0 {

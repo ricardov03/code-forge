@@ -1355,6 +1355,17 @@ packet, only the moves that sit under that section's headings (none, no section)
 files are listed and read once per review (a file the block deleted counts, all its lines removed), and a file that cannot be read gives no hint. Code
 moved inside one file (removed in one place, added in another) is not detected.
 
+A change that **edits code-forge's own answer schema**
+(`native/session/finding.schema.json`) has a second schema the reviewer cannot see: it only has
+the one the running engine passes to the model. Each other reviewed file's packet then carries an
+`## answer schema in this change` section before the diff, with the tree's schema as one line of
+compact JSON, shown as data (B1395). The reviewer uses it to check what the file says about the
+schema, and still answers by the built-in one; the engine also checks every answer against the
+built-in one. The base commit's copy must hold code-forge's `$id`, so other projects get no
+section. A schema that is not valid JSON, or larger than 1/8 of `full_in`, is named but not shown,
+and over the packet budget the section is dropped. The judge's packet
+does not carry it.
+
 A **deleted** owned file is reviewed like any other change (B74): `review-file <path>` on a file
 that is gone queues it at the content hash `deleted`, and its packet gets a `## deleted file`
 section before the diff. It says the file is deleted and lists the tree paths that still name its

@@ -388,6 +388,8 @@ type FileDiff struct {
 	MinusCount  int
 	Related     []string     // related file names, never their content (B537)
 	Definitions []definition // called-symbol bodies (B537)
+	// AnswerSchema is the changed answer schema of this tree (B1395), or "".
+	AnswerSchema string
 }
 
 // IsSecretLike is Node's isSecretLike; the list lives in contextpack so the
@@ -710,7 +712,7 @@ func ReadFileDiff(repoRoot, file, base string) (*FileDiff, error) {
 		definitions = findDefinitions(file, strings.Split(diffText, "\n"), header, &defIO{read: readFile, list: listFiles, windows: windows})
 	}
 	return &FileDiff{File: file, Kind: kind, DiffText: diffText, Content: content, Hunks: hunks, PlusCount: plus, MinusCount: minus,
-		Related: related, Definitions: definitions}, nil
+		Related: related, Definitions: definitions, AnswerSchema: answerSchemaText(repoRoot, ref, file)}, nil
 }
 
 // Packet is an assembled reviewer packet.
@@ -743,7 +745,7 @@ func diffSectionOf(d *FileDiff) string {
 
 // render is packet.mjs render: context, related, definitions, paired, moved,
 // then the diff.
-func render(lens string, digest []string, facts, context, diff, moved, paired, related, definitions string) string {
+func render(lens string, digest []string, facts, context, diff, moved, paired, related, definitions string, more ...string) string {
 	digestText := "(none)"
 	if len(digest) > 0 {
 		digestText = strings.Join(digest, "\n")
@@ -767,6 +769,11 @@ func render(lens string, digest []string, facts, context, diff, moved, paired, r
 	}
 	if moved != "" {
 		parts = append(parts, moved)
+	}
+	for _, section := range more {
+		if section != "" {
+			parts = append(parts, section)
+		}
 	}
 	return strings.Join(append(parts, "## diff", diff, ""), "\n")
 }
@@ -830,9 +837,10 @@ func assemblePacketMode(d *FileDiff, lens, rulesDigest, factsExcerpt string, cfg
 	for len(definitions) > 0 && EstimateTokens(definitionsSection(definitions)) > fullIn/8 {
 		definitions = definitions[:len(definitions)-1]
 	}
-	php := phpImportsSection(d.File, d.Content) // B1383: "" for non-PHP files
+	php := phpImportsSection(d.File, d.Content)           // B1383: "" for non-PHP files
+	schema := answerSchemaSection(d.AnswerSchema, fullIn) // B1395
 	renderPacket := func() string {
-		return render(lensText, digest, factsExcerpt, withPHPImports(ctx.Text, php), diff, moved, pairedSection, relatedSection, definitionsSection(definitions))
+		return render(lensText, digest, factsExcerpt, withPHPImports(ctx.Text, php), diff, moved, pairedSection, relatedSection, definitionsSection(definitions), schema)
 	}
 	text := renderPacket()
 	if EstimateTokens(text) > limit && relatedSection != "" {
@@ -849,6 +857,10 @@ func assemblePacketMode(d *FileDiff, lens, rulesDigest, factsExcerpt string, cfg
 	}
 	if EstimateTokens(text) > limit && pairedSection != "" {
 		pairedSection = ""
+		text = renderPacket()
+	}
+	if EstimateTokens(text) > limit && schema != "" {
+		schema = ""
 		text = renderPacket()
 	}
 	for EstimateTokens(text) > limit && len(digest) > 0 {

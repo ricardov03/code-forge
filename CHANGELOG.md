@@ -12,6 +12,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Stop `spawn --background` sitting silent in the coder memory wait: it now waits at most 20 seconds (or its shorter `--timeout`), then starts nothing and exits 1 with the readings and the next step; a foreground coder repeats the wait line every 30 seconds (B1394).
 - Turn git's automatic maintenance off in the block ready test fixture, so a passing `maintenance.lock` no longer fails the close dry run tree comparison on CI (B1402).
 - Run the CI suite once for a release: `ci.yml` no longer triggers on `v*` tags, so pushing main and the tag together starts one run instead of two for the same commit, and `cf-ci-check` refuses a tag trigger (B1401).
+- Show the reviewer the changed answer schema: when a change edits `native/session/finding.schema.json`, the packets of the other reviewed files carry the new schema as data, so a field it adds is no longer reported as missing; answers are still checked against the built-in schema (B1395).
 
 ## [1.6.0] — 2026-12-23
 
