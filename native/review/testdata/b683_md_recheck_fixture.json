@@ -29,7 +29,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 1822
      }
     }
    },
@@ -155,7 +155,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 2600
+      "full_in": 2637
      },
      "context": {
       "min_context_lines": 0,
@@ -368,7 +368,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 1822
      }
     }
    },
@@ -483,7 +483,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1755
+      "full_in": 1792
      }
     }
    },
@@ -613,7 +613,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1991
+      "full_in": 2028
      },
      "late_findings": "block"
     }
@@ -736,7 +736,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 1822
      }
     }
    },
@@ -861,7 +861,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 1822
      },
      "recheck_scope": "file"
     }
@@ -1020,7 +1020,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1955
+      "full_in": 1992
      },
      "recheck_scope": "file"
     }
@@ -1147,7 +1147,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1898
+      "full_in": 1935
      }
     }
    },
@@ -1277,7 +1277,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1785
+      "full_in": 1822
      }
     }
    },
@@ -1406,7 +1406,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 2122
+      "full_in": 2159
      }
     }
    },
@@ -1528,7 +1528,7 @@
     "review": {
      "min_tokens_out": 40,
      "budgets": {
-      "full_in": 1912
+      "full_in": 1949
      }
     }
    },

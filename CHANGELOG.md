@@ -16,6 +16,9 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Turn git's automatic maintenance off in the block ready test fixture, so a passing `maintenance.lock` no longer fails the close dry run tree comparison on CI (B1402).
 - Run the CI suite once for a release: `ci.yml` no longer triggers on `v*` tags, so pushing main and the tag together starts one run instead of two for the same commit, and `cf-ci-check` refuses a tag trigger (B1401).
 - Show the reviewer the changed answer schema: when a change edits `native/session/finding.schema.json`, the packets of the other reviewed files carry the new schema as data, so a field it adds is no longer reported as missing; answers are still checked against the built-in schema (B1395).
+- Re-record the review and worker goldens from Go for the reviewer lens `true_at_base` line, raising each size-limit fixture budget by the line's 37 tokens so every split, cap and budget case keeps the path its name states (B1349).
+- Accept Codex strict review answers that omit the optional true_at_base annotation while rejecting invalid types (B1347).
+- Keep findings on unchanged lines with the block unless the reviewer confirms the same defect exists at base (B1337).
 
 ## [1.6.0] — 2026-12-23
 
