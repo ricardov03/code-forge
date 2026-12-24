@@ -396,14 +396,18 @@ func codexFindingValid(value any, schema ledger.Object) bool {
 	props = props.Clone()
 	props.Delete("found")
 	coreSchema.Set("properties", props)
-	// B837: older Codex answers may omit the optional decision annotation.
+	// B837/B1347: older Codex answers may omit decision or true_at_base.
 	// Other strict-schema properties retain their existing presence checks.
 	if findings, ok := core.Get("findings").([]any); ok {
 		copyFindings := append([]any(nil), findings...)
 		for i, raw := range findings {
-			if finding, ok := raw.(ledger.Object); ok && !codexHas(finding, "decision") {
+			if finding, ok := raw.(ledger.Object); ok {
 				finding = finding.Clone()
-				finding.Set("decision", nil)
+				for _, key := range []string{"decision", "true_at_base"} {
+					if !codexHas(finding, key) {
+						finding.Set(key, nil)
+					}
+				}
 				copyFindings[i] = finding
 			}
 		}
