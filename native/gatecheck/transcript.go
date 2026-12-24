@@ -120,7 +120,7 @@ func TranscriptIn(text string, extra []string, workspace string) ([]Blocker, boo
 					}
 				}
 			}
-			for id := range transcriptCommandIDs(s.command) {
+			for id := range transcriptCommandIDs(s.command, s.exact) {
 				ids[id] = true
 			}
 			// Mask only individual project path tokens; preserve all other text
@@ -239,6 +239,7 @@ type transcriptScan struct {
 	command, path string
 	source        string  // unfiltered command and input context for relative eligibility
 	shell         bool    // Claude Bash, Codex command_execution, or a plain-log command
+	exact         bool    // command is exact shell text (B1410: a flag search may end early)
 	cwd           *string // explicit execution directory, when the log supplies one
 	words         []string
 	readWords     []string // shell operands from an original plain-text line only
@@ -304,7 +305,7 @@ func transcriptLinesIn(text string, perTool bool, fn func(lineNo int, scans []tr
 			if l == nil {
 				continue
 			}
-			all = append(all, scanned{lineNo, []transcriptScan{{command: l.command, path: l.path, source: l.source, shell: l.shell, cwd: l.cwd, words: l.words, data: l.data}}})
+			all = append(all, scanned{lineNo, []transcriptScan{{command: l.command, path: l.path, source: l.source, shell: l.shell, exact: l.exact, cwd: l.cwd, words: l.words, data: l.data}}})
 		default:
 			// Parse shell operands only from the original line. Removing quotes in
 			// transcriptUnescaped changes argv boundaries and can invent a bare f.key.
@@ -400,6 +401,7 @@ type codexLine struct {
 	command, path string
 	source        string
 	shell         bool
+	exact         bool
 	cwd           *string
 	words         []string
 	data          []string
@@ -498,6 +500,7 @@ func codexLines(lines []string) (out []*codexLine, isCodex, ok bool) {
 					return nil, false, false
 				}
 				l.shell, l.source = true, command+"\n"+context
+				l.exact = earlier == "" && transcriptExactShell(command)
 				l.command = transcriptCommandText(command, true)
 				l.path, l.words, l.data = transcriptPathTextData(command)
 			} else {
@@ -812,9 +815,116 @@ func codeForgeIDs(window []string, ids map[string]bool) {
 	}
 }
 
+// transcriptExactShell reports whether the command text scanned for command is shell text: it has
+// no shell wrapper, or the wrapper was decoded.
+func transcriptExactShell(command string) bool {
+	_, _, decoded := transcriptShellScript(command)
+	return decoded || !shellWrapperRe.MatchString(command)
+}
+
+// Text before a command that can make a later newline or separator part of a word: a shell
+// array, a zsh for list, or an unclosed ${...}.
+var transcriptOpenList = regexp.MustCompile(`=\(|\b(?:for|foreach|select)[ \t][^\n;|&]*\(|\$\{[^}]*$`)
+
+var transcriptPlainVariable = regexp.MustCompile(`^\$(?:[A-Za-z_][A-Za-z_0-9]*|\{[A-Za-z_][A-Za-z_0-9]*\})`)
+
+// transcriptOpenQuote reports whether text ends inside a quote.
+func transcriptOpenQuote(text string) bool {
+	quote, escaped := byte(0), -1
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case c == '\\' && quote != '\'':
+			i++
+			escaped = i
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		// A # after an escaped blank or separator is part of a word, not a comment.
+		case c == '#' && (i == 0 || escaped != i-1 && strings.IndexByte(" \t\n;|&(", text[i-1]) >= 0):
+			for i+1 < len(text) && text[i+1] != '\n' {
+				i++
+			}
+		}
+	}
+	return quote != 0
+}
+
+// transcriptCommandEnd finds the first certain, unquoted command separator after the command
+// token at line[start:end] (B1410). false: there is none, or the reading is not certain, so the
+// caller keeps its wide window.
+func transcriptCommandEnd(line string, start, end int) (int, bool) {
+	if transcriptOpenList.MatchString(line[:start]) || transcriptOpenQuote(line[:start]) {
+		return 0, false
+	}
+	// at is the byte at i, or 0 outside the line.
+	at := func(i int) byte {
+		if i < 0 || i >= len(line) {
+			return 0
+		}
+		return line[i]
+	}
+	for i := end; i < len(line); i++ {
+		switch c := line[i]; c {
+		case '\n', ';', ')':
+			return i, true
+		case '&':
+			// 2>&1 and <&3 copy a descriptor; &>f and &>>f redirect.
+			redirect := at(i-1) == '>' || at(i-1) == '<' || at(i-1) != '&' && at(i+1) == '>'
+			if !redirect {
+				return i, true
+			}
+		case '|':
+			// >|f and zsh >&|f clobber.
+			if at(i-1) != '>' && !(at(i-1) == '&' && at(i-2) == '>') {
+				return i, true
+			}
+		case '\\', '`', '(':
+			return 0, false
+		case '<':
+			if at(i+1) == '<' {
+				return 0, false
+			}
+		case '$':
+			// A zsh subscript after a name can hold a separator.
+			n := len(transcriptPlainVariable.FindString(line[i:]))
+			if n == 0 || at(i+n) == '[' {
+				return 0, false
+			}
+			i += n - 1
+		case '"', '\'':
+			// Only a whole quoted argument with plain content is skipped.
+			n := strings.IndexByte(line[i+1:], c)
+			if n < 0 || at(i-1) != ' ' && at(i-1) != '\t' {
+				return 0, false
+			}
+			closing := i + 1 + n
+			if closing+1 < len(line) && strings.IndexByte(" \t\n;|&)", line[closing+1]) < 0 {
+				return 0, false
+			}
+			content := line[i+1 : closing]
+			for k := 0; k < len(content); k++ {
+				if content[k] == '$' {
+					v := len(transcriptPlainVariable.FindString(content[k:]))
+					if v == 0 {
+						return 0, false
+					}
+					k += v - 1
+				} else if strings.IndexByte("\"'`\\\n;|&()<>", content[k]) >= 0 {
+					return 0, false
+				}
+			}
+			i = closing
+		}
+	}
+	return 0, false
+}
+
 // transcriptCommandIDs runs the git/gh/rm, production-marker and code-forge command rules on one
-// line's command text.
-func transcriptCommandIDs(line string) map[string]bool {
+// line's command text. In exact shell text the git/gh/rm flag search ends with the command.
+func transcriptCommandIDs(line string, exact bool) map[string]bool {
 	tokens := transcriptTokens.FindAllString(line, -1)
 	positions := transcriptTokens.FindAllStringIndex(line, -1)
 	ends, help := make([]int, len(tokens)), make([]int, len(tokens))
@@ -852,6 +962,15 @@ func transcriptCommandIDs(line string) map[string]bool {
 			continue
 		}
 		window := tokens[i:min(len(tokens), i+64)]
+		if exact {
+			if stop, ok := transcriptCommandEnd(line, positions[i][0], positions[i][1]); ok {
+				n := 1
+				for n < len(window) && positions[i+n][0] < stop {
+					n++
+				}
+				window = window[:n]
+			}
+		}
 		readings := [][]string{append([]string{name}, window[1:]...)}
 		if name == "git" {
 			readings = gitReadings(window)
@@ -1349,6 +1468,7 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 				return claudeLine{}, false
 			}
 			tool.shell, tool.source = true, cmd+"\n"+context
+			tool.exact = transcriptExactShell(cmd)
 			command = transcriptCommandText(cmd, true)
 			var words []string
 			pathText, words, tool.data = transcriptPathTextData(cmd)
@@ -1384,6 +1504,7 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 				return claudeLine{}, false
 			}
 			if earlier != "" {
+				tool.exact = false
 				tool.source += "\n" + earlier
 				command += "\n" + earlier
 				pathText += "\n" + earlier
