@@ -141,7 +141,7 @@ when any shard fails. To run one shard by hand (shard index 0 to 3), from
 go test ./cmd/code-forge-native -count=1 -timeout 30m -run "$(sh ../scripts/ci-shards.sh regex 0 4)"
 ```
 
-Refresh times after a successful full main/tag CI run, or after test costs have
+Refresh times after a successful full main CI run, or after test costs have
 changed enough to skew balance. From `native/`:
 
 ```sh
@@ -220,6 +220,6 @@ listed test exactly once; both modes reject failed or incomplete results.
 The other-package command clears the native shard lane settings before listing
 or testing packages (`TEST_LANE`, `RACE`, `MACOS_FULL`, `MACOS_SHARDS` and
 `CI_LOCAL_RECORDS`). This also applies to `scripts/ci-local.sh other` alone.
-In GitHub CI, `MACOS_FULL` is true for pushes to main, `ci-*` branches and tags
+In GitHub CI, `MACOS_FULL` is true for pushes to main and `ci-*` branches
 (B1382), and a main push reuses a green full `ci-*` run of the same sha
 ([macOS CI](ci-macos.md)).

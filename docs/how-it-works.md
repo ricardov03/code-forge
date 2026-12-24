@@ -842,7 +842,7 @@ stops at `local-checks` with the failed names and logs, leaves main and the remo
 unchanged, marks no block landed, and removes the temporary worktree.
 This repository runs five macOS shards with `scripts/ci-local.sh` before land.
 Shards 1 and 2 split the race set, then run plain tests; shard 5 includes the
-other Go packages. CI uses all five on main/tags and the two race halves on
+other Go packages. CI uses all five on main and `ci-*` pushes and the two race halves on
 reduced runs (B1320). Native parts use 3 processes on Linux race and 2 on macOS;
 local macOS shards default to 2 (`TEST_PROCESSES=1` lowers it).
 See [testing](testing.md#run-cmdcode-forge-native-in-shards) for the trial and command (B1321).

@@ -11,6 +11,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - `code-forge status` also lists the runs of other checkouts of the same repository (main and linked worktrees), marked `worktree <path>`, instead of printing `no active run` while they are active (B1393).
 - Stop `spawn --background` sitting silent in the coder memory wait: it now waits at most 20 seconds (or its shorter `--timeout`), then starts nothing and exits 1 with the readings and the next step; a foreground coder repeats the wait line every 30 seconds (B1394).
 - Turn git's automatic maintenance off in the block ready test fixture, so a passing `maintenance.lock` no longer fails the close dry run tree comparison on CI (B1402).
+- Run the CI suite once for a release: `ci.yml` no longer triggers on `v*` tags, so pushing main and the tag together starts one run instead of two for the same commit, and `cf-ci-check` refuses a tag trigger (B1401).
 
 ## [1.6.0] — 2026-12-23
 

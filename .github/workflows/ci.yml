@@ -6,8 +6,8 @@ on:
     # pushed sha too, not only on the pull request merge commit: the land gate needs every run of a
     # tip green (B948 had a green PR run and a red push run for the same sha).
     branches: [main, 'ci-*']
-    # B1098: release tags run the full macOS matrix like main does.
-    tags: ['v*']
+    # B1401: no tag trigger. A release pushes main and its tag on one commit, so a tag run would
+    # repeat the whole suite; release.yml has its own tag trigger.
   workflow_dispatch:
   pull_request:
 
@@ -20,7 +20,7 @@ jobs:
   # whole suite. This job runs only on push to main; scripts/ci-reuse.sh finds an earlier completed
   # push run of this workflow on a ci-* branch for github.sha where every job succeeded and macOS ran
   # 5 shards. Found: skip=true, every other job is skipped, the run URL goes to the step summary and
-  # a ci-reuse notice names the run for `code-forge release check`. Tags, PRs, ci-* pushes and
+  # a ci-reuse notice names the run for `code-forge release check`. PRs, ci-* pushes and
   # workflow_dispatch skip this job, and every job runs (a skipped need with !cancelled() still runs);
   # a failed reuse job also runs everything.
   reuse:
@@ -280,7 +280,7 @@ jobs:
           echo "RACE='$RACE', $(printf '%s\n' "$pkgs" | wc -l) packages"
           go test $RACE -count=1 -timeout 30m $pkgs
 
-  # B1320: one wave of five macOS jobs on main/tags; two race halves on other runs.
+  # B1320: one wave of five macOS jobs on main; two race halves on other runs.
   # B1382: ci-* pushes run the full five-job wave too, so main can reuse that run; PRs stay reduced.
   # Plain native tests fill all five jobs by time. Shard 5 also runs other packages.
   # The splitter accounts for the extra builds and other packages in its planned loads.
@@ -292,12 +292,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
+        shard: ${{ fromJSON((github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-'))) && '[1, 2, 3, 4, 5]' || '[1, 2]') }}
     env:
       TEST_LANE: macos
       TEST_PROCESSES: 2
       MACOS_SHARDS: 5
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-')) }}
     defaults:
       run:
         working-directory: native
@@ -360,7 +360,7 @@ jobs:
     needs: [reuse, go-native, go-native-macos]
     if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' }}
     env:
-      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/')) }}
+      MACOS_FULL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-')) }}
     defaults:
       run:
         working-directory: native

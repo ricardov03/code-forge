@@ -1,9 +1,10 @@
 // cf-ci-check validates the required Darwin test matrix without running CI.
 //
 // B1321: Linux race uses 3 processes; macOS uses 2; Go 1.22 is unchanged.
-// B1320: main/tags use five macOS jobs; reduced runs use two race halves.
+// B1320: main uses five macOS jobs; reduced runs use two race halves.
 // B1382: ci-* pushes run the five full jobs too; a push to main reuses a green full ci-* run of
 // the same sha through the reuse job, and every other job runs only when reuse found none.
+// B1401: tag pushes start no run; a release push of main and its tag runs the suite once.
 package main
 
 import (
@@ -15,9 +16,9 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// fullRuns is the one condition under which the full macOS set runs: a push to main, a ci-*
-// branch or a tag.
-const fullRuns = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-') || startsWith(github.ref, 'refs/tags/'))"
+// fullRuns is the one condition under which the full macOS set runs: a push to main or a ci-*
+// branch.
+const fullRuns = "github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci-'))"
 
 // reuseOnly is the reuse job's condition (B1382): only a push to main may reuse a run.
 const reuseOnly = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
@@ -65,7 +66,8 @@ func main() {
 		On struct {
 			Push struct {
 				Branches []string `yaml:"branches"`
-				Tags     []string `yaml:"tags"`
+				// Rest keeps every other key, so an empty or null tags filter is still seen.
+				Rest map[string]any `yaml:",inline"`
 			} `yaml:"push"`
 		} `yaml:"on"`
 		Env  map[string]string `yaml:"env"`
@@ -81,8 +83,13 @@ func main() {
 	}
 	expr := func(s string) string { return "${{ " + s + " }}" }
 	push := workflow.On.Push
-	if !contains(push.Branches, "main") || !contains(push.Branches, "ci-*") || len(push.Tags) == 0 {
-		fail("the workflow must run on pushes to main, ci-* and tags")
+	if !contains(push.Branches, "main") || !contains(push.Branches, "ci-*") {
+		fail("the workflow must run on pushes to main and ci-*")
+	}
+	for _, key := range []string{"tags", "tags-ignore"} {
+		if _, ok := push.Rest[key]; ok {
+			fail("the workflow must not run on tag pushes (on.push has tags or tags-ignore): a release push of main and its tag would run the suite twice for one commit")
+		}
 	}
 	ubuntu, uok := workflow.Jobs["go-native"]
 	mac, mok := workflow.Jobs["go-native-macos"]
@@ -129,13 +136,13 @@ func main() {
 		}
 	}
 	if len(mac.Strategy.Matrix) != 1 || mac.Strategy.Matrix["shard"] != expr("fromJSON(("+fullRuns+") && '[1, 2, 3, 4, 5]' || '[1, 2]')") {
-		fail("go-native-macos: must run five shards on main, ci-* and tags and two race shards on every reduced run")
+		fail("go-native-macos: must run five shards on main and ci-* and two race shards on every reduced run")
 	}
 	if mac.Strategy.FailFast == nil || *mac.Strategy.FailFast {
 		fail("go-native-macos: fail-fast must be false")
 	}
 	if mac.Env["MACOS_SHARDS"] != "5" || mac.Env["MACOS_FULL"] != expr(fullRuns) || mac.Env["RACE"] != "" {
-		fail("go-native-macos: needs MACOS_SHARDS=5, MACOS_FULL on main/tags and race per part")
+		fail("go-native-macos: needs MACOS_SHARDS=5, MACOS_FULL on main and ci-* and race per part")
 	}
 	built, tested, other := 0, 0, 0
 	for _, st := range mac.Steps {
@@ -248,7 +255,7 @@ func main() {
 		}
 		if strings.Contains(st.Run, "cf-testtimes check") {
 			if st.If != nil || !strings.Contains(st.Run, `if [ "$MACOS_FULL" = true ]; then macos=5; reduced=""; else macos=2; reduced="--reduced macos"; fi`) || !strings.Contains(st.Run, `go run ./cmd/cf-testtimes check --lane linux-race=6 --lane linux-go1.22=6 --lane "macos=$macos" $reduced --out test-times.tsv test-time-records`) {
-				fail("test-times must check all three complete lanes and reduced macOS off main/tags")
+				fail("test-times must check all three complete lanes and reduced macOS off main and ci-*")
 			}
 			checked = true
 		}

@@ -572,6 +572,9 @@ version's npm page and the CHANGELOG at the tag. `npm run release -- notes vX.Y.
   the notes with `sh scripts/cf-release.sh release notes` (no Node, no `npm ci`; B574),
   and runs `gh release create vX.Y.Z --verify-tag`. It has `contents: write` and nothing else (no
   npm token, no id-token). If the release already exists (a re-run), it edits it with the same notes.
+  The tag push starts only this Release workflow, so the CI result of the release commit is its
+  main run (B1401). A tag on a commit that was never pushed to main or a `ci-*` branch gets no CI:
+  push that commit to a `ci-*` branch first.
 - **By hand.** If the tag run fails (for example GitHub Actions is off), run the command the release
   tool printed: `gh release create vX.Y.Z --title vX.Y.Z --notes-file <path> --verify-tag`.
 

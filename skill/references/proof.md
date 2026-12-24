@@ -316,7 +316,7 @@ missing files, unapproved sources and byte mismatches refuse. Other changed file
 
 <!-- B1030 -->
 Combine CI must pass both macOS stable Go race halves as well as Ubuntu.
-Shard 1 builds and includes the journey. Pushes to main and tags run five
+Shard 1 builds and includes the journey. Pushes to main and `ci-*` branches run five
 macOS shards; both race halves also run plain tests, and shard 5 includes
 other packages (B1320). There is no Darwin skip
 list. See [the matrix check](../../docs/ci-macos.md) for local workflow
