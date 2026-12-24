@@ -7,6 +7,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ### Fixed
 
+- Read the text of a coder's hand-back (`SubagentHandback`) and of a `SendMessage` to `main` as words, not as an action, so `block close --transcript` no longer reports a forbidden path or command that a report only names; only the exact known input shapes count, and other shapes and messages to other agents are still checked (B1406).
 - Read a Claude Code log that holds `data-flow-records` lines by its tool calls again, so `block close --transcript` no longer reports task text, tool descriptions and command output as rule breaks; a line outside the exact metadata shape still sends the whole log to the plain-text scan (B1400).
 - `code-forge status` also lists the runs of other checkouts of the same repository (main and linked worktrees), marked `worktree <path>`, instead of printing `no active run` while they are active (B1393).
 - Stop `spawn --background` sitting silent in the coder memory wait: it now waits at most 20 seconds (or its shorter `--timeout`), then starts nothing and exits 1 with the readings and the next step; a foreground coder repeats the wait line every 30 seconds (B1394).

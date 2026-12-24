@@ -1230,9 +1230,56 @@ var (
 	claudeFileTools  = []string{"Read", "Glob", "Grep", "LS", "NotebookRead"}
 )
 
+// claudeMessageText reports whether a tool_use only tells the caller something (B1406).
+// Every rule here (CoderRules, the hook rule, the read-deny list) describes an action, a command
+// that runs or a path that is read or written, never words. A hand-back and a message to main
+// only reach the caller, so they are not actions. A message to another agent can order work,
+// like an Agent prompt, so it stays checked. Only the exact known shapes count, with no key
+// written twice anywhere in the block.
+func claudeMessageText(block json.RawMessage, name string, input json.RawMessage) bool {
+	if name != "SubagentHandback" && name != "SendMessage" {
+		return false
+	}
+	earlier, ok := transcriptEarlierValues(block, "")
+	var fields map[string]json.RawMessage
+	if !ok || earlier != "" || !jsonIsObject(input) || json.Unmarshal(input, &fields) != nil {
+		return false
+	}
+	values := map[string]string{}
+	for key, raw := range fields {
+		value, isStr := jsonString(raw)
+		if !isStr {
+			return false
+		}
+		values[key] = value
+	}
+	_, hasMessage := values["message"]
+	if name == "SubagentHandback" {
+		return hasMessage && len(values) == 1
+	}
+	for key, value := range values {
+		switch key {
+		case "message", "summary", "content":
+		case "to", "recipient", "recipient_kind":
+			if value != "main" {
+				return false
+			}
+		case "type":
+			if value != "message" {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	_, hasTo := values["to"]
+	return hasTo && hasMessage
+}
+
 // claudeAssistantLine is one assistant line as Node's Claude mode reads it: per tool_use, the
 // command text (Bash command; Write(<path>) for write tools; else the JSON input), the path text
 // (B415 transcriptPathText for Bash) and the words where the home-relative spelling counts.
+// A tool_use that is message text (claudeMessageText) gives no scan.
 func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 	// A lone \uD800-\uDFFF escape: Go decodes it to U+FFFD, JavaScript keeps it.
 	// B583: a high-low escape pair is one code point in both.
@@ -1267,6 +1314,9 @@ func claudeAssistantLine(message json.RawMessage) (claudeLine, bool) {
 				continue
 			}
 			name, _ := jsonString(p["name"])
+			if claudeMessageText(r, name, p["input"]) {
+				continue
+			}
 			parts = append(parts, part{kind, name, p["input"]})
 		}
 	} else {

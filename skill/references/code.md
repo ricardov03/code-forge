@@ -90,7 +90,7 @@ with a string `type`, first event `thread.started`) is checked by its commands: 
 `command` fields, file-change paths as writes, and other item types whole (fail closed).
 Agent messages, reasoning, command output (`aggregated_output`) and non-item events are skipped.
 
-A Claude Code JSONL log is checked by the `tool_use` calls in its `assistant` records (B1400).
+A Claude Code JSONL log is checked by the `tool_use` calls in its `assistant` records (B1400). The text of a hand-back (`SubagentHandback`) and of a `SendMessage` to `main`, in their exact known input shape, is read as words and not as an action, so naming a forbidden path or command there is no hit; any other shape, and a message to another agent, is checked (B1406).
 The other recognized records are not scanned: `user`, `system`, `summary`, `attachment`,
 `api-request`, `api-request-shape`, `api-request-blob`, `file-history-snapshot`, `progress`,
 `queue-operation`, and `data-flow-records` in its exact metadata shape. A final Claude result
