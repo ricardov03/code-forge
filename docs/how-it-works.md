@@ -410,6 +410,11 @@ findings}], more, closed, stopped}]}`, with every open block (no cap) and `more`
 null when the ledger cannot be read. A run from another checkout also has a last key
 `worktree`, its workspace path. Transcript and diff text are never printed.
 
+Without `--run`, an ended run or another project's run usually costs only a short read of the start
+of its record. A record that cannot be read is left out and named on stderr
+(`warning: run <run>: its record cannot be read (<cause>); status leaves it out`), unless its start
+already shows that it is ended or belongs to another project; the exit code stays the same.
+
 Every block verb also takes `--json`. On success stdout is exactly one line,
 `{"block":<id>,"event":<event>,…}`:
 

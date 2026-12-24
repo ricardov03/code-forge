@@ -185,7 +185,8 @@ func directStatus(args []string) (int, bool) {
 		return fail("the home folder cannot be found (" + err.Error() + "); set HOME")
 	}
 	records := []map[string]any{}
-	own := 0 // records before this index belong to the current checkout
+	unreadable := []string{} // records the listing had to leave out (B1398)
+	own := 0                 // records before this index belong to the current checkout
 	if run != "" {
 		r, err := state.ReadRun(home, run)
 		if err != nil {
@@ -229,18 +230,38 @@ func directStatus(args []string) (int, bool) {
 		want := statusReal(config.ProjectRootFor(cwd))
 		sibling := statusSibling(want)
 		others := []map[string]any{}
+		foreign := func(workspace string) bool { return statusReal(workspace) != want && !sibling(workspace) }
 		names, err := os.ReadDir(filepath.Join(home, ".code-forge", "runs"))
 		if err == nil {
 			for _, n := range names {
 				if !strings.HasSuffix(n.Name(), ".json") {
 					continue
 				}
-				r, e := state.ReadRun(home, strings.TrimSuffix(n.Name(), ".json"))
-				if e != nil {
+				id := strings.TrimSuffix(n.Name(), ".json")
+				// B1398: the head alone passes over an ended run and another
+				// project's run; whatever is shown comes from the full record.
+				head := state.ReadRecordHead(home, id)
+				if head.HasStatus && head.Status == "ended" {
 					continue
 				}
-				m, err := statusMap(r)
-				if err != nil {
+				if head.HasStatus && head.HasWorkspace && foreign(head.Workspace) {
+					continue
+				}
+				r, e := state.ReadRun(home, id)
+				var m map[string]any
+				if e == nil {
+					m, e = statusMap(r)
+				}
+				if e != nil {
+					// A file gone since the listing, or a name that is no run
+					// id, is not a record; a foreign one is not this status's.
+					var se *state.Error
+					if errors.As(e, &se) && (se.Code == "no-run" || se.Code == "bad-run-id") {
+						continue
+					}
+					if !head.HasWorkspace || !foreign(head.Workspace) {
+						unreadable = append(unreadable, "warning: run "+id+": its record cannot be read ("+contextpack.NodeError(e)+"); status leaves it out")
+					}
 					continue
 				}
 				w, ok := m["workspace"].(string)
@@ -261,7 +282,7 @@ func directStatus(args []string) (int, bool) {
 	}
 	summaries := []any{}
 	texts := []string{}
-	warnings := []string{}
+	warnings := unreadable
 	// One read per project: several shown runs share a ledger (B1393).
 	type projectLedger struct {
 		rows []ledger.Row
