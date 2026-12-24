@@ -1,7 +1,8 @@
 package review
 
 // B1210: pre-existing findings. A finding whose cited lines are all
-// unchanged against the block's base names a bug the block did not write.
+// unchanged against the block's base is pre-existing only when the reviewer
+// says the same defect exists at base (true_at_base: true).
 // It opens no fix round and needs no waiver: it is tagged pre_existing and
 // written as one review.pre_existing row, which block close copies to the
 // backlog (the run's found list and .code-forge/next-release.md). A finding
@@ -75,8 +76,9 @@ func splitPreExisting(findings []any, deps LoopDeps) (kept, pre []any) {
 }
 
 // SplitPreExisting moves each finding whose cited lines are all unchanged
-// against the block base (in root) to pre, tagged pre_existing: true; the
-// rest keep their order in kept. No base: every finding is kept.
+// against the block base (in root), with true_at_base exactly true, to pre,
+// tagged pre_existing: true; the rest keep their order in kept. No base:
+// every finding is kept.
 func SplitPreExisting(root, base string, findings []any) (kept, pre []any) {
 	if base == "" {
 		return findings, nil
@@ -88,7 +90,7 @@ func SplitPreExisting(root, base string, findings []any) (kept, pre []any) {
 		file, _ := f.Get("file").(string)
 		start, sok := intOf(f.Get("line_start"))
 		end, eok := intOf(f.Get("line_end"))
-		if f == nil || file == "" || !sok || !eok || start < 1 || end < start {
+		if f == nil || f.Get("true_at_base") != true || file == "" || !sok || !eok || start < 1 || end < start {
 			kept = append(kept, raw)
 			continue
 		}

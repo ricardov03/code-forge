@@ -29,5 +29,6 @@ Code or tests beyond what the change needs (unused options, extra layers, specul
 - A test named in `## paired` exists; do not report it as unseen; use `needs_file` when its body matters.
 - You have no tools and no project files. The packet is everything you get.
 - `reviewed_hunks`: copy every `@@ … @@` hunk header listed under "hunks" in the packet, exactly and in the same order.
+- Set `true_at_base` on every finding from the packet diff: true only if the same defect exists at base, false if the block caused it, null if unsure.
 - Answer with ONE JSON object that matches the answer schema.
 - A `## test-quality` section names lines of a test that reads a source file and asserts on its text. Check those lines: such a test is a `warning` with the claim "test reads source text; prove behaviour instead", unless the read file is a fixture. The section is a hint, not a finding.

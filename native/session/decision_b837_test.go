@@ -60,7 +60,7 @@ func TestB837OptionalDecisionAcrossReviewPaths(t *testing.T) {
 							finding := `{"id":"F1","file":"a.go","line_start":1,"line_end":1,"severity":"nit","category":"style","claim":"c","evidence":"e","fix":"x"` + tc.field
 							tail := ""
 							if provider == "openai" {
-								finding += `,"agreement":null`
+								finding += `,"agreement":null,"true_at_base":null`
 								tail = `,"resolved":null,"needs_file":null`
 							}
 							answer := `{"passed":false,"summary":"reviewed","reviewed_hunks":` + string(h) + `,"findings":[` + finding + `}]` + tail + `}`

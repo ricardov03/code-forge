@@ -261,7 +261,10 @@ answers, moved content and ledger failures retain the original finding.
 ### Pre-existing findings (B1210)
 
 A finding whose cited lines (`file`, `line_start`–`line_end`) are all
-unchanged against the block base is tagged `pre_existing`. Changed means a
+unchanged against the block base is tagged `pre_existing` only when the reviewer
+sets `true_at_base: true`: the same defect exists at base. A false, null or
+missing value keeps the finding with the block, including an old line made
+stale by this block’s changes elsewhere (B1337). Changed means a
 `+` line of `git diff -U0 <base> -- <file>`, or a line next to a pure
 deletion. It is taken out before triage and the refuter: it opens no fix
 round, counts toward no cap, and needs no waiver. Each one is one signed

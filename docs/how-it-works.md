@@ -1248,8 +1248,10 @@ with cleanup commands (see [doctor cleanup](doctor.md)), and
 4. **Triage.** Findings from a single reviewer go to S1 `defect`: fix now, batch to an L3 ruling,
    or log as a nit. A critical finding is always fix now: neither S1 nor the ruling makes it a nit.
    A judge's findings are final.
-   Before triage, a finding whose cited lines are all unchanged against the block base is
-   **pre-existing** (B1210): the block did not write that code. It opens no fix round and needs
+   Before triage, a finding is **pre-existing** only when its cited lines are all unchanged
+   against the block base and the reviewer sets `true_at_base: true`: the same defect
+   exists at base (B1210, B1337). False, null or missing keeps it with the block, including
+   an unchanged line made stale by changes elsewhere. A pre-existing finding opens no fix round and needs
    no waiver. It is written as a signed `review.pre_existing` row. At `block close` it goes to the
    backlog: the run's found list (`autopilot found --list`, source `review`, state `backlog`) and
    `.code-forge/next-release.md`. The close summary lists it. A pre-existing critical is also

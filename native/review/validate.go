@@ -140,6 +140,7 @@ var findingSchema = func() *schemaNode {
 			{"severity", &schemaNode{typ: "string", maxLength: -1, enum: []string{"critical", "warning", "nit"}}},
 			{"category", str(64)},
 			{"decision", &schemaNode{typ: "string", maxLength: 64, nullable: true, pattern: regexp.MustCompile(`^A[1-9][0-9]*$`)}},
+			{"true_at_base", &schemaNode{typ: "boolean", maxLength: -1, nullable: true}},
 			{"claim", str(300)},
 			{"evidence", str(300)},
 			{"fix", str(300)},

@@ -23,6 +23,7 @@
           "severity": { "type": "string", "enum": ["critical", "warning", "nit"] },
           "category": { "type": "string", "maxLength": 64 },
           "decision": { "type": ["string", "null"], "pattern": "^A[1-9][0-9]*$", "maxLength": 64 },
+          "true_at_base": { "type": ["boolean", "null"] },
           "claim": { "type": "string", "maxLength": 300 },
           "evidence": { "type": "string", "maxLength": 300 },
           "fix": { "type": "string", "maxLength": 300 },

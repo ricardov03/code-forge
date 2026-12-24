@@ -11,7 +11,7 @@ import (
 )
 
 // B1210: a finding whose cited lines are all unchanged against the block's
-// base is pre-existing: no fix round, no waiver, one review.pre_existing row
+// base and true_at_base: true is pre-existing: no fix round, no waiver, one review.pre_existing row
 // (the backlog source). A finding on a changed line, or with no line ref,
 // keeps today's behaviour.
 
@@ -61,7 +61,7 @@ func b1210Repo(t *testing.T) (root, base string) {
 func b1210Finding(id, file string, start, end int, severity string) ledger.Object {
 	return ledger.Object{{Key: "id", Value: id}, {Key: "file", Value: file}, {Key: "line_start", Value: float64(start)}, {Key: "line_end", Value: float64(end)},
 		{Key: "severity", Value: severity}, {Key: "category", Value: "correctness"}, {Key: "claim", Value: "claim " + id},
-		{Key: "evidence", Value: "evidence " + id}, {Key: "fix", Value: "fix " + id}}
+		{Key: "evidence", Value: "evidence " + id}, {Key: "fix", Value: "fix " + id}, {Key: "true_at_base", Value: true}}
 }
 
 func b1210Round(t *testing.T, root, base string, findings ...any) (ledger.Object, []ledger.Object) {
@@ -136,15 +136,18 @@ func TestB1210OnlyPreExistingFindingsApproveWithBacklogRows(t *testing.T) {
 
 func TestB1210ChangedOrUnplacedFindingsKeepTodaysBehaviour(t *testing.T) {
 	root, base := b1210Repo(t)
+	madeStale := b1210Finding("F5", "app.go", 3, 4, "warning") // unchanged, but not true at base
+	madeStale.Set("true_at_base", false)
 	state, rows := b1210Round(t, root, base,
 		b1210Finding("F1", "app.go", 3, 4, "warning"), // unchanged: backlog
 		b1210Finding("F2", "app.go", 5, 5, "warning"), // the changed line
 		b1210Finding("F3", "app.go", 8, 9, "warning"), // spans the added line 9
 		b1210Finding("F4", "app.go", 0, 0, "warning"), // no line ref
+		madeStale,
 	)
 	open := strings.Join(b1210OpenIDs(state), ",")
-	if open != "F2,F3,F4" {
-		t.Fatalf("open = %q, want F2,F3,F4", open)
+	if open != "F2,F3,F4,F5" {
+		t.Fatalf("open = %q, want F2,F3,F4,F5", open)
 	}
 	if state.Get("status") == "complete" || len(b1210Events(rows, "review.approved")) != 0 {
 		t.Fatalf("changed-line findings were approved away: %v", state)
@@ -153,8 +156,8 @@ func TestB1210ChangedOrUnplacedFindingsKeepTodaysBehaviour(t *testing.T) {
 	if len(pre) != 1 || pre[0].Get("finding") != "F1" {
 		t.Fatalf("want one pre-existing row for F1, got %v", pre)
 	}
-	if n := len(b1210Events(rows, "review.triage")); n != 3 {
-		t.Fatalf("want 3 triage rows (F2-F4), got %d", n)
+	if n := len(b1210Events(rows, "review.triage")); n != 4 {
+		t.Fatalf("want 4 triage rows (F2-F5), got %d", n)
 	}
 }
 
