@@ -294,8 +294,10 @@ locks and signed ledger rows as Node.
 
 With `land.require_ci: github`, native `block close` can satisfy a missing local
 test gate by reading completed all-success GitHub CI for the clean worktree's
-exact HEAD, requiring macOS jobs with steps or signed local proof for that SHA
-and recording a signed CI receipt; see [close checks](close-ownership.md).
+exact HEAD, requiring green macOS shard jobs or signed local proof for that SHA
+and recording a signed CI receipt. In a green `ci-*` push run it also accepts the
+`reuse` job that `ci.yml` skips there by design (B1407); see
+[close checks](close-ownership.md).
 
 The Go engine skips the test gate for proven text-only `gates run --changed` changes.
 `gates run --run R --block B --changed` always stays in Go: it selects the block's tests,

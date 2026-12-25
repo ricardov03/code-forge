@@ -9,7 +9,10 @@ shared B1345 decision: explicitly annotated runnerless macOS jobs with zero
 steps and any `test-times` failure verified as solely missing-shard fallout,
 covered by a valid signed local proof for that exact SHA. Close additionally
 requires every job outside that shared proof coverage to be completed with
-literal `success`. Close only reads GitHub; it never pushes,
+literal `success`, with one exception: `ci.yml` runs its `reuse` job only on a
+push to main, so in a green `push` run of the exact tip on a `ci-*` branch close
+accepts that one job as completed/skipped (B1407, [macOS CI](ci-macos.md)).
+Close only reads GitHub; it never pushes,
 opens PRs or reruns jobs. It signs a `gate.done` receipt with `source: ci`, the
 SHA and GitHub run IDs. Missing or running jobs, uncovered non-success jobs,
 unreadable CI, another SHA, or missing macOS proof for runnerless red jobs retain
