@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.6.1] — 2026-12-25
+
 ### Fixed
 
 - Let `block close` accept a green `ci-*` push run of the exact tip whose `reuse` job is completed/skipped, the job `ci.yml` runs only on a push to main, so the close route by CI can pass; `release check` uses the same rule, and every other skipped or unfinished job still refuses (B1407).
