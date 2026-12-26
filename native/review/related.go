@@ -5,9 +5,11 @@ package review
 // stylesheet's cascade siblings, and a Go file's same-package files.
 
 import (
+	"crypto/sha256"
 	"path"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 var relExtensions = []string{".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".css", ".scss", ".html", ".htm", ".astro", ".vue"}
@@ -128,6 +130,108 @@ func relSpecifiers(text, file string) []string {
 	return found
 }
 
+// relMemoLimit bounds the memory of relMemo, counted in bytes.
+const relMemoLimit = 4 << 20
+
+type relMemoKey struct {
+	text [sha256.Size]byte
+	ext  string
+}
+
+// relMemo holds relSpecifiers results for the whole process (B1421): the
+// result depends only on the text and the extension, so a changed file has a
+// new key and an entry is never out of date.
+var relMemo = struct {
+	sync.Mutex
+	found map[relMemoKey][]string
+	size  int
+}{found: map[relMemoKey][]string{}}
+
+func relMemoSize(found []string) int {
+	size := 128
+	for _, spec := range found {
+		size += len(spec) + 16
+	}
+	return size
+}
+
+// relSpecifiersOnce is relSpecifiers through relMemo. The slice is shared:
+// callers must not change it.
+func relSpecifiersOnce(text, file string) []string {
+	key := relMemoKey{sha256.Sum256([]byte(text)), lowerExt(file)}
+	relMemo.Lock()
+	found, ok := relMemo.found[key]
+	relMemo.Unlock()
+	if ok {
+		return found
+	}
+	found = relSpecifiers(text, file)
+	for i := range found {
+		found[i] = strings.Clone(found[i]) // a part of text would keep all of it in memory
+	}
+	size := relMemoSize(found)
+	if size > relMemoLimit {
+		return found
+	}
+	relMemo.Lock()
+	defer relMemo.Unlock()
+	if _, ok := relMemo.found[key]; ok {
+		return found
+	}
+	for old, specs := range relMemo.found {
+		if relMemo.size+size <= relMemoLimit {
+			break
+		}
+		relMemo.size -= relMemoSize(specs)
+		delete(relMemo.found, old)
+	}
+	relMemo.found[key] = found
+	relMemo.size += size
+	return found
+}
+
+// relMayImport reports if text, the content of importer, can hold a specifier
+// that resolves to file (B1421). false is certain, true only means "scan it".
+// The last part of such a specifier is the file's name, with or without its
+// extension, or for an index file the name of its folder. A last part "." or
+// ".." names nothing, so it always counts.
+func relMayImport(text, importer, file string) bool {
+	stem := strings.TrimSuffix(path.Base(file), posixExtname(file))
+	if strings.Contains(text, stem) {
+		return true
+	}
+	if dir := path.Dir(file); stem == "index" && dir != "." && strings.Contains(text, path.Base(dir)) {
+		return true
+	}
+	// Style and markup files: a comment can stand inside a path, and a path
+	// needs no "./" in front.
+	ext := lowerExt(importer)
+	markup := relIsStyle(ext) || ext == ".html" || ext == ".htm" || ext == ".astro" || ext == ".vue"
+	if markup && (strings.Contains(text, "/*") || strings.Contains(text, "<!--")) {
+		return true
+	}
+	return relHasDotEnd(text, markup)
+}
+
+// relHasDotEnd reports if text can hold a specifier whose last part is "." or
+// "..". bare also accepts one that is only that part.
+func relHasDotEnd(text string, bare bool) bool {
+	edge := func(c byte) bool { return c <= ' ' || c >= 0x80 || strings.IndexByte("'\"()=>?#", c) >= 0 }
+	for i := 0; i < len(text); i++ {
+		if text[i] != '.' {
+			continue
+		}
+		start := i
+		for i < len(text) && text[i] == '.' {
+			i++
+		}
+		if i-start <= 2 && start > 0 && (text[start-1] == '/' || bare && edge(text[start-1])) && (i == len(text) || edge(text[i])) {
+			return true
+		}
+	}
+	return false
+}
+
 // jsSlice is token.slice(1, -1) for a quoted token (at least one character:
 // a lone quote gives ”).
 func jsSlice(t string) string {
@@ -199,7 +303,10 @@ func relatedFiles(file string, rio relatedIO) []string {
 		if text == nil {
 			return set, order
 		}
-		for _, spec := range relSpecifiers(*text, rel) {
+		if rel != file && !relMayImport(*text, rel, file) {
+			return set, order
+		}
+		for _, spec := range relSpecifiersOnce(*text, rel) {
 			if !relDotRel.MatchString(spec) {
 				continue
 			}

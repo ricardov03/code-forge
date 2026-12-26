@@ -15,6 +15,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 - Keep a review finding that cites a line past the end of the file with the block: it was filed as pre-existing, because a line that does not exist never counts as changed, so it opened no fix round. A finding on a file that is missing or cannot be read as a regular file also stays with the block (B1219).
 - Show the judge the changed answer schema: when a change edits code-forge's own answer schema, the judge's packet now carries the same `## answer schema in this change` section as the reviewers' packets; a schema over 1/8 of `review.budgets.judge_in` is named but not shown, and the section is dropped when the packet is over that budget. Every other judge packet gets no such section (B1404).
 - Tell the judge how to set `true_at_base` on a merged finding: `true` only when every reviewer who raised it said `true`, `false` when one said `false`, else `null`, so an old defect is filed as pre-existing in dual and consensus reviews and a defect of the block is not (B1408).
+- Use much less CPU for reviews in web projects: to name the files that import a reviewed JS, TS, Vue, Astro, HTML or style file, the worker looked for imports in every such file of the project again for each review step. Now it does this only in the files that can name the reviewed file, and in general once for each content while the worker runs. The related files in the review are the same (B1421).
 
 ## [1.7.0] — 2026-12-26
 
