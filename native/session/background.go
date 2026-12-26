@@ -28,7 +28,9 @@ func BackgroundProgram(argv0, cwd string, environ []string) string {
 	return gates.Executable(cwd, &gates.Command{Argv: []string{argv0}, Env: env})
 }
 
-func startBackground(b built, sessionDir, runRoot string, deps Deps) (ledger.Object, error) {
+// startBackground hands extra to the child: a detached coder keeps its place
+// (coderPlace) after the parent has closed its copy and returned (B1399).
+func startBackground(b built, sessionDir, runRoot string, deps Deps, extra []*os.File) (ledger.Object, error) {
 	logPath := filepath.Join(sessionDir, "session.log")
 	errLogPath := filepath.Join(sessionDir, "session.err.log")
 	pidFile := filepath.Join(sessionDir, "pid.json")
@@ -70,6 +72,7 @@ func startBackground(b built, sessionDir, runRoot string, deps Deps) (ledger.Obj
 	cmd.Env = env
 	cmd.Stdout = logFile
 	cmd.Stderr = errFile
+	cmd.ExtraFiles = extra
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return nil, errors.New("spawn: could not start " + b.cli)

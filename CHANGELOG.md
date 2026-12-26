@@ -9,6 +9,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - `proof red-green --mechanism strengthen --target <file.go>[,<file.go>...]` mutates the named product files of the test's Go module, so a stricter assertion about behaviour in an imported package can be proven; a `NOT_RED` result without it now names it as the next step (B1396).
 
+### Changed
+
+- Start a coder at once over the swap and compressor limits when macOS reports normal memory pressure and no other code-forge coder is alive on the machine; a second coder, a warning, critical or unknown level, Linux, or a failed check keep the limits, and the wait line and the refusal now name the pressure level and say if another coder is running (B1399).
+
 ### Fixed
 
 - Stop the pre-push hook reviewing commits again that are already on the remote's default branch when the local `origin/main` is stale, as after a push by URL: for a new branch or an unknown remote sha it asks the remote it pushes to for that branch, once and for at most 5 seconds; a failed lookup keeps the wide review, and only the default branch counts (B1411).

@@ -66,6 +66,10 @@ type Resources struct {
 	Known                       bool
 	SwapUsed, SwapTotal         uint64
 	CompressorBytes, TotalBytes uint64
+	// PressureLevel is macOS's own memory verdict: 1 normal, 2 warning,
+	// 4 critical, 0 unknown (always on Linux). MemoryShort and the queue
+	// ignore it; only the admission of a lone coder reads it (B1399).
+	PressureLevel int
 }
 
 // Ticket is one waiter or holder. AdmittedAt is set once it holds a slot.

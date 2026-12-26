@@ -173,8 +173,9 @@ func leUint(b []byte) uint64 {
 	return v
 }
 
-// darwinResources reads xsw_usage (total, available, used), and physical
-// compressor bytes via sysctl, like the existing VM counters. No cgo or child
+// darwinResources reads xsw_usage (total, available, used), physical
+// compressor bytes and the kernel's memory pressure level (one 4-byte int, any
+// other size is unknown) via sysctl, like the existing VM counters. No cgo or child
 // process is needed; compressor_bytes_used avoids logical compressed-page size.
 func darwinResources(read func(string) []byte) Resources {
 	r := Resources{Cores: runtime.NumCPU()}
@@ -185,6 +186,9 @@ func darwinResources(read func(string) []byte) Resources {
 	}
 	r.TotalBytes = leUint(read("hw.memsize"))
 	r.CompressorBytes = leUint(read("vm.compressor_bytes_used"))
+	if level := read("kern.memorystatus_vm_pressure_level"); len(level) == 4 {
+		r.PressureLevel = int(leUint(level))
+	}
 	load := read("vm.loadavg")
 	page := leUint(read("hw.pagesize"))
 	if len(load) < 24 || page == 0 {

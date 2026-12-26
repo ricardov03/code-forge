@@ -154,6 +154,9 @@ type Opts struct {
 	// MaxBudgetUsd is spawn.mjs maxBudgetUsd (B556): claude --max-budget-usd;
 	// 0 = none.
 	MaxBudgetUsd float64
+	// place is this coder's place among the live coders of the machine; Spawn
+	// sets it and closes its own copy when it returns (B1399).
+	place *coderPlace
 }
 
 // Deps are the seams (SessionDeps).
@@ -718,6 +721,8 @@ func Spawn(o Opts, deps Deps) (ledger.Object, error) {
 	if perr != nil {
 		return nil, perr
 	}
+	o.place = &coderPlace{}
+	defer o.place.close()
 	if err := coderAdmission(o); err != nil {
 		return nil, err
 	}
@@ -844,7 +849,7 @@ func attempt(o Opts, deps Deps, s step, isLast bool, runRoot string, writeRow fu
 	}
 	if o.Background {
 		keep = true
-		bg, err := startBackground(b, sessionDir, runRoot, deps)
+		bg, err := startBackground(b, sessionDir, runRoot, deps, o.place.files())
 		if err != nil {
 			return nil, -1, err
 		}
@@ -986,7 +991,7 @@ func foreground(b built, o Opts, deps Deps) (ledger.Object, error) {
 	if environ == nil {
 		environ = os.Environ()
 	}
-	eo := execOpts{Argv: b.argv, Cwd: b.cwd, Env: childEnv(environ, b.env), Input: input, TimeoutMs: timeoutMs, RunIDFromParent: deps.RunID, HardTimer: deps.HardTimer}
+	eo := execOpts{Argv: b.argv, Cwd: b.cwd, Env: childEnv(environ, b.env), Input: input, TimeoutMs: timeoutMs, RunIDFromParent: deps.RunID, HardTimer: deps.HardTimer, ExtraFiles: o.place.files()}
 	if o.Role == "reviewer" || o.Role == "judge" {
 		eo.SilenceMs = silenceMs
 	}

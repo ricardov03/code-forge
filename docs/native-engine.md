@@ -1094,7 +1094,18 @@ conflict (B510, B513).
 
 Foreground and detached coder sessions wait while swap usage exceeds 80% or
 compressed memory exceeds 25% of RAM; this supplements `caps.coders`.
+A coder that is alone on the machine starts anyway when macOS reports normal
+pressure (`kern.memorystatus_vm_pressure_level` is 1). "Alone" is a flock on
+`~/.code-forge/queue/coder.lock` (`session/coder_lock.go`, B1399). Every coder
+that starts at a known level holds it shared, and the model CLI inherits the open
+file, so the lock lasts until both processes end. A lone start takes it exclusive
+first, then converts it to a shared lock. flock may release the lock during that
+step, so both steps run under a second lock, `coder.gate`, which no child
+inherits. A lock failure keeps the limits. An unknown level (always on Linux)
+opens nothing. See [Machine memory admission](machine-admission.md) for what the
+check cannot see.
 The wait announces free bytes, swap/compressor usage, the required thresholds,
+the pressure level, whether another coder is running (yes, no or unknown),
 elapsed time and its limit on stderr, then reports elapsed time and the reason
 if the wait expires. A foreground coder waits up to its session timeout
 (30 minutes by default) and repeats the wait line every 30 seconds with fresh

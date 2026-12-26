@@ -587,7 +587,13 @@ Rebuild facts if a source hash changes. No-Spec brief runs keep the old checks.
 machine queue slot before compiling; children keep the held marker so nested
 gates do not deadlock. On macOS, swap above 80% or physical compressor usage
 above 25% of RAM admits only a lone queued compile. New coder sessions wait for
-that same pressure to clear (`caps.coders` remains the ceiling). A foreground
+that same pressure to clear (`caps.coders` remains the ceiling), except a lone
+one: when macOS reports normal pressure and no other code-forge coder is alive on
+the machine, it starts at once (B1399). The check is a lock each coder session
+holds in `~/.code-forge/queue/coder.lock`; never delete it. It does not see
+harness subagents, coders of an older code-forge, or coders started with the queue
+off or at an unknown level. If the check fails, the limits stay. The wait line and
+the refusal name the pressure level and say if another coder is running. A foreground
 coder waits within its session timeout and repeats the reason every 30 seconds.
 `spawn --background` waits at most 20 seconds (or its shorter `--timeout`); if
 memory is still short it starts nothing and exits 1 with the readings and a

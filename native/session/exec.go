@@ -36,10 +36,11 @@ type execOpts struct {
 	Env             []string // the child's environment before the owner fields
 	Input           []byte   // nil: stdin is /dev/null
 	TimeoutMs       float64
-	SilenceMs       float64   // 0: none
-	PidsDir         string    // "" = no registry entry
-	RunIDFromParent string    // process.env.CODE_FORGE_RUN_ID (or the run root's r-* name)
-	HardTimer       HardTimer // nil = a wall-clock timer of TimeoutMs
+	SilenceMs       float64    // 0: none
+	PidsDir         string     // "" = no registry entry
+	RunIDFromParent string     // process.env.CODE_FORGE_RUN_ID (or the run root's r-* name)
+	HardTimer       HardTimer  // nil = a wall-clock timer of TimeoutMs
+	ExtraFiles      []*os.File // a coder's place, inherited by the child (B1399); nil = none
 }
 
 // HardTimer starts a session's hard timeout of d: the channel fires when the
@@ -170,6 +171,7 @@ func run(o execOpts) execResult {
 	cmd.Args[0] = name
 	cmd.Dir = o.Cwd
 	cmd.Env = env
+	cmd.ExtraFiles = o.ExtraFiles
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stdinWrite *os.File
 	if o.Input != nil {
