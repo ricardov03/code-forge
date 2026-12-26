@@ -27,7 +27,15 @@ var (
 	b573Run    = regexp.MustCompile(`r-[0-9]{8}-[0-9]{6}-[0-9a-f]+`)
 	b573Start  = regexp.MustCompile(`[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4}`)
 	b573Number = regexp.MustCompile(`\b\d+\b`)
+	b573Token  = regexp.MustCompile(`,"start_token":"(?:darwin:(?:\d+\.\d{6}|<PID>\.<PID>)|linux:(?:\d+|<PID>))"`)
 )
+
+// withoutStartToken drops the start_token of pid entries (B1313, a field that
+// Node's records do not have) when it has the form the product writes (or
+// the one a fake that masks its numbers prints).
+func withoutStartToken(text string) string {
+	return b573Token.ReplaceAllString(text, "")
+}
 
 // b573Fake puts the fake git first on dir's PATH entry and returns the log.
 func b573Fake(t *testing.T, bin string) string {
@@ -48,7 +56,7 @@ func b573Fake(t *testing.T, bin string) string {
 func b573Lines(t *testing.T, log string) []string {
 	t.Helper()
 	data, _ := os.ReadFile(log)
-	text := strings.TrimSuffix(string(data), "\n")
+	text := withoutStartToken(strings.TrimSuffix(string(data), "\n"))
 	if text == "" {
 		t.Fatal("no child was spawned with the owner variables (no registry)")
 	}

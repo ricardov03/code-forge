@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"strings"
 	"sync"
 	"time"
 
@@ -234,15 +233,8 @@ func (w *Worker) pinAtBoot() (alive *float64, dead []float64, err error) {
 			return nil, nil, ErrUndecided
 		}
 		pid, signalable := intPid(pin.Get("pid"))
-		var startedAt *string
-		if signalable {
-			startedAt = w.o.Probes.startTime(pidInt(pid))
-		}
-		var pinnedAt *string
-		if s, ok := pin.Get("started_at").(string); ok {
-			pinnedAt = normalize(s)
-		}
-		if startedAt == nil || pinnedAt == nil || *startedAt != *pinnedAt {
+		pinnedAt, _ := pin.Get("started_at").(string)
+		if !signalable || !w.o.Probes.judge(pidInt(pid), pin.Get("start_token"), pinnedAt).Keeps() {
 			n, isNumber := pin.Get("pid").(float64)
 			if !isNumber {
 				return nil, nil, ErrUndecided
@@ -298,14 +290,6 @@ func pinList(record ledger.Object) ([]any, error) {
 	return []any{record.Get("worker")}, nil
 }
 
-func normalize(s string) *string {
-	out := strings.Join(strings.Fields(s), " ")
-	if out == "" {
-		return nil
-	}
-	return &out
-}
-
 // repin is state/run.mjs reattachWorker for this process (worker.reattach).
 func (w *Worker) repin() error {
 	return state.WithRunLock(w.o.Home, w.o.RunID, func() error {
@@ -332,7 +316,7 @@ func (w *Worker) repin() error {
 			}
 			history = append(history, list...)
 		}
-		pin := ledger.Object{{Key: "pid", Value: float64(w.o.Pid)}, {Key: "started_at", Value: *started}}
+		pin := withToken(ledger.Object{{Key: "pid", Value: float64(w.o.Pid)}, {Key: "started_at", Value: *started}}, w.o.Probes.startToken(w.o.Pid))
 		current.Set("worker_history", append(history, pins...))
 		current.Set("workers", []any{pin})
 		current.Set("worker", pin)

@@ -24,6 +24,7 @@ import (
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B468: a plain `run start` (record, key, signed rows, worker launch and pin),
@@ -180,8 +181,8 @@ func runWorkerLiveAtBoot(w ledger.Object) bool {
 		return false
 	}
 	start, _ := w.Get("start_time").(string)
-	if live := runStartTime(pid); live != nil && start != "unknown" {
-		return *live == start
+	if match := rwlJudge(pid, w.Get("start_token"), start); match != testslot.StartUnknown {
+		return match.Keeps()
 	}
 	return runHeartbeatFresh(w) || start == "unknown"
 }
@@ -470,7 +471,7 @@ func runPinAnnounced(home, runID string, pid float64, add bool, announced string
 		if err != nil {
 			return err
 		}
-		pin := ledger.Object{{Key: "pid", Value: pid}, {Key: "started_at", Value: *started}}
+		pin := rwlNewPin(pid, *started)
 		pins := []any{}
 		if workers := current.Get("workers"); workers != nil {
 			list, isList := workers.([]any)
@@ -519,14 +520,13 @@ func runPinAnnounced(home, runID string, pid float64, add bool, announced string
 // startedAt (B905), and the pins that are not that one.
 func runSplitPin(pins []any, pid float64, startedAt string) (bool, []any) {
 	found, others := false, []any{}
-	want := runNormalize(startedAt)
 	for _, raw := range pins {
 		if p, isObject := raw.(ledger.Object); isObject && p.Get("pid") == pid {
-			if at, isString := p.Get("started_at").(string); isString && want != nil {
-				if got := runNormalize(at); got != nil && *got == *want {
-					found = true
-					continue
-				}
+			token, _ := p.Get("start_token").(string)
+			at, _ := p.Get("started_at").(string)
+			if testslot.JudgeStart(int(pid), token, at, func() *string { return &startedAt }).Keeps() {
+				found = true
+				continue
 			}
 		}
 		others = append(others, raw)
@@ -708,7 +708,7 @@ func runStartPlan(home string, flags runFlags, workerPid float64) (func(o *runOu
 			if err != nil {
 				return runReport(o, "start", err)
 			}
-			worker = ledger.Object{{Key: "pid", Value: workerPid}, {Key: "started_at", Value: *started}}
+			worker = rwlNewPin(workerPid, *started)
 		}
 		if worker == nil {
 			// B871: a worker the launch would start refuses when the repository

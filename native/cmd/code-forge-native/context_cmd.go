@@ -22,6 +22,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/pkgroot"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 const contextUsage = "usage: code-forge context pack --run <id> --block <id> [--json] [--path-only]\n"
@@ -481,6 +482,9 @@ func contextWriteOwner(dir string) error {
 		start = *t
 	}
 	owner := ledger.Object{{Key: "pid", Value: os.Getpid()}, {Key: "start_time", Value: start}, {Key: "created_at", Value: time.Now().UTC().Format("2006-01-02T15:04:05.000Z")}}
+	if token, _ := testslot.ProcessStart(os.Getpid()); token != "" {
+		owner.Set("start_token", token) // B1313: free of the time zone
+	}
 	data, err := ledger.Stringify(owner, false)
 	if err != nil {
 		return err

@@ -22,6 +22,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gatecheck"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 	"github.com/ricardov03/code-forge/native/worker"
 )
 
@@ -244,7 +245,7 @@ func sweepScan(home, base string) (*sweepReport, handoverReason) {
 		if live == nil {
 			dead = !runAlive(ownerPid)
 		} else {
-			dead = strings.HasPrefix(live.state, "Z") || (recorded != "" && recorded != "unknown" && live.start != recorded)
+			dead = strings.HasPrefix(live.state, "Z") || (recorded != "" && recorded != "unknown" && !testslot.SameStartText(live.start, recorded))
 		}
 		if dead {
 			runID := env["CODE_FORGE_RUN_ID"]
@@ -275,7 +276,15 @@ func sweepScan(home, base string) (*sweepReport, handoverReason) {
 					}
 					return nil
 				}
-				p := find(e.pid, e.start)
+				var p *runProc
+				for i := range own {
+					// B1313: only an exact match; a start in another time zone is
+					// no proof (runSignalIfOurs names that process on stderr).
+					if own[i].pid == e.pid && testslot.MaySignal(e.pid, e.token, e.start, func() *string { return &own[i].start }) {
+						p = &own[i]
+						break
+					}
+				}
 				if p == nil || blocked[p.pid] {
 					continue
 				}

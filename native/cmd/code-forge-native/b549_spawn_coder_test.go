@@ -141,6 +141,7 @@ var b549Masks = []struct {
 	{regexp.MustCompile(`,"ts":"[^"]*"`), ``},
 	{regexp.MustCompile(`,"mac":"[^"]*"`), ``},
 	{regexp.MustCompile(`"start_time":"[^"]*"`), `"start_time":"S"`},
+	{regexp.MustCompile(`,"start_token":"[^"]*"`), ``}, // B1313: not in Node's entry
 	{regexp.MustCompile(`pids/[0-9]*\.json`), `pids/N.json`},
 }
 

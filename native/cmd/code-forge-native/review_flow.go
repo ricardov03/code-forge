@@ -1415,21 +1415,19 @@ func (f *rvfFlow) cleanup() {
 
 type rvfWorker struct {
 	pid  int
-	same func() bool
+	same func() (bool, string)
 }
 
 // rvfReapWorkers is reapWorkers: this run's worker (the pin in the run
 // record, the queue's announcement) gets SIGTERM, 5 s, then SIGKILL to its
-// group, each only while its start time still matches.
+// group, each only while rwlMaySignal allows it.
 func rvfReapWorkers(home, root, runID string) int {
 	found := []rvfWorker{}
 	if record, err := state.ReadRun(home, runID); err == nil {
 		pin, _ := record.Get("worker").(ledger.Object)
 		if pid, ok := pin.Get("pid").(float64); ok && pid == math.Trunc(pid) && pid > 1 && pid <= math.MaxInt32 {
-			startedAt := pin.Get("started_at")
-			found = append(found, rvfWorker{int(pid), func() bool {
-				now := filelock.ProcessStartTime(int(pid))
-				return now != nil && startedAt == *now
+			found = append(found, rvfWorker{int(pid), func() (bool, string) {
+				return rwlMaySignal(pid, pin.Get("start_token"), pin.Get("started_at"), runID)
 			}})
 		}
 	}
@@ -1442,19 +1440,20 @@ func rvfReapWorkers(home, root, runID string) int {
 			}
 		}
 		if !dup && pid > 1 && pid == math.Trunc(pid) && pid <= math.MaxInt32 {
-			startTime := w.Get("start_time")
-			found = append(found, rvfWorker{int(pid), func() bool {
-				if startTime == "unknown" {
-					return true
-				}
-				now := filelock.ProcessStartTime(int(pid))
-				return now != nil && startTime == *now
+			found = append(found, rvfWorker{int(pid), func() (bool, string) {
+				return rwlMaySignal(pid, w.Get("start_token"), w.Get("start_time"), runID)
 			}})
 		}
 	}
 	killed := 0
 	for _, w := range found {
-		if !runAlive(float64(w.pid)) || !w.same() {
+		if !runAlive(float64(w.pid)) {
+			continue
+		}
+		if ours, left := w.same(); !ours {
+			if left != "" {
+				fmt.Fprintln(safeStderr, "review: "+left)
+			}
 			continue
 		}
 		if procguard.Kill(w.pid, syscall.SIGTERM) != nil {
@@ -1464,7 +1463,7 @@ func rvfReapWorkers(home, root, runID string) int {
 		for runAlive(float64(w.pid)) && time.Now().Before(until) {
 			time.Sleep(100 * time.Millisecond)
 		}
-		if runAlive(float64(w.pid)) && w.same() {
+		if ours, _ := w.same(); ours && runAlive(float64(w.pid)) {
 			if procguard.Kill(-w.pid, syscall.SIGKILL) != nil {
 				_ = procguard.Kill(w.pid, syscall.SIGKILL)
 			}

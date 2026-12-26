@@ -31,6 +31,7 @@ import (
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/queue"
 	"github.com/ricardov03/code-forge/native/sign"
+	"github.com/ricardov03/code-forge/native/testslot"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -689,7 +690,8 @@ func (s *server) reopened(block, file string) string {
 
 func (s *server) workerLive() bool {
 	// Match Node: a live pid plus a fresh heartbeat, unknown start time,
-	// or matching process start time. Only the last fallback launches ps.
+	// or matching process start time. Only a record without a usable
+	// start_token (B1313) launches ps.
 	w, err := readObject(filepath.Join(s.queue.Dir, "worker.json"))
 	if err != nil || w["run"] != s.run {
 		return false
@@ -710,20 +712,25 @@ func (s *server) workerLive() bool {
 	if w["start_time"] == "unknown" {
 		return true
 	}
-	ps := "/bin/ps"
-	if _, err := os.Stat(ps); err != nil {
-		ps = "ps"
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, ps, "-o", "lstart=", "-p", strconv.Itoa(int(pid)))
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
-	out, err := cmd.Output()
-	if cmd.Process != nil {
-		s.psProcesses++
-	}
-	start := strings.Join(strings.Fields(string(out)), " ")
-	return err == nil && start != "" && start == text(w, "start_time")
+	return testslot.JudgeStart(int(pid), text(w, "start_token"), text(w, "start_time"), func() *string {
+		ps := "/bin/ps"
+		if _, err := os.Stat(ps); err != nil {
+			ps = "ps"
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, ps, "-o", "lstart=", "-p", strconv.Itoa(int(pid)))
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
+		out, err := cmd.Output()
+		if cmd.Process != nil {
+			s.psProcesses++
+		}
+		if err != nil {
+			return nil
+		}
+		start := string(out)
+		return &start
+	}).Keeps()
 }
 
 func outcome(marker object) any {

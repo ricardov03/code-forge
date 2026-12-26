@@ -1675,6 +1675,13 @@ alive and no known start time was announced. If both probes fail for a live pid,
 it reports that the start time could not be read instead of calling the worker dead.
 A new worker that cannot be pinned is stopped only when its process identity can be verified.
 
+A process keeps its identity when the time zone changes. Worker entries, pins, locks and pid entries
+hold a `start_token` that does not depend on the time zone, beside `start_time`, the local text that
+older versions read. A record without a usable token also matches when its text differs from the live
+one by a time zone offset (whole quarter hours, at most 26 hours). That match only keeps a process or
+a lock alive. `run end` and `review` stop such a process only when its command is the worker of this
+exact run; otherwise they leave it running and name its pid, and `sweep` leaves such a child running too.
+
 Ticket claims and locks for files, blocks and the budget row now hold across processes.
 Lock files live in `~/.code-forge/locks`. A dead owner's lock is broken using its pid and
 process start time, comparing its bytes again under a per-key break mutex before removal.

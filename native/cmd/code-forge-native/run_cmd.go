@@ -543,9 +543,7 @@ func runCheckPin(workers any, hasWorkers bool, worker any) (runPinCheck, bool) {
 			if !isString {
 				return runPinCheck{}, false
 			}
-			now := runProbe(pid)
-			want := runNormalize(started)
-			if now != nil && want != nil && *now == *want {
+			if rwlJudge(pid, pin.Get("start_token"), started).Keeps() {
 				live = true
 			}
 		}
@@ -562,15 +560,14 @@ func runCheckPin(workers any, hasWorkers bool, worker any) (runPinCheck, bool) {
 	if !ok {
 		return runPinCheck{false, "worker.replaced", "the pinned worker pid is not an integer > 1"}, true
 	}
-	now := runProbe(pid)
-	if now == nil {
+	match := rwlJudge(pid, pin.Get("start_token"), pin.Get("started_at"))
+	if !match.Keeps() && runProbe(pid) == nil {
 		return runPinCheck{false, "worker.down", fmt.Sprintf("pinned worker pid %s is not running", runNumber(pid))}, true
 	}
-	started, isString := pin.Get("started_at").(string)
-	if !isString {
+	if _, isString := pin.Get("started_at").(string); !isString {
 		return runPinCheck{}, false
 	}
-	if want := runNormalize(started); want == nil || *now != *want {
+	if !match.Keeps() {
 		return runPinCheck{false, "worker.replaced", fmt.Sprintf("pid %s was restarted (start time differs from the pin)", runNumber(pid))}, true
 	}
 	return runPinCheck{ok: true}, true
@@ -578,14 +575,15 @@ func runCheckPin(workers any, hasWorkers bool, worker any) (runPinCheck, bool) {
 
 // runStopPinned is stopPinnedWorker after a passing pin check: re-probe, then
 // SIGTERM; a worker gone in between (ESRCH) is not stopped, never an error.
-func runStopPinned(pin ledger.Object) (bool, error) {
+func runStopPinned(o *runOut, runID string, pin ledger.Object) (bool, error) {
 	pid, ok := runSignalable(pin.Get("pid"))
 	if !ok {
 		return false, nil
 	}
-	now := runProbe(pid)
-	started, _ := pin.Get("started_at").(string)
-	if want := runNormalize(started); now == nil || want == nil || *now != *want {
+	if ours, left := rwlMaySignal(pid, pin.Get("start_token"), pin.Get("started_at"), runID); !ours {
+		if left != "" {
+			o.err("run end: " + left + "\n")
+		}
 		return false, nil
 	}
 	if err := runKill(int(pid)); err != nil {
@@ -688,7 +686,7 @@ func runEndPlan(home, runID string, asJSON bool) (func(o *runOut) int, handoverR
 				if !checks[i] {
 					continue
 				}
-				done, err := runStopPinned(worker.(ledger.Object))
+				done, err := runStopPinned(o, runID, worker.(ledger.Object))
 				if err != nil {
 					return err
 				}
@@ -851,7 +849,7 @@ func runReattachPlan(home, runID string, workerPid float64) (func(o *runOut) int
 			if started == nil {
 				return &runFail{fmt.Sprintf("worker pid %s is not running", runNumber(pid)), false}
 			}
-			pin := ledger.Object{{Key: "pid", Value: pid}, {Key: "started_at", Value: *started}}
+			pin := rwlNewPin(pid, *started)
 			// pins = current.workers ?? (current.worker ? [current.worker] : [])
 			pins := []any{}
 			if workers := current.Get("workers"); workers != nil {

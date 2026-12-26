@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/procguard"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 	"github.com/ricardov03/code-forge/native/worker"
 )
 
@@ -370,7 +372,7 @@ func runSweepItems(home string) []runProc {
 		if live == nil {
 			dead = !runAlive(ownerPid)
 		} else {
-			dead = strings.HasPrefix(live.state, "Z") || (recorded != "" && recorded != "unknown" && live.start != recorded)
+			dead = strings.HasPrefix(live.state, "Z") || (recorded != "" && recorded != "unknown" && !testslot.SameStartText(live.start, recorded))
 		}
 		if dead {
 			items = append(items, p)
@@ -513,8 +515,11 @@ func runStopMember(m runMember) bool {
 }
 
 // runSignalIfOurs is reaper.mjs signalIfOurs: the group gets the signal only
-// when every member is ours and the leader's live start time matches.
-func runSignalIfOurs(pid int, recorded string, sig syscall.Signal) string {
+// when every member is ours and the leader's live start time matches. B1313: a
+// start that matches only apart from a time zone is no proof, so that process
+// is named on stderr and left running.
+func runSignalIfOurs(e runPidEntry, sig syscall.Signal) string {
+	pid := e.pid
 	rows := runReadProcesses()
 	blocked := runProtected(rows)
 	var leader *runProc
@@ -544,11 +549,16 @@ func runSignalIfOurs(pid int, recorded string, sig syscall.Signal) string {
 		}
 	}
 	live := runStartTime(float64(pid))
-	if live == nil || *live != recorded {
-		return "mismatch"
+	probe := func() *string { return live }
+	if live == nil || !testslot.MaySignal(pid, e.token, e.start, probe) {
+		if live == nil || testslot.JudgeStart(pid, e.token, e.start, probe) == testslot.StartOther {
+			return "mismatch"
+		}
+		fmt.Fprintf(safeStderr, "sweep: pid %d stays running: it cannot be proven to be the registered process (its start time is recorded in another time zone or could not be read), so no signal was sent\n", pid)
+		return "eperm"
 	}
 	if !safe {
-		sent := runSignalMember(pid, recorded, sig)
+		sent := runSignalMember(pid, *live, sig)
 		for _, member := range members {
 			runSignalMember(member.pid, member.start, sig)
 		}
@@ -648,7 +658,7 @@ func runOwnerState(dir string) string {
 		return "dead"
 	}
 	if start, ok := m["start_time"].(string); ok && start != "unknown" {
-		if live := runStartTime(pid); live != nil && *live != start {
+		if rwlJudge(pid, m["start_token"], start) == testslot.StartOther {
 			return "dead"
 		}
 	}
@@ -658,6 +668,7 @@ func runOwnerState(dir string) string {
 type runPidEntry struct {
 	pid   int
 	start string
+	token string // start_token (B1313), "" in an entry of an older version
 }
 
 var runPidFile = regexp.MustCompile(`^(\d+)\.json$`)
@@ -688,7 +699,8 @@ func runListEntries(dir string) []runPidEntry {
 		if !ok || pid != math.Trunc(pid) || pid <= 1 || pid != want || !isString || pid > math.MaxInt32 {
 			continue
 		}
-		out = append(out, runPidEntry{int(pid), start})
+		token, _ := parsed["start_token"].(string)
+		out = append(out, runPidEntry{int(pid), start, token})
 	}
 	return out
 }
@@ -787,7 +799,7 @@ func runSweepPids(dir string) {
 			continue
 		}
 		members := runGroupMembers(e.pid)
-		switch runSignalIfOurs(e.pid, e.start, syscall.SIGTERM) {
+		switch runSignalIfOurs(e, syscall.SIGTERM) {
 		case "mismatch":
 			unregister(e.pid)
 			continue
@@ -795,7 +807,7 @@ func runSweepPids(dir string) {
 			continue
 		}
 		if !runWaitForDeath(e.pid, runSweepGrace) {
-			if runSignalIfOurs(e.pid, e.start, syscall.SIGKILL) != "sent" {
+			if runSignalIfOurs(e, syscall.SIGKILL) != "sent" {
 				continue
 			}
 			runWaitForDeath(e.pid, runSweepGrace)

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // ProcInfo is one `ps` row.
@@ -237,7 +238,7 @@ func (s *OrphanSweep) Orphans() []ProcInfo {
 		if live == nil {
 			dead = !s.Alive(n)
 		} else {
-			dead = strings.HasPrefix(live.State, "Z") || (recorded != "" && recorded != "unknown" && live.Start != recorded)
+			dead = strings.HasPrefix(live.State, "Z") || (recorded != "" && recorded != "unknown" && !testslot.SameStartText(live.Start, recorded))
 		}
 		if dead {
 			items = append(items, p)

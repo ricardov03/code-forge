@@ -10,6 +10,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // rwlPinAlive reports whether pin (an object with pid and started_at) names a
@@ -26,12 +28,59 @@ func rwlPinAlive(pin ledger.Object) bool {
 	if !ok {
 		return false
 	}
-	started, isString := pin.Get("started_at").(string)
-	if !isString {
-		return false
+	return rwlJudge(pid, pin.Get("start_token"), pin.Get("started_at")).Keeps()
+}
+
+// rwlNewPin is the pin of the live pid: started is its local ps text, which
+// older versions read, start_token the start that no time zone changes.
+func rwlNewPin(pid float64, started string) ledger.Object {
+	pin := ledger.Object{{Key: "pid", Value: pid}, {Key: "started_at", Value: started}}
+	if pid > 0 && pid <= math.MaxInt32 {
+		if token, _ := testslot.ProcessStart(int(pid)); token != "" {
+			pin.Set("start_token", token)
+		}
 	}
-	now, want := runProbe(pid), runNormalize(started)
-	return now != nil && want != nil && *now == *want
+	return pin
+}
+
+// rwlJudge compares the start_token and start text of a record with the live
+// pid (testslot.JudgeStart); a value that is not text counts as absent.
+func rwlJudge(pid float64, token, started any) testslot.StartMatch {
+	t, _ := token.(string)
+	s, _ := started.(string)
+	return testslot.JudgeStart(int(pid), t, s, func() *string { return runProbe(pid) })
+}
+
+// rwlLiveStart is rwlJudge with forge status's own ps probe.
+func rwlLiveStart(pid float64, token any, started string) bool {
+	t, _ := token.(string)
+	return testslot.JudgeStart(int(pid), t, started, func() *string { at := statusStart(pid); return &at }).Keeps()
+}
+
+// rwlMaySignal reports whether a signal may go to pid as this run's worker:
+// its start matches the record exactly, or (B1313) it matches apart from a
+// time zone, or was recorded as unknown, and its command is the worker of
+// exactly this run. left says why a process that may still be the worker
+// gets no signal. Call it right before each signal.
+func rwlMaySignal(pid float64, token, started any, runID string) (ok bool, left string) {
+	t, _ := token.(string)
+	s, _ := started.(string)
+	probe := func() *string { return runProbe(pid) }
+	if testslot.MaySignal(int(pid), t, s, probe) {
+		return true, ""
+	}
+	match := rwlJudge(pid, token, started)
+	if match == testslot.StartOther || !runAlive(pid) {
+		return false, ""
+	}
+	if match != testslot.StartUnknown || s == "unknown" {
+		for _, p := range runReadProcesses() {
+			if m := runWorkerCommand.FindStringSubmatch(p.command); p.pid == int(pid) && m != nil && m[1] == runID {
+				return true, ""
+			}
+		}
+	}
+	return false, fmt.Sprintf("pid %s stays running: it cannot be proven to be the worker of run %s (its start time is recorded in another time zone or could not be read), so no signal was sent", runNumber(pid), runID)
 }
 
 // rwlPins is the run's pins: the workers list when it has entries, else the

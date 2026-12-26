@@ -21,6 +21,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // Options provides Node's stale-owner probes. A nil Probe result means unknown.
@@ -39,6 +40,7 @@ type Result struct {
 var self struct {
 	sync.Once
 	start *string
+	token string
 }
 var keyed = struct {
 	sync.Mutex
@@ -116,21 +118,22 @@ func Path(key string) (string, error) {
 	return filepath.Join(d, fmt.Sprintf("%x.lock", sha256.Sum256([]byte(key)))), err
 }
 
-func ownerOf(data []byte) (key string, pid int, start string, ok bool) {
+func ownerOf(data []byte) (key string, pid int, start, token string, ok bool) {
 	var owner map[string]any
 	if json.Unmarshal(data, &owner) != nil {
 		return
 	}
 	key, k := owner["key"].(string)
 	start, s := owner["start"].(string)
+	token, _ = owner["start_token"].(string)
 	p, n := owner["pid"].(float64)
 	if !k || !s || !n || p <= 1 || p != math.Trunc(p) {
-		return "", 0, "", false
+		return "", 0, "", "", false
 	}
 	if p > math.MaxInt32 {
-		return key, math.MaxInt32 + 1, start, true
+		return key, math.MaxInt32 + 1, start, token, true
 	}
-	return key, int(p), start, true
+	return key, int(p), start, token, true
 }
 
 func create(file string, data []byte) (Result, error) {
@@ -162,7 +165,10 @@ func create(file string, data []byte) (Result, error) {
 // TryLock fails closed except for one guarded break of an unchanged dead owner.
 func TryLock(key string, opts Options) (result Result, err error) {
 	defer func() { err = nodeError(err, "", "") }()
-	self.Do(func() { self.start = ProcessStartTime(os.Getpid()) })
+	self.Do(func() {
+		self.start = ProcessStartTime(os.Getpid())
+		self.token, _ = testslot.ProcessStart(os.Getpid())
+	})
 	if self.start == nil {
 		return Result{}, fmt.Errorf("cannot determine lock owner process start time")
 	}
@@ -170,7 +176,11 @@ func TryLock(key string, opts Options) (result Result, err error) {
 	if err != nil {
 		return Result{}, err
 	}
-	data, err := ledger.Stringify(ledger.Object{{Key: "key", Value: key}, {Key: "pid", Value: os.Getpid()}, {Key: "start", Value: *self.start}}, false)
+	owner := ledger.Object{{Key: "key", Value: key}, {Key: "pid", Value: os.Getpid()}, {Key: "start", Value: *self.start}}
+	if self.token != "" {
+		owner.Set("start_token", self.token) // B1313: free of the time zone
+	}
+	data, err := ledger.Stringify(owner, false)
 	if err != nil {
 		return Result{}, err
 	}
@@ -195,7 +205,7 @@ func TryLock(key string, opts Options) (result Result, err error) {
 			return Result{}, err
 		}
 	}
-	ownerKey, pid, start, ok := ownerOf(seen)
+	ownerKey, pid, start, token, ok := ownerOf(seen)
 	if !ok || ownerKey != key {
 		return Result{}, nil
 	}
@@ -209,8 +219,7 @@ func TryLock(key string, opts Options) (result Result, err error) {
 	}
 	dead := !isAlive(pid)
 	if !dead {
-		actual := probe(pid)
-		dead = actual != nil && *actual != start
+		dead = testslot.JudgeStart(pid, token, start, func() *string { return probe(pid) }) == testslot.StartOther
 	}
 	if !dead {
 		return Result{}, nil
@@ -275,7 +284,7 @@ func ListBadLocks() ([]string, error) {
 		}
 		file := filepath.Join(d, name)
 		data, err := os.ReadFile(file)
-		_, pid, _, ok := ownerOf(data)
+		_, pid, _, _, ok := ownerOf(data)
 		if err != nil || !ok || strings.HasSuffix(name, ".lock.break") && !alive(pid) {
 			out = append(out, file)
 		}

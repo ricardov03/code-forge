@@ -15,9 +15,9 @@ import (
 
 var lockedPath = regexp.MustCompile(`is locked \(([^)]+)\)`)
 
-// OwnerFile is the owner record a lock directory may hold: JSON with pid and
-// start (or started_at): the B423 start token or the `ps -o lstart=` start
-// time of that pid.
+// OwnerFile is the owner record a lock directory may hold: JSON with pid,
+// start_token (B1313) and start (or started_at): the B423 start token or the
+// `ps -o lstart=` start time of that pid.
 const OwnerFile = "owner.json"
 
 // Reap removes the lock named in a failure text ("... is locked (<path>)")
@@ -52,11 +52,11 @@ func Reap(home, detail string) (path, outcome string) {
 	if err != nil {
 		return path, "kept: no owner pid"
 	}
-	pid, start, ok := ownerOf(seen)
+	pid, token, start, ok := ownerOf(seen)
 	if !ok {
 		return path, "kept: no owner pid"
 	}
-	if !Dead(pid, start) {
+	if !dead(pid, token, start) {
 		return path, "kept: owner alive"
 	}
 	// The owner bytes must be the ones proven dead (a new owner may have taken
@@ -75,20 +75,21 @@ func Reap(home, detail string) (path, outcome string) {
 	return path, "removed"
 }
 
-func ownerOf(data []byte) (int, string, bool) {
+func ownerOf(data []byte) (int, string, string, bool) {
 	var owner struct {
 		PID       float64 `json:"pid"`
 		Start     string  `json:"start"`
 		StartedAt string  `json:"started_at"`
+		Token     string  `json:"start_token"`
 	}
 	if json.Unmarshal(data, &owner) != nil || owner.PID <= 1 || owner.PID > 1<<31-1 || owner.PID != float64(int(owner.PID)) {
-		return 0, "", false
+		return 0, "", "", false
 	}
 	start := owner.Start
 	if start == "" {
 		start = owner.StartedAt
 	}
-	return int(owner.PID), strings.Join(strings.Fields(start), " "), true
+	return int(owner.PID), owner.Token, strings.Join(strings.Fields(start), " "), true
 }
 
 // Dead is true when pid no longer exists (or is a zombie), or exists with
@@ -96,23 +97,17 @@ func ownerOf(data []byte) (int, string, bool) {
 // owner records: the B423 run-lock token (testslot.ProcessStart, e.g.
 // "darwin:<sec>.<usec>") or `ps -o lstart=` (ledger and file locks). A start
 // that matches either form, or that cannot be checked, keeps the owner alive.
-func Dead(pid int, start string) bool {
+func Dead(pid int, start string) bool { return dead(pid, "", start) }
+
+func dead(pid int, token, start string) bool {
 	if pid <= 1 {
 		return false
 	}
 	if syscall.Kill(pid, 0) == syscall.ESRCH {
 		return true
 	}
-	token, gone := testslot.ProcessStart(pid)
-	if gone {
+	if _, gone := testslot.ProcessStart(pid); gone {
 		return true
 	}
-	if start == "" || (token != "" && token == start) {
-		return false
-	}
-	lstart := filelock.ProcessStartTime(pid)
-	if lstart != nil && *lstart == start {
-		return false
-	}
-	return token != "" || lstart != nil
+	return testslot.JudgeStart(pid, token, start, func() *string { return filelock.ProcessStartTime(pid) }) == testslot.StartOther
 }

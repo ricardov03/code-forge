@@ -60,7 +60,7 @@ func tlRegEnv(t *testing.T, names ...string) tlRegCase {
 // entry is the child's own, names its command, with a real ps start time.
 func (c tlRegCase) check(t *testing.T, golden string) {
 	t.Helper()
-	got := b500Read(t, c.log)
+	got := withoutStartToken(b500Read(t, c.log))
 	seen := tlRegSeen.FindAllStringSubmatch(got, -1)
 	if len(seen) != strings.Count(got, " SEEN ") {
 		t.Errorf("%d of %d entries parsed:\n%s", len(seen), strings.Count(got, " SEEN "), got)

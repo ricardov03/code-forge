@@ -21,6 +21,7 @@ import (
 
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // WorkerFile is the legacy announcement in the queue directory.
@@ -65,6 +66,30 @@ func (p Probes) startTime(pid int) *string {
 		return p.StartTime(pid)
 	}
 	return filelock.ProcessStartTime(pid)
+}
+
+// startToken is the start_token of a record for the live pid (B1313): "" when
+// it cannot be read, or when a test replaces the start time.
+func (p Probes) startToken(pid int) string {
+	if p.StartTime != nil {
+		return ""
+	}
+	token, _ := testslot.ProcessStart(pid)
+	return token
+}
+
+// judge compares a record's start_token and start text with the live pid.
+func (p Probes) judge(pid int, token any, recorded string) testslot.StartMatch {
+	text, _ := token.(string)
+	return testslot.JudgeStart(pid, text, recorded, func() *string { return p.startTime(pid) })
+}
+
+// withToken adds the start_token to a record when there is one.
+func withToken(o ledger.Object, token string) ledger.Object {
+	if token != "" {
+		o.Set("start_token", token)
+	}
+	return o
 }
 
 func (p Probes) now() time.Time {
@@ -230,11 +255,8 @@ func (p Probes) live(w ledger.Object) (bool, error) {
 		return fresh, err
 	}
 	start, _ := w.Get("start_time").(string)
-	if start == UnknownStartTime {
-		return true, nil
-	}
-	actual := p.startTime(pid)
-	return actual != nil && *actual == start, nil
+	match := p.judge(pid, w.Get("start_token"), start)
+	return match.Keeps() || match == testslot.StartUnknown && start == UnknownStartTime, nil
 }
 
 func (p Probes) liveAtBoot(w ledger.Object) (bool, error) {
@@ -244,9 +266,8 @@ func (p Probes) liveAtBoot(w ledger.Object) (bool, error) {
 		return false, nil
 	}
 	start, _ := w.Get("start_time").(string)
-	actual := p.startTime(pid)
-	if actual != nil && start != UnknownStartTime {
-		return *actual == start, nil
+	if match := p.judge(pid, w.Get("start_token"), start); match != testslot.StartUnknown {
+		return match.Keeps(), nil
 	}
 	fresh, err := HeartbeatFresh(w, p.now())
 	return fresh || start == UnknownStartTime, err
@@ -381,7 +402,7 @@ func Announce(root string, pid int, run string, p Probes) (ledger.Object, error)
 	if s := p.startTime(pid); s != nil {
 		start = *s
 	}
-	body := ledger.Object{{Key: "pid", Value: float64(pid)}, {Key: "start_time", Value: start}, {Key: "run", Value: run}, {Key: "started_at", Value: now}, {Key: "heartbeat_at", Value: now}}
+	body := withToken(ledger.Object{{Key: "pid", Value: float64(pid)}, {Key: "start_time", Value: start}, {Key: "run", Value: run}, {Key: "started_at", Value: now}, {Key: "heartbeat_at", Value: now}}, p.startToken(pid))
 	data, err := line(body)
 	if err != nil {
 		return nil, err
@@ -516,6 +537,7 @@ const HandOverSuffix = " hand-over"
 // announceWorker with start_time "<ps start time> hand-over": a waiter
 // (liveWorker) reads it as live while its pid runs with a fresh heartbeat,
 // and Node's boot prunes it at once (workerLiveAtBoot: ps start time differs).
+// It carries no start_token, which would keep it alive at boot (B1313).
 // Without a ps start time there is nothing Node's boot could prune by, so it
 // writes nothing and reports false.
 func AnnounceHandOver(root string, self ledger.Object, p Probes) (bool, error) {

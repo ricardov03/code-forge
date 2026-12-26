@@ -33,6 +33,7 @@ import (
 	"github.com/ricardov03/code-forge/native/runstatus"
 	"github.com/ricardov03/code-forge/native/sensitivepaths"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 	"github.com/ricardov03/code-forge/native/ticket"
 )
 
@@ -1366,7 +1367,7 @@ func closeQueuePins(home, run, id string, record ledger.Object, rows []gatecheck
 			}
 			if cqpStrictEq(got, pid) {
 				at, _ := cqpProp(p, "started_at")
-				if cqpStrictEq(at, started) {
+				if cqpSameStart(at, started) {
 					named = true
 					break
 				}
@@ -1428,7 +1429,7 @@ func closeQueuePins(home, run, id string, record ledger.Object, rows []gatecheck
 			}
 			at, _ := cqpProp(p, "started_at")
 			start, _ := cqpProp(claim, "start")
-			if cqpStrictEq(at, start) {
+			if cqpSameStart(at, start) {
 				owner = p
 				break
 			}
@@ -1484,6 +1485,14 @@ func cqpOptional(v any, key string) any {
 		return cqpUndefined{}
 	}
 	return val
+}
+
+// cqpSameStart compares the start texts of two records: equal, or apart by a
+// time zone (B1313: a pin written in a shell of another zone).
+func cqpSameStart(a, b any) bool {
+	x, isText := a.(string)
+	y, alsoText := b.(string)
+	return cqpStrictEq(a, b) || isText && alsoText && testslot.SameStartText(x, y)
 }
 
 // cqpStrictEq is ===; two parsed objects or arrays are never the same object.

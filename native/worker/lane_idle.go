@@ -135,11 +135,9 @@ func OwnerDead(env map[string]string) bool {
 	if token := env["CODE_FORGE_OWNER_TOKEN"]; token != "" {
 		return start != "" && start != token
 	}
-	if recorded := env["CODE_FORGE_OWNER_START_TIME"]; recorded != "" && recorded != "unknown" {
-		actual := filelock.ProcessStartTime(pid)
-		return actual != nil && *actual != recorded
-	}
-	return false
+	return testslot.JudgeStart(pid, "", env["CODE_FORGE_OWNER_START_TIME"], func() *string {
+		return filelock.ProcessStartTime(pid)
+	}) == testslot.StartOther
 }
 
 // LaneLifetime is checked by the pool's existing tick, separately from the

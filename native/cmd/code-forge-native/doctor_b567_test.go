@@ -63,7 +63,7 @@ func b567Records(t *testing.T, log string) string {
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	got := string(data)
+	got := withoutStartToken(string(data))
 	for _, m := range b567Record.FindAllStringSubmatch(got, -1) {
 		if m[3] != m[4] {
 			t.Errorf("entry is not the child's own: %q", m[0])
@@ -255,7 +255,7 @@ func TestB567InitInstallUsesTheStartTmpRoot(t *testing.T) {
 			}
 			data, _ := os.ReadFile(log)
 			want := `npm install SEEN {"pid":<PID>,"start_time":"<START>","argv0":"npm"}` + "\n"
-			if string(data) != want {
+			if withoutStartToken(string(data)) != want {
 				t.Errorf("the installer saw:\n%s\nwant (Node):\n%s", data, want)
 			}
 			for _, dir := range []string{tmpRoot, filepath.Join(base, "tmpdir")} {

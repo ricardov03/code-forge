@@ -49,7 +49,7 @@ func lrRegEnv(t *testing.T) lrTestCase {
 // each entry names the child that read it, with a real ps start time.
 func lrRegCheck(t *testing.T, c lrTestCase, golden string) {
 	t.Helper()
-	got := c.fakeLog(t)
+	got := withoutStartToken(c.fakeLog(t))
 	seen := lrRegSeen.FindAllStringSubmatch(got, -1)
 	if len(seen) != strings.Count(got, " SEEN ") {
 		t.Errorf("%d of %d entries parsed:\n%s", len(seen), strings.Count(got, " SEEN "), got)

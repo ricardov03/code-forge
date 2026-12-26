@@ -16,6 +16,7 @@ import (
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/procguard"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // Port of src/util/exec.mjs for one foreground session: argv only (never a
@@ -115,7 +116,11 @@ func RegisterPid(dir string, pid int, argv0 string) error {
 	if t := filelock.ProcessStartTime(pid); t != nil {
 		start = *t
 	}
-	data, err := ledger.Stringify(ledger.Object{{Key: "pid", Value: float64(pid)}, {Key: "start_time", Value: start}, {Key: "argv0", Value: argv0}}, false)
+	entry := ledger.Object{{Key: "pid", Value: float64(pid)}, {Key: "start_time", Value: start}, {Key: "argv0", Value: argv0}}
+	if token, _ := testslot.ProcessStart(pid); token != "" {
+		entry.Set("start_token", token) // B1313: free of the time zone
+	}
+	data, err := ledger.Stringify(entry, false)
 	if err != nil {
 		return err
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/gates"
 	"github.com/ricardov03/code-forge/native/ledger"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // B549: spawn.mjs startBackground — a detached child (its own session, as
@@ -88,6 +89,9 @@ func startBackground(b built, sessionDir, runRoot string, deps Deps, extra []*os
 	}
 	entry := ledger.Object{{Key: "pid", Value: float64(pid)}, {Key: "start_time", Value: start}, {Key: "argv0", Value: b.argv[0]},
 		{Key: "log", Value: logPath}, {Key: "errLog", Value: errLogPath}}
+	if token, _ := testslot.ProcessStart(pid); token != "" {
+		entry.Set("start_token", token)
+	}
 	if b.outPath != "" {
 		entry.Set("outPath", b.outPath) // B551r: a Codex session's -o answer file
 	}

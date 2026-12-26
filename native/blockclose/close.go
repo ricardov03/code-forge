@@ -16,6 +16,7 @@ import (
 	"github.com/ricardov03/code-forge/native/mvp"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 type Result struct {
@@ -76,8 +77,7 @@ func Pin(record ledger.Object, live *float64, probe func(float64) string) (event
 		if live == nil {
 			for _, v := range pins {
 				p := object(v)
-				at := probe(p.Get("pid").(float64))
-				if at != "" && at == strings.Join(strings.Fields(text(p.Get("started_at"))), " ") {
+				if judgePin(p, probe).Keeps() {
 					return "", ""
 				}
 			}
@@ -94,14 +94,23 @@ func Pin(record ledger.Object, live *float64, probe func(float64) string) (event
 	if live != nil && *live != pid {
 		return "worker.replaced", fmt.Sprintf("live worker pid %.0f is not the pinned pid %.0f", *live, pid)
 	}
-	at := probe(pid)
-	if at == "" {
+	match := judgePin(pin, probe)
+	if !match.Keeps() && probe(pid) == "" {
 		return "worker.down", fmt.Sprintf("pinned worker pid %.0f is not running", pid)
 	}
-	if at != strings.Join(strings.Fields(text(pin.Get("started_at"))), " ") {
+	if !match.Keeps() {
 		return "worker.replaced", fmt.Sprintf("pid %.0f was restarted (start time differs from the pin)", pid)
 	}
 	return "", ""
+}
+
+// judgePin compares the start a pin records with the live pid (B1313).
+func judgePin(pin ledger.Object, probe func(float64) string) testslot.StartMatch {
+	pid := pin.Get("pid").(float64)
+	return testslot.JudgeStart(int(pid), text(pin.Get("start_token")), text(pin.Get("started_at")), func() *string {
+		at := probe(pid)
+		return &at
+	})
 }
 
 func Tamper(run, id string, rows []gatecheck.Row, key []byte) string {

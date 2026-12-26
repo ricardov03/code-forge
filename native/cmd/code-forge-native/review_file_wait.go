@@ -25,6 +25,7 @@ import (
 	"github.com/ricardov03/code-forge/native/jsonx"
 	"github.com/ricardov03/code-forge/native/ledger"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 	"gopkg.in/yaml.v3"
 )
 
@@ -733,6 +734,11 @@ func reviewWaitWorkerLive(ctx context.Context, w ledger.Object, deadline time.Ti
 	if start == "unknown" {
 		return true, true
 	}
+	token, _ := w.Get("start_token").(string)
+	none := func() *string { return nil }
+	if match := testslot.JudgeStart(int(pid), token, start, none); match != testslot.StartUnknown {
+		return match.Keeps(), true // B1313: the token decides without ps
+	}
 	env := append(os.Environ(), "LC_ALL=C", "LANG=C")
 	ps := "/bin/ps"
 	if _, err := os.Stat(ps); err != nil {
@@ -751,7 +757,7 @@ func reviewWaitWorkerLive(ctx context.Context, w ledger.Object, deadline time.Ti
 	for attempt := 0; ; attempt++ {
 		out, ok := reviewWaitCommand(probeCtx, "", ps, []string{"-o", "lstart=", "-p", strconv.Itoa(int(pid))}, env, limit)
 		if ok {
-			return strings.Join(strings.Fields(out), " ") == start, true
+			return testslot.SameStartText(out, start), true
 		}
 		// A failed ps (including fork/pipe failure under load) is not
 		// evidence that this live worker died. Retry within the same probe

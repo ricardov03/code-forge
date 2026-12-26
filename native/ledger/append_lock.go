@@ -12,11 +12,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 type appendOwner struct {
 	PID       int    `json:"pid"`
 	StartedAt string `json:"started_at"`
+	// Token is the start free of the time zone (B1313).
+	Token string `json:"start_token,omitempty"`
 }
 
 // Shared with Node: older writers may still be publishing their identity.
@@ -81,8 +85,13 @@ func staleAppendLock(file string) (bool, error) {
 	if err != nil || !alive {
 		return !alive && err == nil, err
 	}
-	start, err := appendStartTime(owner.PID)
-	return err == nil && start != "" && start != strings.Join(strings.Fields(owner.StartedAt), " "), nil
+	return testslot.JudgeStart(owner.PID, owner.Token, owner.StartedAt, func() *string {
+		start, err := appendStartTime(owner.PID)
+		if err != nil || start == "" {
+			return nil // not known: the lock stays
+		}
+		return &start
+	}) == testslot.StartOther, nil
 }
 
 func appendIdentity() ([]byte, error) {
@@ -95,7 +104,8 @@ func appendIdentity() ([]byte, error) {
 	if err != nil || start == "" {
 		return nil, fmt.Errorf("cannot determine ledger lock owner process start time: %v", err)
 	}
-	data, err := json.Marshal(appendOwner{os.Getpid(), start})
+	token, _ := testslot.ProcessStart(os.Getpid())
+	data, err := json.Marshal(appendOwner{os.Getpid(), start, token})
 	if err != nil {
 		return nil, err
 	}

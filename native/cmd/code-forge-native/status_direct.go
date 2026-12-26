@@ -24,6 +24,7 @@ import (
 	"github.com/ricardov03/code-forge/native/refguard"
 	"github.com/ricardov03/code-forge/native/runstatus"
 	"github.com/ricardov03/code-forge/native/state"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 const statusUsage = "usage: code-forge status [--run <id>] [--json]\n"
@@ -628,7 +629,7 @@ func statusWorkerWarnings(record map[string]any) ([]string, bool) {
 			continue
 		}
 		age := float64(time.Now().UnixMilli()) - atMs
-		if !(age <= 60000 && age >= -5000) && start != "unknown" && statusStart(pid) != start {
+		if !(age <= 60000 && age >= -5000) && start != "unknown" && !rwlLiveStart(pid, w["start_token"], start) {
 			continue
 		}
 		pinned := false
@@ -644,7 +645,7 @@ func statusWorkerWarnings(record map[string]any) ([]string, bool) {
 			if !isText {
 				return nil, true // normalizeStartTime on a non-string throws
 			}
-			if statusNormal(s) == statusNormal(start) {
+			if s == start || testslot.SameStartText(s, start) {
 				pinned = true
 				break
 			}
@@ -695,9 +696,6 @@ func statusTruthy(v any) bool {
 	}
 	return true
 }
-
-// statusNormal is normalizeStartTime: trimmed, inner whitespace folded.
-func statusNormal(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // statusCheckPin ports checkWorkerPin without a live pid. threw reports a
 // case where Node throws (a null pin, a non-text start time on a running pid).
