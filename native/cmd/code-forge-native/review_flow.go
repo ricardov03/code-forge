@@ -55,7 +55,10 @@ const (
 	rvfKillGrace     = 2 * time.Second
 )
 
-// rvfNow is the wait deadline clock (Date.now); a test seam.
+// rvfNow is the clock of the waits' deadlines; a test seam. A deadline stays
+// a time.Time (Add, Sub, Before), so it runs on Go's monotonic clock, which
+// stops while a Mac sleeps (B1397); clock milliseconds would charge the sleep
+// to --max.
 var rvfNow = time.Now
 
 // rvfSelf is the binary every step runs as a child (Node's process.execPath
@@ -1090,7 +1093,8 @@ func (f *rvfFlow) flow(code *int) error {
 		}
 		queue = append(queue, queued{file, ticket, has, answer, root})
 	}
-	deadline := rvfNow().UnixMilli() + int64(in.maxS*1000)
+	start := rvfNow()
+	deadline := start.Add(rvfLimit(in.maxS))
 	outcomes := make([]rvfOutcome, len(queue))
 	errs := make([]error, len(queue))
 	finish := func(i int, o rvfOutcome) {
@@ -1125,6 +1129,7 @@ func (f *rvfFlow) flow(code *int) error {
 	}
 	rest, err := f.waitInProcess(waits, deadline, finish)
 	if err != nil {
+		f.noteSleep(start)
 		return err
 	}
 	toChild := map[int]bool{}
@@ -1146,13 +1151,13 @@ func (f *rvfFlow) flow(code *int) error {
 		gosafe.Go("review-wait", func() {
 			defer wg.Done()
 			defer func() { <-slots }()
-			left := deadline - rvfNow().UnixMilli()
+			left := deadline.Sub(rvfNow())
 			if left <= 0 {
 				finish(i, rvfClassify(q.file, ledger.Object{{Key: "status", Value: "pending"}}))
 				return
 			}
-			secs := (left + 999) / 1000
-			res, err := f.cf([]string{"review-file", "--wait", q.ticket, "--max", strconv.FormatInt(secs, 10) + "s"}, time.Duration(left+60_000)*time.Millisecond)
+			secs := int64((left + time.Second - 1) / time.Second)
+			res, err := f.cf([]string{"review-file", "--wait", q.ticket, "--max", strconv.FormatInt(secs, 10) + "s"}, left+60*time.Second)
 			if err != nil {
 				errs[i] = err
 				return
@@ -1161,6 +1166,7 @@ func (f *rvfFlow) flow(code *int) error {
 		})
 	}
 	wg.Wait()
+	f.noteSleep(start)
 	for _, err := range errs {
 		if err != nil {
 			return err
@@ -1202,6 +1208,23 @@ func (f *rvfFlow) flow(code *int) error {
 	return nil
 }
 
+// rvfLimit is --max as a duration; reviewMaxRe keeps it under 1,000,000 s.
+func rvfLimit(maxS float64) time.Duration { return time.Duration(maxS * float64(time.Second)) }
+
+// noteSleep names, at the end of a wait that began at start, a sleep of more
+// than a minute: the wall time that passed less the awake time (B1397). A
+// wall clock set ahead by hand looks the same; one set back prints nothing.
+// The error log keeps the review's own message.
+func (f *rvfFlow) noteSleep(start time.Time) {
+	now := rvfNow()
+	slept := now.Round(0).Sub(start.Round(0)) - now.Sub(start)
+	if slept > time.Minute {
+		f.outMu.Lock()
+		defer f.outMu.Unlock()
+		f.errQuiet(fmt.Sprintf("review: this computer slept %.0f s during this review (or its clock was set ahead); sleep does not count against --max\n", slept.Seconds()))
+	}
+}
+
 // rvfTicketWait is one queued ticket the flow waits for in process.
 type rvfTicketWait struct {
 	index              int
@@ -1218,7 +1241,7 @@ var rvfWaitPause = 200 * time.Millisecond
 // result JSON are unchanged. It returns the tickets left to a child: a result
 // or worker file the child would hand over, or a worker that is down twice
 // in a row (the child heals it once or reports worker_down).
-func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish func(int, rvfOutcome)) ([]int, error) {
+func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline time.Time, finish func(int, rvfOutcome)) ([]int, error) {
 	if len(waits) == 0 {
 		return nil, nil
 	}
@@ -1240,7 +1263,7 @@ func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish fu
 		return true
 	}
 	rest := []int{}
-	if deadline-rvfNow().UnixMilli() <= 0 {
+	if !rvfNow().Before(deadline) {
 		// Past the deadline before any wait: what the flow reported before.
 		for _, w := range waits {
 			finish(w.index, rvfClassify(w.file, ledger.Object{{Key: "status", Value: "pending"}}))
@@ -1279,8 +1302,7 @@ func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish fu
 			if len(pending) == 0 {
 				break
 			}
-			end := time.UnixMilli(deadline)
-			live, matched := reviewWaitLive(ctx, root, end)
+			live, matched := reviewWaitLive(ctx, root, deadline)
 			if f.aborted() {
 				return nil, errRvfInterrupted
 			}
@@ -1295,7 +1317,7 @@ func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish fu
 				}
 				break
 			}
-			if !rvfNow().Before(end) && down == 0 {
+			if !rvfNow().Before(deadline) && down == 0 {
 				for _, w := range pending {
 					if !settle(w, ledger.Object{{Key: "ticket", Value: w.ticket}, {Key: "status", Value: "pending"}, {Key: "reason", Value: "wait_timeout"}}) {
 						rest = append(rest, w.index)
@@ -1304,7 +1326,7 @@ func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline int64, finish fu
 				break
 			}
 			pause := rvfWaitPause
-			if left := end.Sub(rvfNow()); down == 0 && left < pause {
+			if left := deadline.Sub(rvfNow()); down == 0 && left < pause {
 				pause = max(0, left)
 			}
 			timer := time.NewTimer(pause)
@@ -1334,7 +1356,9 @@ var (
 )
 
 func (f *rvfFlow) startRun() (rvfResult, error) {
-	deadline := rvfNow().UnixMilli() + int64(f.in.maxS*1000)
+	start := rvfNow()
+	deadline := start.Add(rvfLimit(f.in.maxS))
+	defer f.noteSleep(start)
 	noted := false
 	for {
 		res, err := f.cf([]string{"run", "start", "--cwd", f.in.root, "--run", f.in.runID}, rvfStepTimeout)
@@ -1343,7 +1367,7 @@ func (f *rvfFlow) startRun() (rvfResult, error) {
 		}
 		busy := rvfBusyRunRe.FindStringSubmatch(res.stderr)
 		pid := rvfBusyRe.FindStringSubmatch(res.stderr)
-		if busy == nil || pid == nil || busy[1] == f.in.runID || rvfNow().UnixMilli() >= deadline || f.aborted() {
+		if busy == nil || pid == nil || busy[1] == f.in.runID || !rvfNow().Before(deadline) || f.aborted() {
 			return res, err
 		}
 		if !noted {

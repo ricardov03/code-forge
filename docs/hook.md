@@ -119,6 +119,14 @@ hook runs: the median review takes 29 s and the 90th percentile 121 s per file,
 so `--max 120` refuses about 1 commit in 10. Keep 300 or more; lower it only
 for small, fast commits. `hook install --max 600` changes the wait to 600
 seconds. A cached approval answers at once, whatever the limit.
+
+On macOS, `--max` counts awake time only. A Mac that slept during a review used
+to end every file of that review as a timeout, because the wait counted the
+sleep too. Now the review goes on after the Mac wakes. When a wait held more
+than 60 seconds of sleep, the review names it in one line on stderr: `this
+computer slept 802 s during this review (or its clock was set ahead); sleep does
+not count against --max`. The `--json` result does not change (B1397).
+
 An outer deadline also bounds the review process startup and cleanup
 (review wait plus 10 seconds). Preparing the local snapshot shares one
 `--max` budget across its clone and checkout, so a busy machine can take

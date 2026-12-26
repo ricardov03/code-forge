@@ -16,6 +16,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Fixed
 
 - Stop the pre-push hook reviewing commits again that are already on the remote's default branch when the local `origin/main` is stale, as after a push by URL: for a new branch or an unknown remote sha it asks the remote it pushes to for that branch, once and for at most 5 seconds; a failed lookup keeps the wide review, and only the default branch counts (B1411).
+- Stop a Mac's sleep using up the review time limit: a Mac that slept during a review ended every file as `stopped: timeout`; `--max` now counts awake time, and a sleep of more than 60 seconds is named in one line on stderr, with the `--json` result unchanged (B1397).
 
 ## [1.6.1] — 2026-12-25
 
