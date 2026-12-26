@@ -9,6 +9,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - `proof red-green --mechanism strengthen --target <file.go>[,<file.go>...]` mutates the named product files of the test's Go module, so a stricter assertion about behaviour in an imported package can be proven; a `NOT_RED` result without it now names it as the next step (B1396).
 
+### Fixed
+
+- Stop the pre-push hook reviewing commits again that are already on the remote's default branch when the local `origin/main` is stale, as after a push by URL: for a new branch or an unknown remote sha it asks the remote it pushes to for that branch, once and for at most 5 seconds; a failed lookup keeps the wide review, and only the default branch counts (B1411).
+
 ## [1.6.1] — 2026-12-25
 
 ### Fixed

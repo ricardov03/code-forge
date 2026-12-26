@@ -338,7 +338,19 @@ review wait per commit (default 300 seconds).
 On `git push`, the hook runs `code-forge hook pre-push <remote> <url>` with
 git's ref lines on stdin. It lists every outgoing commit (from the remote's
 sha, or from every remote-tracking ref for a new branch or a remote sha this
-clone does not have; a delete sends nothing) and checks each one, oldest first, against its first parent:
+clone does not have; a delete sends nothing) and checks each one, oldest first, against its first parent.
+
+A push by URL does not move your local `origin/main`, so that ref can be
+stale. For a new branch, or a remote sha this clone does not have, the hook
+therefore also asks the remote you push to for its default branch, and leaves
+out the commits that branch already holds (B1411). It asks at most once per
+push, and only when there are commits to check. It uses your normal git login
+and never asks for a password. If there is no usable answer within 5 seconds,
+the push goes on and the hook checks the longer list. Only the default branch
+counts: a commit that is only on another branch of the remote, and on none of
+your remote-tracking refs, is still checked.
+
+For each commit:
 
 1. A signed receipt (B1240) that verifies for the commit's parent and tree:
    accepted, no reviewer call.

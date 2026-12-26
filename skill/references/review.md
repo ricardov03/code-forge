@@ -373,7 +373,10 @@ a cache approval’s `from` row (B1335). Each commit gets a signed receipt
 (B1240); `run start` audits 1 in 10 skipped commits and a finding turns the skips off until the owner
 signs them on (B1239). In a linked worktree the review runs in the background and the commit returns at
 once (B1238); `hook install --pre-push` refuses a push whose commits lack a verifying receipt or a
-passing review (B1237).
+passing review (B1237). For a new branch, or a remote sha that is not known locally, that hook also asks
+the remote for its default branch and skips the commits already on it, so a stale `origin/main` after a push
+by URL costs no second review; with no usable answer within 5 seconds it keeps the wide review, and a commit
+that is only on another remote branch, with no local remote-tracking ref, is still reviewed (B1411).
 See `docs/hook.md` for scope, deadlines and the same-user cache boundary.
 
 ## Reviewer benchmark routing

@@ -47,8 +47,12 @@ type hookPushCommit struct{ sha, tree, parent string }
 // first, each once. A delete sends nothing; a new ref or a remote sha this
 // repository does not have is measured against every remote-tracking ref
 // (a commit already on any remote has left the machine; `git push <url>`
-// passes the URL as remote, which names no tracking ref).
-func hookPushCommits(root string, in io.Reader) ([]hookPushCommit, error) {
+// passes the URL as remote, which names no tracking ref). B1411: a push by
+// URL moves no tracking ref either, so when that list is not empty the
+// remote at url is asked, once per push, for its default branch, and what
+// that branch holds is not listed. Without an answer the wide list stays.
+func hookPushCommits(root, url string, in io.Reader) ([]hookPushCommit, error) {
+	asked, remoteHead := false, ""
 	seen := map[string]bool{}
 	list := []hookPushCommit{}
 	scan := bufio.NewScanner(in)
@@ -65,14 +69,25 @@ func hookPushCommits(root string, in io.Reader) ([]hookPushCommit, error) {
 			continue // a delete pushes no commit
 		}
 		args := []string{"rev-list", "--reverse", "--format=%H %T %P", local, "--not"}
-		if strings.Trim(remoteSha, "0") != "" && reviewCommitOf(remoteSha, root) != "" {
-			args = append(args, remoteSha)
-		} else {
+		wide := strings.Trim(remoteSha, "0") == "" || reviewCommitOf(remoteSha, root) == ""
+		if wide {
 			args = append(args, "--remotes")
+		} else {
+			args = append(args, remoteSha)
 		}
 		out, err := gitx.Run(root, args...)
 		if err != nil {
 			return nil, err
+		}
+		if wide && strings.TrimSpace(out) != "" {
+			if !asked {
+				asked, remoteHead = true, hookPushRemoteHead(root, url)
+			}
+			if remoteHead != "" {
+				if narrow, err := gitx.Run(root, append(args, remoteHead)...); err == nil {
+					out = narrow
+				}
+			}
 		}
 		for _, line := range strings.Split(out, "\n") {
 			f := strings.Fields(line)
@@ -88,6 +103,51 @@ func hookPushCommits(root string, in io.Reader) ([]hookPushCommit, error) {
 		}
 	}
 	return list, scan.Err()
+}
+
+// hookPushLookupLimit is how long a push waits for the remote's default branch.
+const hookPushLookupLimit = 5 * time.Second
+
+// hookPushRemoteHead asks the remote at url for the commit of its default
+// branch (HEAD) and returns its sha when this repository has that commit,
+// else "" (B1411). It never fails a push and prints nothing: git's error
+// text can hold the URL with its login. It keeps the environment git gave
+// the hook, not gitx.ChildEnv, which drops the user's credential helper and
+// ssh command, and turns every password prompt off. The new session leaves
+// ssh no terminal to ask on and is the process group killed at the limit.
+func hookPushRemoteHead(root, url string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), hookPushLookupLimit)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "ls-remote", "--", url, "HEAD")
+	cmd.Dir = root
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.WaitDelay = time.Second
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		if cmd.Process != nil {
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // a child that outlived git
+		}
+		return ""
+	}
+	head := ""
+	for _, line := range strings.Split(out.String(), "\n") {
+		// The pattern HEAD also matches refs that only end in /HEAD.
+		sha, ref, _ := strings.Cut(line, "\t")
+		if ref != "HEAD" {
+			continue
+		}
+		if head != "" || !reviewShaRe.MatchString(sha) || (len(sha) != 40 && len(sha) != 64) {
+			return ""
+		}
+		head = sha
+	}
+	if head == "" || reviewCommitOf(head, root) != head {
+		return ""
+	}
+	return head
 }
 
 // hookPushPending names the files of c that neither a generator nor a
@@ -223,7 +283,8 @@ func runHookPrePush(args []string) int {
 		}
 	}
 	start := time.Now()
-	commits, err := hookPushCommits(root, os.Stdin)
+	// The last positional is the URL git pushes to, or the only name given.
+	commits, err := hookPushCommits(root, p.positionals[len(p.positionals)-1], os.Stdin)
 	if err != nil {
 		return fail(1, "cannot list outgoing commits: "+err.Error()+"; push refused")
 	}
