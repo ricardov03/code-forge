@@ -820,6 +820,7 @@ var helpRefs = map[string]helpRef{
 		when:     "Show a test fails without the change and passes with it.",
 		related:  []string{"proof export", "proof tier"},
 		examples: []helpRefExample{helpRefEx("block", "proof red-green B1 --run {run} --test test/a.test.sh")},
+		flags:    map[string]string{"--target": "With --mechanism strengthen, mutate only these repo-relative product files of the test's Go module (comma-separated), in any package."},
 	},
 	"queue": {
 		when:     "See the machine-wide test queue that keeps test runs from overlapping.",

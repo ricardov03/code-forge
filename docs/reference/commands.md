@@ -7848,7 +7848,7 @@ usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir
        code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
        code-forge proof export prune [--apply] [--json]
        code-forge proof restore <block> --run <r>
-       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]
+       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]
 ```
 
 #### When to use
@@ -7876,7 +7876,7 @@ Usage:
          code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>
          code-forge proof export prune [--apply] [--json]
          code-forge proof restore <block> --run <r>
-         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]
+         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]
 
 Available commands:
   proof export        Export a block's tests to a clean copy
@@ -8196,7 +8196,7 @@ proof restore: no red→green journal for block B1 — nothing to restore
 Prove a test fails without the fix
 
 ```text
-usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]
+usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]
 ```
 
 #### When to use
@@ -8211,6 +8211,7 @@ Show a test fails without the change and passes with it.
 | `--test <file[::case]>` | path | not set | Test file, optionally ::case. |
 | `--mechanism revert\|assertion-deletion\|strengthen` | enum | not set | How the test is made red: revert the code, delete the assertion, or (Go, test-only) find a product mutant only the new test kills (strengthen). |
 | `--max-mutants N` | number | not set | With --mechanism strengthen, the most product mutants to try (1 to 500, default 40). |
+| `--target <file.go>[,<file.go>...]` | list | not set | With --mechanism strengthen, mutate only these repo-relative product files of the test's Go module (comma-separated), in any package. |
 | `--red-base <git-ref>` | string | not set | Run current tests against this ancestor commit of the block base; compile failures never prove RED. |
 | `--flake N` | number | not set | Repeat a Go proof N times per side (N >= 3); require N/N GREEN and at least one assertion RED. |
 | `--load K` | string | not set | With --flake, run 0 to 6 owned CPU busy loops during measurement (default 0). |

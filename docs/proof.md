@@ -44,7 +44,7 @@ commit SHA, with coverage for the selected test file.
 
 For a Go block that only tightens an existing test (the product code is
 unchanged), use
-`code-forge proof red-green <block> --run <r> --test <file[::TestName]> --mechanism strengthen [--max-mutants N]`.
+`code-forge proof red-green <block> --run <r> --test <file[::TestName]> --mechanism strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]`.
 The test file must exist at the block base and at least one `Test` function
 must differ from its base version (comments and formatting do not count); a
 `::TestName` case must be one of the changed functions. Otherwise the proof is
@@ -62,6 +62,17 @@ diff are tried first; each such literal also gets one `word-drop` mutant per sha
 interruption leaves the journal for `proof restore`). `--max-mutants` (1–500,
 default 40) caps the tries; a search that stops at the cap says so and names `--max-mutants`.
 
+When the stricter assertion is about behaviour in an imported package, name the
+product files with `--target <file.go>[,<file.go>...]`. Only those files are
+mutated, in any package of the test's Go module, with the same ranking (shared
+words first, then the files in the given order; a file named twice counts once).
+The run is refused with exit 2, with no red-green row and no changed file, when
+`--target` comes without `--mechanism strengthen`, or a name is empty, missing
+(names are matched with their exact case), outside the worktree (`..` or an
+absolute path), a symlink or behind one, under `.code-forge/` or the module's
+`vendor/`, in another Go module, a `_test.go`, non-`.go` or generated file, or
+does not parse as Go.
+
 The old side runs the changed tests at their base version, or every base test when the change also adds a test. The proof needs a mutant the old test lets live (passes) and the new test kills
 with an assertion failure; mutants that break the build or panic count as
 invalid. GREEN then re-runs on the restored tree. The signed row records
@@ -69,7 +80,8 @@ invalid. GREEN then re-runs on the restored tree. The signed row records
 `mutants_tried`, `mutants_invalid`, `changed_tests` and `test_hash`, and covers
 only the selected test file. When no mutant qualifies the result is `NOT_RED`
 (exit 1, "no mutant the old test lets live fails the new test"), with no
-coverage. Close accepts a strengthen row only when its `test_hash` matches the
+coverage; without `--target` the message also names `--target <file.go>` for
+behaviour in another package. Close accepts a strengthen row only when its `test_hash` matches the
 current test file and the mutant is present. When a Go proof of an existing test
 file ends in GUARD because the block changed no source, the runner prints the
 `--mechanism strengthen` command to try next.

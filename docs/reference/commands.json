@@ -9402,13 +9402,13 @@
       "owner_only": false,
       "hidden": false,
       "namespace": true,
-      "usage": "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n       code-forge proof export prune [--apply] [--json]\n       code-forge proof restore <block> --run <r>\n       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]",
+      "usage": "usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n       code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n       code-forge proof export prune [--apply] [--json]\n       code-forge proof restore <block> --run <r>\n       code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]",
       "flags": [],
       "examples": [
         {
           "command": "code-forge proof --help",
           "exit": 0,
-          "output": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
+          "output": "Description:\n  Prove the tests: tiers, exports and red-green\n\nUsage:\n  usage: code-forge proof tier --file <path> --risk <0-3> [--security] [--cwd <dir>]\n         code-forge proof export <block> --run <r> [--remove] · proof lock|unlock <block> --run <r>\n         code-forge proof export prune [--apply] [--json]\n         code-forge proof restore <block> --run <r>\n         code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]\n\nAvailable commands:\n  proof export        Export a block's tests to a clean copy\n  proof export prune  Delete the proof exports no open block needs\n  proof lock          Lock a block's test files\n  proof red-green     Prove a test fails without the fix\n…"
         }
       ],
       "exit_codes": [
@@ -9774,7 +9774,7 @@
       "owner_only": false,
       "hidden": false,
       "namespace": false,
-      "usage": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]",
+      "usage": "usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]",
       "flags": [
         {
           "name": "--run",
@@ -9803,6 +9803,13 @@
           "type": "number",
           "default": "not set",
           "meaning": "With --mechanism strengthen, the most product mutants to try (1 to 500, default 40)."
+        },
+        {
+          "name": "--target",
+          "value": "<file.go>[,<file.go>...]",
+          "type": "list",
+          "default": "not set",
+          "meaning": "With --mechanism strengthen, mutate only these repo-relative product files of the test's Go module (comma-separated), in any package."
         },
         {
           "name": "--red-base",

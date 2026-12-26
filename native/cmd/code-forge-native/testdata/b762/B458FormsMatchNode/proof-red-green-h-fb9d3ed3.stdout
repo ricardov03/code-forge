@@ -1,1 +1,1 @@
-usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N]] [--red-base <git-ref>] [--flake N [--load K]]
+usage: code-forge proof red-green <block> --run <r> --test <file[::case]> [--mechanism revert|assertion-deletion|strengthen [--max-mutants N] [--target <file.go>[,<file.go>...]]] [--red-base <git-ref>] [--flake N [--load K]]

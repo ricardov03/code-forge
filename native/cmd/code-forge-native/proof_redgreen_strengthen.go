@@ -40,6 +40,7 @@ type proofStrengthen struct {
 	baseTest []byte   // the test file at the block base
 	words    map[string]bool
 	max      int
+	targets  []string // B1396: --target product files, in the given order
 }
 
 // proofMutant is one byte-range replacement in one product file.
@@ -192,30 +193,110 @@ func (rg *proofRG) planStrengthen(testCase string, hasCase bool) *proofOutcome {
 	return nil
 }
 
-// proofStrengthenMutants lists the mutants of every non-generated product file
-// of the test's package directory: string literals that share a word with a
+// planTargets checks the --target list (B1396) before the export is built, so
+// a refusal writes no row and no file. A target is a product file of the
+// test's Go module, named by its exact repo-relative path.
+func (rg *proofRG) planTargets(value string) *proofOutcome {
+	refuse := func(message string) *proofOutcome { return proofRefuse("red-green", "--target "+message, 2) }
+	if value == "" {
+		return refuse("needs at least one file")
+	}
+	module := filepath.Join(rg.dir, rg.hook.runner.goModule)
+	targets := []string{}
+next:
+	for _, item := range strings.Split(value, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			return refuse("has an empty entry")
+		}
+		rel := posixNormalize(item)
+		if strings.HasPrefix(item, "/") || strings.ContainsAny(item, "\\\x00") || rel == ".." || strings.HasPrefix(rel, "../") {
+			return refuse(item + " must be a repo-relative path inside the worktree")
+		}
+		if rel == ".code-forge" || strings.HasPrefix(rel, ".code-forge/") {
+			return refuse(item + " cannot be under .code-forge/")
+		}
+		if !strings.HasSuffix(rel, ".go") {
+			return refuse(item + " is not a .go file")
+		}
+		if strings.HasSuffix(rel, "_test.go") {
+			return refuse(item + " is a _test.go file; name a product file")
+		}
+		// Each segment must be listed under this exact name (also on a
+		// case-blind file system) and must not be a symlink.
+		abs := rg.dir
+		for _, segment := range strings.Split(rel, "/") {
+			entries, err := os.ReadDir(abs)
+			i := slices.IndexFunc(entries, func(e os.DirEntry) bool { return e.Name() == segment })
+			if err != nil || i < 0 {
+				return refuse(item + " is missing")
+			}
+			if entries[i].Type()&os.ModeSymlink != 0 {
+				return refuse(item + " is a symlink or goes through one")
+			}
+			abs = filepath.Join(abs, segment)
+		}
+		if info, err := os.Lstat(abs); err != nil || !info.Mode().IsRegular() {
+			return refuse(item + " is not a regular file")
+		}
+		for dir := filepath.Dir(abs); dir != module; dir = filepath.Dir(dir) {
+			if info, err := os.Stat(filepath.Join(dir, "go.mod")); dir == filepath.Clean(rg.dir) || err == nil && info.Mode().IsRegular() {
+				return refuse(item + " is in another Go module than " + rg.file)
+			}
+		}
+		if inModule, err := filepath.Rel(module, abs); err != nil || strings.HasPrefix(filepath.ToSlash(inModule), "vendor/") {
+			return refuse(item + " is under vendor/; vendored code belongs to other modules")
+		}
+		src, err := os.ReadFile(abs)
+		if err != nil {
+			return refuse(item + " cannot be read: " + err.Error())
+		}
+		if proofGeneratedHeader.Match(src) {
+			return refuse(item + " is a generated file")
+		}
+		if _, err := parser.ParseFile(token.NewFileSet(), abs, src, parser.SkipObjectResolution); err != nil {
+			return refuse(item + " cannot be parsed as Go: " + err.Error())
+		}
+		for _, have := range targets {
+			if have == rel {
+				continue next
+			}
+		}
+		targets = append(targets, rel)
+	}
+	rg.strengthen.targets = targets
+	return nil
+}
+
+// proofStrengthenMutants lists the mutants of the targets (B1396: in the given
+// order), or without targets of every product file of the test's package
+// directory; generated files are never mutated. String literals that share a word with a
 // string the test change added first (most shared words first; each such
 // literal emptied, then once per shared word with only that word dropped),
 // then the rest in file and position order.
-func proofStrengthenMutants(workDir, testFile string, words map[string]bool) ([]proofMutant, error) {
-	testAbs := filepath.Join(workDir, testFile)
-	head, err := parser.ParseFile(token.NewFileSet(), testAbs, nil, parser.PackageClauseOnly)
-	if err != nil {
-		return nil, err
-	}
-	pkgName := strings.TrimSuffix(head.Name.Name, "_test")
-	dir := filepath.Dir(testAbs)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
+func proofStrengthenMutants(workDir, testFile string, words map[string]bool, targets []string) ([]proofMutant, error) {
+	files, pkgName := targets, ""
+	if len(targets) == 0 {
+		testAbs := filepath.Join(workDir, testFile)
+		head, err := parser.ParseFile(token.NewFileSet(), testAbs, nil, parser.PackageClauseOnly)
+		if err != nil {
+			return nil, err
+		}
+		pkgName = strings.TrimSuffix(head.Name.Name, "_test")
+		entries, err := os.ReadDir(filepath.Dir(testAbs))
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if entry.Type().IsRegular() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+				files = append(files, filepath.ToSlash(filepath.Join(filepath.Dir(testFile), name)))
+			}
+		}
 	}
 	out := []proofMutant{}
-	for fileOrder, entry := range entries {
-		name := entry.Name()
-		if !entry.Type().IsRegular() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		abs := filepath.Join(dir, name)
+	for fileOrder, rel := range files {
+		abs := filepath.Join(workDir, rel)
 		src, err := os.ReadFile(abs)
 		if err != nil {
 			return nil, err
@@ -225,10 +306,12 @@ func proofStrengthenMutants(workDir, testFile string, words map[string]bool) ([]
 		}
 		fset := token.NewFileSet()
 		parsed, err := parser.ParseFile(fset, abs, src, parser.SkipObjectResolution)
-		if err != nil || parsed.Name.Name != pkgName {
+		if err != nil && len(targets) > 0 {
+			return nil, err // a named target is never skipped in silence
+		}
+		if err != nil || len(targets) == 0 && parsed.Name.Name != pkgName {
 			continue
 		}
-		rel := filepath.ToSlash(filepath.Join(filepath.Dir(testFile), name))
 		skip := map[token.Pos]bool{}
 		for _, spec := range parsed.Imports {
 			skip[spec.Path.Pos()] = true
@@ -428,7 +511,7 @@ func (rg *proofRG) runStrengthen(workDir, testHash string, stdout, stderr io.Wri
 	if tipOld.verdict != "NOT_RED" {
 		return refuse(fmt.Sprintf("the old test %s does not pass on the unmutated tree (%s %s); this is not a strengthening", strings.Join(st.oldNames, ", "), tipOld.verdict, tipOld.kind))
 	}
-	mutants, err := proofStrengthenMutants(workDir, rg.file, st.words)
+	mutants, err := proofStrengthenMutants(workDir, rg.file, st.words, st.targets)
 	if err != nil {
 		return fail(err)
 	}
@@ -477,6 +560,10 @@ func (rg *proofRG) runStrengthen(workDir, testHash string, stdout, stderr io.Wri
 			break
 		}
 	}
+	hint := ""
+	if len(st.targets) == 0 {
+		hint = ". For behaviour in another package, name its files with --target <file.go>."
+	}
 	redVerdict, redKind, green := "NOT_RED", "none", any(nil)
 	proven := false
 	if found != nil {
@@ -489,9 +576,9 @@ func (rg *proofRG) runStrengthen(workDir, testHash string, stdout, stderr io.Wri
 		fmt.Fprint(stderr, green.(string)+" "+label+"\n")
 		proven = green == "GREEN"
 	} else if tried < len(mutants) {
-		fmt.Fprintf(stderr, "NOT_RED %s: no mutant the old test lets live fails the new test; stopped at the cap after %d of %d mutants (raise --max-mutants, up to %d, to try more)\n", rg.file, tried, len(mutants), proofStrengthenMaxCap)
+		fmt.Fprintf(stderr, "NOT_RED %s: no mutant the old test lets live fails the new test; stopped at the cap after %d of %d mutants (raise --max-mutants, up to %d, to try more)%s\n", rg.file, tried, len(mutants), proofStrengthenMaxCap, hint)
 	} else {
-		fmt.Fprintf(stderr, "NOT_RED %s: no mutant the old test lets live fails the new test (tried %d); the change adds no detectable check\n", rg.file, tried)
+		fmt.Fprintf(stderr, "NOT_RED %s: no mutant the old test lets live fails the new test (tried %d); the change adds no detectable check%s\n", rg.file, tried, hint)
 	}
 	covers := []string{}
 	if proven {
