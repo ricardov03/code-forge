@@ -5,6 +5,8 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-26
+
 ### Added
 
 - `proof red-green --mechanism strengthen --target <file.go>[,<file.go>...]` mutates the named product files of the test's Go module, so a stricter assertion about behaviour in an imported package can be proven; a `NOT_RED` result without it now names it as the next step (B1396).
