@@ -274,7 +274,7 @@ func TestB1415NoNewEditsNoNote(t *testing.T) {
 func (g b1415Got) notes() int {
 	n := 0
 	for _, line := range strings.Split(strings.TrimSpace(g.stderr), "\n") {
-		if !strings.HasPrefix(line, "level=") && !strings.HasPrefix(line, "rate-limited:") {
+		if line != "" && !strings.HasPrefix(line, "level=") && !strings.HasPrefix(line, "rate-limited:") {
 			n++
 		}
 	}

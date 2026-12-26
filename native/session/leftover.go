@@ -186,12 +186,12 @@ func leftoverRead(cwd string) (leftoverTree, error) {
 	if err != nil {
 		return tree, err
 	}
+	// the fields before the path: git-status(1), "Porcelain Format Version 2"
+	fields := map[byte]int{'1': 8, 'u': 10, '?': 1}
 	for _, line := range strings.Split(out, "\x00") {
 		if oid, ok := strings.CutPrefix(line, "# branch.oid "); ok && oid != "(initial)" {
 			tree.head = oid
 		}
-		// the fields before the path: git-status(1), "Porcelain Format Version 2"
-		fields := map[byte]int{'1': 8, 'u': 10, '?': 1}
 		if line == "" || fields[line[0]] == 0 {
 			continue
 		}
