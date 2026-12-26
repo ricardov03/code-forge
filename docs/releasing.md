@@ -294,7 +294,8 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
 1. Every landed block has a CHANGELOG entry under `## [Unreleased]`. `code-forge release check`
    checks the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha (or HEAD is
    docs-only on a green base, B1190, see step 4; or its only red jobs are macOS jobs that got no
-   runner and a signed [local macOS proof](ci-macos.md) covers them, B1416), the
+   runner, plus the `test-times` failure they cause, and a signed
+   [local macOS proof](ci-macos.md) covers them, B1416), the
    `[Unreleased]` shape, the shipped docs (B1224, below) and `npm ls`; it prints the bump (`### Added` entries: minor, else patch)
    and every step below in order, and exits 0 only when every check passes (`--json` for scripts).
    It also counts the blocks since the last `v*` tag (B951): release every 5–8 blocks. From
