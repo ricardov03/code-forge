@@ -254,6 +254,16 @@ func landCIGate(cfg map[string]any, main, id, sha, base, resume string, out io.W
 				return []string{note}, "", ""
 			}
 		}
+		// B1418: macOS jobs that only wait for a machine need no wait with a valid local proof.
+		// A workflow that ended red waits for the decision below. notGreen still holds an older red run
+		// of a workflow that goes again, and the proof must cover that run too.
+		if gherr == "" && len(running) > 0 && len(red) == 0 {
+			notGreen := ciNotGreenRuns(runs, func(r ciRun) string { return r.Name + " (" + r.Event + ")" })
+			gh := func(args ...string) (string, error) { return landCIGh(main, args...) }
+			if note, _ := ciMacProofWaiting(main, sha, gh, notGreen); note != "" {
+				return []string{note}, "", ""
+			}
+		}
 		waiting := ""
 		rerunPending := false
 		if gherr == "" {

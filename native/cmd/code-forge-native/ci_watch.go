@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -420,6 +421,21 @@ func ciWatch(o ciOptions) int {
 						fmt.Fprintln(writer, ciMacProofLine(cwd, o.sha, proofJobs))
 					}
 					return finish("success", fmt.Sprintf("CI passed for %s (%d runs)", o.sha, len(runs)), 0)
+				}
+			} else if len(runs) > 0 {
+				// B1418: macOS jobs that only wait for a machine need no wait with a valid local proof.
+				open := slices.DeleteFunc(slices.Clone(runs), func(r ciRun) bool { return r.Status == "completed" && ciGreen(r.Conclusion) })
+				line, _ := ciMacProofWaiting(cwd, o.sha, limiter.gh, open)
+				if limiter.gaveUp {
+					return rateLimited()
+				}
+				if line != "" {
+					writer := safeStdout
+					if o.json {
+						writer = safeStderr
+					}
+					fmt.Fprintln(writer, line)
+					return finish("success", fmt.Sprintf("CI accepted for %s (%d runs)", o.sha, len(runs)), 0)
 				}
 			}
 		}

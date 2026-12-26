@@ -548,7 +548,7 @@ func blockCloseReviewedStep(args []string, step *landStep, handover *handoverRea
 		}
 		if check.Reason != "" {
 			var why string
-			ciReceipt, why = closeCITestGate(home, top, run, id, cfg)
+			ciReceipt, why = closeCITestGate(home, top, run, id, cfg, stderr)
 			if ciReceipt != nil {
 				check = closeCheck{}
 				closeRows = append(closeRows, ciReceipt)

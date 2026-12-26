@@ -905,7 +905,7 @@ branch name with `gh pr list --head` (B805, B981).
 
 **Newest base, rebase before CI (B942).** A new block with a worktree and no `--base` or `proof.worktree.base` starts from the newest base branch: `block open` fetches `origin <branch>` and takes the local tip when it contains origin's, or origin's tip (by sha; the local branch never moves) when it contains the local one. A repository without an origin, a detached HEAD or a fetch that fails keeps the local HEAD. Local and origin tips that diverged refuse with `base-diverged` and the `git log --left-right` next step; nothing is recorded. The context pack's git rules and a coder spawned with `--block` say: rebase on the newest base branch just before the CI push. `block ready` lists `stale_base` (fix `code-forge block rebase <id> --run <r> --accept-landed`) while the base branch moved past the block's base.
 
-**Never build on a red base (B920).** Before anything is recorded, `block open` reads the CI of the base a new block builds on (`gh run list --commit <base>`, `--workflow <land.ci_workflow>` when set). With `land.require_ci: github` a red base refuses the open (exit 1, `base <sha8> CI is red (...)`, next `gh run view <id> --log-failed`), and so does a base with no CI run or with CI still running (next `code-forge ci watch --sha <base>`); fix main first or open on a green commit with `--base <sha>`. A red base whose only red jobs are macOS jobs that got no runner, plus the `test-times` failure they cause, counts as green when a valid signed local macOS proof for it exists; without one the refusal also names the `code-forge ci mac-proof` command (B1416). With the gate off a red base or a base with no run prints a `warning:` line and the open goes on; no `gh` on `PATH`, or a `gh` that cannot answer (no GitHub remote), says nothing. A review-only block opened by `review --staged` or the commit/push hooks skips this check when `CODE_FORGE_REVIEW_ONLY_BLOCK` equals the block id: it has no coder and builds nothing (B1392). A re-open keeps its worktree's base and is not checked again. `spawn --role coder --run <id> --block <id>` checks the block's recorded base the same way before the coder starts, since the base may have turned red after the open: with the gate on a red, unchecked or still-running base refuses the spawn (exit 1, `spawn: base ...`), with the gate off it warns (B982).
+**Never build on a red base (B920).** Before anything is recorded, `block open` reads the CI of the base a new block builds on (`gh run list --commit <base>`, `--workflow <land.ci_workflow>` when set). With `land.require_ci: github` a red base refuses the open (exit 1, `base <sha8> CI is red (...)`, next `gh run view <id> --log-failed`), and so does a base with no CI run or with CI still running (next `code-forge ci watch --sha <base>`); fix main first or open on a green commit with `--base <sha>`. A red base whose only red jobs are macOS jobs that got no runner, plus the `test-times` failure they cause, counts as green when a valid signed local macOS proof for it exists; without one the refusal also names the `code-forge ci mac-proof` command (B1416). The proof also covers a base whose CI is still running only because macOS jobs wait for a machine (B1418). With the gate off a red base or a base with no run prints a `warning:` line and the open goes on; no `gh` on `PATH`, or a `gh` that cannot answer (no GitHub remote), says nothing. A review-only block opened by `review --staged` or the commit/push hooks skips this check when `CODE_FORGE_REVIEW_ONLY_BLOCK` equals the block id: it has no coder and builds nothing (B1392). A re-open keeps its worktree's base and is not checked again. `spawn --role coder --run <id> --block <id>` checks the block's recorded base the same way before the coder starts, since the base may have turned red after the open: with the gate on a red, unchecked or still-running base refuses the spawn (exit 1, `spawn: base ...`), with the gate off it warns (B982).
 
 **No human between a rebase and green CI (B796).** With `land.require_ci: github`:
 
@@ -988,11 +988,25 @@ Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proo
 <path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
 and the base check of `block open` take the same decision for every red run of
 the sha: the `ci` check passes with that line, and the open prints it and goes on
-(B1416). A run that is still going is refused in both, as before.
+(B1416).
+
+B1418: The same proof covers a push run that is still going, so nobody waits for
+GitHub to give up macOS jobs. Land, `ci watch`, `release check`, the base check of
+`block open` and the test gate of `block close` accept it when every other job is
+completed and green, each of the five macOS jobs is green, got no runner, or waits
+with no machine and no steps, and the job list is complete: it names every job of
+that commit's workflow file that does not need a macOS job. Only `test-times` may
+be missing. They print `ci: <n> macOS job(s) still wait for a machine; accepted
+local macOS proof <path> for <short sha>; test-times did not run yet (B1418)`. A
+macOS job that runs now, or ran and failed, still blocks, and so does a workflow
+file that cannot be read. Without a valid proof nothing changes. No command cancels
+or reruns the waiting jobs. When an older run of the workflow is red and a newer one
+still goes, `release check` says that CI is still running, not that it failed.
 
 `code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]` polls
 `gh run list --commit <sha> --json databaseId,status,conclusion,name` every 30 s, with `gh` from
-`PATH`. When every run is completed and each concluded `success`, `skipped` or `neutral`, it exits 0.
+`PATH`. When every run is completed and each concluded `success`, `skipped` or `neutral`, it exits 0;
+a run that is still going counts too when the signed local macOS proof covers it (B1418).
 Before reporting failure, a job with no steps and a `not acquired by Runner` annotation is
 reported as no runner and started again at most twice. A single runnerless job uses `--job`
 only if every other non-green job has completed and started at or after it ended. Several

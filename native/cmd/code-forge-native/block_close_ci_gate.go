@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/ricardov03/code-forge/native/gitx"
@@ -27,7 +28,7 @@ func closeCIIdentity(top, sha string) string {
 // Reuse land's read path and B1345 proof decision. Close additionally requires
 // literal success for every job outside that proof coverage, and never reruns.
 // The signed receipt is published with the other close rows, never by previews.
-func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Object, string) {
+func closeCITestGate(home, top, run, id string, cfg map[string]any, out io.Writer) (ledger.Object, string) {
 	provider, bad := landCIRequired(cfg)
 	if bad != "" || provider == "" {
 		return nil, bad
@@ -61,10 +62,22 @@ func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Obje
 			latest[key] = r
 		}
 	}
-	ids, sawMac := []any{}, false
+	ids, sawMac, notes := []any{}, false, []string{}
 	for _, key := range order {
 		r := latest[key]
 		if r.Status != "completed" {
+			// B1418: macOS jobs that only wait for a machine need no wait with a valid local proof.
+			open := []ciRun{}
+			for _, x := range runs {
+				if x.Name+"\x00"+x.Event == key && !(x.Status == "completed" && ciGreen(x.Conclusion)) {
+					open = append(open, x)
+				}
+			}
+			gh := func(args ...string) (string, error) { return landCIGh(top, args...) }
+			if note, _ := ciMacProofWaiting(top, sha, gh, open); note != "" {
+				ids, sawMac, notes = append(ids, r.DatabaseID), true, append(notes, note)
+				continue
+			}
 			return nil, fmt.Sprintf("CI run %d (%s) is %s/%s; completed success required", r.DatabaseID, r.Name, r.Status, r.Conclusion)
 		}
 		out, err := landCIGh(top, "run", "view", fmt.Sprint(r.DatabaseID), "--json", "headSha,event,headBranch,status,conclusion,jobs,attempt")
@@ -133,6 +146,9 @@ func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Obje
 	})
 	if err != nil {
 		return nil, "cannot sign CI gate receipt: " + err.Error()
+	}
+	for _, note := range notes {
+		fmt.Fprintln(out, note)
 	}
 	return row, ""
 }

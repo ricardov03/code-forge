@@ -2,7 +2,8 @@
 
 With `land.require_ci: github`, when no current green local test gate exists,
 `block close` can use completed GitHub CI for the clean worktree's exact HEAD.
-The newest run for each workflow and event must be completed, with a nonempty
+The newest run for each workflow and event must be completed (except in the B1418
+case below), with a nonempty
 job list and macOS shard jobs matching land's B1345 names. Green macOS jobs are
 accepted as in land, without step inspection. A red run must satisfy land's
 shared B1345 decision: explicitly annotated runnerless macOS jobs with zero
@@ -12,10 +13,13 @@ requires every job outside that shared proof coverage to be completed with
 literal `success`, with one exception: `ci.yml` runs its `reuse` job only on a
 push to main, so in a `push` run of the exact tip on a `ci-*` branch close
 accepts that one job as completed/skipped (B1407, [macOS CI](ci-macos.md)). The
-run must be green, or red only by jobs that the proof covers (B1416).
+run must be green, or red only by jobs that the proof covers (B1416). The proof also
+covers a push run that is still going only because macOS jobs wait for a machine:
+every other job must be completed and green, and the job list must name every job
+that the workflow file starts without a macOS job (B1418).
 Close only reads GitHub; it never pushes,
 opens PRs or reruns jobs. It signs a `gate.done` receipt with `source: ci`, the
-SHA and GitHub run IDs. Missing or running jobs, uncovered non-success jobs,
+SHA and GitHub run IDs. Missing or running jobs that the proof does not cover, uncovered non-success jobs,
 unreadable CI, another SHA, or missing macOS proof for runnerless red jobs retain
 `no_green_gates` with a reason. Known-red allowances do not apply. CI receipts
 are rechecked against GitHub on subsequent attempts, including after a rebase

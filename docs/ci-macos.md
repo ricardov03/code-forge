@@ -1,6 +1,6 @@
 # macOS Go CI (B1320)
 
-With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370). One exception: `ci.yml` runs its `reuse` job only on a push to main, so a `push` run of the exact tip on a `ci-*` branch reports it as completed/skipped. Close accepts that one job, named exactly `reuse`, at most once per run (B1407). The run must be green, or red only by jobs that the signed local macOS proof covers (B1416). `release check` shares the rule for the run a main run reused, and there the run itself must be green.
+With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370). The exception is a push run that is still going only because macOS jobs wait for a machine: the same signed proof covers it (B1418, below). Another exception: `ci.yml` runs its `reuse` job only on a push to main, so a `push` run of the exact tip on a `ci-*` branch reports it as completed/skipped. Close accepts that one job, named exactly `reuse`, at most once per run (B1407). The run must be green, or red only by jobs that the signed local macOS proof covers (B1416). `release check` shares the rule for the run a main run reused, and there the run itself must be green.
 
 macOS Go CI is required on every workflow run, with no skip list or optional
 job. Main and `ci-*` pushes use exactly five `macos-latest` jobs, matching the
@@ -56,7 +56,8 @@ The cause is GitHub's hosted macOS capacity, not the job count of this
 repository. A job that got no runner may be started again with
 `gh run rerun <id> --failed`; a job that ran tests and failed must be fixed.
 Land, `block close`, `release check` and `block open` accept a signed local macOS
-proof for such jobs (B1345 and B1416, below).
+proof for such jobs (B1345 and B1416, below), and for jobs that still wait for a
+runner (B1418, below).
 
 The known race set stays pinned. Every sixth unknown test joins it, independent
 of shard count; its two halves also stay the same across counts of two or more.
@@ -118,7 +119,20 @@ Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proo
 <path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
 and the base check of `block open` take the same decision for every red run of
 the sha: the `ci` check passes with that line, and the open prints it and goes on
-(B1416). A run that is still going is refused in both, as before.
+(B1416).
+
+B1418: The same proof covers a push run that is still going, so nobody waits for
+GitHub to give up macOS jobs. Land, `ci watch`, `release check`, the base check of
+`block open` and the test gate of `block close` accept it when every other job is
+completed and green, each of the five macOS jobs is green, got no runner, or waits
+with no machine and no steps, and the job list is complete: it names every job of
+that commit's workflow file that does not need a macOS job. Only `test-times` may
+be missing. They print `ci: <n> macOS job(s) still wait for a machine; accepted
+local macOS proof <path> for <short sha>; test-times did not run yet (B1418)`. A
+macOS job that runs now, or ran and failed, still blocks, and so does a workflow
+file that cannot be read. Without a valid proof nothing changes. No command cancels
+or reruns the waiting jobs. When an older run of the workflow is red and a newer one
+still goes, `release check` says that CI is still running, not that it failed.
 
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.

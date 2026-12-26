@@ -22,6 +22,7 @@ import (
 // openBaseCIVerdict is the CI state of one base sha.
 type openBaseCIVerdict struct {
 	runs    int
+	open    []ciRun // every run of a workflow that has no green run
 	running []string
 	red     []ciRun
 	err     string
@@ -43,7 +44,7 @@ func openBaseCIRead(land map[string]any, cwd, sha string) openBaseCIVerdict {
 	if json.Unmarshal([]byte(out), &runs) != nil {
 		return openBaseCIVerdict{err: "gh run list: unreadable JSON"}
 	}
-	v := openBaseCIVerdict{runs: len(runs)}
+	v := openBaseCIVerdict{runs: len(runs), open: ciNotGreenRuns(runs, func(r ciRun) string { return r.Name })}
 	order, byName := []string{}, map[string][]ciRun{}
 	for _, r := range runs {
 		if _, ok := byName[r.Name]; !ok {
@@ -108,6 +109,14 @@ func openBaseCICheck(cfg map[string]any, cwd string, warn io.Writer) func(string
 		if v.err == "" && len(v.red) == 0 && (v.runs == 0 || len(v.running) > 0) {
 			if note, ok := landCIDocsOnly(blockMap(cfg["land"]), cwd, sha, "base"); ok {
 				fmt.Fprintln(warn, note)
+				return nil
+			}
+		}
+		// B1418: macOS jobs that only wait for a machine need no wait with a valid local proof.
+		if v.err == "" && len(v.running) > 0 {
+			gh := func(args ...string) (string, error) { return landCIGh(cwd, args...) }
+			if line, _ := ciMacProofWaiting(cwd, sha, gh, v.open); line != "" {
+				fmt.Fprintln(warn, line)
 				return nil
 			}
 		}

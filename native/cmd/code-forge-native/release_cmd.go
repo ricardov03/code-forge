@@ -159,7 +159,8 @@ func releaseCheck(root string) releasecheck.Report {
 }
 
 // releaseMacProof passes a failed ci check when land's decision (B1345) covers every red run of
-// HEAD with the signed local macOS proof and no run is still going. It returns the covered jobs.
+// HEAD with the signed local macOS proof. A run that still goes counts only when its macOS jobs
+// just wait for a machine (B1418). It returns the covered jobs.
 func releaseMacProof(r releasecheck.Report, root string, run releasecheck.Runner) (releasecheck.Report, map[int64]bool) {
 	idx := slices.IndexFunc(r.Checks, func(c releasecheck.Check) bool { return c.Name == "ci" && c.Status == releasecheck.Fail })
 	if idx < 0 || r.Head == "" {
@@ -177,21 +178,24 @@ func releaseMacProof(r releasecheck.Report, root string, run releasecheck.Runner
 	if err != nil || json.Unmarshal([]byte(out), &runs) != nil {
 		return r, nil
 	}
-	var red []ciRun
+	var open []ciRun
+	going := false
 	for _, x := range runs {
-		switch {
-		case x.HeadSha != r.Head:
-		case x.Status != "completed":
-			return r, nil
-		case !ciGreen(x.Conclusion):
-			red = append(red, ciRun{DatabaseID: x.ID, Status: x.Status, Conclusion: x.Conclusion})
+		if x.HeadSha == r.Head && !(x.Status == "completed" && ciGreen(x.Conclusion)) {
+			open = append(open, ciRun{DatabaseID: x.ID, Status: x.Status, Conclusion: x.Conclusion})
+			going = going || x.Status != "completed"
 		}
 	}
-	_, jobs, approved := ciMacProofRuns(root, r.Head, gh, red)
-	if jobs == 0 {
+	line, approved := "", map[int64]bool(nil)
+	if going {
+		line, approved = ciMacProofWaiting(root, r.Head, gh, open)
+	} else if _, jobs, ids := ciMacProofRuns(root, r.Head, gh, open); jobs > 0 {
+		line, approved = ciMacProofLine(root, r.Head, jobs), ids
+	}
+	if line == "" {
 		return r, nil
 	}
-	r.Checks[idx] = releasecheck.Check{Name: "ci", Status: releasecheck.OK, Detail: ciMacProofLine(root, r.Head, jobs)}
+	r.Checks[idx] = releasecheck.Check{Name: "ci", Status: releasecheck.OK, Detail: line}
 	r.Failed = slices.DeleteFunc(r.Failed, func(name string) bool { return name == "ci" })
 	r.Ready = len(r.Failed) == 0
 	return r, approved

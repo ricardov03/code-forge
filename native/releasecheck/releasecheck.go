@@ -443,13 +443,21 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 		}
 		return Check{Name: "ci", Status: Fail, Detail: "no CI run for HEAD " + short(head), Fix: fix}
 	}
+	// B1418: an older red run of a workflow that goes again is not the answer yet.
+	going := map[string]bool{}
+	for _, x := range mine {
+		going[label(x)] = going[label(x)] || x.Status != "completed"
+	}
 	var running, red, green []string
+	again := false
 	for _, x := range mine {
 		switch {
 		case x.Status != "completed":
 			running = append(running, label(x)+" ("+or(x.Status, "queued")+")")
 		case x.Conclusion == "success" || x.Conclusion == "skipped" || x.Conclusion == "neutral":
 			green = append(green, label(x))
+		case going[label(x)]:
+			again = true
 		default:
 			red = append(red, label(x)+" ("+or(x.Conclusion, "no conclusion")+")")
 		}
@@ -459,8 +467,10 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 			Fix: "fix the failure, push, and check again (" + watch + " names the failed tests)"}
 	}
 	if len(running) > 0 {
-		if c, ok := docsOnly(); ok {
-			return c
+		if !again {
+			if c, ok := docsOnly(); ok {
+				return c
+			}
 		}
 		return Check{Name: "ci", Status: Fail, Detail: "CI for HEAD " + short(head) + " is still running: " + strings.Join(running, ", "), Fix: "wait for it: " + watch}
 	}
