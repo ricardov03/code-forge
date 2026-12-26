@@ -122,6 +122,10 @@ func rwlDoctorRows(home string) []doctorRow {
 		if !dfRunID.MatchString(runID) {
 			continue
 		}
+		// The head alone passes over an ended run (B1405).
+		if head := state.ReadRecordHead(home, runID); head.HasStatus && head.Status == "ended" {
+			continue
+		}
 		record, err := state.ReadRun(home, runID)
 		if err != nil || record.Get("status") != "active" {
 			continue

@@ -12,6 +12,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Changed
 
 - Start a coder at once over the swap and compressor limits when macOS reports normal memory pressure and no other code-forge coder is alive on the machine; a second coder, a warning, critical or unknown level, Linux, or a failed check keep the limits, and the wait line and the refusal now name the pressure level and say if another coder is running (B1399).
+- The full `doctor` and `hook skips on` no longer decode run records that are ended, so they do less work on a machine with many old runs; the output is the same (B1405).
 
 ### Fixed
 

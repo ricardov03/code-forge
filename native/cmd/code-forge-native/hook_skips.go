@@ -373,19 +373,7 @@ func hookSkipsGrant(home, root string, now time.Time) (string, error) {
 	common, _ := hookGitPath(root, "--git-common-dir")
 	want := statusReal(config.ProjectRootFor(root))
 	sameRepo := map[string]bool{}
-	for _, n := range names {
-		id, ok := strings.CutSuffix(n.Name(), ".json")
-		if !ok || !runIDPattern.MatchString(id) {
-			continue
-		}
-		record, e := state.ReadRun(home, id)
-		if e != nil {
-			continue
-		}
-		workspace, _ := record.Get("workspace").(string)
-		if workspace == "" || record.Get("status") == "ended" {
-			continue
-		}
+	ours := func(workspace string) bool {
 		match, known := sameRepo[workspace]
 		if !known {
 			match = statusReal(config.ProjectRootFor(workspace)) == want
@@ -396,7 +384,28 @@ func hookSkipsGrant(home, root string, now time.Time) (string, error) {
 			}
 			sameRepo[workspace] = match
 		}
-		if !match {
+		return match
+	}
+	for _, n := range names {
+		id, ok := strings.CutSuffix(n.Name(), ".json")
+		if !ok || !runIDPattern.MatchString(id) {
+			continue
+		}
+		// The head alone passes over an ended run and another repository's
+		// run; a grant is only read from the full record (B1405).
+		head := state.ReadRecordHead(home, id)
+		if head.HasStatus && head.Status == "ended" {
+			continue
+		}
+		if head.HasWorkspace && head.Workspace != "" && !ours(head.Workspace) {
+			continue
+		}
+		record, e := state.ReadRun(home, id)
+		if e != nil {
+			continue
+		}
+		workspace, _ := record.Get("workspace").(string)
+		if workspace == "" || record.Get("status") == "ended" || !ours(workspace) {
 			continue
 		}
 		grant, e := autopilot.ReadNode(record, now)
