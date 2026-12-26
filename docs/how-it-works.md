@@ -1259,7 +1259,10 @@ with cleanup commands (see [doctor cleanup](doctor.md)), and
    `.code-forge/next-release.md`. The close summary lists it. A pre-existing critical is also
    printed loudly on stderr (`PRE-EXISTING CRITICAL …`), even under `--json`; it never blocks the
    close. A finding with no line ref, on a changed line, in a new file, or with no known block
-   base keeps today's behaviour.
+   base keeps today's behaviour. A finding that cites a line past the end of the file, or a file
+   that cannot be read, also stays with the block (B1219). In dual and consensus mode the judge's
+   `true_at_base` is the one that counts (B1408): the judge sets `true` only when every reviewer who
+   raised the finding said `true`.
 
 Every reviewer packet carries the block's acceptance clauses (from `block open --acceptance`) under
 "Acceptance clauses", so the reviewer checks the change against what it must do. The clauses are
@@ -1373,7 +1376,8 @@ schema, and still answers by the built-in one; the engine also checks every answ
 built-in one. The base commit's copy must hold code-forge's `$id`, so other projects get no
 section. A schema that is not valid JSON, or larger than 1/8 of `full_in`, is named but not shown,
 and over the packet budget the section is dropped. The judge's packet
-does not carry it.
+carries the same section (B1404), with `judge_in` in place of `full_in`: a schema larger than 1/8 of
+`judge_in` is named but not shown, and the section is dropped when the packet is over `judge_in`.
 
 A **deleted** owned file is reviewed like any other change (B74): `review-file <path>` on a file
 that is gone queues it at the content hash `deleted`, and its packet gets a `## deleted file`

@@ -3,7 +3,8 @@ package review
 // B545: the judge packet (packet.mjs assembleJudgePacket) for the dual-lens
 // and consensus plans: the judge lens, both reviewers' reports and the hunk
 // list (the diff itself only with review.judge_sees_diff). B537: the moved
-// text (movedOf) goes before the diff when it is not empty.
+// text (movedOf) goes before the diff when it is not empty. B1404: a changed
+// answer schema goes there too, dropped when the packet is then over judge_in.
 
 import (
 	"strings"
@@ -59,7 +60,19 @@ func assembleJudgePacket(d *FileDiff, reportA, reportB any, cfg map[string]any, 
 	if moved != "" {
 		parts = append(parts, moved)
 	}
-	text := strings.Join(append(parts, "## diff", strings.Join(diff, "\n"), ""), "\n")
-	tokens := EstimateTokens(text)
-	return &Packet{Status: "ok", Text: text, HunkHeaders: headers, TokensIn: tokens, Budget: BudgetFor(cfg, "judge_in")}, nil
+	budget := BudgetFor(cfg, "judge_in")
+	build := func(schema string) (string, int) {
+		all := append([]string{}, parts...)
+		if schema != "" {
+			all = append(all, schema)
+		}
+		text := strings.Join(append(all, "## diff", strings.Join(diff, "\n"), ""), "\n")
+		return text, EstimateTokens(text)
+	}
+	schema := answerSchemaSection(d.AnswerSchema, budget)
+	text, tokens := build(schema)
+	if schema != "" && tokens > budget {
+		text, tokens = build("")
+	}
+	return &Packet{Status: "ok", Text: text, HunkHeaders: headers, TokensIn: tokens, Budget: budget}, nil
 }

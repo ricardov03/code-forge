@@ -10,6 +10,8 @@ their two answers, the list of hunk headers, and the diff only when the packet i
 - Drop a finding whose evidence does not support its claim. Merge duplicates into one finding.
 - Keep the reviewers' `file`, `line_start`, `line_end` unless they contradict each other; then
   keep the narrower range.
+- Set `true_at_base` on every finding you keep: `true` only when every reviewer who raised it said
+  `true`, `false` when one of them said `false`, else `null`. Never raise it to `true` yourself.
 - Your `findings` list is final: nothing you drop is fixed, everything you keep is.
 - `passed` is true only when you keep no `critical` and no `warning`.
 

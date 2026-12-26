@@ -7,12 +7,16 @@ package review
 // written as one review.pre_existing row, which block close copies to the
 // backlog (the run's found list and .code-forge/next-release.md). A finding
 // with no line ref, on a changed line, in a file the block added, or with no
-// known base keeps today's behaviour.
+// known base keeps today's behaviour. So does one that cites a line past the
+// file's end, or a file that cannot be read (B1219): no line there is proven
+// unchanged.
 
 import (
+	"bytes"
 	"strconv"
 	"strings"
 
+	"github.com/ricardov03/code-forge/native/gitx"
 	"github.com/ricardov03/code-forge/native/ledger"
 )
 
@@ -66,6 +70,20 @@ func blockChangedLines(root, base, file string) (changedLines, bool) {
 	return set, true
 }
 
+// lineCount is the number of lines file has now in root; 0 when it is empty,
+// missing or not a readable regular file.
+func lineCount(root, file string) int {
+	data, err := gitx.ReadRegularFileNoFollow(root, file)
+	if err != nil || len(data) == 0 {
+		return 0
+	}
+	n := bytes.Count(data, []byte("\n"))
+	if data[len(data)-1] != '\n' {
+		n++
+	}
+	return n
+}
+
 // splitPreExisting is SplitPreExisting on a fix round's review input.
 func splitPreExisting(findings []any, deps LoopDeps) (kept, pre []any) {
 	root := deps.Input.RepoRoot
@@ -75,8 +93,8 @@ func splitPreExisting(findings []any, deps LoopDeps) (kept, pre []any) {
 	return SplitPreExisting(root, deps.Input.Base, findings)
 }
 
-// SplitPreExisting moves each finding whose cited lines are all unchanged
-// against the block base (in root), with true_at_base exactly true, to pre,
+// SplitPreExisting moves each finding whose cited lines all exist now and are
+// unchanged against the block base (in root), with true_at_base exactly true, to pre,
 // tagged pre_existing: true; the rest keep their order in kept. No base:
 // every finding is kept.
 func SplitPreExisting(root, base string, findings []any) (kept, pre []any) {
@@ -84,6 +102,7 @@ func SplitPreExisting(root, base string, findings []any) (kept, pre []any) {
 		return findings, nil
 	}
 	cache := map[string]*changedLines{}
+	counts := map[string]int{}
 	kept = []any{}
 	for _, raw := range findings {
 		f := asObject(raw)
@@ -102,6 +121,15 @@ func SplitPreExisting(root, base string, findings []any) (kept, pre []any) {
 			cache[file] = c
 		}
 		if c == nil || c.all || touches(c.lines, start, end) {
+			kept = append(kept, raw)
+			continue
+		}
+		count, counted := counts[file]
+		if !counted {
+			count = lineCount(root, file)
+			counts[file] = count
+		}
+		if end > count {
 			kept = append(kept, raw)
 			continue
 		}
