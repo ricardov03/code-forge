@@ -1674,6 +1674,10 @@ A break mutex left by a crashed process blocks its key until a human removes it,
   then tries the same step again. It does not retry at once. Only a rate limit waits like this. A
   session that lost its connection ends as `unavailable` with the reason `network`, and the next
   model in the level's fallback list starts at once. With no fallback, the session ends there.
+- **Half-done work.** When a coder session stops like this after it changed files in a git work
+  tree, the next session is told: its prompt ends with the names of those files and asks the
+  coder to read them before it edits. Files that were already changed before are not named. The
+  session row keeps the list as `leftover_files`.
 - **Budget reservation.** With `budget.usd` set, each session reserves its estimated cost under
   one lock after it takes its provider slot. It gives the reservation back when its row is written
   or it fails. Sessions that start together cannot spend past the budget. A refusal says how much

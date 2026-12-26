@@ -5,6 +5,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 ## [Unreleased]
 
+### Added
+
+- Tell the next coder what a stopped coder changed: when a coder session ends `unavailable` after it changed files in a git work tree, the prompt of the next session (the same model again or the next one in the fallback list) ends with the names of those files and asks the coder to read them before it edits; the session row records them as `leftover_files`. Without such changes the prompt and the row stay the same, and a failed git call prints one line and never stops the session (B1415).
+
 ## [1.7.0] — 2026-12-26
 
 ### Added

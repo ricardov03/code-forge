@@ -751,6 +751,7 @@ func Spawn(o Opts, deps Deps) (ledger.Object, error) {
 	}
 	attempts := []any{}
 	waits := 0
+	left := newLeftovers(o)
 	for i := 0; i < len(steps); i++ {
 		s := steps[i]
 		release := acquire(s.provider, providerLimit(o.Cfg, s.provider))
@@ -787,12 +788,14 @@ func Spawn(o Opts, deps Deps) (ledger.Object, error) {
 			release()
 			return nil, o.CoderPromptErr
 		}
-		res, waitMs, err := attempt(o, deps, s, i+1 == len(steps), runRoot, writeRow, &attempts, &waits, random, releaseGate)
+		left.start()
+		res, waitMs, err := attempt(left.tell(o, deps), deps, s, i+1 == len(steps), runRoot, writeRow, &attempts, &waits, random, releaseGate)
 		releaseGate()
 		release()
 		if err != nil || res != nil {
 			return res, err
 		}
+		left.stopped(deps)
 		if waitMs >= 0 {
 			deps.stderr(fmt.Sprintf("rate-limited: provider=%s model=%s retry in %s s\n", s.provider, s.model, strconv.FormatFloat(waitMs/1000, 'f', 1, 64)))
 			sleep(waitMs)
