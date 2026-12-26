@@ -25,9 +25,9 @@ code-forge: engine <harness|subprocess> — no Solo on this machine.
 
 **Unchanged in every engine:** session isolation and the packet on stdin; the worker and signed rows; the block gate; proof; the escalation ladder and the L3 patch rung; the D4 stop at L3; the facts rule; the convergence rule.
 
-## §3 A level unavailable (CLI missing, login expired, HTTP 402, rate-limited twice in a block)
+## §3 A level unavailable (CLI missing, login expired, HTTP 402, rate-limited twice in a block, connection lost)
 
-Per level, in `levels.L<n>.fallback` order: the first entry rides on the provider's own fallback flag inside one session; every further entry is a fresh spawn after the previous one reported unavailability. Every spawn prints `level=<Lx> provider=<p> model=<id> effort=<e> fallback_step=<n>`.
+Per level, in `levels.L<n>.fallback` order: the first entry rides on the provider's own fallback flag inside one session; every further entry is a fresh spawn after the previous one reported unavailability. Every spawn prints `level=<Lx> provider=<p> model=<id> effort=<e> fallback_step=<n>`. A lost connection has the reason `network` and takes the next route; inside a spawn only `rate-limited` waits and tries the same step again.
 
 - **L3 unavailable** ⇒ banner; `harden` and `author` refuse to run on a fallback below L3's family rank unless the human says so; judge and S2 use the fallback (`l3_fallback: true`); none ⇒ high-tier files are `review.unavailable`, S2 ⇒ stop and ask.
 - **L2 unavailable** ⇒ next fallback; none ⇒ reviewers `review.unavailable`, coders stop.

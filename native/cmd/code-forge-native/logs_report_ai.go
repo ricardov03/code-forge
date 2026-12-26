@@ -313,6 +313,8 @@ func lrPlainReason(status, reason string) string {
 			return "the model CLI is not logged in"
 		case "rate-limited", "http-402":
 			return "the model is not available right now"
+		case "network":
+			return "the model could not be reached (network)"
 		}
 		return "the model is not available"
 	case "timeout":

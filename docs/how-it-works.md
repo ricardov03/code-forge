@@ -1671,7 +1671,9 @@ A break mutex left by a crashed process blocks its key until a human removes it,
   (defaults: anthropic 4, openai 2, xai 2). A session waits for a free slot of its provider. A
   big pool never opens more sessions than the provider allows.
 - **Backoff.** A rate-limited session waits about 2 seconds, then about 6 (give or take 30%),
-  then tries the same step again. It does not retry at once.
+  then tries the same step again. It does not retry at once. Only a rate limit waits like this. A
+  session that lost its connection ends as `unavailable` with the reason `network`, and the next
+  model in the level's fallback list starts at once. With no fallback, the session ends there.
 - **Budget reservation.** With `budget.usd` set, each session reserves its estimated cost under
   one lock after it takes its provider slot. It gives the reservation back when its row is written
   or it fails. Sessions that start together cannot spend past the budget. A refusal says how much

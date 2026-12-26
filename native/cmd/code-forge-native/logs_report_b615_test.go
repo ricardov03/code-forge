@@ -25,6 +25,7 @@ invalid) printf '%s' '{"is_error":false,"result":"{\"x\":true}"}' ;;
 nologin) echo "Error: not logged in" >&2; exit 1 ;;
 fail) echo "boom" >&2; exit 5 ;;
 slow) exec sleep 30 ;;
+network) printf '%s' "$FAKE_JSON"; exit 1 ;;
 esac
 `
 
@@ -101,6 +102,16 @@ func TestB615LogsReportAITimeoutFallsBack(t *testing.T) {
 	// Node's timeout line is the fail golden with plainReason("timeout").
 	want := strings.Replace(c.golden(t, "fail.stdout"), "(the session failed)", "(it timed out)", 1)
 	lrTestCheck(t, "timeout", code, out, errText, 0, want, "")
+	c.lrAINoTrace(t)
+}
+
+// B1323: the claude CLI's recorded result for a lost connection is named.
+func TestB1323ReportNamesTheNetwork(t *testing.T) {
+	c := lrAIEnv(t, "network")
+	t.Setenv("FAKE_JSON", `{"type":"result","subtype":"success","is_error":true,"api_error_status":null,"api_error":"connection_failed","terminal_reason":"api_error","result":"API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"}`)
+	code, out, errText := b500Run(t, "logs", "report", "--dry-run")
+	want := strings.Replace(c.golden(t, "fail.stdout"), "(the session failed)", "(the model could not be reached (network))", 1)
+	lrTestCheck(t, "network", code, out, errText, 0, want, "")
 	c.lrAINoTrace(t)
 }
 

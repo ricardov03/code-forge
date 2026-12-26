@@ -930,6 +930,8 @@ var helpRefs = map[string]helpRef{
 	"spawn": {
 		when:     "Start a session at a level and in a role, with a brief.",
 		related:  []string{"resolve", "context pack", "cloud-coder"},
+		flags:    map[string]string{"--timeout": "Longest run time of a foreground session in seconds; on macOS only awake time counts. Default: 900 (15 minutes)."},
+		exits:    map[int]string{3: "No model of the level was available (for example login expired, rate limit, no capacity or a lost connection); the reason is in the result."},
 		examples: []helpRefExample{helpRefEx("none", "spawn --level L1 --role coder --brief plans/brief.md --print-argv")},
 	},
 	"status": {

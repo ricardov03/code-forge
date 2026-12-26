@@ -11254,7 +11254,7 @@
           "value": "<seconds>",
           "type": "number",
           "default": "not set",
-          "meaning": "Longest run time."
+          "meaning": "Longest run time of a foreground session in seconds; on macOS only awake time counts. Default: 900 (15 minutes)."
         },
         {
           "name": "--background",
@@ -11290,6 +11290,10 @@
         {
           "code": 2,
           "meaning": "Usage error: a missing, unknown or bad argument (the usage is printed)."
+        },
+        {
+          "code": 3,
+          "meaning": "No model of the level was available (for example login expired, rate limit, no capacity or a lost connection); the reason is in the result."
         }
       ],
       "json": null,

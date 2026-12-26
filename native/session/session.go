@@ -45,6 +45,9 @@ var (
 // DefaultTimeoutMs is spawn.mjs DEFAULT_TIMEOUT_MS.
 const DefaultTimeoutMs = 15 * 60 * 1000
 
+// sleptMinMs is the sleep a session row leaves out of slept_ms (B1323).
+const sleptMinMs = 60 * 1000
+
 // ClosedBookRefusal is closed-book.mjs CODEX_CLOSED_BOOK_REFUSAL.
 const ClosedBookRefusal = "codex cannot run closed-book yet: it always has a shell; use anthropic or xai for reviewer, judge, S2 and plan author"
 
@@ -879,7 +882,9 @@ func attempt(o Opts, deps Deps, s step, isLast bool, runRoot string, writeRow fu
 		out.Set("attempts", append([]any{}, *attempts...))
 		return out, -1, nil
 	}
+	start := time.Now()
 	res, err := foreground(b, o, deps)
+	awakeMs := float64(time.Since(start)) / float64(time.Millisecond)
 	if err != nil {
 		return nil, -1, err
 	}
@@ -906,6 +911,12 @@ func attempt(o Opts, deps Deps, s step, isLast bool, runRoot string, writeRow fu
 		row.Set("cost_source", "estimated")
 	}
 	row.Set("duration_ms", res.Get("duration_ms"))
+	// B1323: duration_ms is clock time. On macOS Go's monotonic clock stops
+	// while the Mac sleeps, so the rest is sleep. A clock moved forward by
+	// hand counts too.
+	if d, ok := res.Get("duration_ms").(float64); ok && d-awakeMs > sleptMinMs {
+		row.Set("slept_ms", jsRound(d-awakeMs))
+	}
 	if o.Level == "L3" && s.fallbackStep > 0 {
 		row.Set("l3_fallback", true)
 	}
@@ -1329,7 +1340,14 @@ var (
 	errLogin     = regexp.MustCompile(`(?i)^(?:API )?Error:` + jsDot + `*\b(?:not logged in|login (?:expired|required))`)
 	errRate      = regexp.MustCompile(`(?i)^(?:API )?Error:` + jsDot + `*\brate` + jsDot + `?limit`)
 	errCapacity  = regexp.MustCompile(`(?i)^(?:API )?Error:` + jsDot + `*\b(?:at[ -]capacity|overloaded)\b`)
+	netAPIError  = regexp.MustCompile(`^API Error:` + jsDot + `*` + netCode)
+	netStderr    = regexp.MustCompile(`^(?:API )?Error:` + jsDot + `*(?:` + netCode + `|\bconnection_failed\b)`)
+	netMessage   = regexp.MustCompile(`^(?:error sending request\b|Connection failed:|stream disconnected before completion:` + jsWS +
+		`*(?:error sending request\b|stream closed before response\.completed\b|` + jsDot + `*` + netCode + `))`)
 )
+
+// netCode is one of the connection error codes as a whole word (B1323).
+const netCode = `\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN)\b`
 
 // classifyUnavailable is spawn.mjs classifyUnavailable ("" = available).
 func classifyUnavailable(res execResult, parsed any) string {
@@ -1390,7 +1408,35 @@ func classifyUnavailable(res execResult, parsed any) string {
 			return "at-capacity"
 		}
 	}
+	// Last, so every reason above wins. A session that code-forge stopped at
+	// its time limit did not end by a connection error its CLI reported before.
+	if !res.TimedOut && lostConnection(obj, isError, message, result, res.Stderr) {
+		return "network"
+	}
 	return ""
+}
+
+// lostConnection tells if a failed session ended by a connection error
+// (B1323). Only claude's `api_error: connection_failed` result is from a real
+// record. The other shapes are inferred: claude's result text and the stderr
+// lines from the error codes the CLIs print, codex's messages from the texts
+// in its binary (0.171.0).
+func lostConnection(obj ledger.Object, isError bool, message, result, stderr string) bool {
+	if isError && obj.Get("api_error") == "connection_failed" {
+		return true
+	}
+	if isError && obj.Get("api_error_status") == nil && netAPIError.MatchString(result) {
+		return true
+	}
+	if netMessage.MatchString(message) || netAPIError.MatchString(message) {
+		return true
+	}
+	for _, line := range strings.Split(stderr, "\n") {
+		if netStderr.MatchString(trimJS(line)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Diagnostic tail (src/util/diagnostic-tail.mjs).

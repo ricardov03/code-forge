@@ -9281,7 +9281,7 @@ Start a session at a level and in a role, with a brief.
 | `--cwd <dir>` | path | not set | Directory to run in (default: the current directory). |
 | `--run <id>` | string | not set | Run id (r-...). |
 | `--block <id>` | string | not set | Block id. |
-| `--timeout <seconds>` | number | not set | Longest run time. |
+| `--timeout <seconds>` | number | not set | Longest run time of a foreground session in seconds; on macOS only awake time counts. Default: 900 (15 minutes). |
 | `--background` | bool | off | Start the session and return at once. |
 | `--print-argv` | bool | off | Print the command that would run, then exit. |
 
@@ -9304,6 +9304,7 @@ Exit 0. Output:
 | 0 | Success. |
 | 1 | Refused or failed; the message says why. |
 | 2 | Usage error: a missing, unknown or bad argument (the usage is printed). |
+| 3 | No model of the level was available (for example login expired, rate limit, no capacity or a lost connection); the reason is in the result. |
 
 #### Related
 
