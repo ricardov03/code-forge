@@ -17,6 +17,7 @@ import (
 	"github.com/ricardov03/code-forge/native/filelock"
 	"github.com/ricardov03/code-forge/native/sign"
 	"github.com/ricardov03/code-forge/native/testexec"
+	"github.com/ricardov03/code-forge/native/testslot"
 )
 
 // sameJSONLine reports whether out is one JSON line (one trailing newline)
@@ -355,20 +356,29 @@ func TestRunVerbEnd(t *testing.T) {
 }
 
 func TestRunVerbReattach(t *testing.T) {
-	t.Run("with --worker-pid", func(t *testing.T) {
+	reattach := func(t *testing.T, oldToken string) {
+		old := map[string]any{"pid": float64(4242), "started_at": "old"}
+		if oldToken != "" {
+			old["start_token"] = oldToken
+		}
+		oldPin, _ := json.Marshal(old)
 		f := newRunFixture(t)
 		sleeper, started := startSleeper(t)
 		pid := sleeper.Process.Pid
-		f.record(t, "r-test", "active", `,"worker":{"pid":4242,"started_at":"old"},"worker_history":[{"pid":11,"started_at":"older"}],"blocks":{}`)
+		f.record(t, "r-test", "active", `,"worker":`+string(oldPin)+`,"worker_history":[{"pid":11,"started_at":"older"}],"blocks":{}`)
 		code, out, errs := runVerbCall(t, "start", "--reattach", "--run", "r-test", "--worker-pid", strconv.Itoa(pid))
 		if code != 0 || out != fmt.Sprintf("run r-test: worker re-pinned to pid %d\n", pid) || errs != "" {
 			t.Fatalf("reattach = %d %q %q", code, out, errs)
 		}
 		record := f.read(t, "r-test")
-		pin := map[string]any{"pid": float64(pid), "started_at": started}
+		token, _ := testslot.ProcessStart(pid)
+		if token == "" {
+			t.Fatal("no start token for the sleeper")
+		}
+		pin := map[string]any{"pid": float64(pid), "started_at": started, "start_token": token}
 		history := record["worker_history"].([]any)
 		workers := record["workers"].([]any)
-		if fmt.Sprint(record["worker"]) != fmt.Sprint(pin) || len(workers) != 1 || fmt.Sprint(workers[0]) != fmt.Sprint(pin) || len(history) != 2 || history[1].(map[string]any)["pid"] != float64(4242) {
+		if fmt.Sprint(record["worker"]) != fmt.Sprint(pin) || len(workers) != 1 || fmt.Sprint(workers[0]) != fmt.Sprint(pin) || len(history) != 2 || fmt.Sprint(history[1]) != fmt.Sprint(old) {
 			t.Fatalf("record: %#v", record)
 		}
 		data, _ := os.ReadFile(filepath.Join(f.home, ".code-forge", "runs", "r-test.json"))
@@ -379,7 +389,10 @@ func TestRunVerbReattach(t *testing.T) {
 		if len(rows) != 1 || rows[0]["event"] != "worker.reattach" || rows[0]["pid"] != float64(pid) {
 			t.Fatalf("rows: %#v", rows)
 		}
-	})
+	}
+	t.Run("with --worker-pid", func(t *testing.T) { reattach(t, "") })
+	// B1313: a pin of this version is replaced and kept in the history as is
+	t.Run("with --worker-pid, the old pin has a token", func(t *testing.T) { reattach(t, "linux:1") })
 	t.Run("refusals", func(t *testing.T) {
 		f := newRunFixture(t)
 		f.record(t, "r-test", "active", `,"blocks":{}`)
@@ -406,7 +419,7 @@ func TestRunVerbReattach(t *testing.T) {
 			t.Fatal("a refusal wrote a ledger row")
 		}
 	})
-	t.Run("without --worker-pid re-pins the live worker", func(t *testing.T) {
+	repin := func(t *testing.T, withToken bool) {
 		f := newRunFixture(t)
 		if out, err := testexec.Command(t, "git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
 			t.Fatalf("git init: %v %s", err, out)
@@ -424,9 +437,17 @@ func TestRunVerbReattach(t *testing.T) {
 		if err := os.MkdirAll(queue, 0755); err != nil {
 			t.Fatal(err)
 		}
+		token, _ := testslot.ProcessStart(pid)
+		if token == "" {
+			t.Fatal("no start token for the sleeper")
+		}
 		announce := func(run string) {
-			body := fmt.Sprintf(`{"pid":%d,"run":%q,"heartbeat_at":%q}`, pid, run, time.Now().UTC().Format(time.RFC3339Nano))
-			if err := os.WriteFile(filepath.Join(queue, "worker.json"), []byte(body), 0644); err != nil {
+			entry := map[string]any{"pid": pid, "run": run, "heartbeat_at": time.Now().UTC().Format(time.RFC3339Nano)}
+			if withToken {
+				entry["start_time"], entry["start_token"] = started, token
+			}
+			body, _ := json.Marshal(entry)
+			if err := os.WriteFile(filepath.Join(queue, "worker.json"), body, 0644); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -441,7 +462,7 @@ func TestRunVerbReattach(t *testing.T) {
 			t.Fatalf("repin = %d %q %q", code, out, errs)
 		}
 		record := f.read(t, "r-test")
-		if worker := record["worker"].(map[string]any); worker["pid"] != float64(pid) || worker["started_at"] != started {
+		if pin := map[string]any{"pid": float64(pid), "started_at": started, "start_token": token}; fmt.Sprint(record["worker"]) != fmt.Sprint(pin) {
 			t.Fatalf("record: %#v", record)
 		}
 		if rows := f.rows(t); len(rows) != 1 || rows[0]["event"] != "worker.reattach" {
@@ -454,7 +475,10 @@ func TestRunVerbReattach(t *testing.T) {
 		if code != 1 || out != "" || errs != "run start: not inside a git repository\n" {
 			t.Fatalf("no repo = %d %q %q", code, out, errs)
 		}
-	})
+	}
+	t.Run("without --worker-pid re-pins the live worker", func(t *testing.T) { repin(t, false) })
+	// B1313: a worker file of this version has the start time and the token
+	t.Run("without --worker-pid, the worker file has a token", func(t *testing.T) { repin(t, true) })
 }
 
 func TestRunVerbHandsOver(t *testing.T) {

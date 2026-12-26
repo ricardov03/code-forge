@@ -132,7 +132,7 @@ func (f *b612Fixture) report(r hvResult, before int) string {
 	for _, p := range []struct{ from, to string }{{top, "<WS>"}, {f.workspace, "<WS>"}, {f.tmp, "<TMP>"}, {f.home, "<HOME>"}} {
 		text = strings.ReplaceAll(text, p.from, p.to)
 	}
-	text = b612Pid.ReplaceAllString(text, `"pid":<PID>,"start_time":"<START>"`)
+	text = b612Pid.ReplaceAllString(withoutStartToken(text), `"pid":<PID>,"start_time":"<START>"`)
 	return b612ID.ReplaceAllString(b612TS.ReplaceAllString(text, "<TS>"), "<ID>")
 }
 
