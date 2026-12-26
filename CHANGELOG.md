@@ -9,6 +9,10 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 
 - Tell the next coder what a stopped coder changed: when a coder session ends `unavailable` after it changed files in a git work tree, the prompt of the next session (the same model again or the next one in the fallback list) ends with the names of those files and asks the coder to read them before it edits; the session row records them as `leftover_files`. Without such changes the prompt and the row stay the same, and a failed git call prints one line and never stops the session (B1415).
 
+### Fixed
+
+- Stop waiting for GitHub Mac machines when the Mac tests passed locally: `release check` and the base check of `block open` now accept the signed local macOS proof (`code-forge ci mac-proof`) that `block land` accepts, for every red run of the exact commit whose only red jobs are Mac jobs that got no machine; a refused open that lacks only the proof names the command. The proof is also no longer refused because GitHub's log starts with a byte order mark, and `block close` accepts the `reuse` job that is skipped by design in a run the proof covers. A real red job, a run still going, or a missing or changed proof is refused as before (B1416).
+
 ## [1.7.0] — 2026-12-26
 
 ### Added

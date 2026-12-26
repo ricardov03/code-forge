@@ -31,8 +31,8 @@ func TestB982SpawnCoderRechecksBaseCI(t *testing.T) {
 		if !strings.Contains(sessionErr.Message, "CI is red (CI: failure, run 7); a coder never builds on a red base (B920)") || !strings.Contains(sessionErr.Message, "next: gh run view 7 --log-failed") {
 			t.Errorf("refusal=%q, want the B920 red-base text and its next step", sessionErr.Message)
 		}
-		if len(calls) != 1 || !strings.HasPrefix(calls[0], "run list --commit ") {
-			t.Errorf("gh calls=%q, want one run list for the base", calls)
+		if len(calls) != 2 || !strings.HasPrefix(calls[0], "run list --commit ") || !strings.HasPrefix(calls[1], "run view 7 ") {
+			t.Errorf("gh calls=%q, want one run list for the base and one view of its red run", calls)
 		}
 	})
 	t.Run("gate-on-green", func(t *testing.T) {
@@ -67,8 +67,8 @@ func TestB982SpawnCoderRechecksBaseCI(t *testing.T) {
 		if reason != 0 || refusal != nil || text == nil {
 			t.Fatalf("got refusal=%v reason=%v, want the prompt (a red base only warns with the gate off)", refusal, reason)
 		}
-		if calls := landCICalls(t, gh); len(calls) != 1 || !strings.HasPrefix(calls[0], "run list --commit ") {
-			t.Errorf("gh calls=%q, want one run list for the base", calls)
+		if calls := landCICalls(t, gh); len(calls) != 2 || !strings.HasPrefix(calls[0], "run list --commit ") || !strings.HasPrefix(calls[1], "run view 7 ") {
+			t.Errorf("gh calls=%q, want one run list for the base and one view of its red run", calls)
 		}
 		if !strings.Contains(string(warned), "CI is red (CI: failure, run 7); a coder should not build on a red base (B920)") {
 			t.Errorf("stderr=%q, want the B920 red-base warning", warned)

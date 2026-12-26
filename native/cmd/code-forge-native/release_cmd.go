@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 )
 
 // B799: `code-forge release check` answers "is this project ready to release?" in one command:
-// clean tree, HEAD pushed, GitHub CI green for the HEAD sha, CHANGELOG [Unreleased] shape and a
+// clean tree, HEAD pushed, GitHub CI green for the HEAD sha (or covered by the local macOS proof), CHANGELOG [Unreleased] shape and a
 // clean `npm ls` (own platform packages at the previous version ignored; npm prune named when
 // only extraneous packages fail). It suggests the bump and prints the release steps in order.
 // Exit 0 ready, 1 not ready, 2 usage. It only reads; it never releases.
@@ -150,9 +151,50 @@ func releaseSameDir(a, b string) bool {
 	return err1 == nil && err2 == nil && os.SameFile(x, y)
 }
 
-// releaseCheck is releasecheck.Run plus the B1382 reuse guard.
+// releaseCheck is releasecheck.Run plus the local macOS proof (B1416) and then the B1382 reuse
+// guard, which must not count the jobs the proof covers as skipped.
 func releaseCheck(root string) releasecheck.Report {
-	return releaseReuseGuard(releasecheck.Run(root, releaseRunner), root, releaseRunner)
+	r, approved := releaseMacProof(releasecheck.Run(root, releaseRunner), root, releaseRunner)
+	return releaseReuseGuard(r, root, releaseRunner, approved)
+}
+
+// releaseMacProof passes a failed ci check when land's decision (B1345) covers every red run of
+// HEAD with the signed local macOS proof and no run is still going. It returns the covered jobs.
+func releaseMacProof(r releasecheck.Report, root string, run releasecheck.Runner) (releasecheck.Report, map[int64]bool) {
+	idx := slices.IndexFunc(r.Checks, func(c releasecheck.Check) bool { return c.Name == "ci" && c.Status == releasecheck.Fail })
+	if idx < 0 || r.Head == "" {
+		return r, nil
+	}
+	gh := func(args ...string) (string, error) {
+		x := run(root, 60*time.Second, append([]string{"gh"}, args...)...)
+		if x.Code != 0 {
+			return "", fmt.Errorf("gh failed (exit %d)", x.Code)
+		}
+		return x.Stdout, nil
+	}
+	out, err := gh("run", "list", "--commit", r.Head, "--limit", "50", "--json", "databaseId,headSha,status,conclusion")
+	var runs []releaseGhRun
+	if err != nil || json.Unmarshal([]byte(out), &runs) != nil {
+		return r, nil
+	}
+	var red []ciRun
+	for _, x := range runs {
+		switch {
+		case x.HeadSha != r.Head:
+		case x.Status != "completed":
+			return r, nil
+		case !ciGreen(x.Conclusion):
+			red = append(red, ciRun{DatabaseID: x.ID, Status: x.Status, Conclusion: x.Conclusion})
+		}
+	}
+	_, jobs, approved := ciMacProofRuns(root, r.Head, gh, red)
+	if jobs == 0 {
+		return r, nil
+	}
+	r.Checks[idx] = releasecheck.Check{Name: "ci", Status: releasecheck.OK, Detail: ciMacProofLine(root, r.Head, jobs)}
+	r.Failed = slices.DeleteFunc(r.Failed, func(name string) bool { return name == "ci" })
+	r.Ready = len(r.Failed) == 0
+	return r, approved
 }
 
 // B1382: a push to main may skip every suite job because its reuse job found a green full ci-*
@@ -190,7 +232,7 @@ func releaseDesignedReuseSkip(run releaseGhRun, job releaseGhJob, sha string) bo
 
 var releaseReusedRun = regexp.MustCompile(`\breused run ([0-9]+)\b`)
 
-func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runner) releasecheck.Report {
+func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runner, approved map[int64]bool) releasecheck.Report {
 	idx := -1
 	for i, c := range r.Checks {
 		if c.Name == "ci" && c.Status == releasecheck.OK {
@@ -214,7 +256,7 @@ func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runn
 		}
 		return nil
 	}
-	notes, problem := releaseReuseVerify(gh, r.Head)
+	notes, problem := releaseReuseVerify(gh, r.Head, approved)
 	if problem == "" {
 		if len(notes) > 0 {
 			r.Checks[idx].Detail += "; " + strings.Join(notes, "; ")
@@ -228,9 +270,10 @@ func releaseReuseGuard(r releasecheck.Report, root string, run releasecheck.Runn
 	return r
 }
 
-// releaseReuseVerify checks every completed main push run of head that skipped suite jobs. It
-// returns one note per verified reuse, or the first problem.
-func releaseReuseVerify(gh func(any, ...string) error, head string) ([]string, string) {
+// releaseReuseVerify checks every completed main push run of head that skipped suite jobs; a job
+// approved by the local macOS proof is not a skipped one (B1416). It returns one note per verified
+// reuse, or the first problem.
+func releaseReuseVerify(gh func(any, ...string) error, head string, approved map[int64]bool) ([]string, string) {
 	short := func(sha string) string { return sha[:min(12, len(sha))] }
 	var runs []releaseGhRun
 	if err := gh(&runs, "run", "list", "--commit", head, "--limit", "50", "--json", "databaseId,headSha,event,headBranch,status,conclusion"); err != nil {
@@ -251,7 +294,7 @@ func releaseReuseVerify(gh func(any, ...string) error, head string) ([]string, s
 		for i, j := range view.Jobs {
 			if j.Name == "reuse" {
 				reuse = &view.Jobs[i]
-			} else if j.Conclusion != "success" {
+			} else if j.Conclusion != "success" && !approved[j.ID] {
 				skipped = append(skipped, j.Name)
 			}
 		}

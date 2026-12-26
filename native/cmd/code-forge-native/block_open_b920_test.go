@@ -62,8 +62,9 @@ func TestB920OpenRefusesRedBase(t *testing.T) {
 		t.Errorf("B4 status=%v, want nothing recorded", got)
 	}
 	calls := landCICalls(t, gh)
-	if len(calls) != 1 || !strings.HasPrefix(calls[0], "run list --commit "+f.base+" ") {
-		t.Errorf("gh calls=%q, want one run list of the base %s", calls, f.base)
+	// The second call asks if the local macOS proof decision covers the red run (B1416).
+	if len(calls) != 2 || !strings.HasPrefix(calls[0], "run list --commit "+f.base+" ") || !strings.HasPrefix(calls[1], "run view 7 ") {
+		t.Errorf("gh calls=%q, want one run list of the base %s and one view of its red run", calls, f.base)
 	}
 }
 

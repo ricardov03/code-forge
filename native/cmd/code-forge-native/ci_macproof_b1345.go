@@ -295,6 +295,33 @@ func ciMacProofCoverage(cwd, sha string, check ciNoRunnerCheck, gh func(...strin
 	return eligible, 0, nil
 }
 
+// ciMacProofRuns takes the shared decision for every red run of sha (B1416: release check and the
+// base check of block open). It is eligible only when every run is; jobs and approved are set only
+// when the proof covers them all.
+func ciMacProofRuns(cwd, sha string, gh func(...string) (string, error), red []ciRun) (eligible bool, jobs int, approved map[int64]bool) {
+	covered := true
+	ids := map[int64]bool{}
+	for _, run := range red {
+		check, err := ciNoRunnerInspect(gh, run)
+		if err != nil {
+			return false, 0, nil
+		}
+		ok, n, runIDs := ciMacProofCoverage(cwd, sha, check, gh, run)
+		if !ok {
+			return false, 0, nil
+		}
+		covered = covered && n > 0
+		jobs += n
+		for id := range runIDs {
+			ids[id] = true
+		}
+	}
+	if len(red) == 0 || !covered {
+		return len(red) > 0, 0, nil
+	}
+	return true, jobs, ids
+}
+
 // Eligibility is independent of retry count and proof validity. Every red job
 // must be identified; timestamps alone never establish test-times causality.
 func ciMacProofEligible(check ciNoRunnerCheck, gh func(...string) (string, error), run ciRun) (bool, map[int64]bool) {
@@ -339,12 +366,16 @@ func ciMacProofEligible(check ciNoRunnerCheck, gh func(...string) (string, error
 
 func ciMacProofFallout(log string, missing map[string]bool, allMissing bool) bool {
 	found, group := false, false
-	for _, line := range strings.Split(log, "\n") {
+	for i, line := range strings.Split(log, "\n") {
 		if fields := strings.SplitN(line, "\t", 3); len(fields) == 3 {
 			if fields[0] != "test-times" {
 				return false
 			}
 			line = fields[2]
+		}
+		if i == 0 {
+			// B1416: GitHub's log text starts with a byte order mark.
+			line = strings.TrimPrefix(line, "\ufeff")
 		}
 		line = strings.TrimSpace(landCIStamp.ReplaceAllString(line, ""))
 		line = regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(line, "")

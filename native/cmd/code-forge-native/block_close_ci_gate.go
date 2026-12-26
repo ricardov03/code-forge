@@ -98,9 +98,13 @@ func closeCITestGate(home, top, run, id string, cfg map[string]any) (ledger.Obje
 			approved = approvedJobs
 		}
 		// B1407: ci.yml skips its reuse job on a ci-* push by design; one such job may pass.
-		reuseSkipped := false
+		// B1416: a red run that the local macOS proof covered counts as green here.
+		reuseSkipped, skipRun := false, view
+		if approved != nil {
+			skipRun.Conclusion = "success"
+		}
 		for _, job := range view.Jobs {
-			if !reuseSkipped && releaseDesignedReuseSkip(view, job, sha) {
+			if !reuseSkipped && releaseDesignedReuseSkip(skipRun, job, sha) {
 				reuseSkipped = true
 				continue
 			}

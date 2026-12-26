@@ -1,6 +1,6 @@
 # macOS Go CI (B1320)
 
-With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370). One exception: `ci.yml` runs its `reuse` job only on a push to main, so a green `push` run of the exact tip on a `ci-*` branch reports it as completed/skipped. Close accepts that one job, named exactly `reuse`, at most once per run; `release check` shares the rule. A run that is not green itself, the local macOS proof route included, never gets the exception (B1407).
+With `land.require_ci: github`, `block close` follows land’s B1345 macOS decision for the exact tip: green macOS shard jobs pass without step inspection; red runnerless macOS jobs and any `test-times` failure verified as solely missing-shard fallout require the same valid signed local proof. Close requires literal `success` for every job outside that shared proof coverage, completed runs and jobs, and macOS shard names matching B1345; otherwise it retains `no_green_gates` (B1370). One exception: `ci.yml` runs its `reuse` job only on a push to main, so a `push` run of the exact tip on a `ci-*` branch reports it as completed/skipped. Close accepts that one job, named exactly `reuse`, at most once per run (B1407). The run must be green, or red only by jobs that the signed local macOS proof covers (B1416). `release check` shares the rule for the run a main run reused, and there the run itself must be green.
 
 macOS Go CI is required on every workflow run, with no skip list or optional
 job. Main and `ci-*` pushes use exactly five `macos-latest` jobs, matching the
@@ -55,8 +55,8 @@ after multiple attempts" and names capacity limits for macOS arm64 runners.
 The cause is GitHub's hosted macOS capacity, not the job count of this
 repository. A job that got no runner may be started again with
 `gh run rerun <id> --failed`; a job that ran tests and failed must be fixed.
-Land may accept a signed local macOS proof for such jobs; release check still
-requires green GitHub CI (B1345, below).
+Land, `block close`, `release check` and `block open` accept a signed local macOS
+proof for such jobs (B1345 and B1416, below).
 
 The known race set stays pinned. Every sixth unknown test joins it, independent
 of shard count; its two halves also stay the same across counts of two or more.
@@ -116,7 +116,9 @@ or terminating the command stops both running steps and their child processes. M
 the existing rerun/refusal behavior and eligible refusals name the proof command.
 Acceptance prints `ci: <n> macOS job(s) got no runner; accepted local macOS proof
 <path> for <short sha> (B1345)` (stderr with watch `--json`). `release check`
-still requires GitHub CI green for HEAD and never accepts this local proof.
+and the base check of `block open` take the same decision for every red run of
+the sha: the `ci` check passes with that line, and the open prints it and goes on
+(B1416). A run that is still going is refused in both, as before.
 
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.

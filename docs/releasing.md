@@ -293,7 +293,8 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
 
 1. Every landed block has a CHANGELOG entry under `## [Unreleased]`. `code-forge release check`
    checks the tree is clean, HEAD is pushed, GitHub CI is green for the HEAD sha (or HEAD is
-   docs-only on a green base, B1190, see step 4), the
+   docs-only on a green base, B1190, see step 4; or its only red jobs are macOS jobs that got no
+   runner and a signed [local macOS proof](ci-macos.md) covers them, B1416), the
    `[Unreleased]` shape, the shipped docs (B1224, below) and `npm ls`; it prints the bump (`### Added` entries: minor, else patch)
    and every step below in order, and exits 0 only when every check passes (`--json` for scripts).
    It also counts the blocks since the last `v*` tag (B951): release every 5–8 blocks. From
@@ -314,7 +315,8 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    - A major release: the committed `docs/audits/audit-<version>.md` ([below](#major-release-run-the-full-audit)).
 4. Commit the stamp last: `npm run docs-block -- stamp`, then commit `docs/release-docs.json`.
 5. Push `main` and wait for green main CI on that stamp commit (`release check` refuses
-   otherwise). A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
+   otherwise). `release check` also takes the signed local macOS proof for that commit (B1416);
+   the CI gate of `npm run release` does not yet (B1419), so a release still needs a green run. A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
    Push the same commit to a `ci-*` branch first and main CI reuses that full run instead of
    running the suite again (B1382, [macOS CI](ci-macos.md)). `release check` counts a main run
    whose suite jobs were skipped only through a verified reuse: its `reuse` job succeeded, its

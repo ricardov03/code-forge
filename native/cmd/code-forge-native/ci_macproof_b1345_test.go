@@ -526,7 +526,7 @@ func TestB1345MacProofRecordsOnlyGreenExactSha(t *testing.T) {
 	}
 }
 
-func TestB1345ReleaseCheckIgnoresLocalProof(t *testing.T) {
+func TestB1345ReleaseCheckTakesLandProof(t *testing.T) {
 	f := newB799Fixture(t)
 	b1345Write(t, filepath.Join(f.repo, "scripts", "ci-local.sh"), "#!/bin/sh\nexit 0\n")
 	f.git("add", "scripts/ci-local.sh")
@@ -552,8 +552,7 @@ case "$1 $2" in
 *) exit 9 ;;
 esac
 `)
-	// The same proof and GitHub failure must pass land before proving that
-	// release still requires green GitHub CI.
+	// The same proof and GitHub failure must pass land and release check (B1416).
 	notes, refusal, _ := b1345Land(&ciFixture{repo: f.repo, sha: sha})
 	want := fmt.Sprintf("ci: 1 macOS job(s) got no runner; accepted local macOS proof %s for %s (B1345)", path, landCIShort(sha))
 	if refusal != "" || strings.Count(strings.Join(notes, "\n"), want) != 1 {
@@ -568,13 +567,13 @@ esac
 	if json.Unmarshal([]byte(out), &report) != nil {
 		t.Fatalf("invalid release report: %s %s", out, errText)
 	}
-	ciFailed := false
+	accepted := 0
 	for _, c := range report.Checks {
-		if c.Name == "ci" && c.Status == "fail" && strings.Contains(c.Detail, "CI") {
-			ciFailed = true
+		if c.Name == "ci" && c.Status == "ok" && strings.Contains(c.Detail, want) {
+			accepted++
 		}
 	}
-	if code != 1 || report.Ready || !ciFailed {
-		t.Fatalf("exit=%d report=%s err=%s; valid local proof must not make release ready", code, out, errText)
+	if code != 0 || !report.Ready || accepted != 1 {
+		t.Fatalf("exit=%d report=%s err=%s; release check must accept the proof land accepts", code, out, errText)
 	}
 }

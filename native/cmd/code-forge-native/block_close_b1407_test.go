@@ -196,22 +196,13 @@ func TestB1407CloseStillRefusesOtherSkips(t *testing.T) {
 		{"missing event", reuseSkipped, run(func(ci *b1407CI) { ci.event = "" })},
 		{"missing branch", reuseSkipped, run(func(ci *b1407CI) { ci.branch = "" })},
 		{"another sha", "must match the completed run for exact tip", run(func(ci *b1407CI) { ci.head = strings.Repeat("a", 40) })},
-		// The proof covers the runnerless macOS job, so only the reuse job is left to refuse.
-		{"red run covered by local macOS proof", reuseSkipped, func(t *testing.T, f *closeReviewFixture, ci *b1407CI) {
-			ci.conclusion = "failure"
-			mac := ci.job("go native (macOS stable, shard 1)")
-			mac["databaseId"], mac["conclusion"] = 13701, "cancelled"
-			mac["completedAt"], mac["steps"] = "2026-12-16T01:00:00Z", []any{}
-			b1345Proof(t, f.top, ci.head)
-		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res := b1407Close(t, false, tc.edit)
 			if res.code != 1 || !strings.Contains(res.out, "no_green_gates") || !strings.Contains(res.out, tc.why) {
 				t.Fatalf("close must refuse with no_green_gates and %q: exit=%d out=%s", tc.why, res.code, res.out)
 			}
-			// No suite job may be the one refused where the reuse job is: in the red run that
-			// shows the local proof did cover the cancelled macOS job.
+			// No suite job may be the one refused where the reuse job is.
 			if tc.why == reuseSkipped && strings.Contains(res.out, `job "go native`) {
 				t.Errorf("refused a suite job, not only reuse: %s", res.out)
 			}

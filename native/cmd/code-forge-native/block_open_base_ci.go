@@ -111,6 +111,22 @@ func openBaseCICheck(cfg map[string]any, cwd string, warn io.Writer) func(string
 				return nil
 			}
 		}
+		// B1416: red runs that land's local macOS proof decision covers count as green. A
+		// workflow that still runs is judged below as before.
+		proofHint := ""
+		if v.err == "" && len(v.red) > 0 {
+			gh := func(args ...string) (string, error) { return landCIGh(cwd, args...) }
+			eligible, jobs, _ := ciMacProofRuns(cwd, sha, gh, v.red)
+			switch {
+			case jobs > 0 && len(v.running) == 0:
+				fmt.Fprintln(warn, ciMacProofLine(cwd, sha, jobs))
+				return nil
+			case jobs > 0:
+				v.red = nil
+			case eligible:
+				proofHint = "; local macOS proof: " + ciMacProofHint(cwd, sha)
+			}
+		}
 		switch {
 		case v.err != "":
 			if required {
@@ -125,9 +141,9 @@ func openBaseCICheck(cfg map[string]any, cwd string, warn io.Writer) func(string
 			what := fmt.Sprintf("base %s CI is red (%s)", short, strings.Join(red, "; "))
 			next := closeCommand([]string{"gh", "run", "view", fmt.Sprint(v.red[0].DatabaseID), "--log-failed"})
 			if required {
-				return refuse(what+"; a coder never builds on a red base (B920): fix main first, or open on a green commit with --base <sha>; nothing was recorded", next)
+				return refuse(what+"; a coder never builds on a red base (B920): fix main first, or open on a green commit with --base <sha>; nothing was recorded"+proofHint, next)
 			}
-			fmt.Fprintf(warn, "warning: %s; a coder should not build on a red base (B920) — fix main first (%s)\n", what, next)
+			fmt.Fprintf(warn, "warning: %s; a coder should not build on a red base (B920) — fix main first (%s)%s\n", what, next, proofHint)
 		case v.runs == 0:
 			if required {
 				return refuse("base "+short+" has no CI run; a coder never builds on an unchecked base (B920): push it and wait for green CI, or open on a green commit with --base <sha>; nothing was recorded", watch)
