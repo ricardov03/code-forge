@@ -1348,31 +1348,46 @@ func (f *rvfFlow) waitInProcess(waits []rvfTicketWait, deadline time.Time, finis
 // review-made run (r-<date>-<time>-<hex>, which ends with its review), it
 // waits and starts again, up to the --max deadline. A worker of any other
 // run (a lane's run that stays up) refuses at once, as before.
+//
+// B1225: the other worker can also register after the check that records
+// nothing. The launch then fails with this run already on disk (its record and
+// signed rows), so the same start would refuse for ever: the next tries start
+// the worker of this run with --reattach, which has its own words for the wait.
 var (
-	rvfBusyRe     = regexp.MustCompile(`still has a live worker \(pid ([0-9]+)\)`)
-	rvfBusyRunRe  = regexp.MustCompile(`run (r-[0-9]{8}-[0-9]{6}-[0-9a-f]+) still has a live worker`)
-	rvfQueuePoll  = 500 * time.Millisecond
-	rvfQueueSleep = time.Sleep
+	rvfBusyRunRe   = regexp.MustCompile(`run (r-[0-9]{8}-[0-9]{6}-[0-9a-f]+) still has a live worker \(pid ([0-9]+)\)`)
+	rvfBusyAgainRe = regexp.MustCompile(`the live worker serves run r-[0-9]{8}-[0-9]{6}-[0-9a-f]+\s|review\.workers limit [0-9]+ reached`)
+	rvfQueuePoll   = 500 * time.Millisecond
+	rvfQueueSleep  = time.Sleep
 )
 
 func (f *rvfFlow) startRun() (rvfResult, error) {
 	start := rvfNow()
 	deadline := start.Add(rvfLimit(f.in.maxS))
 	defer f.noteSleep(start)
-	noted := false
+	args := []string{"run", "start", "--cwd", f.in.root, "--run", f.in.runID}
+	reattach, noted := false, false
+	var refused rvfResult // the last refusal that names the run and its worker
 	for {
-		res, err := f.cf([]string{"run", "start", "--cwd", f.in.root, "--run", f.in.runID}, rvfStepTimeout)
-		if err != nil || res.code == nil || *res.code == 0 || !strings.Contains(res.stderr, "nothing was recorded") {
+		res, err := f.cf(args, rvfStepTimeout)
+		if err != nil || res.code == nil || *res.code == 0 {
 			return res, err
 		}
 		busy := rvfBusyRunRe.FindStringSubmatch(res.stderr)
-		pid := rvfBusyRe.FindStringSubmatch(res.stderr)
-		if busy == nil || pid == nil || busy[1] == f.in.runID || !rvfNow().Before(deadline) || f.aborted() {
+		if busy != nil && busy[1] != f.in.runID {
+			refused = res
+			if !reattach && !strings.Contains(res.stderr, "nothing was recorded") {
+				reattach = true
+				args = []string{"run", "start", "--reattach", "--run", f.in.runID}
+			}
+		} else if !reattach || !rvfBusyAgainRe.MatchString(res.stderr) {
 			return res, err
+		}
+		if !rvfNow().Before(deadline) || f.aborted() {
+			return refused, nil
 		}
 		if !noted {
 			noted = true
-			f.note("waiting for review run " + busy[1] + " to end: its worker (pid " + pid[1] + ") is this repository's one live worker")
+			f.note("waiting for review run " + busy[1] + " to end: its worker (pid " + busy[2] + ") is this repository's one live worker")
 		}
 		rvfQueueSleep(rvfQueuePoll)
 	}
