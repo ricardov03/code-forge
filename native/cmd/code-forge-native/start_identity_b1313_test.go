@@ -32,15 +32,26 @@ const b1313Home = "America/Santo_Domingo"
 
 var b1313Zones = []string{"Asia/Tokyo", "Asia/Kolkata"}
 
-// b1313Worker starts a child whose command line is the worker of run id.
+// The child of b1313Worker only waits for its input, before any test starts.
+func init() {
+	if os.Getenv("B1313_WORKER") == "1" {
+		_, _ = os.Stdin.Read(make([]byte, 1))
+		os.Exit(0)
+	}
+}
+
+// b1313Worker starts a child whose command line is the worker of run id. The
+// child is this test binary: macOS hides the environment of /bin/bash, and a
+// worker with a hidden environment stops every temp folder sweep (B1391).
 func b1313Worker(t *testing.T, id string) *exec.Cmd {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "worker"), []byte("read -r _\n"), 0o600); err != nil {
+	self, err := os.Executable()
+	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := &exec.Cmd{Path: "/bin/bash", Args: []string{"code-forge-native", "worker", "--run", id}, Dir: dir,
-		Env: []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}, SysProcAttr: &syscall.SysProcAttr{Setpgid: true}}
+	cmd := &exec.Cmd{Path: self, Args: []string{"code-forge-native", "worker", "--run", id}, Dir: dir,
+		Env: []string{"HOME=" + dir, "PATH=/usr/bin:/bin", "B1313_WORKER=1"}, SysProcAttr: &syscall.SysProcAttr{Setpgid: true}}
 	if _, err := cmd.StdinPipe(); err != nil {
 		t.Fatal(err)
 	}
@@ -450,6 +461,18 @@ func TestB1313ReusedPidIsNeverSignalled(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a sweep can read the environment of the worker", func(t *testing.T) {
+		w := b1313Worker(t, run)
+		var env map[string]string
+		for _, p := range b736Processes(t) {
+			if p.PID == w.Process.Pid {
+				env = worker.ReadProcessEnv(p)
+			}
+		}
+		if env["HOME"] != w.Dir {
+			t.Fatalf("the environment of the worker reads as %v, want HOME=%s", env, w.Dir)
+		}
+	})
 	t.Run("the owner of an orphan", func(t *testing.T) {
 		t.Setenv("TZ", b1313Home)
 		if out := b1313Orphans(t, os.Getpid(), b1313Text(t, b1313Home, os.Getpid(), 7*time.Minute)); !strings.Contains(out, "2147480000") {
