@@ -1003,6 +1003,9 @@ file that cannot be read. Without a valid proof nothing changes. No command canc
 or reruns the waiting jobs. When an older run of the workflow is red and a newer one
 still goes, `release check` says that CI is still running, not that it failed.
 
+B1419: The CI gate of `npm run release` is the `ci` answer of `release check`, built from the
+checkout that is released, so it takes the same proof for the same commit and refuses the same runs.
+
 `code-forge ci watch --sha <sha> [--run <r>] [--timeout 30m] [--cwd <dir>] [--json]` polls
 `gh run list --commit <sha> --json databaseId,status,conclusion,name` every 30 s, with `gh` from
 `PATH`. When every run is completed and each concluded `success`, `skipped` or `neutral`, it exits 0;

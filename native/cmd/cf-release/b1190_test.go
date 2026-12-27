@@ -38,6 +38,11 @@ func b1190Shas(f *fixture, states map[string]string) string {
 	return path
 }
 
+// b1190Refusal is the refusal of an unpushed HEAD with no CI run that is not docs-only.
+func b1190Refusal(head, why string) string {
+	return b580Refusal(head, "no CI run for HEAD "+head[:12], "push HEAD, then wait for CI: code-forge ci watch --sha "+head+" (not docs-only: "+why+")")
+}
+
 func TestB1190ReleaseDocsOnlyOnGreenBase(t *testing.T) {
 	f := newFixture(t, fixtureOpts{native: true})
 	base := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD"))
@@ -48,7 +53,7 @@ func TestB1190ReleaseDocsOnlyOnGreenBase(t *testing.T) {
 	if r.code != 0 {
 		t.Fatalf("exit %d\nstdout %s\nstderr %s", r.code, r.stdout, r.stderr)
 	}
-	want := "ok    CI for HEAD " + head + ": docs-only since green base " + base + " (2 commit(s), CI green on the base): README.md, docs/guide/next.md, docs/guide/start.md\n"
+	want := "ok    CI for HEAD " + head[:12] + ": docs-only since green base " + base + " (2 commit(s), CI green on the base): README.md, docs/guide/next.md, docs/guide/start.md (release check, HEAD " + head + ")\n"
 	if !strings.Contains(r.stdout, want) {
 		t.Fatalf("stdout lacks %q:\n%s", want, r.stdout)
 	}
@@ -72,8 +77,7 @@ func TestB1190ReleaseRefusesNonDocs(t *testing.T) {
 			head := b1190Restamp(f)
 			shas := b1190Shas(f, map[string]string{base: "green"})
 			r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
-			want := "\nFAILED: CI for HEAD " + head + " is not green: no CI run; not docs-only: commit " + changed[:12] + " changes " + c.file +
-				", which is not a docs file; push HEAD and wait for a green CI run\n"
+			want := b1190Refusal(head, "commit "+changed[:12]+" changes "+c.file+", which is not a docs file")
 			if r.code != 1 || !strings.HasPrefix(r.stderr, want) {
 				t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
 			}
@@ -87,8 +91,7 @@ func TestB1190ReleaseRefusesRedBase(t *testing.T) {
 	head := b1190Commit(f, "docs: fix", map[string]string{"docs/guide/start.md": "# Start\n\nNew.\n"})
 	shas := b1190Shas(f, map[string]string{base: "red"})
 	r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
-	want := "\nFAILED: CI for HEAD " + head + " is not green: no CI run; not docs-only: the nearest checked base " + base[:12] +
-		" is red (run completed with conclusion failure); push HEAD and wait for a green CI run\n"
+	want := b1190Refusal(head, "the nearest checked base "+base[:12]+" is red (run failure)")
 	if r.code != 1 || !strings.HasPrefix(r.stderr, want) {
 		t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
 	}
@@ -101,7 +104,8 @@ func TestB1190ReleaseRefusesRedDocsHead(t *testing.T) {
 	head := b1190Commit(f, "docs: fix", map[string]string{"docs/guide/start.md": "# Start\n\nNew.\n"})
 	shas := b1190Shas(f, map[string]string{base: "green", head: "red"})
 	r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
-	want := "\nFAILED: CI for HEAD " + head + " is not green: run completed with conclusion failure; push HEAD and wait for a green CI run\n"
+	want := b580Refusal(head, "CI for HEAD "+head[:12]+" failed: run (failure)",
+		"fix the failure, push, and check again (code-forge ci watch --sha "+head+" names the failed tests)")
 	if r.code != 1 || !strings.HasPrefix(r.stderr, want) {
 		t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
 	}
@@ -115,8 +119,7 @@ func TestB1190ReleaseRefusesDocsThatFailACheck(t *testing.T) {
 	head := b1190Commit(f, "docs: fix", map[string]string{"docs/guide/start.md": "# Start\n\nAs in " + "Condo" + "mera.\n"})
 	shas := b1190Shas(f, map[string]string{base: "green"})
 	r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
-	want := "\nFAILED: CI for HEAD " + head + " is not green: no CI run; not docs-only: a docs check CI runs fails: docs/guide/start.md names a project " +
-		"code-forge never names (B690b no-project-names sweep); push HEAD and wait for a green CI run\n"
+	want := b1190Refusal(head, "a docs check CI runs fails: docs/guide/start.md names a project code-forge never names (B690b no-project-names sweep)")
 	if r.code != 1 || !strings.HasPrefix(r.stderr, want) {
 		t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
 	}
@@ -129,7 +132,7 @@ func TestB1190ReleaseDocsOnlyWhileHeadRuns(t *testing.T) {
 	head := b1190Commit(f, "docs: fix", map[string]string{"CHANGELOG.md": fixtureChangelog + "\n"})
 	shas := b1190Shas(f, map[string]string{base: "green", head: "pending"})
 	r := b580Run(f, map[string]string{"FAKE_GH_SHAS": shas}, 0, "release", "patch", "--date", date)
-	want := "ok    CI for HEAD " + head + ": docs-only since green base " + base + " (1 commit(s), CI green on the base): CHANGELOG.md\n"
+	want := "ok    CI for HEAD " + head[:12] + ": docs-only since green base " + base + " (1 commit(s), CI green on the base): CHANGELOG.md (release check, HEAD " + head + ")\n"
 	if r.code != 0 || !strings.Contains(r.stdout, want) {
 		t.Fatalf("exit %d, want 0 and %q\nstdout %s\nstderr %s", r.code, want, r.stdout, r.stderr)
 	}

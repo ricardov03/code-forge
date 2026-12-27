@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ricardov03/code-forge/native/releasecheck"
 	"github.com/ricardov03/code-forge/native/testexec"
 )
 
@@ -136,7 +137,19 @@ exit 9
 // fakeGo is go for the release's native build (B580): it logs "go version" and every build's
 // argv and environment (the -o temp name's pid shown as <PID>; FAKE_GO_RAW_OUT gets the raw name), fails one GOOS-GOARCH named in
 // FAKE_GO_BUILD_FAIL, and writes "binary GOOS/GOARCH" into the -o file.
+// The engine the CI check builds first (B1419: no GOOS) is not one of those builds and is not
+// logged: its -o file runs the release check through TestReleaseEngineHelper of this test binary.
+// FAKE_ENGINE_BUILD_FAIL breaks that build; FAKE_ENGINE_SAYS names a file the engine prints instead.
 const fakeGo = `#!/bin/sh
+if [ -z "$GOOS" ] && [ "$1 $2 $3 $4 $5" = "-C native build -trimpath -o" ]; then
+  if [ -n "$FAKE_ENGINE_BUILD_FAIL" ]; then echo 'go: engine build broke' >&2; exit 1; fi
+  if [ -n "$FAKE_ENGINE_SAYS" ]; then
+    printf '#!/bin/sh\ncat "$FAKE_ENGINE_SAYS"\n' > "$6"
+  else
+    printf '#!/bin/sh\nFAKE_ENGINE=1 exec "$FAKE_ENGINE_BIN" "-test.run=^TestReleaseEngineHelper$" -- "$@"\n' > "$6"
+  fi
+  chmod 755 "$6"; exit 0
+fi
 if [ "$1" = version ]; then
   echo "$(pwd) go version" >> "$FAKE_LOG"
   if [ -n "$FAKE_GO_VERSION_FAIL" ]; then echo 'go: version broke' >&2; exit 2; fi
@@ -265,7 +278,7 @@ type fixture struct {
 }
 
 type fixtureOpts struct {
-	native  bool // native/go.mod, native/bin/ ignored and a fake go on PATH
+	native  bool // native/go.mod and native/bin/ ignored
 	site    bool // the site repository at ../code-forge-site
 	noClaud bool // no claude on PATH
 }
@@ -292,6 +305,11 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	f.env["HOME"] = filepath.Join(dir, "home")
 	f.env["TMPDIR"] = filepath.Join(dir, "tmp")
 	f.env["FAKE_LOG"] = filepath.Join(dir, "fake.log")
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.env["FAKE_ENGINE_BIN"] = self
 	f.env["CODE_FORGE_NODE"] = "" // a node a step might find comes from PATH (B580)
 	f.env["PATH"] = f.bin + string(os.PathListSeparator) + "/usr/bin" + string(os.PathListSeparator) + "/bin"
 	for _, d := range []string{f.bin, f.env["HOME"], f.env["TMPDIR"]} {
@@ -305,10 +323,7 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 	if err := os.Symlink(gitPath, filepath.Join(f.bin, "git")); err != nil {
 		t.Fatal(err)
 	}
-	fakes := map[string]string{"npm": fakeNpm, "gh": fakeGh, "npx": fakeNpx, "node": fakeNode}
-	if o.native {
-		fakes["go"] = fakeGo
-	}
+	fakes := map[string]string{"npm": fakeNpm, "gh": fakeGh, "npx": fakeNpx, "node": fakeNode, "go": fakeGo}
 	if !o.noClaud {
 		fakes["claude"] = fakeClaude
 	}
@@ -388,6 +403,63 @@ func newFixture(t *testing.T, o fixtureOpts) *fixture {
 		f.git(f.site, "commit", "-q", "-m", "site")
 	}
 	return f
+}
+
+// TestReleaseEngineHelper is the engine fakeGo builds, not a test of its own: it answers
+// `release check --json --cwd <root>` with the real check. Exit 1 when not ready, like the engine.
+func TestReleaseEngineHelper(t *testing.T) {
+	if os.Getenv("FAKE_ENGINE") == "" {
+		return
+	}
+	args := os.Args[len(os.Args)-5:]
+	if strings.Join(args[:4], " ") != "release check --json --cwd" {
+		os.Stderr.WriteString("unexpected engine call: " + strings.Join(args, " ") + "\n")
+		os.Exit(2)
+	}
+	report := releasecheck.Run(args[4], releasecheck.DefaultRunner)
+	os.Stdout.WriteString(report.JSON())
+	if !report.Ready {
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+// An answer that is not exactly one passed CI check of this HEAD never releases (B1419).
+// The fake engine above gives each such answer.
+func TestB1419ReleaseGateNeedsOneAnswer(t *testing.T) {
+	ok := releasecheck.Check{Name: "ci", Status: releasecheck.OK, Detail: "CI is green: CI"}
+	report := func(head string, checks ...releasecheck.Check) string {
+		return releasecheck.Report{Ready: true, Head: head, Checks: checks}.JSON()
+	}
+	for _, c := range []struct {
+		name, why string
+		says      func(head string) string
+		env       string
+	}{
+		{"engine does not build", "the release check could not be built from this checkout: go: engine build broke", nil, "FAKE_ENGINE_BUILD_FAIL"},
+		{"no report", "the release check gave no report: ", func(string) string { return "usage: something else\n" }, ""},
+		{"no answer at all", "the release check gave no report: ", func(string) string { return "" }, ""},
+		{"another HEAD", "the release check read HEAD " + strings.Repeat("b", 40), func(string) string { return report(strings.Repeat("b", 40), ok) }, ""},
+		{"no CI check", "the release check has 0 CI answers", func(head string) string { return report(head) }, ""},
+		{"two CI checks", "the release check has 2 CI answers", func(head string) string { return report(head, ok, ok) }, ""},
+		{"a skipped CI check", "not a git repository", func(head string) string {
+			return report(head, releasecheck.Check{Name: "ci", Status: releasecheck.Skip, Detail: "not a git repository"})
+		}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, fixtureOpts{native: true})
+			head := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD"))
+			env := map[string]string{}
+			if c.env != "" {
+				env[c.env] = "1"
+			}
+			if c.says != nil {
+				env["FAKE_ENGINE_SAYS"] = filepath.Join(f.dir, "says")
+				f.write(env["FAKE_ENGINE_SAYS"], c.says(head))
+			}
+			b1419Refused(t, f, b580Run(f, env, 0, "release", "patch", "--date", date), head, c.why)
+		})
+	}
 }
 
 func (f *fixture) mkdir(p string) {

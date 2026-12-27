@@ -55,8 +55,8 @@ after multiple attempts" and names capacity limits for macOS arm64 runners.
 The cause is GitHub's hosted macOS capacity, not the job count of this
 repository. A job that got no runner may be started again with
 `gh run rerun <id> --failed`; a job that ran tests and failed must be fixed.
-Land, `block close`, `release check` and `block open` accept a signed local macOS
-proof for such jobs (B1345 and B1416, below), and for jobs that still wait for a
+Land, `block close`, `release check`, `npm run release` and `block open` accept a signed local
+macOS proof for such jobs (B1345, B1416 and B1419, below), and for jobs that still wait for a
 runner (B1418, below).
 
 The known race set stays pinned. Every sixth unknown test joins it, independent
@@ -133,6 +133,9 @@ macOS job that runs now, or ran and failed, still blocks, and so does a workflow
 file that cannot be read. Without a valid proof nothing changes. No command cancels
 or reruns the waiting jobs. When an older run of the workflow is red and a newer one
 still goes, `release check` says that CI is still running, not that it failed.
+
+B1419: The CI gate of `npm run release` is the `ci` answer of `release check`, built from the
+checkout that is released, so it takes the same proof for the same commit and refuses the same runs.
 
 `scripts/ci-local.sh shard 1` through `shard 5` run the same full layout before
 land. A failed part still permits the other part to run, then fails the shard.

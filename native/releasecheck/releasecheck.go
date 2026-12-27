@@ -418,8 +418,9 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 	}
 	label := func(x ghRun) string { return or(x.WorkflowName, x.Name, "run") }
 	// B1190: no run yet, or runs still going and none red: a HEAD whose commits since the nearest
-	// green ancestor change docs files only is ready on that base.
-	docsOnly := func() (Check, bool) {
+	// green ancestor change docs files only is ready on that base. B1419: the fix of a refused HEAD
+	// says why it is not such a one.
+	docsOnly := func() (Check, string) {
 		git := func(args ...string) (string, error) {
 			x := run(root, 60*time.Second, append([]string{"git"}, args...)...)
 			if x.Code != 0 {
@@ -429,19 +430,20 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 		}
 		found := docsonly.FindChecked(git, func(sha string) (docsonly.State, string, error) { return ciState(run, root, sha) }, head, DocsChecks)
 		if found.Base == "" {
-			return Check{}, false
+			return Check{}, " (not docs-only: " + found.Refusal + ")"
 		}
-		return Check{Name: "ci", Status: OK, Detail: found.Note("HEAD " + short(head))}, true
+		return Check{Name: "ci", Status: OK, Detail: found.Note("HEAD " + short(head))}, ""
 	}
 	if len(mine) == 0 {
-		if c, ok := docsOnly(); ok {
+		c, why := docsOnly()
+		if why == "" {
 			return c
 		}
 		fix := "wait for CI to start: " + watch
 		if !pushed {
 			fix = "push HEAD, then wait for CI: " + watch
 		}
-		return Check{Name: "ci", Status: Fail, Detail: "no CI run for HEAD " + short(head), Fix: fix}
+		return Check{Name: "ci", Status: Fail, Detail: "no CI run for HEAD " + short(head), Fix: fix + why}
 	}
 	// B1418: an older red run of a workflow that goes again is not the answer yet.
 	going := map[string]bool{}
@@ -467,12 +469,14 @@ func ciCheck(run Runner, root, head string, pushed bool) Check {
 			Fix: "fix the failure, push, and check again (" + watch + " names the failed tests)"}
 	}
 	if len(running) > 0 {
+		why := ""
 		if !again {
-			if c, ok := docsOnly(); ok {
+			var c Check
+			if c, why = docsOnly(); why == "" {
 				return c
 			}
 		}
-		return Check{Name: "ci", Status: Fail, Detail: "CI for HEAD " + short(head) + " is still running: " + strings.Join(running, ", "), Fix: "wait for it: " + watch}
+		return Check{Name: "ci", Status: Fail, Detail: "CI for HEAD " + short(head) + " is still running: " + strings.Join(running, ", "), Fix: "wait for it: " + watch + why}
 	}
 	return Check{Name: "ci", Status: OK, Detail: "CI for HEAD " + short(head) + " is green: " + strings.Join(green, ", ")}
 }

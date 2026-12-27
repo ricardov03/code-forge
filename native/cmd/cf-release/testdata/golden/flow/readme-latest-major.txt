@@ -85,7 +85,7 @@ docs/step-by-step.md: version pins: 0.21.0 → 1.0.0
     + @codedology/code-forge 1.0.0
 
 == plan (dry run) ==
-would run the checks: green CI run for HEAD (gh run list --workflow CI: go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check), npm pack --dry-run, npm ls --json, claude plugin validate .
+would run the checks: CI for HEAD (the ci answer of code-forge release check: go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check), npm pack --dry-run, npm ls --json, claude plugin validate .
 would commit "Release v1.0.0" (7 files) and create the annotated tag v1.0.0
 would print: git push origin main --follow-tags
 hooks: skipped (no pre-commit or pre-push hook installed)
@@ -275,7 +275,7 @@ docs/step-by-step.md: version pins: 0.21.0 → 1.0.0
     + @codedology/code-forge 1.0.0
 
 == 4. checks ==
-ok    CI for HEAD c7c1778d853f5ad13e51a52834fb97933b0f00f2: completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)
+ok    CI for HEAD c7c1778d853f is green: run (release check, HEAD c7c1778d853f5ad13e51a52834fb97933b0f00f2)
 ok    package size: @example/pkg 1234567 bytes (1.23 MB; limit <5 MB)
 ok    npm pack --dry-run: @example/pkg@1.0.0, 7 files
 ok    npm ls: 0 invalid, 0 missing, 0 extraneous
@@ -440,7 +440,9 @@ Release v1.0.0
 --- fake log
 <CASE>/repo npm view @example/pkg version
 <CASE>/repo npm view @example/pkg version
-<CASE>/repo gh run list --commit c7c1778d853f5ad13e51a52834fb97933b0f00f2 --workflow CI --limit 1 --json headSha,status,conclusion
+<CASE>/repo gh run list --commit c7c1778d853f5ad13e51a52834fb97933b0f00f2 --limit 50 --json headSha,status,conclusion,name,workflowName
+<CASE>/repo npm ls --json
+<CASE>/repo gh run list --commit c7c1778d853f5ad13e51a52834fb97933b0f00f2 --workflow CI --limit 1 --json headSha
 <CASE>/repo npm pack --dry-run --json
 <CASE>/repo npm ls --json
 <CASE>/repo claude plugin validate .

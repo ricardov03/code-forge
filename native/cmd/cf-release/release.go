@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ricardov03/code-forge/native/docsonly"
 	"github.com/ricardov03/code-forge/native/releaseaudit"
 	"github.com/ricardov03/code-forge/native/releasecheck"
 )
@@ -876,7 +875,7 @@ func (a *app) failed(root, label string, r result) string {
 
 // runChecks runs the package checks: npm pack --dry-run, npm ls --json and claude plugin validate.
 // The CI checks (go test, go vet, gofmt, the npm pack check, config-doc and gen-commands-doc
-// --check) run in GitHub CI, and ciCheck reads that run before anything is written (B580, B760).
+// --check) run in GitHub CI, and ciCheck asks for its state before anything is written (B580, B760).
 func (a *app) runChecks(root, name, version string) (string, error) {
 	if f := a.checkPacks(root, name, version); f != "" {
 		return f, nil
@@ -921,77 +920,74 @@ func releaseOptionalPins(root string) map[string]string {
 	return pkg.Optional
 }
 
-// ciCheck reads the latest CI workflow run of HEAD (B580). CI runs the Go tests, go vet, gofmt, the
-// npm pack check and config-doc and gen-commands-doc --check on every main push (B760: the Node
-// suite and typecheck are gone with Node), so a completed, successful run of HEAD stands for those
-// checks; the laptop runs no suite. It returns one line that
-// names HEAD and the run state when the run is missing, running or not green.
+// releaseDocsBase is the green base a docs-only `ci` answer stands on (docsonly.Found.Note).
+var releaseDocsBase = regexp.MustCompile(`docs-only since green base ([0-9a-f]{40})`)
+
+// ciCheck asks `code-forge release check` about the CI of HEAD (B580, B1419), so this tool and that
+// command cannot give two answers: a green run, a docs-only HEAD on a green base (B1190), or a run
+// where only macOS jobs miss a runner and the signed local macOS proof of HEAD covers them (B1345).
+// CI runs the Go tests, go vet, gofmt, the npm pack check and config-doc and gen-commands-doc
+// --check on every main push (B760); the laptop runs no suite.
 //
-// B1190: a HEAD with no run yet (or a run still going) passes when every commit since the nearest
-// ancestor with a green CI run changes docs files only (docsonly.IsDocsPath); the green base and
-// the docs files are printed. A red HEAD, a red base or any other file keeps the old refusal.
+// The engine is built from this checkout in a temp folder: the rule is the one of the commit that is
+// released, and nothing is written in the work tree. Only its `ci` check counts here, the release
+// runs the other checks itself. Everything but one passed `ci` check for this HEAD is a refusal.
 func (a *app) ciCheck(root string) (string, error) {
 	headOut, err := a.gitOk(root, "rev-parse", "HEAD")
 	if err != nil {
 		return "", err
 	}
 	head := jsTrim(headOut)
-	st, state, gherr := a.ciState(root, head)
-	if gherr != nil {
-		state = gherr.Error()
+	refuse := func(why, fix string) (string, error) {
+		return "the CI check of HEAD " + head + " did not pass: " + why + "\nfix: " + fix, nil
 	}
-	if gherr == nil && st == docsonly.Green {
-		a.ok("CI for HEAD " + head + ": completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)")
-		return "", nil
+	scratch, err := os.MkdirTemp("", "code-forge-release-*")
+	if err != nil {
+		return "", err
 	}
-	if gherr == nil && st == docsonly.None {
-		git := func(args ...string) (string, error) { return a.gitOk(root, args...) }
-		probe := func(sha string) (docsonly.State, string, error) { return a.ciState(root, sha) }
-		found := docsonly.FindChecked(git, probe, head, releasecheck.DocsChecks)
-		if found.Base != "" {
-			a.ok(found.Note("HEAD " + head))
-			return "", nil
+	defer os.RemoveAll(scratch)
+	engine := filepath.Join(scratch, "code-forge-native")
+	env := envWith([]string{"GOOS", "GOARCH"}, [2]string{"CGO_ENABLED", "0"}, [2]string{"GOTOOLCHAIN", "local"}, [2]string{"GOPROXY", "off"})
+	built := spawn(root, []string{"go", "-C", "native", "build", "-trimpath", "-o", engine, "./cmd/code-forge-native"}, 10*time.Minute, env)
+	if built.failed() || built.code != 0 {
+		return refuse("the release check could not be built from this checkout: "+or(built.errMsg, tail30(built.stdout+built.stderr)),
+			"install the Go version of native/go.mod, make `go -C native build ./cmd/code-forge-native` pass, then release again")
+	}
+	const again = "run `code-forge release check` and read its answer, then release again"
+	checked := runCmd(root, 10*time.Minute, engine, "release", "check", "--json", "--cwd", root)
+	var report releasecheck.Report // its exit code says "ready", which other checks decide too
+	if checked.failed() || json.Unmarshal([]byte(checked.stdout), &report) != nil {
+		return refuse("the release check gave no report: "+or(checked.errMsg, firstLine(checked.stderr), "no JSON"), again)
+	}
+	var ci []releasecheck.Check
+	for _, c := range report.Checks {
+		if c.Name == "ci" {
+			ci = append(ci, c)
 		}
-		state += "; not docs-only: " + found.Refusal
 	}
-	return "CI for HEAD " + head + " is not green: " + state + "; push HEAD and wait for a green CI run", nil
-}
-
-// ciState reads the latest CI workflow run of sha: Green, Red, or None (no run, or still running)
-// with the state text; err when gh cannot answer.
-func (a *app) ciState(root, sha string) (docsonly.State, string, error) {
-	ci := runCmd(root, 60*time.Second, "gh", "run", "list", "--commit", sha, "--workflow", "CI", "--limit", "1",
-		"--json", "headSha,status,conclusion")
 	switch {
-	case ci.failed():
-		return docsonly.None, "", errors.New("gh run list could not run (" + ci.errMsg + ")")
-	case ci.code != 0:
-		return docsonly.None, "", fmt.Errorf("gh run list failed (exit %d): %s", ci.code, firstLine(jsTrim(or(ci.stderr, ci.stdout, "no output"))))
+	case report.Head != head:
+		return refuse("the release check read HEAD "+or(report.Head, "none")+", not this one", again)
+	case len(ci) != 1:
+		return refuse(fmt.Sprintf("the release check has %d CI answers, not one", len(ci)), again)
+	case ci[0].Status != releasecheck.OK:
+		return refuse(ci[0].Detail, or(ci[0].Fix, again))
 	}
-	runs, perr := jsParse(ci.stdout)
-	arr, isArr := runs.([]any)
-	switch {
-	case perr != nil || !isArr:
-		return docsonly.None, "", errors.New("gh run list printed no JSON list")
-	case len(arr) == 0:
-		return docsonly.None, "no CI run", nil
+	// The release check counts the runs of every workflow, and one that only sorts issues also runs on
+	// HEAD: the commit the answer stands on needs a run of the CI workflow.
+	tested := head
+	if m := releaseDocsBase.FindStringSubmatch(ci[0].Detail); m != nil {
+		tested = m[1]
 	}
-	o, isObj := arr[0].(*jsObject)
-	if !isObj {
-		o = &jsObject{vals: map[string]any{}}
+	list := runCmd(root, 60*time.Second, "gh", "run", "list", "--commit", tested, "--workflow", "CI", "--limit", "1", "--json", "headSha")
+	var runs []struct {
+		HeadSha string `json:"headSha"`
 	}
-	headSha, shaOK := o.get("headSha")
-	st, stOK := o.get("status")
-	concl, conclOK := o.get("conclusion")
-	switch {
-	case headSha != sha:
-		return docsonly.None, "no CI run (the latest run is for " + jsTemplate(headSha, shaOK) + ")", nil
-	case st != "completed":
-		return docsonly.None, "run status " + jsTemplate(st, stOK), nil
-	case concl != "success":
-		return docsonly.Red, "run completed with conclusion " + jsTemplate(concl, conclOK), nil
+	if list.failed() || list.code != 0 || json.Unmarshal([]byte(list.stdout), &runs) != nil || len(runs) == 0 || runs[0].HeadSha != tested {
+		return refuse("GitHub names no run of the CI workflow for "+tested, "wait for CI: code-forge ci watch --sha "+tested)
 	}
-	return docsonly.Green, "completed, success", nil
+	a.ok(ci[0].Detail + " (release check, HEAD " + head + ")")
+	return "", nil
 }
 
 func jsTruthy(v any) bool {
@@ -1269,7 +1265,7 @@ func (a *app) release(root string, opts releaseOpts, written *[]planFile, restor
 		}
 		checks := "none (--no-checks)"
 		if opts.checks {
-			checks = "green CI run for HEAD (gh run list --workflow CI: go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check), npm pack --dry-run, npm ls --json, claude plugin validate ."
+			checks = "CI for HEAD (the ci answer of code-forge release check: go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check), npm pack --dry-run, npm ls --json, claude plugin validate ."
 		}
 		a.out("would run the checks: " + checks + "\n")
 		a.out(fmt.Sprintf("would commit \"Release %s\" (%d files) and create the annotated tag %s\n", tag, len(plan), tag))

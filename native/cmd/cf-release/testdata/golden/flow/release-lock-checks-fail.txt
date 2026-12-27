@@ -72,7 +72,8 @@ docs/step-by-step.md: version pins: 0.21.0 → 0.22.0
 == 4. checks ==
 --- stderr
 
-FAILED: CI for HEAD 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 is not green: run completed with conclusion failure; push HEAD and wait for a green CI run
+FAILED: the CI check of HEAD 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 did not pass: CI for HEAD 1ae17105b8f4 failed: run (failure)
+fix: fix the failure, push, and check again (code-forge ci watch --sha 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 names the failed tests)
 rolled back 0 files; nothing was committed or tagged
 --- repo refs
 refs/heads/main 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 docs stamp
@@ -164,7 +165,8 @@ refs/tags/v0.21.0 dd7acf1da35dab23c1f2c98fc4071920c53c411b
 --- release temp files
 --- fake log
 <CASE>/repo npm view @example/pkg version
-<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --workflow CI --limit 1 --json headSha,status,conclusion
+<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --limit 50 --json headSha,status,conclusion,name,workflowName
+<CASE>/repo npm ls --json
 --- repo .code-forge-tmp
 --- seen
 --- file package-lock.json
@@ -256,7 +258,7 @@ docs/step-by-step.md: version pins: 0.21.0 → 0.22.0
     + @codedology/code-forge 0.22.0
 
 == 4. checks ==
-ok    CI for HEAD 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77: completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)
+ok    CI for HEAD 1ae17105b8f4 is green: run (release check, HEAD 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77)
 --- stderr
 
 FAILED: npm pack --dry-run failed (exit 1): npm error pack broke
@@ -351,9 +353,12 @@ refs/tags/v0.21.0 dd7acf1da35dab23c1f2c98fc4071920c53c411b
 --- release temp files
 --- fake log
 <CASE>/repo npm view @example/pkg version
-<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --workflow CI --limit 1 --json headSha,status,conclusion
+<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --limit 50 --json headSha,status,conclusion,name,workflowName
+<CASE>/repo npm ls --json
 <CASE>/repo npm view @example/pkg version
-<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --workflow CI --limit 1 --json headSha,status,conclusion
+<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --limit 50 --json headSha,status,conclusion,name,workflowName
+<CASE>/repo npm ls --json
+<CASE>/repo gh run list --commit 1ae17105b8f4c01db1d42dc0c0563c5e8d97df77 --workflow CI --limit 1 --json headSha
 <CASE>/repo npm pack --dry-run --json
 --- repo .code-forge-tmp
 --- seen

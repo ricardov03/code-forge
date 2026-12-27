@@ -152,7 +152,8 @@ func TestB580NativeBuildWithoutGoRollsBack(t *testing.T) {
 		t.Skipf("a go outside the fixture is on its PATH: %s", p) // B600: Ubuntu CI has /usr/bin/go
 	}
 	before := f.state()
-	r := b580Run(f, nil, 0, "release", "minor", "--date", date)
+	// B1419: the CI check needs go too and comes first, so --no-checks is what reaches the build.
+	r := b580Run(f, nil, 0, "release", "minor", "--no-checks", "--date", date)
 	want := "\nFAILED: build-native failed (exit 1): build-native: Go is required to build native release binaries: install Go and put go on PATH (npm users do not need Go).\nrolled back 7 files; nothing was committed or tagged\n"
 	if r.code != 1 || r.stderr != want {
 		t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
@@ -163,13 +164,19 @@ func TestB580NativeBuildWithoutGoRollsBack(t *testing.T) {
 	}
 }
 
+// b580Refusal is the start of a release refused by the CI answer of the release check (B1419).
+func b580Refusal(head, detail, fix string) string {
+	return "\nFAILED: the CI check of HEAD " + head + " did not pass: " + detail + "\nfix: " + fix + "\n"
+}
+
 func TestB580ReleaseNeedsGreenCI(t *testing.T) {
-	cases := []struct{ gh, state string }{
-		{"pending", "run status in_progress"},
-		{"red", "run completed with conclusion failure"},
-		{"empty", "no CI run"},
-		{"foreign", "no CI run (the latest run is for wrong)"},
-		{"fail", "gh run list failed (exit 1): fake gh: no runs"},
+	const notDocs = " (not docs-only: reached the first commit <ROOT> with no green CI run)" // B1190
+	cases := []struct{ gh, detail, fix string }{
+		{"pending", "CI for HEAD <HEAD> is still running: run (in_progress)", "wait for it: <WATCH>" + notDocs},
+		{"red", "CI for HEAD <HEAD> failed: run (failure)", "fix the failure, push, and check again (<WATCH> names the failed tests)"},
+		{"empty", "no CI run for HEAD <HEAD>", "wait for CI to start: <WATCH>" + notDocs},
+		{"foreign", "no CI run for HEAD <HEAD>", "wait for CI to start: <WATCH>" + notDocs},
+		{"fail", "gh run list failed (exit 1): fake gh: no runs", "check gh auth status and that origin is a GitHub repository"},
 	}
 	for _, c := range cases {
 		t.Run(c.gh, func(t *testing.T) {
@@ -178,14 +185,9 @@ func TestB580ReleaseNeedsGreenCI(t *testing.T) {
 			head := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD"))
 			before := f.state()
 			r := b580Run(f, map[string]string{"FAKE_GH": c.gh}, 0, "release", "patch", "--date", date)
-			state := c.state
-			if c.gh != "red" && c.gh != "fail" {
-				// B1190: a HEAD with no green run looks for a docs-only path to a green base first
-				root := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD^"))
-				state += "; not docs-only: reached the first commit " + root[:12] + " with no green CI run"
-			}
-			want := "\nFAILED: CI for HEAD " + head + " is not green: " + state + "; push HEAD and wait for a green CI run\n" +
-				"rolled back 0 files; nothing was committed or tagged\n"
+			root := strings.TrimSpace(f.git(f.repo, "rev-parse", "HEAD^"))
+			fill := strings.NewReplacer("<HEAD>", head[:12], "<ROOT>", root[:12], "<WATCH>", "code-forge ci watch --sha "+head)
+			want := b580Refusal(head, fill.Replace(c.detail), fill.Replace(c.fix)) + "rolled back 0 files; nothing was committed or tagged\n"
 			if r.code != 1 || r.stderr != want {
 				t.Fatalf("exit %d stderr %q, want 1 and %q", r.code, r.stderr, want)
 			}
@@ -197,10 +199,11 @@ func TestB580ReleaseNeedsGreenCI(t *testing.T) {
 				t.Fatalf("native/bin was written before the CI check: %v", err)
 			}
 			log := string(f.readLog())
-			if !strings.Contains(log, " gh run list --commit "+head+" --workflow CI --limit 1 --json headSha,status,conclusion\n") {
+			if !strings.Contains(log, " gh run list --commit "+head+" --limit 50 --json headSha,status,conclusion,name,workflowName\n") {
 				t.Fatalf("no gh run list for HEAD in:\n%s", log)
 			}
-			for _, banned := range []string{" go ", " npm pack", " npm ls", " claude "} {
+			// Not banned: npm ls, which the release check reads too (B1419).
+			for _, banned := range []string{" go ", " npm pack", " claude "} {
 				if strings.Contains(log, banned) {
 					t.Fatalf("ran %q before CI was green:\n%s", banned, log)
 				}
@@ -216,7 +219,7 @@ func TestB580ReleaseNeedsGreenCI(t *testing.T) {
 		if r.code != 0 {
 			t.Fatalf("exit %d\nstdout %s\nstderr %s", r.code, r.stdout, r.stderr)
 		}
-		ok := "ok    CI for HEAD " + head + ": completed, success (go test, go vet, gofmt, npm pack check, config-doc and gen-commands-doc --check)\n"
+		ok := "ok    CI for HEAD " + head[:12] + " is green: run (release check, HEAD " + head + ")\n"
 		if !strings.Contains(r.stdout, "== 4. checks ==\n"+ok) {
 			t.Fatalf("stdout lacks %q:\n%s", ok, r.stdout)
 		}

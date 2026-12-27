@@ -317,8 +317,8 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    - A major release: the committed `docs/audits/audit-<version>.md` ([below](#major-release-run-the-full-audit)).
 4. Commit the stamp last: `npm run docs-block -- stamp`, then commit `docs/release-docs.json`.
 5. Push `main` and wait for green main CI on that stamp commit (`release check` refuses
-   otherwise). `release check` also takes the signed local macOS proof for that commit (B1416, B1418);
-   the CI gate of `npm run release` does not yet (B1419), so a release still needs a green run. A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
+   otherwise). `release check` also takes the signed local macOS proof for that commit (B1416, B1418),
+   and so does the CI gate of `npm run release`, which uses the same answer (B1419). A docs-only fix after the stamp does not wait for CI again (B1190, see step 4).
    Push the same commit to a `ci-*` branch first and main CI reuses that full run instead of
    running the suite again (B1382, [macOS CI](ci-macos.md)). `release check` counts a main run
    whose suite jobs were skipped only through a verified reuse: its `reuse` job succeeded, its
@@ -366,13 +366,16 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    Without that line, README is unchanged and omitted from the release commit.
    Per-version notes live only in CHANGELOG, with no per-block additions to README.
 4. **Checks.** The release runs no Node suite on the laptop (B580). Before it writes any file it
-   reads the latest `CI` workflow run for HEAD (`gh run list --commit <HEAD> --workflow CI
-   --limit 1`). CI runs the Go suite, the package check (no Node product file is packed) and the
+   builds `code-forge-native` from this checkout into a temporary folder, runs its
+   `release check --json` and takes the `ci` answer for HEAD (B1419); the other checks of that
+   command do not count here. So it needs `go`, and it takes the signed local macOS proof as
+   `release check` does ([macOS CI](ci-macos.md)). It also asks GitHub that the commit the answer
+   stands on has a run of the `CI` workflow. CI runs the Go suite, the package check (no Node product file is packed) and the
    `config-doc --check` and `gen-commands-doc --check` doc checks. Since B777 the Go suite is split
    into parallel jobs (`go lint`, `build-native`, `go native` shards of `cmd/code-forge-native` from
    `scripts/ci-shards.sh`, `go other packages`; `-race` on Go stable, plain on the 1.22.x floor);
-   the run's conclusion is `success` only when every job passed, so the run must be `completed` with
-   conclusion `success` for that exact HEAD. The Go test steps run with `GOFLAGS=-trimpath`, as
+   the run's conclusion is `success` only when every job passed, so every run of that exact HEAD must
+   be `completed` and green, except macOS jobs that the signed proof covers. The Go test steps run with `GOFLAGS=-trimpath`, as
    code-forge's own test gate `cf-gotest` does (B952). The measured-time splitter also runs on a laptop with
    `go -C native run ./cmd/cf-gotest --shards 6 --p 3`: one `go test -c` build, the
    `scripts/ci-shards.sh pick` split, at most `--p` shards at once, red when any shard is red (B807).
@@ -384,12 +387,14 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    See [testing](testing.md#run-cmdcode-forge-native-in-shards) for the trial and command (B1321).
    See [testing](testing.md) for refreshing committed times after a full CI run.
    A missing, running or failed run, or a `gh` error,
-   refuses with exit 1 and one line that names HEAD and the run state, for example
-   `CI for HEAD <sha> is not green: run status in_progress; push HEAD and wait for a green CI run`.
+   refuses with exit 1 and names HEAD, the run state and the fix, for example
+   `the CI check of HEAD <sha> did not pass: CI for HEAD <short sha> is still running: CI (in_progress)`
+   and `fix: wait for it: code-forge ci watch --sha <sha>`. An engine that does not build, no
+   report, no `ci` answer or an answer for another commit refuses too.
    **Docs-only HEAD (B1190).** When HEAD has no green run yet (no run, or its run still going)
    but every commit since its nearest ancestor with a green `CI` run changes docs files only, the
    release goes on with no CI wait and prints the base and the files:
-   `CI for HEAD <sha>: docs-only since green base <base sha> (<n> commit(s), CI green on the base): <files>`.
+   `CI for HEAD <short sha>: docs-only since green base <base sha> (<n> commit(s), CI green on the base): <files>`.
    The walk follows first parents and looks at most 20 commits back. Docs files are: any file
    under `docs/` except `docs/reference/` (generated and checked by CI); a `.md` file at the
    repository root (`README.md`, `CHANGELOG.md`, ...); and a `.md` file under `skill/` except
@@ -401,9 +406,9 @@ force `CGO_ENABLED=0`, avoiding the macOS 26 LC_UUID linker error without caller
    B785 `[Unreleased]` shape and the B516 rule of `changelog-check.py` (no line added under a
    released version since the base). The generated-doc checks need no run: `docs/reference/` is
    never docs-only, and its generators read only code and the schema. One non-docs file, a
-   failing docs check (`; not docs-only: a docs check CI runs fails: <the check's message>`), a
-   red HEAD run, a red base, or no green base within 20 commits keeps the old rule; the refusal
-   then adds `; not docs-only: <why>`. `code-forge release check`,
+   failing docs check (`not docs-only: a docs check CI runs fails: <the check's message>`), a
+   red HEAD run, a red base, or no green base within 20 commits keeps the old rule; the fix
+   line then ends with `(not docs-only: <why>)`. `code-forge release check`,
    `block land` with `land.require_ci: github` and the `block open` base check (B920) use the
    same rule.
    Nothing is written or tagged. After the version edits it builds the four native targets with

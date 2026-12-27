@@ -9,11 +9,12 @@ package main
 //
 // B580 changed the release's checks (the native build runs go build in Go; a green CI run of HEAD
 // replaces the local gen-config-doc, gen-commands-doc, npm test and typecheck runs), so the goldens
-// of the cases those touch are Go's own now. Re-record every golden from the Go tool with
+// of the cases those touch are Go's own now. B1419 changed the CI check to the ci answer of
+// code-forge release check, so its lines and calls in them are new too. Re-record every golden from the Go tool with
 //
 //	CF_RELEASE_UPDATE_GOLDENS=1 go test ./cmd/cf-release -run 'TestNodeParity|TestNodeFlowParity' -count=1
 //
-// and review the diff: only the lines B580 meant to change may move.
+// and review the diff: only the lines your change means to change may move.
 //
 // Masks: the fixture folder is <CASE>, the release temp folder's random suffix is <RAND>, and the
 // npm test log's time and pid are <MS> and <PID>.
