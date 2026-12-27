@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ricardov03/code-forge/native/diskguard"
 	"github.com/ricardov03/code-forge/native/testexec"
 )
 
@@ -187,8 +186,6 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 		"XDG_CONFIG_HOME=" + filepath.Join(s.home, ".config"), "XDG_CACHE_HOME=" + filepath.Join(s.home, ".cache"),
 		"CODE_FORGE_KEY_BACKEND=file", "CODE_FORGE_NO_ERROR_LOG=1", "CODE_FORGE_NODE=/nonexistent-b801-node",
 		"CODE_FORGE_HANDOVER_LOG=0", "CODE_FORGE_TMP_ROOT=" + filepath.Join(tmp, "cf-tmp"),
-		// B961: the disk guard sees a fixed free disk, not the machine's.
-		diskguard.TestFreeEnv + "=1000",
 		"HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9",
 	}
 	for _, dir := range []string{filepath.Join(tmp, "t"), filepath.Join(tmp, "cf-tmp"), s.outside, s.designRepo} {
@@ -200,7 +197,7 @@ func helpRefNewSandbox(t *testing.T) *helpRefSandbox {
 		"  L0:\n    model: claude-haiku-4-5-20251001\n  L1:\n    model: claude-sonnet-5\n" +
 		"  L2:\n    model: claude-opus-5-5\n  L3:\n    model: claude-fable-5-2\n" +
 		"caps:\n  coders: 1\nreview:\n  multimodel: false\nengine: auto\nharnesses: [claude]\nsystem1:\n  fallback: rules\n" +
-		"gates:\n  test: [sh, test/a.test.sh]\n  lint: null\n  types: null\n  format: null\n" +
+		"land:\n  min_free_gb: 0\ngates:\n  test: [sh, test/a.test.sh]\n  lint: null\n  types: null\n  format: null\n" +
 		"proof:\n  tiers:\n    high:\n      paths: []\n  isolation: export\n  export:\n    link_dirs: []\n    copy_untracked: []\n" +
 		"autonomy:\n  coder_may_push: false\n  coder_may_open_draft_pr: false\n"
 	for path, text := range map[string]string{

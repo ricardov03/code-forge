@@ -4,6 +4,9 @@ Shared review, hook and journey repositories set `land.min_free_gb: 0` so their
 CLI tests do not depend on the host's free space. The product default remains
 15 GB. Child CLI environments clear `CODE_FORGE_RUN_ID` so they cannot join
 the lane run.
+The rule holds for every scratch repository whose test starts the built CLI, also
+outside these shared ones: `b884Config`, the repository of `b882_test.go` and the
+documentation examples of `help_reference_test.go` set it too (B1434).
 
 Product disk measurements read no test environment variables. Tests in package
 `diskguard` replace the unexported `freeBytes` probe and restore it with

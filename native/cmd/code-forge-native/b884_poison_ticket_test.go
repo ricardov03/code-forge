@@ -60,6 +60,8 @@ harnesses:
   - claude
 system1:
   fallback: rules
+land:
+  min_free_gb: 0
 gates:
   test: null
   lint: null
