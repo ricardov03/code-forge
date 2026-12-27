@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ricardov03/code-forge/native/ledger"
 )
 
 // B1316: the total_cost_usd of a claude answer is the usd of its row, and
@@ -48,5 +50,9 @@ func TestB1316AuthorPrintsTheReportedCost(t *testing.T) {
 	code, out, errText := b460Call(t, "author", "--job", "plan", "--brief", "brief.md", "--facts", "facts.md")
 	if code != 0 || !strings.Contains(out, `"usd_estimated":0.9912}`) {
 		t.Fatalf("author = %d, want usd_estimated 0.9912\n%s\n%s", code, out, errText)
+	}
+	// A row without an amount above zero is counted from its tokens.
+	if usd := b550CostUSD("anthropic", ledger.Object{{Key: "usd", Value: 0.0}, {Key: "tokens_in", Value: 1000.0}}); usd != 0.03 {
+		t.Errorf("cost of a row with usd 0 = %v, want 0.03", usd)
 	}
 }

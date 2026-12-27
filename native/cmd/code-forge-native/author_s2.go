@@ -345,10 +345,10 @@ func b550AuthorPlan(cwd string, flags map[string]any) (*b550Plan, handoverReason
 	return b550Checked(p)
 }
 
-// b550CostUSD is the usd of the session row (B1316), else author.mjs costOf's estimateCostUsd at
-// L3, null where it throws.
+// b550CostUSD is the usd of the session row when that is above zero (B1316), else author.mjs
+// costOf's estimateCostUsd at L3, null where it throws.
 func b550CostUSD(provider any, row ledger.Object) any {
-	if usd, ok := row.Get("usd").(float64); ok {
+	if usd, ok := row.Get("usd").(float64); ok && usd > 0 {
 		return usd
 	}
 	perK := map[string]float64{"anthropic": 0.03, "openai": 0.025, "xai": 0.02}
