@@ -27,7 +27,6 @@ Signed rows and JSON add `kind: flake`, `n`, `load`, `green_passes` and
 retain their existing behavior. Sampling cannot prove a fix when the old code
 never fails in the measured runs; choose N for the case being investigated.
 
-
 For a test-only block whose product fix is already in the block base, use
 `code-forge proof red-green <block> --run <r> --test <file[::case]> --red-base <git-ref>`.
 The ref must resolve to a commit and be an ancestor of the block base. RED keeps
@@ -39,6 +38,30 @@ are invalid RED, and this path never tries repairs or fixture fallbacks. A passi
 ancestor remains unproven. `--mechanism assertion-deletion` cannot be combined with `--red-base`.
 The signed row and JSON record `mechanism: red-base` and `red_base` as the full
 commit SHA, with coverage for the selected test file.
+
+### Fixtures that are only wrong on a busy machine
+
+CPU load often does not make such a fixture fail in 3 runs. Name the helper
+command that the fixture starts and what a busy machine does to it:
+`--flake 3 --child-fault pgrep=fail` or `--flake 3 --child-fault git=3s`.
+- `<command>=fail`: the 1st, 3rd, 5th start and so on exit 71 with no
+  output, like a start that the system refuses. One retry works.
+- `<command>=<delay>`: each start takes that much longer, from 100ms to 5s.
+
+A stand-in for the command comes first in `PATH` of each test run, the same for
+the old and the new side. Only the first 40 starts of a run get the fault, so it
+is limited in time and does not depend on the speed of the machine. `go` is
+refused, and so is a command that is not in `PATH`.
+
+The proof first runs the old tests once without the fault, and they must pass
+(`red_kind: fault-control` says that they did not). Then the rules above apply
+with the fault, and a run counts only when it started the command at least once.
+The signed row and JSON add `child_fault` and the fewest starts in a counted run
+of each side, `fault_starts_red` and `fault_starts_green` (at most 40); close
+checks all three. The fault does not reach a command started by its full path or
+with another `PATH`. A new fixture that no longer starts the command cannot be
+proven this way. The proof shows that the new fixture survives this fault, not
+every effect of load: name the fault that you saw or can explain.
 
 ## Test-only strengthening
 

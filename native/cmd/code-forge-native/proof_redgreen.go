@@ -441,8 +441,26 @@ func (rg *proofRG) run(stdout, stderr io.Writer) int {
 				return nil, err
 			}
 			defer stop()
+			if child := rg.flake.child; child != nil {
+				base := filepath.Join(workDir, ".code-forge")
+				if err := os.MkdirAll(base, 0o700); err != nil {
+					return nil, err
+				}
+				if child.dir, err = os.MkdirTemp(base, "child-fault-"); err != nil {
+					return nil, err
+				}
+				defer os.RemoveAll(child.dir)
+			}
 		}
-		return rg.redGreen(workDir, stderr)
+		result, err := rg.redGreen(workDir, stderr)
+		if err == nil && rg.flake != nil && rg.flake.child != nil {
+			child := rg.flake.child
+			if result.red != nil && result.red.kind == "fault-control" {
+				fmt.Fprintln(stderr, "the old tests also fail without the child fault, so the fault proves nothing")
+			}
+			fmt.Fprintf(stderr, "child fault %s=%s: fewest starts in a counted run: old %d, new %d\n", child.command, child.fault, child.redStarts, child.greenStarts)
+		}
+		return result, err
 	}()
 	if err != nil {
 		return fail(err)

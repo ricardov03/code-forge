@@ -1362,7 +1362,7 @@ func evaluate(in Input, top, base string) Result {
 				flakeOK = goTest && r["runner"] == "go" && r["test_hash"] == f.Hash &&
 					nOK && n >= 3 && math.Trunc(n) == n && loadOK && load >= 0 && load <= 6 && math.Trunc(load) == load &&
 					passesOK && passes == n && failuresOK && failures >= 1 && failures <= n && math.Trunc(failures) == failures &&
-					len(covers) == 1 && covers[0] == f.File
+					len(covers) == 1 && covers[0] == f.File && childFaultRow(r)
 			}
 			// B1386: a strengthen proof (a mutant the old test lets live and
 			// the new test kills) holds only for the exact test bytes it ran.

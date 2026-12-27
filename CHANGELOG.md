@@ -8,6 +8,7 @@ All notable changes to `@codedology/code-forge` are recorded here. Format loosel
 ### Added
 
 - Tell the next coder what a stopped coder changed: when a coder session ends `unavailable` after it changed files in a git work tree, the prompt of the next session (the same model again or the next one in the fallback list) ends with the names of those files and asks the coder to read them before it edits; the session row records them as `leftover_files`. Without such changes the prompt and the row stay the same, and a failed git call prints one line and never stops the session (B1415).
+- Prove a fix in a Go test fixture that is only wrong on a busy machine: `proof red-green --flake N --child-fault <command>=fail` lets every second start of a helper command fail, and `=<delay>` (100ms to 5s) makes it slow, for the old and the new fixture alike and for the first 40 starts of each run. The old tests must pass once without the fault, then fail by an assertion with it, and the new tests must pass N of N. The signed row holds the fault and how often each side met it, and `block close` checks both. Such a fix needed a human waiver before (B1391).
 
 ### Fixed
 

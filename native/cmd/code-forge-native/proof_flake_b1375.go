@@ -14,24 +14,56 @@ import (
 
 type proofFlake struct {
 	n, load, greenPasses, redFailures int
+	child                             *proofChildFault // nil without --child-fault
 }
 
 func (f *proofFlake) fields() ledger.Object {
-	return ledger.Object{{Key: "kind", Value: "flake"}, {Key: "n", Value: f.n}, {Key: "load", Value: f.load}, {Key: "green_passes", Value: f.greenPasses}, {Key: "red_failures", Value: f.redFailures}}
+	return append(ledger.Object{{Key: "kind", Value: "flake"}, {Key: "n", Value: f.n}, {Key: "load", Value: f.load}, {Key: "green_passes", Value: f.greenPasses}, {Key: "red_failures", Value: f.redFailures}}, f.child.fields()...)
+}
+
+// run is one measured run of the selected tests and the number of times it
+// started the command of --child-fault. A run that never met the fault says
+// nothing about it, so the callers do not count it.
+func (f *proofFlake) run(h *prHook, dir string, env map[string]string, timeout time.Duration) (*prRed, int, error) {
+	if f.child == nil {
+		r, err := h.red(dir, env, timeout)
+		return r, 1, err
+	}
+	env, starts, err := f.child.env(env)
+	if err != nil {
+		return nil, 0, err
+	}
+	r, err := h.red(dir, env, timeout)
+	return r, starts(), err
 }
 
 func (f *proofFlake) red(h *prHook, dir string, env map[string]string, timeout time.Duration) (*prRed, error) {
+	if f.child != nil {
+		// The old tests must pass without the fault: only then does the fault
+		// explain the failures below.
+		r, err := h.red(dir, env, timeout)
+		if err != nil {
+			return nil, err
+		}
+		if r.verdict == "RED" {
+			r.verdict, r.kind = "RED_INVALID", "fault-control"
+		}
+		if r.verdict != "NOT_RED" {
+			return r, nil
+		}
+	}
 	aggregate := &prRed{verdict: "NOT_RED", kind: "none"}
 	for i := 0; i < f.n; i++ {
-		r, err := h.red(dir, env, timeout)
+		r, starts, err := f.run(h, dir, env, timeout)
 		if err != nil {
 			return nil, err
 		}
 		if r.verdict == "RED_INVALID" || r.verdict == "RED" && r.kind != "assertion" {
 			return r, nil
 		}
-		if r.verdict == "RED" {
+		if r.verdict == "RED" && starts > 0 {
 			f.redFailures++
+			f.child.lowest(true, starts)
 			aggregate = r
 		}
 	}
@@ -40,9 +72,10 @@ func (f *proofFlake) red(h *prHook, dir string, env map[string]string, timeout t
 
 func (f *proofFlake) green(h *prHook, dir string, env map[string]string, timeout time.Duration) string {
 	for i := 0; i < f.n; i++ {
-		r, err := h.red(dir, env, timeout)
-		if err == nil && r.verdict == "NOT_RED" {
+		r, starts, err := f.run(h, dir, env, timeout)
+		if err == nil && r.verdict == "NOT_RED" && starts > 0 {
 			f.greenPasses++
+			f.child.lowest(false, starts)
 		}
 	}
 	if f.greenPasses == f.n {

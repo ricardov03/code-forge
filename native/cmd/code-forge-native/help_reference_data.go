@@ -92,6 +92,7 @@ var helpRefFlagMeanings = map[string]string{
 	"--mechanism":               "How the test is made red: revert the code, delete the assertion, or (Go, test-only) find a product mutant only the new test kills (strengthen).",
 	"--flake":                   "Repeat a Go proof N times per side (N >= 3); require N/N GREEN and at least one assertion RED.",
 	"--load":                    "With --flake, run 0 to 6 owned CPU busy loops during measurement (default 0).",
+	"--child-fault":             "With --flake, what the helper command does in its first 40 starts of each test run: fail (every second start) or a delay from 100ms to 5s.",
 	"--red-base":                "Run current tests against this ancestor commit of the block base; compile failures never prove RED.",
 	"--merge":                   "Merge the block into main after the merge gate passes.",
 	"--mode":                    "plan runs the whole pipeline; brief runs one brief.",
