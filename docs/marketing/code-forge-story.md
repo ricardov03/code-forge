@@ -84,7 +84,7 @@ Built on the open Agent Skills standard (`SKILL.md`). The installer finds Claude
 Per-user key store on the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). Setup asks for the key if it is missing. 1Password is optional: paste the item ID or link (or an `op://` reference); code-forge reads it once and caches the key in the keychain for 8 hours. The config file stores **references**, never values.
 
 ### 4.7 Cost you can see, and a stop you set
-Every session row in the ledger carries an estimated cost. `code-forge report` shows the cost per block (open blocks too) and the spend per run. `budget.usd` caps a run: one warning at 80% of it, no new session at 100%.
+Every session row in the ledger carries an estimated cost. `code-forge report` shows the cost per block (open blocks too) and the spend per run. `budget.usd` caps a run: one warning at 50% of it and one at 80%, no new session at 100%.
 
 Why: "the budget stop is the feature". A run that stops at a known number is better than a bill you discover later.
 

@@ -232,7 +232,7 @@ NAME    SOURCE    BACKEND    EXPIRES
 The list and lookup commands do not change model settings. Setting a key writes the local key store.
 The budget edit changes `.code-forge.yml`. Each model session adds an estimated cost to the
 **ledger**, the event log at `~/.code-forge/ledger/<slug>.jsonl`.
-A warning comes at 80% of the cap. At 100%, new sessions stop.
+One warning comes at 50% of the cap and one at 80%. At 100%, new sessions stop.
 Unknown model prices stay unknown and are not counted in the sum.
 
 **If it fails**

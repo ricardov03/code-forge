@@ -1089,7 +1089,9 @@ at the right place, passes with a `WARN` that names the exact heading.
 
 ### Cost and the budget
 
-Every session row in the ledger carries an estimated `usd`. With `budget.usd` set, each new session
+Every session row in the ledger carries a `usd`: the cost the claude CLI reported (its own estimate
+from list prices, not a bill; the row says `cost_source: reported`), else an estimate from a price
+table. An unknown price stays `usd: null` and is not in the sum. With `budget.usd` set, each new session
 first adds up the run's spend: at 50% and 80% one warning each, at 100% the session is refused. `run status`
 and `report` show the spend; `ledger add coder --usd <n>` adds spend code-forge did not see.
 Sessions that run together each reserve their estimated cost first, so they cannot spend past the
