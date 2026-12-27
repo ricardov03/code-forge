@@ -906,7 +906,12 @@ func attempt(o Opts, deps Deps, s step, isLast bool, runRoot string, writeRow fu
 	row.Set("tokens_out", tout)
 	row.Set("tokens_source", usage.Get("tokens_source"))
 	usd := jsRound((tin+tout)/1000*pricePerK[s.provider][o.Level]*10000) / 10000
-	if math.IsInf(usd, 0) || math.IsNaN(usd) {
+	reported, isReported := res.Get(reportedUSD).(float64)
+	res.Delete(reportedUSD) // for the row only
+	if isReported {
+		row.Set("usd", reported)
+		row.Set("cost_source", "reported")
+	} else if math.IsInf(usd, 0) || math.IsNaN(usd) {
 		row.Set("usd", nil)
 		row.Set("usd_unknown", true)
 	} else {
@@ -1044,6 +1049,7 @@ func foreground(b built, o Opts, deps Deps) (ledger.Object, error) {
 		parsed, text, answer, hasAnswer = readAnswer(res.Stdout)
 		usage = parseUsage(b.cli, parsed)
 	}
+	cost, hasCost := reportedCost(b.cli, parsed)
 	inputBytes := len(input)
 	if input == nil {
 		if st, err := os.Stat(o.PromptPath); err == nil {
@@ -1058,6 +1064,9 @@ func foreground(b built, o Opts, deps Deps) (ledger.Object, error) {
 		usage = ledger.Object{{Key: "tokens_in", Value: ceilQuarter(inputBytes)}, {Key: "tokens_out", Value: ceilQuarter(outBytes)}, {Key: "tokens_source", Value: "estimated"}}
 	}
 	common := ledger.Object{{Key: "usage", Value: usage}, {Key: "duration_ms", Value: duration}, {Key: "text", Value: text}, {Key: "exit_code", Value: res.Code}, {Key: "stderr", Value: res.Stderr}}
+	if hasCost {
+		common.Set(reportedUSD, cost)
+	}
 	with := func(head ledger.Object, tail ...ledger.Field) ledger.Object {
 		out := head
 		for _, f := range common {
@@ -1268,6 +1277,23 @@ func readAnswer(stdout string) (any, string, any, bool) {
 func nonNegInt(v any) (float64, bool) {
 	n, ok := v.(float64)
 	return n, ok && n >= 0 && n == math.Trunc(n) && !math.IsInf(n, 0)
+}
+
+// reportedUSD carries the cost the CLI printed from foreground to the session row.
+const reportedUSD = "reported_usd"
+
+// reportedCost is the total_cost_usd of a claude answer (B1316): the CLI's own estimate from list
+// prices, which knows the model and the cheaper cached tokens. A value that is not above zero is
+// no answer: the CLI prints 0 after an API error. Every session is a new one
+// (--no-session-persistence), so the rows of a run can be summed; a resumed session would report
+// a running total and count its earlier turns twice.
+func reportedCost(cli string, parsed any) (float64, bool) {
+	obj, ok := parsed.(ledger.Object)
+	if !ok || cli != "claude" {
+		return 0, false
+	}
+	usd, ok := obj.Get("total_cost_usd").(float64)
+	return usd, ok && usd > 0 && isAmount(usd)
 }
 
 // parseUsage is usage-parse.mjs for claude and grok; nil = estimated.

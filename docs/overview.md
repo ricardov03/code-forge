@@ -37,8 +37,8 @@ Coding agents are good at writing code. The workflow around them is where things
 - **Review each file when it is done.** A fresh, isolated L2 session reviews each finished file
   while the coder moves on. Fix rounds are bounded: at most 4 per file. A round that leaves several
   warnings moves the next fix one level up at once, instead of three more cheap tries.
-- **A spend limit you set.** Each session's estimated cost is in the ledger. `budget.usd` stops new
-  sessions when a run reaches it.
+- **A spend limit you set.** Each session's cost is in the ledger: the cost the claude CLI
+  reported, or an estimate from a price table. `budget.usd` stops new sessions when a run reaches it.
 - **You keep the rules.** The orchestrator never relaxes a limit, a threshold, a gate or a review
   requirement on its own. A checked plan waits for your approval in the harness's plan mode.
 - **Step away safely.** An autopilot grant lets a delegate make a few of your decisions for a set

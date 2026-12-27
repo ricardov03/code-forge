@@ -271,7 +271,9 @@ Every command, with its flags, examples, exit codes and `--json` shape, is in th
 
 ## Set a budget
 
-Each session code-forge starts writes a ledger row with an estimated cost in US dollars (`usd`),
+Each session code-forge starts writes a ledger row with its cost in US dollars (`usd`). For a claude
+session it is the cost the claude CLI reported, and the row says `cost_source: reported` (B1316).
+That is the CLI's own estimate from list prices, not a bill. For other sessions it is an estimate
 from a price table in the package. A model with no known price gets `usd: null` and is named as
 unknown, never guessed. To cap a run, add this to `.code-forge.yml`:
 
