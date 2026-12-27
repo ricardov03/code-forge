@@ -30,9 +30,15 @@ Normal tests keep their existing assertions when `CODE_FORGE_GOLDEN_OUT` is unse
 
 These golden JSON files are excluded from model review. CI's go-lint job runs
 `go run ./cmd/cf-goldens verify --changed-since "$base"` using the same event
-base as the shard-times check. An unchanged range skips; changed goldens must
+base as the shard-times check. It selects each changed golden and each golden with
+a changed input: the code and embedded files of the packages that its tests
+import, the test data of those packages, any test data file that its tests name,
+and the Go module files. A range that changes none of these skips. When Go cannot
+list the packages, the check fails. Selected goldens must
 match their Go regeneration byte-for-byte. A difference names the file, first
-differing line and repair command. Missing readers, missing regenerated files
+differing line and repair command. A failed test names the goldens that it reads.
+The normal tests also fail on such a range; this check adds an early message with
+the names of the goldens and the repair command. Missing readers, missing regenerated files
 and failed tests refuse verification and recording.
 
 ## Test fixtures

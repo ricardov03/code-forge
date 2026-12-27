@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,7 +54,7 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 				}
 				return fmt.Errorf("resolve --changed-since %q as a commit: %w", *since, e)
 			}
-			cmd := exec.Command("git", "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACDMRT", strings.TrimSpace(string(revision)), "HEAD", "--", ":(glob)native/*/testdata/*_golden.json")
+			cmd := exec.Command("git", "diff", "--name-only", "-z", "--no-renames", "--diff-filter=ACDMRT", strings.TrimSpace(string(revision)), "HEAD")
 			cmd.Dir = root
 			cmd.Env = env
 			data, e := cmd.Output()
@@ -64,20 +65,32 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 				}
 				return fmt.Errorf("git diff: %w", e)
 			}
+			var inputs []string
 			for _, path := range strings.Split(string(data), "\x00") {
 				if path != "" {
+					if ok, _ := filepath.Match(goldenPattern, path); !ok {
+						inputs = append(inputs, path)
+						continue
+					}
 					if _, err := os.Stat(filepath.Join(root, path)); os.IsNotExist(err) {
-						_, readerErr := goldenTests(root, []string{path})
-						if errors.Is(readerErr, errGoldenNoTest) {
-							continue
+						readers, err := goldenReaders(root, []string{path})
+						if err != nil {
+							return err
 						}
-						if readerErr != nil {
-							return readerErr
+						if len(readers[path]) == 0 {
+							continue
 						}
 					}
 					paths = append(paths, path)
 				}
 			}
+			affected, e := goldensOfInputs(root, inputs)
+			if e != nil {
+				return e
+			}
+			paths = append(paths, affected...)
+			slices.Sort(paths)
+			paths = slices.Compact(paths)
 			if len(paths) == 0 {
 				fmt.Fprintf(out, "goldens: unchanged since %s, nothing to verify\n", *since)
 				return nil
@@ -101,15 +114,24 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 			}
 		}
 		path = filepath.ToSlash(filepath.Clean(path))
-		if ok, _ := filepath.Match("native/*/testdata/*_golden.json", path); !ok {
+		if ok, _ := filepath.Match(goldenPattern, path); !ok {
 			return fmt.Errorf("not a golden path: %s", path)
 		}
 		paths[i] = path
 	}
 	sort.Strings(paths)
-	selected, err := goldenTests(root, paths)
+	readers, err := goldenReaders(root, paths)
 	if err != nil {
 		return err
+	}
+	selected := map[string][]string{}
+	for _, path := range paths {
+		if len(readers[path]) == 0 {
+			return fmt.Errorf("%s: %w", path, errGoldenNoTest)
+		}
+		for pkg, names := range readers[path] {
+			selected[pkg] = append(selected[pkg], names...)
+		}
 	}
 	tmp, err := os.MkdirTemp("", "b1359-goldens-")
 	if err != nil {
@@ -139,9 +161,12 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 		}
 		modcache = strings.TrimSpace(string(data))
 	}
+	var differences []error
+	failed := map[string]bool{}
 	for _, pkg := range packages {
 		names := selected[pkg]
 		sort.Strings(names)
+		names = slices.Compact(names)
 		for i := range names {
 			names[i] = regexp.QuoteMeta(names[i])
 		}
@@ -153,16 +178,26 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 		}
 		data, err := cmd.CombinedOutput()
 		if err != nil {
-			return fmt.Errorf("golden tests %s: %v\n%s", pkg, err, data)
+			if write {
+				return fmt.Errorf("golden tests %s: %v\n%s", pkg, err, data)
+			}
+			names := failedGoldens(paths, readers, pkg, string(data))
+			for _, path := range names {
+				failed[path] = true
+			}
+			differences = append(differences, fmt.Errorf("golden tests %s: %v; not verified: %s; repair the failed tests first, then record these goldens\n%s", pkg, err, strings.Join(names, ", "), data))
+			continue
 		}
 		fmt.Fprint(out, string(data))
 	}
 	// Validate every result before record writes any source file. A deleted file
 	// is unused only if all potential readers passed and none regenerated it.
 	generated := make([][]byte, len(paths))
-	var differences []error
 	verified := 0
 	for i, path := range paths {
+		if failed[path] {
+			continue
+		}
 		data, err := os.ReadFile(filepath.Join(tmp, path))
 		if err != nil {
 			if !write && os.IsNotExist(err) {
@@ -208,9 +243,21 @@ func goldenCommand(root string, args []string, out io.Writer) error {
 	return nil
 }
 
+// failedGoldens names the goldens that the failed tests of a package read. A
+// build failure or a panic stops all its tests, so then it names all of them.
+func failedGoldens(paths []string, readers map[string]map[string][]string, pkg, output string) []string {
+	tests := regexp.MustCompile(`(?m)^--- FAIL: \w+`).FindAllString(output, -1)
+	all := len(tests) == 0 || strings.Contains(output, "\npanic: ")
+	return slices.DeleteFunc(slices.Clone(paths), func(path string) bool {
+		return !slices.ContainsFunc(readers[path][pkg], func(name string) bool { return all || slices.Contains(tests, "--- FAIL: "+name) })
+	})
+}
+
 // Follow same-package helper calls and string constants, not comments. Tests
 // may read a golden through several helpers or from another package's testdata.
-func goldenTests(root string, paths []string) (map[string][]string, error) {
+// The result maps each path to its packages and their tests, and has no entry
+// for a path that no test reads.
+func goldenReaders(root string, paths []string) (map[string]map[string][]string, error) {
 	type function struct {
 		refs     map[string]bool
 		literals []string
@@ -278,9 +325,8 @@ func goldenTests(root string, paths []string) (map[string][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	result := map[string][]string{}
+	result := map[string]map[string][]string{}
 	for _, path := range paths {
-		found := false
 		for pkg, funcs := range packages {
 			marked := map[string]bool{}
 			for name, fn := range funcs {
@@ -313,19 +359,12 @@ func goldenTests(root string, paths []string) (map[string][]string, error) {
 			}
 			for name, fn := range funcs {
 				if fn.test && marked[name] {
-					found = true
-					exists := false
-					for _, n := range result[pkg] {
-						exists = exists || n == name
+					if result[path] == nil {
+						result[path] = map[string][]string{}
 					}
-					if !exists {
-						result[pkg] = append(result[pkg], name)
-					}
+					result[path][pkg] = append(result[path][pkg], name)
 				}
 			}
-		}
-		if !found {
-			return nil, fmt.Errorf("%s: %w", path, errGoldenNoTest)
 		}
 	}
 	return result, nil
